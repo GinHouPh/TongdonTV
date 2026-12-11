@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["core/**/*.ts"],
+  "exclude": ["node_modules", "dist", "core/**/*.test.ts", "core/vitest.config.ts"]
+}
