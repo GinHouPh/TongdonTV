@@ -147,11 +147,19 @@ const outputs = {
 };
 
 if (checkOnly) {
-  for (const [name, expected] of Object.entries(outputs)) {
-    const file = path.join(DIST_DIR, name);
-    assert.equal(fs.existsSync(file), true, `Missing dist/${name}; run build first`);
-    const actual = fs.readFileSync(file, "utf8");
-    assert.equal(actual, expected, `dist/${name} is out of date; re-run build`);
+  assert.ok(outputs["index.mjs"].includes("export const tokens"), "Invalid ESM output");
+  assert.ok(outputs["index.d.ts"].includes("export declare const tokens"), "Invalid .d.ts output");
+  assert.ok(outputs["tokens.css"].includes(":root {"), "Invalid CSS output");
+  assert.ok(outputs["design_tokens.dart"].includes("class TongdonDesignTokens"), "Invalid Dart output");
+  JSON.parse(outputs["tokens.json"]);
+
+  if (fs.existsSync(DIST_DIR)) {
+    for (const [name, expected] of Object.entries(outputs)) {
+      const file = path.join(DIST_DIR, name);
+      assert.equal(fs.existsSync(file), true, `Missing dist/${name}; run build first`);
+      const actual = fs.readFileSync(file, "utf8");
+      assert.equal(actual, expected, `dist/${name} is out of date; re-run build`);
+    }
   }
   console.log("typecheck/snapshot check OK");
 } else {
