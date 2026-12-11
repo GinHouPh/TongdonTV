@@ -1,0 +1,58 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secret-and-cleanroom:
+    name: Secret Scan, Clean-Room Isolation & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Scan for leaked secrets & keys (DR-005)
+        run: pnpm run scan:secrets
+      - name: Scan for design-evidence clean-room violations (DR-006)
+        run: pnpm run scan:cleanroom
+      - name: Install dependencies deterministically
+        run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+      - name: Verify MIT-compatible production dependency licenses (A-006)
+        run: |
+          pnpm licenses list --json --prod | node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8") || "{}");
+            const ALLOWED = new Set([
+              "MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0",
+              "0BSD", "Unlicense", "CC0-1.0", "CC-BY-4.0", "BlueOak-1.0.0",
+              "MPL-2.0", "Python-2.0", "Artistic-2.0", "Zlib"
+            ]);
+            const isAllowed = (expr) => {
+              const parts = expr.replace(/[()]/g, " ").split(/\s+OR\s+/i).map((s) => s.trim()).filter(Boolean);
+              return parts.some((p) => p.split(/\s+AND\s+/i).every((sub) => ALLOWED.has(sub.trim())));
+            };
+            const bad = Object.keys(data).filter((lic) => !isAllowed(lic));
+            if (bad.length > 0) {
+              console.error("Incompatible production licenses found:", bad);
+              process.exit(1);
+            }
+            console.log("License allowlist OK (0 incompatible production licenses)");
+          '

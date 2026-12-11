@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  specs-and-compose:
+    name: Specs Strict Check & Docker Compose Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run strict specs validator
+        run: bash .specs/tools/specs.sh check --strict
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+  workspace-ci:
+    name: Workspace Install, Lint, Typecheck, Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies deterministically
+        run: pnpm install --frozen-lockfile
+      - name: Lint workspaces
+        run: pnpm run lint
+      - name: Type-check workspaces
+        run: pnpm run typecheck
+      - name: Build workspaces
+        run: pnpm run build
+      - name: Run unit & foundation tests
+        run: pnpm run test
