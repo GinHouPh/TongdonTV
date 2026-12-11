@@ -1,0 +1,11 @@
+# Local MediaMTX streaming origin stub for TongdonTV M0/M1 (ADR-007)
+logLevel: info
+rtspAddress: :8554
+hls: yes
+hlsAddress: :8888
+hlsAllowOrigin: "*"
+webrtcAddress: :8889
+
+paths:
+  all:
+    source: publisher

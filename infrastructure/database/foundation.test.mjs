@@ -21,7 +21,7 @@ test("root monorepo and environment files exist", () => {
     "infrastructure/database/init.sql",
     "infrastructure/cache/redis.conf",
     "infrastructure/streaming/mediamtx.yml",
-    "infrastructure/storage/init-buckets.sh",
+    "infrastructure/storage/init-buckets.mjs",
   ];
 
   for (const rel of requiredFiles) {
