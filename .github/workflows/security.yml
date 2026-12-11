@@ -40,10 +40,19 @@ jobs:
           pnpm licenses list --json --prod | node -e '
             const fs = require("node:fs");
             const data = JSON.parse(fs.readFileSync(0, "utf8") || "{}");
-            const bad = Object.keys(data).filter((lic) => /\b(A?GPL|SSPL)\b/i.test(lic) && !/\bLGPL\b/i.test(lic));
+            const ALLOWED = new Set([
+              "MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0",
+              "0BSD", "Unlicense", "CC0-1.0", "CC-BY-4.0", "BlueOak-1.0.0",
+              "MPL-2.0", "Python-2.0", "Artistic-2.0", "Zlib"
+            ]);
+            const isAllowed = (expr) => {
+              const parts = expr.replace(/[()]/g, " ").split(/\s+OR\s+/i).map((s) => s.trim()).filter(Boolean);
+              return parts.some((p) => p.split(/\s+AND\s+/i).every((sub) => ALLOWED.has(sub.trim())));
+            };
+            const bad = Object.keys(data).filter((lic) => !isAllowed(lic));
             if (bad.length > 0) {
               console.error("Incompatible production licenses found:", bad);
               process.exit(1);
             }
-            console.log("License check OK (0 incompatible production licenses)");
+            console.log("License allowlist OK (0 incompatible production licenses)");
           '
