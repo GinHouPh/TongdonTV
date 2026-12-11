@@ -1,0 +1,6 @@
+packages:
+  - "applications/backend/*"
+  - "applications/web/*"
+  - "packages/react/*"
+  - "packages/shared/*"
+  - "e2e"

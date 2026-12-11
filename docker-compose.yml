@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tongdontv-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tongdontv
+      POSTGRES_PASSWORD: tongdontv_dev
+      POSTGRES_DB: tongdontv
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - tongdontv_pgdata:/var/lib/postgresql/data
+      - ./infrastructure/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tongdontv -d tongdontv"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: tongdontv-redis
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - tongdontv_redisdata:/data
+      - ./infrastructure/cache/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3:
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    container_name: tongdontv-s3
+    restart: unless-stopped
+    environment:
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin_dev}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - tongdontv_s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "sh -c 'nc -z localhost 9000 || exit 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.11.3
+    container_name: tongdontv-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8554:8554"
+      - "8888:8888"
+      - "8889:8889"
+    volumes:
+      - ./infrastructure/streaming/mediamtx.yml:/mediamtx.yml:ro
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: tongdontv-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  tongdontv_pgdata:
+  tongdontv_redisdata:
+  tongdontv_s3data:
