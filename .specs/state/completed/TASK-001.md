@@ -25,5 +25,5 @@ pr: branch agent/ag-20261211-211219
   - [x] `pnpm` monorepo root, `.gitignore`, `.env.example`, `.node-version`, `tsconfig.base.json`, ESLint, Prettier, and `pnpm-lock.yaml` exist and install deterministically (`--frozen-lockfile`).
   - [x] Local PostgreSQL 16, Redis 7, S3-compatible object storage (`rustfs/rustfs`), MediaMTX, and Mailhog start cleanly via Docker Compose and initialize bucket `tongdontv-media`.
 - **Demo (integration tasks only):** N/A (`S-000` demo runs in `TASK-005`)
-- **Assumptions & limitations:** Used `rustfs/rustfs:latest` (Apache 2.0 S3-compatible) instead of `minio/minio` because `minio/minio` Docker Hub/Quay pulls returned access denied (`401`/pull error). Local host already had a service bound to port `6379`, so `docker-compose.yml` exposes `${REDIS_HOST_PORT:-6379}` and `${POSTGRES_HOST_PORT:-5432}` overrides.
+- **Assumptions & limitations:** Used `rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c` (Apache 2.0 S3-compatible) instead of `minio/minio` because `minio/minio` Docker Hub/Quay pulls returned access denied (`401`/pull error). Local host already had a service bound to port `6379`, so `docker-compose.yml` exposes `${REDIS_HOST_PORT:-6379}` and `${POSTGRES_HOST_PORT:-5432}` overrides.
 - **Spec impact:** none
