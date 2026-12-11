@@ -1,0 +1,14 @@
+name: specs-check
+on: [pull_request]
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: bash .specs/tools/specs.sh check
+      - name: Scope check (agent task branches)
+        if: startsWith(github.head_ref, 'agent/')
+        run: |
+          T=$(git log -1 --format=%B origin/${{ github.head_ref }} | grep -oE 'TASK-[0-9]+' | head -1 || true)
+          [ -z "$T" ] || bash .specs/tools/specs.sh scope "$T" origin/main

@@ -1,0 +1,45 @@
+---
+tier: 3
+role: frontend-component-contracts
+depends-on: contracts/api_contracts.md · domain/user_stories.md · architecture/data_model.md
+feeds-into: implementation/frontend_guide.md · implementation/testing_strategy.md
+owner: AI-generated from api_contracts.md
+sync-rule: Regenerate when api_contracts.md changes.
+updated: 2026-12-12
+---
+
+# UI contracts
+
+> AI instruction: Client views across Consumer Web, Admin Console, Flutter Mobile/Desktop, and Smart TV consume only contracts in `api_contracts.md` and tokens in `design_system.md`. Every view implements the required **loading, empty, error, and restricted/unavailable** states below.
+
+---
+
+## Consumer Client Routes / Screens (Web, Mobile & Desktop)
+
+| Route / Screen | Purpose | Auth required | Loading / Empty / Error / Restricted states | User story |
+|---|---|---|---|---|
+| `/` (Home) | CMS hero, banners, rails, continue watching | Optional (personalized when signed in) | Skeleton hero/rails; empty-catalog fallback message; retry banner on API error; hide continue-watching for guests | `US-008` |
+| `/auth/login`, `/auth/register`, `/auth/recover` | Sign-in, registration & recovery | No | Submitting spinner; inline field errors (`ERR_VALIDATION`); rate-limit countdown (`429`) | `US-002` |
+| `/profiles` | Profile selection, creation & maturity gate | Yes | Profile card skeletons; create-profile CTA if empty; device-limit modal (`ERR_AUTH_DEVICE_LIMIT`) | `US-002` |
+| `/browse`, `/search` | Filterable catalog browse & search | Optional | Grid skeletons; "No titles match" empty state with clear-filters CTA; debounced API error retry | `US-008` |
+| `/title/:slug` | Metadata, seasons/episodes, availability/CTA, trailer | Optional | Detail skeleton; `404` unpublished/not-found screen (`DR-002`); "Subscribe/Rent" vs "Watch Now" CTA | `US-005`, `US-008` |
+| `/watch/:titleId` | Authorized player (`POST /api/v1/playback/authorize`) | Yes | Buffering spinner; geo-blocked (`ERR_PLAYBACK_TERRITORY_BLOCKED`), entitlement (`403`), and concurrency (`ERR_PLAYBACK_CONCURRENCY_EXCEEDED`) recovery screens; unsupported-codec notice | `US-006` |
+| `/plans`, `/checkout`, `/account` | Plan comparison, sandbox checkout/store restore, devices/subscriptions | Yes (checkout/account) | Plan skeletons; pending webhook polling banner ("Confirming payment...") per `DR-003`; device revoke confirmation | `US-002`, `US-007` |
+
+**Platform-specific notes (`M0-02`):**
+- **Web (`web-consumer`):** Keyboard navigation + WCAG 2.2 AA (`NFR-A11Y-001`), SSR metadata for `/title/:slug` and `/browse`.
+- **Mobile (`flutter-mobile`):** Native/OS media player controls, safe-area insets, store restore-purchase entry point on `/plans` / `/account`.
+- **Desktop (`flutter-desktop`):** Responsive multi-column grid, keyboard shortcuts (`Space` play/pause, `F` fullscreen, `M` mute, arrow seek), window min-size/resize persistence.
+
+---
+
+## Admin Console Routes (`web-admin`)
+
+| Route | Purpose | Role required (`security_model.md`) | Required View States | User story |
+|---|---|---|---|---|
+| `/login`, `/mfa` | Admin sign-in & mandatory TOTP/WebAuthn MFA | No | Loading spinner; invalid credentials / MFA error; lockout/rate-limit notice | `US-003` |
+| `/dashboard` | Operational health (`/health/ready`), subscriber & content summaries | Any admin role | Metric card skeletons; degraded-dependency warning banner; `403` guard redirect if unprivileged | `US-003` |
+| `/content`, `/content/:id` | Title metadata, asset upload, FFmpeg job logs, preview playback, review/publish | `content_editor` / `reviewer_publisher` / `super_admin` | Table skeletons; empty-catalog CTA; upload progress + FFmpeg failure log view; publish-blocker checklist (`WF-001`) | `US-004`, `US-005` |
+| `/experience` | Homepage banners/rails, platform layout previews, scheduling | `content_editor` / `super_admin` | Drag/order rail skeleton; empty-rail warning; unpublished-title badge (`DR-002`) | `US-008` |
+| `/customers`, `/finance` | Customer/device lookup, subscriptions, audited refunds | `support_operator` / `finance_operator` / `super_admin` | Search skeleton; "No customer found"; read-only vs refund-enabled controls per role | `US-007` |
+| `/settings/rbac`, `/settings/providers`, `/audit` | Role matrix, masked provider config, immutable audit log | `super_admin` | Table skeletons; masked secret placeholders (`••••`, never plaintext `DR-005`); `403` forbidden screen for non-super-admins | `US-003` |

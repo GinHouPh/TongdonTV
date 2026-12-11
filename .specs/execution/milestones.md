@@ -1,0 +1,67 @@
+---
+tier: 5
+role: milestones-and-vertical-slices
+depends-on: domain/capabilities.md · foundation/risks.md · execution/spikes.md
+feeds-into: execution/tasks.md · execution/dependency_graph.md · execution/sprint_plan.md · operations/release_plan.md
+owner: AI-generated in P6 (planner) · human-approved at Gate G3
+sync-rule: If a slice or exit criterion changes, regenerate the affected tasks and dependency graph.
+updated: 2026-12-12
+---
+
+# Milestones & vertical slices
+
+> AI instruction: The planning hierarchy is **Project → Milestone → Slice → Task**. Plan with **rolling-wave detail**: M0 & M1 are detailed in `execution/tasks.md`; later milestones stay at slice/capability level and map cleanly to the platform checklists in `docs/platform-plans/tasks.md` and `docs/platform-plans/*/EXECUTION_PLAN.md`.
+
+---
+
+## Milestone overview
+
+| Milestone | Maps to `docs/platform-plans/tasks.md` | Goal | Detail level | Target range | Status |
+|---|---|---|---|---|---|
+| **M0 Walking skeleton** | `SET-01`–`04`, `BASE-01`–`04` | Monorepo skeleton, local Postgres/Redis/MediaMTX, CI green, health path UI → API → DB | Full tasks (`TASK-001`–`005`) | `[TBD at G3]` | planned |
+| **M1 Core Engines & Consumer MVP Slice** | `CORE-01`–`07`, `APP-01`–`05` | Frozen contracts, Identity/RBAC, CMS/FFmpeg, Playback Auth, Billing Webhooks, Web/Mobile/Desktop vertical slice | Full tasks (`TASK-006`–`023`) | `[TBD at G3]` | planned |
+| **M2 Platform Completion** | `PLAT-ADMIN`, `PLAT-MOBILE`, `PLAT-DESKTOP`, `PLAT-WEB`, `PLAT-TV` | Platform-specific polish, packaging/signing, store/TV targets selected at G1 | Slice level | `[TBD at G3]` | planned |
+| **M3 Advanced OTT Capabilities** | `ADV-01`–`05` | Live TV, AVOD/PPV expansion, discovery/recommendations, notifications, BI | Capability level | `[TBD at G3]` | planned |
+| **M4 Production Readiness** | `PROD-01`–`05`, `BASE-05`–`06` | Security/RBAC audit, load/DRM testing, DR restore drill, staged launch | Capability level | `[TBD at G3]` | planned |
+
+---
+
+## Slices
+
+### S-000: Walking skeleton — UI → API → PostgreSQL & CI green
+Milestone: M0 · Capability: CAP-001 · Stories: US-001
+Acceptance tests: Health readiness + E2E smoke test (`US-001`)
+Demo: Start local Docker Postgres/Redis + API + Web shell, verify `GET /health/ready` returns 200 and UI renders DB health status.
+Depends on slices: —
+Tasks: `TASK-001`, `TASK-002`, `TASK-003`, `TASK-004`, `TASK-005`
+Risk level: low · Spikes: —
+
+### S-001: Contracts, Consumer/Admin Identity, Profiles & RBAC
+Milestone: M1 · Capability: CAP-002 · Stories: US-002, US-003
+Acceptance tests: Auth/MFA/RBAC integration suite + Flutter/Web auth smoke
+Demo: Admin logs in with MFA and audited role check; Viewer registers, logs in, selects Profile, registers Device.
+Depends on slices: S-000
+Tasks: `TASK-006`, `TASK-007`, `TASK-008`, `TASK-009`, `TASK-010`, `TASK-011`, `TASK-012`, `TASK-013`
+Risk level: medium · Spikes: SPK-004
+
+### S-002: CMS Ingest, FFmpeg Packaging, Playback Auth & Webhook Billing
+Milestone: M1 · Capability: CAP-003, CAP-004, CAP-005 · Stories: US-004, US-005, US-006, US-007
+Acceptance tests: `WF-001` publish gates, `DR-001` playback allow/deny suite, `DR-003` webhook idempotency
+Demo: Editor uploads video -> FFmpeg packages HLS -> Reviewer publishes -> Webhook activates Entitlement -> `POST /api/v1/playback/authorize` issues signed URL.
+Depends on slices: S-001
+Tasks: `TASK-014`, `TASK-015`, `TASK-016`, `TASK-017`
+Risk level: high · Spikes: SPK-003
+
+### S-003: Consumer Web, Mobile & Desktop MVP Vertical Slice
+Milestone: M1 · Capability: CAP-006 · Stories: US-006, US-007, US-008
+Acceptance tests: Cross-client browse/details/checkout/playback E2E (`US-008`)
+Demo: Viewer browses CMS homepage, views Title, completes sandbox checkout, and plays authorized VOD on Web, Mobile, and Desktop.
+Depends on slices: S-002
+Tasks: `TASK-018`, `TASK-019`, `TASK-020`, `TASK-021`, `TASK-022`, `TASK-023`
+Risk level: high · Spikes: SPK-001, SPK-002
+
+### S-004..S-007 (Rolling Wave — detailed at M1 exit)
+- **S-004 (M2):** Platform hardening & packaging (`admin-panel`, `client-web`, `client-mobile`, `client-desktop`, approved `client-tv` targets).
+- **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
+- **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).
+- **S-007 (M4):** Security/compliance audit, concurrency load tests, DR restore drill, and production rollout (`OTT-20`).

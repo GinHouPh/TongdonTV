@@ -1,0 +1,26 @@
+---
+role: requirements-traceability-matrix
+format: generated view — regenerate; do not hand-edit rows
+read: when assessing the impact of a change, checking coverage, or preparing a release
+owner: AI regenerates (planner or verifier)
+updated: 2026-12-12
+---
+
+# Traceability matrix
+
+**Chain:** Objective → Capability → Story / Rule → Slice → Task → Test → Evidence.
+
+---
+
+## Matrix
+
+| Objective | Capability | Story / Rule | Slice | Tasks | Tests | Done? |
+|---|---|---|---|---|---|---|
+| OBJ-001, OBJ-005 | CAP-001 | US-001, DR-005, DR-006 | S-000 | TASK-001..TASK-005 | Health integration + CI + smoke E2E | ☐ |
+| OBJ-001 | CAP-002 | US-002, US-003, DR-004 | S-001 | TASK-006..TASK-013 | Auth/MFA/RBAC + audit + client auth tests | ☐ |
+| OBJ-002 | CAP-003 | US-004, US-005, DR-002 | S-002 | TASK-006, TASK-014, TASK-017 | `WF-001` + FFmpeg worker + publish-blocker tests | ☐ |
+| OBJ-001, OBJ-003 | CAP-004 | US-006, DR-001, DR-005 | S-002, S-003 | TASK-006, TASK-016, TASK-018..020 | Playback auth allow/deny + concurrency tests | ☐ |
+| OBJ-004 | CAP-005 | US-007, DR-003 | S-002, S-003 | TASK-006, TASK-015, TASK-017..020 | Webhook signature + ledger idempotency tests | ☐ |
+| OBJ-003 | CAP-006 | US-008 | S-003 | TASK-017..TASK-020, TASK-022 | Cross-platform browse/checkout/play E2E | ☐ |
+| OBJ-005 | CAP-011 | US-001, DR-005 | S-003 | TASK-021 | Backup/restore rehearsal & Prometheus alert checks | ☐ |
+| OBJ-003..005 | CAP-007..011 | US-005..008 | S-003..S-007 | TASK-023 + Rolling wave (M2–M4) | TV PoC + Live/AVOD/Load/DR verification | ☐ |

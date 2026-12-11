@@ -1,0 +1,442 @@
+---
+tier: 5
+role: canonical-task-definitions
+depends-on: execution/milestones.md · domain/user_stories.md · architecture/module_map.md · all Tier 4 guides
+feeds-into: execution/dependency_graph.md · coordination/task_board.md (derived) · state/traceability.md
+owner: AI-generated in P6 · human-approved at Gate G3
+updated: 2026-12-12
+---
+
+# Task definitions
+
+> AI instruction: This file holds task **definitions only** (no live status). Build-mode agents claim tasks via `bash .specs/tools/specs.sh claim TASK-NNN SESSION` after Gate G3 (`baseline/v1`). Work strictly inside `Scope boundary` (`INCLUDED`). All specs under `.specs/**` are immutable during Build mode.
+
+---
+
+## Slice S-000 — Walking skeleton
+
+### TASK-001: Initialize monorepo skeleton, root configs, `.gitignore`, and local Docker dependencies
+**Slice:** S-000   **Lane:** platform (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · US-001 · DR-006
+**Objective:** Establish the `pnpm` workspace root (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, lint/format configs, `.gitignore`, `.env.example`) and `docker-compose.yml` + `infrastructure/` configs for local PostgreSQL 16, Redis 7, MinIO (S3 stub), MediaMTX, and Mailhog matching `implementation/infrastructure.md` Project commands.
+**Depends on:** —
+**Required capabilities:** devops
+**Execution mode:** ai_executable
+**Spec refs:** `docs/platform-plans/project-setup/EXECUTION_PLAN.md`, `architecture/module_map.md`, `implementation/coding_standards.md`, `implementation/infrastructure.md`, `state/decisions_log.md`
+**Context pack:** Ratified stack (`ADR-007`, `ADR-008`: `pnpm` workspaces, Fastify, Drizzle ORM, BullMQ, GitHub Actions); preserve `design-evidence/` strictly read-only.
+**Scope boundary:**
+  - INCLUDED: `.gitignore`, `.env.example`, `.node-version`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.*`, `.prettierrc*`, `docker-compose.yml`, `infrastructure/database/**`, `infrastructure/cache/**`, `infrastructure/streaming/**`, `infrastructure/storage/**`
+  - EXCLUDED: `.specs/**`, `applications/**`, `packages/**`, `design-evidence/**`
+**Tests first:** Validate clean-checkout `pnpm install --frozen-lockfile`, root `scan:secrets`/`scan:cleanroom` dry runs, and `docker compose config` validation.
+**Verification target:** Root install, compose config, and lint/scan commands in `.specs/implementation/infrastructure.md` exit 0.
+**Done when:** Local dependencies start reproducibly via `docker compose up -d` and `.specs/state/completed/TASK-001.md` is merged.
+**Budget:** Active effort `4–6h` (confidence: high) · Elapsed `0.5–1d` · `max_iterations: 3` · `escalate_if: Docker service health fails after 3 attempts`
+**Review required:** yes   **Risk:** low
+
+### TASK-002: Configure GitHub Actions CI workflow for build, lint, static analysis, secret/pattern scan, and specs check
+**Slice:** S-000   **Lane:** ci-qa (opencode)   **Complexity:** S
+**Governs:** CAP-001 · US-001 · DR-006
+**Objective:** Add GitHub Actions CI pipelines validating deterministic `pnpm` installs, lint, type-check, tests, secret scanning, MIT license compliance (`A-006`), and `design-evidence/` clean-room isolation on every push/PR.
+**Depends on:** TASK-001
+**Required capabilities:** devops
+**Execution mode:** ai_executable
+**Spec refs:** `docs/platform-plans/project-setup/EXECUTION_PLAN.md`, `implementation/infrastructure.md`, `domain/domain_rules.md`
+**Context pack:** Read Project commands table from `implementation/infrastructure.md`; keep `.github/workflows/specs-check.yml` active.
+**Scope boundary:**
+  - INCLUDED: `.github/workflows/ci.yml`, `.github/workflows/security.yml`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Verify CI workflow YAML validity and confirm lint/secret/pattern gates trigger failure on deliberate violation in a test branch.
+**Verification target:** CI workflow runs green on clean branch and `bash .specs/tools/specs.sh check --strict` exits 0.
+**Done when:** CI run link recorded in `.specs/state/completed/TASK-002.md`.
+**Budget:** Active effort `2–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: GitHub Actions runner incompatibility`
+**Review required:** yes   **Risk:** low
+
+### TASK-003: Implement Node.js Fastify core (`/health/live`, `/health/ready`, `/metrics`, Pino redactor, DB/Redis clients)
+**Slice:** S-000   **Lane:** backend-core (Codex)   **Complexity:** M
+**Governs:** CAP-001 · US-001 · DR-005
+**Objective:** Initialize `applications/backend/api` and `applications/backend/services` packages, Fastify entrypoint (`app.ts`, `server.ts`) with module-router auto-discovery (`src/core/module_registry.ts` so domain modules mount without editing `app.ts`), `GET /health/live`, `GET /health/ready`, Prometheus `/metrics` baseline, Pino redacted logger (`DR-005`), and Drizzle PostgreSQL + Redis client modules.
+**Depends on:** TASK-001
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `architecture/system_design.md`, `docs/platform-plans/backend-platform/EXECUTION_PLAN.md`, `contracts/api_contracts.md`, `implementation/backend_guide.md`, `implementation/testing_strategy.md`
+**Context pack:** Enforce `DR-005` (no DB credentials in `503` responses or logs); health endpoints live at root `/health/*` (`api_contracts.md`).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/package.json`, `applications/backend/api/tsconfig.json`, `applications/backend/api/src/app.ts`, `applications/backend/api/src/server.ts`, `applications/backend/api/src/core/**`, `applications/backend/services/package.json`, `applications/backend/services/tsconfig.json`, `applications/backend/services/core/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Integration test for `GET /health/ready` (`200` healthy, `503` redacted when DB/Redis down) and logger redaction unit tests.
+**Verification target:** Backend core unit and integration tests pass against Docker PostgreSQL/Redis.
+**Done when:** Health endpoints and redacted logger pass integration checks and `.specs/state/completed/TASK-003.md` is merged.
+**Budget:** Active effort `4–6h` (confidence: high) · Elapsed `0.5–1d` · `max_iterations: 3` · `escalate_if: workspace dependency resolution blocked`
+**Review required:** yes   **Risk:** medium
+
+### TASK-004: Scaffold Admin Console Next.js walking skeleton (`applications/web/admin` -> `/health/ready`)
+**Slice:** S-000   **Lane:** web-admin (Antigravity)   **Complexity:** S
+**Governs:** CAP-001 · US-001
+**Objective:** Initialize `applications/web/admin` Next.js package displaying live backend/DB/Redis status from `GET /health/ready`.
+**Depends on:** TASK-003
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`
+**Context pack:** Check `US-001` acceptance criteria; keep clean-room isolation (`DR-006`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Playwright smoke test verifying Admin shell renders `/health/ready` healthy and degraded states.
+**Verification target:** Admin workspace build, lint, type-check, and smoke test pass.
+**Done when:** Admin skeleton demo passes and `.specs/state/completed/TASK-004.md` is merged.
+**Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: Next.js SSR proxy fails locally`
+**Review required:** yes   **Risk:** low
+
+### TASK-005: Scaffold Consumer Web Next.js walking skeleton and complete S-000 walking skeleton demo
+**Slice:** S-000   **Lane:** web-consumer (pi)   **Complexity:** S
+**Governs:** CAP-001 · US-001
+**Objective:** Initialize `applications/web/frontend` Next.js package displaying live backend readiness from `GET /health/ready` and execute the end-to-end `S-000` walking skeleton demo across Web, Admin, Fastify API, PostgreSQL, and Redis.
+**Depends on:** TASK-003, TASK-004
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `docs/platform-plans/client-web/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `execution/milestones.md`
+**Context pack:** Check `US-001` acceptance criteria and `S-000` demo criteria (`milestones.md`); keep clean-room isolation (`DR-006`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Playwright smoke test verifying Consumer Web shell renders `/health/ready` status and S-000 E2E connectivity.
+**Verification target:** Consumer Web build, lint, type-check, and S-000 demo smoke pass.
+**Done when:** S-000 demo verified and `.specs/state/completed/TASK-005.md` is merged.
+**Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: S-000 E2E smoke fails`
+**Review required:** yes   **Risk:** low
+
+---
+
+## Slice S-001 — Contracts, Identity, Profiles & Admin RBAC
+
+### TASK-006: Author frozen OpenAPI contracts and Drizzle PostgreSQL baseline migrations
+**Slice:** S-001   **Lane:** contracts-api (Codex)   **Complexity:** L
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-004 · CAP-005 · US-002 · US-003 · US-004 · US-005 · US-006 · US-007
+**Objective:** Publish machine-readable OpenAPI contracts in `packages/shared/api_contracts` and Drizzle PostgreSQL baseline migrations (`applications/backend/api/drizzle.config.ts`, `migrations/**`) incorporating `SPK-004` `tenant_id` boundaries (`ADR-006`, `ADR-008`).
+**Depends on:** TASK-003
+**Required capabilities:** backend, database, docs
+**Execution mode:** ai_executable
+**Spec refs:** `architecture/data_model.md`, `architecture/security_model.md`, `contracts/api_contracts.md`, `contracts/database_schema.md`, `execution/spikes.md`, `state/decisions_log.md`
+**Context pack:** Match `foundation/glossary.md`, `SPK-004` `tenant_id` convention, and `api_contracts.md` `/api/v1/*` + `/health/*` routes.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/**`, `applications/backend/api/drizzle.config.ts`, `applications/backend/api/src/db/**`, `applications/backend/api/migrations/**`
+  - EXCLUDED: `packages/shared/design_tokens/**`, `applications/flutter/**`, `applications/web/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** OpenAPI schema validation test + clean PostgreSQL `db:migrate` up/down test.
+**Verification target:** Contract validation and Drizzle migration tests pass against local PostgreSQL.
+**Done when:** Contracts & baseline migrations validated and `.specs/state/completed/TASK-006.md` merged.
+**Budget:** Active effort `6–8h` (confidence: medium) · Elapsed `1–1.5d` · `max_iterations: 3` · `escalate_if: contract vs data_model mismatch`
+**Review required:** yes   **Risk:** medium
+
+### TASK-007: Publish clean-room shared design tokens package (`packages/shared/design_tokens`)
+**Slice:** S-001   **Lane:** contracts-tokens (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · DR-006
+**Objective:** Publish clean-room `packages/shared/design_tokens` (color, typography, spacing, breakpoint, and accessibility contrast tokens) exporting CSS/TS and Dart token artifacts.
+**Depends on:** TASK-001
+**Required capabilities:** frontend, ui-design
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `implementation/frontend_guide.md`, `domain/domain_rules.md`
+**Context pack:** Enforce `DR-006` (`design-evidence/` strictly visual reference only; zero copied CSS/assets/scripts) and WCAG contrast ratios (`NFR-A11Y-001`).
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`
+  - EXCLUDED: `packages/shared/api_contracts/**`, `applications/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Token build validation, WCAG contrast ratio check (`NFR-A11Y-001`), and generated TS/Dart snapshot test.
+**Verification target:** Token package builds cleanly for React and Flutter targets.
+**Done when:** Design tokens exported and `.specs/state/completed/TASK-007.md` merged.
+**Budget:** Active effort `4–5h` (confidence: high) · Elapsed `0.5–1d` · `max_iterations: 3` · `escalate_if: WCAG contrast check fails`
+**Review required:** yes   **Risk:** low
+
+### TASK-008: Implement centralized Identity, MFA, Profiles, Devices, Admin RBAC & Audit backend
+**Slice:** S-001   **Lane:** backend-identity (Codex)   **Complexity:** L
+**Governs:** CAP-002 · US-002 · US-003 · DR-004 · DR-005
+**Objective:** Implement consumer/admin authentication, rotating refresh tokens with reuse-family revocation, Device limits, Profile maturity filtering, mandatory admin TOTP MFA, RBAC guards (`support_operator`, `finance_operator`, etc.), and append-only `AuditEvent` logging.
+**Depends on:** TASK-006
+**Required capabilities:** backend, database, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `architecture/security_model.md`, `domain/domain_rules.md`, `contracts/api_contracts.md`, `implementation/backend_guide.md`, `docs/platform-plans/backend-platform/EXECUTION_PLAN.md`
+**Context pack:** Enforce `US-002` token-family revocation, `US-003` admin MFA, and `DR-004` immutable audit trail.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/identity/**`, `applications/backend/services/identity/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `applications/backend/api/src/modules/commerce/**`, `.specs/**`
+**Tests first:** Unit + integration tests for login/refresh reuse, device limit `409`, admin MFA requirement, RBAC `403`, and audit log persistence.
+**Verification target:** Identity unit and integration tests pass with `0` auth bypasses (`NFR-SEC-001`).
+**Done when:** All `US-002`/`US-003` backend criteria pass and `.specs/state/completed/TASK-008.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: MFA encryption or refresh reuse semantics unclear`
+**Review required:** yes   **Risk:** high
+
+### TASK-009: Build MVP shared React UI kit, typed API client, and Consumer Web Auth/Profile slice
+**Slice:** S-001   **Lane:** web-consumer (pi)   **Complexity:** L
+**Governs:** CAP-002 · CAP-006 · US-002 · DR-006
+**Objective:** Build complete MVP `packages/react/*` primitives (`Button`, `Input`, `Card`, `Modal`, `DataTable`, `TitleCard`, `MediaRail`, `Skeleton`, `Toast`, and typed OpenAPI client from `packages/shared/api_contracts`) and implement Consumer Web registration, login, profile selection, and device management flows.
+**Depends on:** TASK-005, TASK-006, TASK-007, TASK-008
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `domain/nfr.md`, `implementation/frontend_guide.md`, `docs/platform-plans/client-web/EXECUTION_PLAN.md`
+**Context pack:** Use Zustand/TanStack Query; honor `DR-006` clean-room tokens and `NFR-A11Y-001` WCAG 2.2 AA (`axe-core`).
+**Scope boundary:**
+  - INCLUDED: `packages/react/**`, `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/backend/**`, `applications/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** React component tests, auth-flow tests (login, profile switch, device-limit error), and `axe-core` + keyboard navigation checks (`NFR-A11Y-001`).
+**Verification target:** `packages/react` and `applications/web/frontend` lint, type-check, unit, and accessibility tests pass.
+**Done when:** Shared React kit + Web auth/profile slice verified and `.specs/state/completed/TASK-009.md` merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: OpenAPI client codegen fails`
+**Review required:** yes   **Risk:** medium
+
+### TASK-010: Build Admin Console MFA Sign-In, RBAC Shell, Audit Viewer & S-001 Auth Demo
+**Slice:** S-001   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · US-003 · DR-004 · DR-006
+**Objective:** Implement Admin Console MFA authentication, permission-aware route/action guards, Role/Operator management, and AuditEvent log viewer consuming `packages/react/*`, plus run the `S-001` Identity & Admin RBAC slice integration verification.
+**Depends on:** TASK-004, TASK-008, TASK-009
+**Required capabilities:** frontend, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `architecture/security_model.md`, `domain/nfr.md`, `implementation/frontend_guide.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `execution/milestones.md`
+**Context pack:** Enforce `US-003` MFA requirement, RBAC `403` visibility rules, and `NFR-A11Y-001` (`axe-core`); verify `S-001` demo criteria (`milestones.md`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `packages/react/**`, `applications/web/frontend/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Admin MFA login flow, RBAC unauthorized-action denial, audit table filter, and `axe-core` + keyboard checks.
+**Verification target:** Admin Console lint, type-check, unit, Playwright auth, and `S-001` integration demo pass.
+**Done when:** Admin auth/RBAC shell + `S-001` demo verified and `.specs/state/completed/TASK-010.md` merged.
+**Budget:** Active effort `6–8h` (confidence: high) · Elapsed `1–1.5d` · `max_iterations: 3` · `escalate_if: cookie/CSRF flow mismatch with Fastify`
+**Review required:** yes   **Risk:** medium
+
+### TASK-011: Build MVP shared Flutter Design System/Networking packages and Mobile Auth/Profile slice
+**Slice:** S-001   **Lane:** flutter-mobile (opencode)   **Complexity:** L
+**Governs:** CAP-002 · CAP-006 · US-002 · DR-006
+**Objective:** Initialize complete MVP `packages/flutter/design_system` and `packages/flutter/networking` (Riverpod + Dio + typed DTOs from `design_tokens` + `api_contracts`) and implement Consumer Mobile login, profile selection, and device registration.
+**Depends on:** TASK-006, TASK-007, TASK-008
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `implementation/frontend_guide.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`
+**Context pack:** Use Riverpod/Dio; build complete shared UI widgets (`TitleCard`, `MediaRail`, loading/error states) so Desktop & Mobile consume them cleanly.
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/design_system/**`, `packages/flutter/networking/**`, `applications/flutter/mobile/**`
+  - EXCLUDED: `packages/flutter/playback/**`, `applications/flutter/desktop/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Flutter widget & auth-flow tests (login, profile switch, device-limit error state).
+**Verification target:** `dart analyze` and `flutter test` pass across shared Flutter packages and Mobile app.
+**Done when:** Mobile auth/profile slice verified and `.specs/state/completed/TASK-011.md` merged.
+**Budget:** Active effort `7–9h` (confidence: medium) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: Flutter SDK mismatch`
+**Review required:** yes   **Risk:** medium
+
+### TASK-012: Build shared Flutter Playback package (`packages/flutter/playback`) after SPK-002
+**Slice:** S-001   **Lane:** flutter-playback (Claude)   **Complexity:** M
+**Governs:** CAP-006 · US-006 · DR-001 · DR-005
+**Objective:** Execute `SPK-002` clear HLS/DASH verification on Flutter Desktop/Mobile, then implement `packages/flutter/playback` (adaptive player wrapper, `30 s` heartbeat reporter, captions/audio selector, safe error states without logging signed URLs).
+**Depends on:** TASK-006, TASK-007, TASK-011
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `domain/workflows.md`, `implementation/frontend_guide.md`, `execution/spikes.md`, `docs/platform-plans/client-desktop/EXECUTION_PLAN.md`
+**Context pack:** Apply `SPK-002` findings; `native/rust/**` stays excluded unless `SPK-002` proves Rust FFI fallback is strictly required (`change_requests.md` if needed).
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/playback/**`
+  - EXCLUDED: `packages/flutter/design_system/**`, `packages/flutter/networking/**`, `applications/flutter/mobile/**`, `applications/flutter/desktop/**`, `native/rust/**`, `.specs/**`
+**Tests first:** Unit & widget tests for player state machine, `30 s` heartbeat timer, caption toggle, and redacted error handling.
+**Verification target:** `dart analyze` and `flutter test` pass on `packages/flutter/playback`.
+**Done when:** `SPK-002` recorded and `.specs/state/completed/TASK-012.md` merged.
+**Budget:** Active effort `5–7h` (confidence: medium) · Elapsed `1–1.5d` · `max_iterations: 3` · `escalate_if: SPK-002 fails on Windows/macOS/Linux clear HLS/DASH`
+**Review required:** yes   **Risk:** medium
+
+### TASK-013: Build Consumer Desktop Auth/Profile & Window/Keyboard shell (`applications/flutter/desktop`)
+**Slice:** S-001   **Lane:** flutter-desktop (Claude)   **Complexity:** M
+**Governs:** CAP-002 · CAP-006 · US-002 · DR-006
+**Objective:** Implement Consumer Desktop login, profile selection, device registration, and responsive window/keyboard navigation shell in `applications/flutter/desktop` consuming `packages/flutter/*`.
+**Depends on:** TASK-008, TASK-011, TASK-012
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `implementation/frontend_guide.md`, `docs/platform-plans/client-desktop/EXECUTION_PLAN.md`
+**Context pack:** Honor `M0-02` Desktop targets (`Windows 10+, macOS 12+, Ubuntu 22.04+`) and `DR-006` clean-room tokens.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `packages/flutter/**`, `applications/flutter/mobile/**`, `applications/backend/**`, `.specs/**`
+**Tests first:** Desktop auth/profile widget tests and keyboard shortcut/focus navigation tests.
+**Verification target:** `dart analyze` and `flutter test` pass on `applications/flutter/desktop`.
+**Done when:** Desktop auth/profile shell verified and `.specs/state/completed/TASK-013.md` merged.
+**Budget:** Active effort `5–7h` (confidence: high) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: OS secure storage plugin issue`
+**Review required:** yes   **Risk:** low
+
+---
+
+## Slice S-002 — CMS, FFmpeg Media Pipeline, Playback Auth & Commerce Webhooks
+
+### TASK-014: Implement CMS Catalog, Asset Upload & FFmpeg HLS/DASH Worker backend
+**Slice:** S-002   **Lane:** backend-content-media (Codex)   **Complexity:** L
+**Governs:** CAP-003 · CAP-011 · US-004 · US-005 · DR-002 · DR-004
+**Objective:** Build CMS Title/Collection/Territory/Experience APIs, BullMQ/FFmpeg HLS/DASH packaging worker (`applications/backend/workers/media`), and `WF-001` editorial workflow with server-enforced publish blockers.
+**Depends on:** TASK-008
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md`, `domain/domain_rules.md`, `docs/platform-plans/backend-platform/EXECUTION_PLAN.md`, `implementation/backend_guide.md`
+**Context pack:** Enforce `WF-001` (`draft` cannot skip directly to `published`) and `DR-002` (placement != publication).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `applications/backend/api/src/modules/media/**`, `applications/backend/workers/package.json`, `applications/backend/workers/tsconfig.json`, `applications/backend/workers/media/**`
+  - EXCLUDED: `applications/backend/api/src/modules/commerce/**`, `applications/web/admin/**`, `applications/flutter/**`, `.specs/**`
+**Tests first:** `WF-001` state-machine tests, idempotent FFmpeg job retry tests, and publish-blocker negative tests.
+**Verification target:** Content/media unit & integration suite passes with real Postgres/Redis/MinIO + sample media fixture.
+**Done when:** One Title flows upload -> FFmpeg -> review -> publish end-to-end and `.specs/state/completed/TASK-014.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: FFmpeg packaging or MinIO presigned URL fails`
+**Review required:** yes   **Risk:** high
+
+### TASK-015: Implement Plans, Checkout, Webhook Reconciliation & Entitlement Ledger backend
+**Slice:** S-002   **Lane:** backend-commerce (opencode)   **Complexity:** L
+**Governs:** CAP-005 · CAP-011 · US-007 · DR-003 · DR-004 · DR-005
+**Objective:** Implement Plans, Subscriptions, Checkout session creation, Stripe sandbox `PaymentProviderAdapter` with signature-verified idempotent webhook reconciliation (`DR-003`), Entitlement ledger updates, and audited Finance Refund endpoints (`DR-004`).
+**Depends on:** TASK-008
+**Required capabilities:** backend, database, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md`, `domain/domain_rules.md`, `architecture/security_model.md`, `contracts/api_contracts.md`, `docs/platform-plans/backend-platform/EXECUTION_PLAN.md`
+**Context pack:** Enforce `DR-003` (unique `(provider, provider_event_id)`), `WF-003` (client callbacks never activate entitlements), and `DR-004` audited refunds. Runs in parallel with `TASK-014`.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/commerce/**`, `applications/backend/services/commerce/**`
+  - EXCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/api/src/modules/playback/**`, `applications/web/**`, `.specs/**`
+**Tests first:** Unverified webhook rejection (`400/401`), duplicate `(provider, provider_event_id)` idempotency, subscription lifecycle, and finance-role refund audit tests.
+**Verification target:** Commerce unit & integration suites pass 100% of billing ledger invariants.
+**Done when:** Sandbox checkout/webhook/refund flows verified locally and `.specs/state/completed/TASK-015.md` merged.
+**Budget:** Active effort `7–9h` (confidence: medium) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: Stripe webhook signature edge case`
+**Review required:** yes   **Risk:** high
+
+### TASK-016: Implement Streaming Adapter, Playback Authorization Engine & Continue Watching backend
+**Slice:** S-002   **Lane:** backend-playback (Codex)   **Complexity:** L
+**Governs:** CAP-004 · CAP-011 · US-006 · DR-001 · DR-005
+**Objective:** Implement `StreamingProviderAdapter` (MediaMTX/Nginx + cloud stub per `SPK-003`), `POST /api/v1/playback/authorize` (`DR-001` + GeoIP + `90 s` Redis concurrency lease with PostgreSQL `playback_sessions` fallback per `ARCH-20`), `POST /api/v1/admin/titles/:id/preview-playback` (`DR-001` preview exception), `/heartbeat`, `/stop`, and `GET /api/v1/me/continue-watching`.
+**Depends on:** TASK-008, TASK-014, TASK-015
+**Required capabilities:** backend, database, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md`, `domain/domain_rules.md`, `architecture/security_model.md`, `architecture/system_design.md`, `contracts/api_contracts.md`, `execution/spikes.md`
+**Context pack:** Enforce `DR-001`, `WF-002` (`30 s` heartbeat / `90 s` TTL), `ARCH-20` Redis-degraded DB fallback, and `DR-005` (no signed URLs in logs).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/playback/**`, `applications/backend/services/streaming/**`
+  - EXCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/api/src/modules/commerce/**`, `.specs/**`
+**Tests first:** Allow/deny tests (missing entitlement, geo-blocked, maturity exceeded, concurrency exceeded), Redis-down fallback test, admin preview audit test, and log redaction test.
+**Verification target:** Playback integration suite passes 100% of `DR-001` allow/deny invariants.
+**Done when:** Authorized consumer & admin preview playback verified locally and `.specs/state/completed/TASK-016.md` merged.
+**Budget:** Active effort `7–9h` (confidence: medium) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: MediaMTX signed URL mismatch`
+**Review required:** yes   **Risk:** high
+
+### TASK-017: Build Admin Content Studio, Finance/Support Views, CMS Rails & S-002 Demo
+**Slice:** S-002   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-003 · CAP-004 · CAP-005 · US-003 · US-004 · US-005 · US-007 · US-008 · DR-002 · DR-004
+**Objective:** Implement Admin Console Content Studio (`WF-001`, asset upload, FFmpeg status, admin preview player), Finance/Support context (customer lookup, audited refunds), and CMS Experience homepage rail builder, plus execute the `S-002` Admin -> FFmpeg -> Webhook -> Playback Auth demo.
+**Depends on:** TASK-010, TASK-014, TASK-015, TASK-016
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `contracts/ui_contracts.md`, `domain/workflows.md`, `domain/nfr.md`, `execution/milestones.md`
+**Context pack:** Enforce `DR-002`, `DR-004`, `NFR-A11Y-001` (`axe-core`), and `S-002` slice demo (`milestones.md`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `packages/react/**`, `applications/backend/**`, `applications/web/frontend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Admin Content Studio, Finance refund role check, CMS rail fallback, `axe-core` accessibility tests, and `S-002` API-to-Admin demo test.
+**Verification target:** Admin Console unit, `axe-core`, and Playwright E2E tests pass against local backend.
+**Done when:** `S-002` Admin + backend pipeline demo passes and `.specs/state/completed/TASK-017.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: upload presigned CORS failure`
+**Review required:** yes   **Risk:** medium
+
+---
+
+## Slice S-003 — Consumer MVP Integration, Ops Baseline & Verification
+
+### TASK-018: Integrate Consumer Web Browse, Details, Sandbox Checkout & Authorized HLS/DASH Playback
+**Slice:** S-003   **Lane:** web-consumer (pi)   **Complexity:** L
+**Governs:** CAP-006 · US-006 · US-007 · US-008
+**Objective:** Wire CMS homepage rails, continue watching, SSR/SEO catalog browse & search, Title details, sandbox checkout reconciliation, and authorized HLS/DASH VOD playback in `applications/web/frontend`.
+**Depends on:** TASK-009, TASK-016
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `domain/nfr.md`, `docs/platform-plans/client-web/EXECUTION_PLAN.md`, `implementation/testing_strategy.md`
+**Context pack:** Verify `UF-001` end-to-end; show pending state until backend confirms entitlement; pass `NFR-A11Y-001` (`axe-core` + keyboard).
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/backend/**`, `applications/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Component, `axe-core` accessibility, and Playwright tests for `US-008` (CMS home -> detail -> checkout -> authorized playback + negative cases).
+**Verification target:** Consumer Web unit, `axe-core`, and Playwright vertical slice tests pass.
+**Done when:** Consumer Web MVP slice passes and `.specs/state/completed/TASK-018.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: browser MSE HLS/DASH playback flake`
+**Review required:** yes   **Risk:** high
+
+### TASK-019: Integrate Consumer Mobile Browse, Details, Checkout & Authorized Playback (Android/iOS)
+**Slice:** S-003   **Lane:** flutter-mobile (opencode)   **Complexity:** L
+**Governs:** CAP-006 · US-006 · US-007 · US-008
+**Objective:** Wire CMS homepage rails, continue watching, search/browse, Title details, checkout/restore entry points, and authorized HLS/DASH playback in `applications/flutter/mobile` (decoupled from Desktop UI).
+**Depends on:** TASK-011, TASK-012, TASK-016
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`, `implementation/testing_strategy.md`
+**Context pack:** Verify `UF-001` end-to-end; rely strictly on server-confirmed entitlement before playback.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/mobile/**`
+  - EXCLUDED: `applications/flutter/desktop/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Mobile integration tests covering CMS home -> detail -> purchase/restore pending -> authorized playback + negative cases.
+**Verification target:** Mobile `dart analyze` and `flutter test` vertical slice checks pass.
+**Done when:** Consumer Mobile MVP slice passes and `.specs/state/completed/TASK-019.md` is merged.
+**Budget:** Active effort `7–9h` (confidence: medium) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: mobile player plugin error`
+**Review required:** yes   **Risk:** high
+
+### TASK-020: Integrate Consumer Desktop Browse, Details, Checkout & Authorized Playback (Windows/macOS/Linux)
+**Slice:** S-003   **Lane:** flutter-desktop (Claude)   **Complexity:** L
+**Governs:** CAP-006 · US-006 · US-007 · US-008
+**Objective:** Wire CMS homepage rails, continue watching, search/browse, Title details, sandbox checkout, keyboard/mouse player controls, and authorized clear HLS/DASH playback in `applications/flutter/desktop`.
+**Depends on:** TASK-013, TASK-016
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/client-desktop/EXECUTION_PLAN.md`, `implementation/testing_strategy.md`, `execution/spikes.md`
+**Context pack:** Honor `SPK-002` & `M0-02` Desktop targets; handle unsupported codecs gracefully without leaking signed URLs.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/flutter/mobile/**`, `applications/backend/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Desktop integration tests for `US-008` (CMS home -> detail -> checkout -> playback + keyboard shortcuts + geo-blocked/codec error handling).
+**Verification target:** Desktop `dart analyze`, `flutter test`, and OS playback smoke checks pass on declared MVP targets.
+**Done when:** Consumer Desktop MVP slice passes and `.specs/state/completed/TASK-020.md` is merged.
+**Budget:** Active effort `7–9h` (confidence: medium) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: Desktop OS codec incompatibility`
+**Review required:** yes   **Risk:** high
+
+### TASK-021: Implement MVP PostgreSQL Backup/Restore Script & Observability Baseline (`CAP-011`)
+**Slice:** S-003   **Lane:** platform (Antigravity)   **Complexity:** M
+**Governs:** CAP-011 · US-001 · DR-005
+**Objective:** Implement automated PostgreSQL backup + non-production restore rehearsal script (`RTO <= 1 h`, `RPO <= 15 min` validation) and Prometheus/alert rules config (`infrastructure/observability/**`, `infrastructure/backup/**`) satisfying MVP `CAP-011` & `OBJ-005` baseline.
+**Depends on:** TASK-001, TASK-003, TASK-006
+**Required capabilities:** devops, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `implementation/infrastructure.md`, `operations/runbook.md`, `domain/nfr.md`, `domain/capabilities.md`
+**Context pack:** Rehearse restore steps documented in `operations/runbook.md` against Docker PostgreSQL; ensure zero secrets in backup logs (`DR-005`).
+**Scope boundary:**
+  - INCLUDED: `infrastructure/backup/**`, `infrastructure/observability/**`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Automated backup-and-restore smoke test against ephemeral Docker PostgreSQL container verifying schema + row-count integrity.
+**Verification target:** Restore rehearsal script exits 0 and Prometheus alert rules validate cleanly.
+**Done when:** Backup/restore drill passes locally and `.specs/state/completed/TASK-021.md` is merged.
+**Budget:** Active effort `4–6h` (confidence: high) · Elapsed `0.5–1d` · `max_iterations: 3` · `escalate_if: pg_dump/restore version mismatch`
+**Review required:** yes   **Risk:** medium
+
+### TASK-022: Run Cross-Client Consumer MVP E2E Verification Suite & S-003 Demo
+**Slice:** S-003   **Lane:** e2e-tests (opencode)   **Complexity:** L
+**Governs:** CAP-006 · US-006 · US-007 · US-008
+**Objective:** Build and execute the end-to-end verification suite (`e2e/**`) covering Admin CMS publish -> Consumer Web/Mobile/Desktop browse, checkout webhook verification, authorized playback, and negative geo/entitlement/concurrency scenarios (`S-003` MVP exit demo).
+**Depends on:** TASK-017, TASK-018, TASK-019, TASK-020, TASK-021
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/user_flows.md`, `implementation/testing_strategy.md`, `execution/milestones.md`, `domain/nfr.md`
+**Context pack:** Verify `UF-001`–`UF-003` and `US-008` positive/negative flows; Smart TV PoC stays isolated in `TASK-023` so MVP E2E is never blocked on TV toolchains.
+**Scope boundary:**
+  - INCLUDED: `e2e/**`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Cross-platform Playwright + API E2E suite for `US-008` and `NFR-SEC-001`/`002` checks.
+**Verification target:** `pnpm --filter @tongdontv/e2e test` passes 100% on integrated `main`.
+**Done when:** `S-003` MVP demo passes on `main` and `.specs/state/completed/TASK-022.md` is merged.
+**Budget:** Active effort `6–8h` (confidence: medium) · Elapsed `1–1.5d` · `max_iterations: 3` · `escalate_if: cross-client E2E flakiness`
+**Review required:** yes   **Risk:** high
+
+### TASK-023: Validate Smart TV PoC Scaffolds (`applications/tv`, isolated non-blocking R2 prep)
+**Slice:** S-003   **Lane:** tv-clients (opencode)   **Complexity:** M
+**Governs:** CAP-007 · US-008
+**Objective:** Create isolated Smart TV PoC scaffolds (`applications/tv/**`) and document `SPK-001` remote-focus & HLS/DRM toolchain feasibility per `docs/platform-plans/client-tv/EXECUTION_PLAN.md` without blocking MVP `TASK-022`.
+**Depends on:** TASK-006, TASK-007
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_assisted
+**Spec refs:** `docs/platform-plans/client-tv/EXECUTION_PLAN.md`, `execution/spikes.md`, `state/decisions_log.md`
+**Context pack:** Strictly non-blocking PoC per Gate G1 (`ADR-005`); consumes frozen OpenAPI & design tokens only.
+**Scope boundary:**
+  - INCLUDED: `applications/tv/**`
+  - EXCLUDED: `e2e/**`, `applications/backend/**`, `applications/web/**`, `applications/flutter/**`, `.specs/**`
+**Tests first:** Remote D-pad focus navigation unit/smoke check on PoC shell.
+**Verification target:** TV PoC scaffold lint/focus smoke passes and feasibility matrix is documented.
+**Done when:** TV PoC feasibility validated for M2 selection and `.specs/state/completed/TASK-023.md` merged.
+**Budget:** Active effort `6–8h` (confidence: low) · Elapsed `1–2d` · `max_iterations: 3` · `escalate_if: proprietary TV SDK unavailable locally`
+**Review required:** yes   **Risk:** medium

@@ -1,0 +1,186 @@
+---
+role: architecture-decision-records
+format: append-only — never edit past entries
+read: scan at session start · read fully before making architectural decisions
+owner: AI appends · human reviews
+---
+
+# Architecture Decisions Log (ADR)
+
+> AI instruction: Before making any architectural decision, scan this log. Never edit or delete past entries; mark superseded entries as `SUPERSEDED by ADR-NNN`.
+
+---
+
+## ADR-001: Modular Monolith over Microservices for v1
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Project Architecture Baseline (`TONGDONTV_MASTER_PLAN.md` § 11)  
+**Proposed in:** Initial TongdonTV Architecture  
+**Reviewers:** Human Project Owner  
+
+**Context:** TongdonTV spans 19 data domains with tight transactional coupling between Identity, Content Rights, Billing/Webhooks, Entitlements, and Playback Authorization. Splitting into distributed microservices on day 1 adds network/deployment overhead before domain boundaries stabilize.
+
+**Options considered:**
+- A. Distributed microservices per domain — independent deploy cadence, but high operational complexity and distributed transaction pain.
+- B. Modular monolith API (`applications/backend/api` + `services`) + isolated background/FFmpeg workers (`workers`) — single ACID database, strict module boundaries enforced in `architecture/module_map.md`.
+- C. Flat unstructured monolith — fast initial scripts, severe coupling later.
+
+**Decision:** Option B (Modular Monolith + isolated workers). Preserves ACID transactions across billing/entitlements while allowing future extraction of media workers or playback services.
+
+**Consequences:** Agents must enforce `architecture/module_map.md` import rules (`no cross-module repository imports`).
+**Reversibility:** costly-to-reverse  
+**Requirements/NFRs driving it:** `DR-001`, `DR-003`, `OBJ-001`, `OBJ-004`  
+**Affects:** `architecture/system_design.md` · `architecture/module_map.md` · `implementation/backend_guide.md`
+
+---
+
+## ADR-002: Git-native multi-agent coordination (system2specs architecture)
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner  
+**Proposed in:** `system2specs` integration  
+**Reviewers:** Human Project Owner  
+
+**Context:** Parallel AI coding agents and human contributors need atomic task claims, strict file-scope isolation, and traceability without standing up a central planning server.
+
+**Options considered:**
+- A. Ad-hoc markdown checklists only — non-atomic claims and frequent merge conflicts.
+- B. External orchestration server — adds infra/vendor coupling.
+- C. Git-native `system2specs` substrate — `AGENTS.md`, tiered `.specs/`, worktree isolation, `claim/TASK-NNN` branches, `state/completed/TASK-NNN.md` done-markers, and `specs.sh`.
+
+**Decision:** Option C. Integrates TongdonTV's `docs/TONGDONTV_MASTER_PLAN.md` and `docs/platform-plans/*/EXECUTION_PLAN.md` into `system2specs` under the `Deep` profile.
+
+**Reversibility:** reversible  
+**Consequences:** All Build-mode edits require an active task claim and `Scope boundary` compliance.  
+**Affects:** `AGENTS.md` · `.specs/_index.md` · `.specs/coordination/**` · `.specs/execution/**` · `.specs/state/**`
+
+---
+
+## ADR-003: Two-mode spec system with human gates (G1–G4)
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner  
+**Proposed in:** `system2specs` integration  
+**Reviewers:** Human Project Owner  
+
+**Context:** TongdonTV has unresolved scope, TV/DRM, provider, and licensing decisions (`M0-01`–`05`) that must be ratified before code scaffolding.
+
+**Options considered:**
+- A. Start coding immediately before resolving providers/scope — high rework risk.
+- B. Plan mode (P0–P7, Gates G1–G3) followed by Build mode (`baseline/v1`) and Release mode (Gate G4).
+
+**Decision:** Option B. Spec validation and human gates protect costly/irreversible stack and vendor choices.
+
+**Reversibility:** reversible  
+**Consequences:** Coding starts only after Gate G3 (`baseline/v1`).  
+**Affects:** `.specs/agents/planning_pipeline.md` · `human_gates.md` · `state/current_state.md`
+
+---
+
+## ADR-004: Multi-platform client topology & provider-adapter boundary
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Project Architecture Baseline (`TONGDONTV_MASTER_PLAN.md` § 1)  
+**Proposed in:** Master Plan Consolidation  
+**Reviewers:** Human Project Owner  
+
+**Context:** Consumer platforms span Web, Mobile, Desktop, and 7 Smart TV targets, while streaming/CDN/DRM and payment gateways must remain swappable.
+
+**Options considered:**
+- A. Force a single UI framework across Web, Mobile, Desktop, and all Smart TVs.
+- B. React/Next.js (`Web` + `Admin`), Flutter (`Mobile` + `Desktop`), and per-OS validated Smart TV apps (`applications/tv/`), all consuming one centralized backend and OpenAPI contracts, with streaming/payment vendors behind adapters.
+
+**Decision:** Option B. Avoids unvalidated TV framework assumptions while maximizing code reuse on Web/Admin and Mobile/Desktop.
+
+**Reversibility:** costly-to-reverse  
+**Requirements/NFRs driving it:** `OBJ-003`, `R-001`, `R-002`  
+**Affects:** `architecture/system_design.md` · `architecture/module_map.md` · `docs/platform-plans/client-tv/EXECUTION_PLAN.md`
+
+---
+
+<!-- Append new ADRs below this line. Increment the number. -->
+
+## ADR-005: v1 MVP Scope & Platform Prioritization (Gate G1)
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner (Gate G1)  
+**Proposed in:** Gate G1 Scope Review  
+**Reviewers:** Human Project Owner  
+
+**Context:** TongdonTV spans SVOD/TVOD/PPV/AVOD, Web, Mobile, Desktop, 7 Smart TV targets, and optional offline DRM downloads. Attempting full certification of all TV targets, AVOD ad-stitching, and offline DRM downloads in v1 multiplies critical-path risk (`R-001`).
+
+**Options considered:**
+- A. Web + Mobile + Desktop VOD (`SVOD` & `TVOD/PPV`) in v1; Smart TV as PoC (`SPK-001`) and offline DRM downloads + AVOD deferred post-v1.
+- B. Ship all 7 Smart TV launch targets in v1 alongside Web, Mobile, and Desktop.
+- C. Include AVOD ad-stitching and offline DRM downloads in v1 MVP.
+
+**Decision:** Option A. Confirms `A-003`, `A-004`, and `A-005`: v1 MVP focuses on Web, Mobile, Desktop, and Admin Console with `SVOD` and `TVOD/PPV`; Smart TV runs as PoC (`SPK-001` / `TASK-023`) and offline DRM downloads (`native/rust/download_manager`) + AVOD launch post-v1.
+
+**Reversibility:** reversible (post-v1 capabilities added in R2 via `CAP-007`, `CAP-009`, `A-004`)  
+**Consequences:** M1 vertical slice targets Web, Mobile, Desktop, and Admin; Smart TV PoC proves OS feasibility without blocking MVP release.  
+**Affects:** `foundation/brief.md` · `domain/capabilities.md` · `execution/milestones.md`
+
+---
+
+## ADR-006: Single-Tenant MIT Core with Tenant-Ready Schema Boundaries (Gate G1/G2)
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner (Gate G1/G2)  
+**Proposed in:** Gate G1/G2 Tenancy & Licensing Review  
+**Reviewers:** Human Project Owner  
+
+**Context:** TongdonTV uses an MIT core license (`LICENSE`) with future commercial SaaS multi-tenancy aspirations (`A-001`, `A-002`, `R-005`).
+
+**Options considered:**
+- A. Single-tenant MIT core in v1 with tenant-ready schema boundaries (validated by `SPK-004`).
+- B. Full shared-schema multi-tenant SaaS (`tenant_id` + PostgreSQL RLS) from day 1.
+- C. Strictly single-tenant deployment with no multi-tenant hooks.
+
+**Decision:** Option A. Keep v1 single-tenant MIT core while structuring schema boundaries cleanly for future tenant isolation; `SPK-004` validates the exact schema/query convention before contracts freeze in `TASK-006`.
+
+**Reversibility:** moderate-to-reverse (mitigated by `SPK-004` boundary design)  
+**Consequences:** Avoids day-1 RLS/operational complexity while preventing coupling that would block future SaaS extraction.  
+**Affects:** `architecture/system_design.md` (`ARCH-18`) · `architecture/data_model.md` · `execution/spikes.md` (`SPK-004`)
+
+---
+
+## ADR-007: Backend Stack, Monorepo Tooling, CI/CD & Staging Provider Strategy (Gate G2)
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner (Gate G2)  
+**Proposed in:** Gate G2 Architecture & Provider Review  
+**Reviewers:** Human Project Owner  
+
+**Context:** Fixed stack categories in `foundation/brief.md` require concrete Node.js framework/ORM/queue, monorepo manager, CI/CD, and M1 streaming/payment provider choices before scaffolding `M0`.
+
+**Options considered:**
+- A. `pnpm` workspaces + Fastify + Drizzle ORM (or Prisma) + BullMQ (Redis) + GitHub Actions, paired with local MediaMTX/Nginx + Stripe sandbox behind `StreamingProviderAdapter` and `PaymentProviderAdapter`.
+- B. `pnpm` workspaces + NestJS + Prisma + BullMQ + GitHub Actions with day-1 managed cloud DRM/CDN commit.
+- C. `pnpm` workspaces + Express + Knex + BullMQ + GitLab CI/CD.
+
+**Decision:** Option A (`pnpm` workspaces, Fastify, Drizzle/Prisma, BullMQ on Redis, GitHub Actions; MediaMTX/Nginx + Stripe sandbox behind adapters until staging cloud DRM/CDN selection).
+
+**Reversibility:** costly-to-reverse (framework/ORM), reversible (streaming/payment providers via adapters)  
+**Consequences:** `ADR-008` resolves exact ORM choice (`drizzle-orm`); `TASK-001` configures `pnpm` workspaces; `TASK-002` targets GitHub Actions; `SPK-003` validates `StreamingProviderAdapter`.  
+**Affects:** `architecture/system_design.md` (`ARCH-10`, `ARCH-14`, `ARCH-19`) · `implementation/infrastructure.md` · `execution/tasks.md`
+
+---
+
+## ADR-008: Drizzle ORM Selection & M0-02 MVP Platform Support Matrix
+**Date:** 2026-12-12  
+**Status:** accepted  
+**Decided by:** Human Project Owner (Gate G3 ratification of P7 recommendation)  
+**Proposed in:** P7 Plan Critic Revision Cycle 1  
+**Reviewers:** Human Project Owner (Gate G3)  
+
+**Context:** `ADR-007` approved Fastify + Drizzle/Prisma on PostgreSQL, leaving the exact ORM/migration tool and `M0-02` OS/browser minimum matrix open prior to `TASK-001`/`TASK-003`/`TASK-006`.
+
+**Options considered:**
+- A. `drizzle-orm` + `drizzle-kit` + `postgres`/`pg` driver, plus concrete `M0-02` Web/Mobile/Desktop bounds.
+- B. `Prisma` ORM + Prisma Migrate.
+
+**Decision:** Option A (`drizzle-orm` + `drizzle-kit`). Explicit TypeScript SQL schemas, SQL migration files matching `YYYYMMDDHHMMSS_[description].sql`, and zero native Rust/query-engine binary packaging overhead inside API and BullMQ FFmpeg worker containers. Also locks the initial `M0-02` MVP platform matrix in `foundation/brief.md`.
+
+**Reversibility:** moderate-to-reverse (before `TASK-006` migrations; costly after)  
+**Consequences:** Unblocks `TASK-001` Project commands (`drizzle-kit migrate`), `TASK-003` DB core client, and `TASK-006` baseline migrations.  
+**Affects:** `implementation/infrastructure.md` · `contracts/database_schema.md` · `foundation/brief.md` · `execution/tasks.md`
