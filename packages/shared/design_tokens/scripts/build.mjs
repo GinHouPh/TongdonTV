@@ -43,9 +43,13 @@ function buildCss() {
     const varName = `--td-${parts.map(toKebab).join("-")}`;
     let cssVal = String(val);
     if (typeof val === "number") {
-      if (parts[0] === "space" || parts[0] === "radius" || parts[0] === "breakpoint" || parts[0] === "layout") {
-        cssVal = parts[0] === "layout" ? `${val}px` : `${val}px`;
-      } else if (parts[0] === "font" && parts[1] === "size") {
+      if (
+        parts[0] === "space" ||
+        parts[0] === "radius" ||
+        parts[0] === "breakpoint" ||
+        parts[0] === "layout" ||
+        (parts[0] === "font" && parts[1] === "size")
+      ) {
         cssVal = `${val}px`;
       } else if (parts[0] === "motion") {
         cssVal = `${val}ms`;
@@ -95,39 +99,19 @@ function buildDart() {
   return lines.join("\n");
 }
 
+function renderDtsType(val, indent = "  ") {
+  if (val !== null && typeof val === "object") {
+    const entries = Object.entries(val).map(([k, v]) => {
+      const key = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+      return `${indent}  readonly ${key}: ${renderDtsType(v, `${indent}  `)};`;
+    });
+    return `{\n${entries.join("\n")}\n${indent}}`;
+  }
+  return typeof val === "number" ? "number" : "string";
+}
+
 function buildDts() {
-  return [
-    "export declare const tokens: {",
-    "  readonly color: {",
-    "    readonly accent: { readonly primary: string; readonly hover: string; readonly textOnLight: string };",
-    "    readonly surface: {",
-    "      readonly dark: { readonly canvas: string; readonly elevated: string; readonly subtle: string; readonly border: string };",
-    "      readonly light: { readonly canvas: string; readonly elevated: string; readonly subtle: string; readonly border: string };",
-    "    };",
-    "    readonly text: {",
-    "      readonly dark: { readonly primary: string; readonly secondary: string; readonly muted: string };",
-    "      readonly light: { readonly primary: string; readonly secondary: string; readonly muted: string };",
-    "    };",
-    "    readonly semantic: {",
-    "      readonly dark: { readonly danger: string; readonly warning: string; readonly success: string; readonly info: string };",
-    "      readonly light: { readonly danger: string; readonly warning: string; readonly success: string; readonly info: string };",
-    "    };",
-    "    readonly focus: { readonly ring: string; readonly ringLight: string };",
-    "  };",
-    "  readonly font: {",
-    "    readonly family: { readonly sans: string; readonly mono: string };",
-    "    readonly size: { readonly xs: number; readonly sm: number; readonly base: number; readonly lg: number; readonly xl: number; readonly \"2xl\": number; readonly \"3xl\": number; readonly tvDisplay: number };",
-    "    readonly weight: { readonly regular: number; readonly medium: number; readonly semibold: number; readonly bold: number };",
-    "    readonly lineHeight: { readonly tight: number; readonly normal: number; readonly relaxed: number };",
-    "  };",
-    "  readonly space: { readonly 1: number; readonly 2: number; readonly 3: number; readonly 4: number; readonly 5: number; readonly 6: number; readonly 7: number; readonly 8: number };",
-    "  readonly radius: { readonly sm: number; readonly md: number; readonly lg: number; readonly full: number };",
-    "  readonly breakpoint: { readonly mobile: number; readonly tablet: number; readonly desktop: number; readonly tvHd: number; readonly tvFhd: number };",
-    "  readonly motion: { readonly fastMs: number; readonly normalMs: number; readonly slowMs: number; readonly reducedMotionMs: number };",
-    "  readonly layout: { readonly tvOverscanPx: number; readonly focusRingWidthPx: number; readonly minTapTargetPx: number };",
-    "};",
-    "",
-  ].join("\n");
+  return `export declare const tokens: ${renderDtsType(tokens, "")};\n`;
 }
 
 function buildEsm() {

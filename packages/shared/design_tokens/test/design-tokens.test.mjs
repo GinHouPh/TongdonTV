@@ -66,25 +66,52 @@ test("canonical design tokens match design_system.md contract", async () => {
   assert.equal(tokens.breakpoint.tvFhd, 1920);
 });
 
-test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio", async () => {
+test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio across canvas, elevated, and subtle surfaces", async () => {
   const { tokens } = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
-  const pairs = [
-    ["dark primary on dark canvas", tokens.color.text.dark.primary, tokens.color.surface.dark.canvas],
-    ["dark secondary on dark canvas", tokens.color.text.dark.secondary, tokens.color.surface.dark.canvas],
-    ["accent on dark canvas", tokens.color.accent.primary, tokens.color.surface.dark.canvas],
-    ["dark text on accent CTA", tokens.color.text.light.primary, tokens.color.accent.primary],
-    ["light primary on light canvas", tokens.color.text.light.primary, tokens.color.surface.light.canvas],
-    ["light secondary on light canvas", tokens.color.text.light.secondary, tokens.color.surface.light.canvas],
-    ["light accent text on light canvas", tokens.color.accent.textOnLight, tokens.color.surface.light.canvas],
-    ["dark semantic danger on dark canvas", tokens.color.semantic.dark.danger, tokens.color.surface.dark.canvas],
-    ["dark semantic success on dark canvas", tokens.color.semantic.dark.success, tokens.color.surface.dark.canvas],
-    ["dark semantic warning on dark canvas", tokens.color.semantic.dark.warning, tokens.color.surface.dark.canvas],
-    ["dark semantic info on dark canvas", tokens.color.semantic.dark.info, tokens.color.surface.dark.canvas],
-    ["light semantic danger on light canvas", tokens.color.semantic.light.danger, tokens.color.surface.light.canvas],
-    ["light semantic success on light canvas", tokens.color.semantic.light.success, tokens.color.surface.light.canvas],
-    ["light semantic warning on light canvas", tokens.color.semantic.light.warning, tokens.color.surface.light.canvas],
-    ["light semantic info on light canvas", tokens.color.semantic.light.info, tokens.color.surface.light.canvas],
+  const darkSurfaces = [
+    ["dark.canvas", tokens.color.surface.dark.canvas],
+    ["dark.elevated", tokens.color.surface.dark.elevated],
+    ["dark.subtle", tokens.color.surface.dark.subtle],
   ];
+  const darkForegrounds = [
+    ["text.dark.primary", tokens.color.text.dark.primary],
+    ["text.dark.secondary", tokens.color.text.dark.secondary],
+    ["text.dark.muted", tokens.color.text.dark.muted],
+    ["accent.primary", tokens.color.accent.primary],
+    ["semantic.dark.danger", tokens.color.semantic.dark.danger],
+    ["semantic.dark.success", tokens.color.semantic.dark.success],
+    ["semantic.dark.warning", tokens.color.semantic.dark.warning],
+    ["semantic.dark.info", tokens.color.semantic.dark.info],
+  ];
+
+  const lightSurfaces = [
+    ["light.canvas", tokens.color.surface.light.canvas],
+    ["light.elevated", tokens.color.surface.light.elevated],
+    ["light.subtle", tokens.color.surface.light.subtle],
+  ];
+  const lightForegrounds = [
+    ["text.light.primary", tokens.color.text.light.primary],
+    ["text.light.secondary", tokens.color.text.light.secondary],
+    ["text.light.muted", tokens.color.text.light.muted],
+    ["accent.textOnLight", tokens.color.accent.textOnLight],
+    ["semantic.light.danger", tokens.color.semantic.light.danger],
+    ["semantic.light.success", tokens.color.semantic.light.success],
+    ["semantic.light.warning", tokens.color.semantic.light.warning],
+    ["semantic.light.info", tokens.color.semantic.light.info],
+  ];
+
+  const pairs = [];
+  for (const [sName, bg] of darkSurfaces) {
+    for (const [fName, fg] of darkForegrounds) {
+      pairs.push([`${fName} on ${sName}`, fg, bg]);
+    }
+  }
+  for (const [sName, bg] of lightSurfaces) {
+    for (const [fName, fg] of lightForegrounds) {
+      pairs.push([`${fName} on ${sName}`, fg, bg]);
+    }
+  }
+  pairs.push(["text.light.primary on accent.primary CTA", tokens.color.text.light.primary, tokens.color.accent.primary]);
 
   for (const [label, fg, bg] of pairs) {
     const ratio = contrastRatio(fg, bg);

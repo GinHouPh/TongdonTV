@@ -15,10 +15,10 @@ pr: branch agent/ag-20261211-220953
   - `pnpm run lint` → exited `0` (`design-tokens lint OK`)
   - `pnpm run typecheck` → exited `0` (`typecheck/snapshot check OK`)
   - `pnpm run build` → exited `0` (`Built @tongdontv/design-tokens artifacts: index.mjs, index.d.ts, tokens.css, design_tokens.dart, tokens.json`)
-  - `pnpm run test` → exited `0` (`foundation.test.mjs`: `5 passed, 0 failed`; `design-tokens.test.mjs`: `4 passed, 0 failed` across 15 WCAG 2.2 AA `>= 4.5:1` contrast pairs + CSS/Dart snapshot assertions)
+  - `pnpm run test` → exited `0` (`foundation.test.mjs`: `5 passed, 0 failed`; `design-tokens.test.mjs`: `4 passed, 0 failed` verifying 49 WCAG 2.2 AA `>= 4.5:1` contrast pairs across `canvas`, `elevated`, and `subtle` surfaces + CSS/Dart snapshot assertions)
   - `pnpm run scan:secrets` → exited `0` (`scan:secrets OK (0 findings)`)
   - `pnpm run scan:cleanroom` → exited `0` (`scan:cleanroom OK (0 DR-006 violations)`)
-- **Rules & invariants:** `DR-006` clean-room token sourcing verified by `lint.mjs` + `scan:cleanroom`; `NFR-A11Y-001` (`>= 4.5:1` contrast) verified across all dark/light foreground-background pairs in `design-tokens.test.mjs`.
+- **Rules & invariants:** `DR-006` clean-room token sourcing verified by `lint.mjs` + `scan:cleanroom`; `NFR-A11Y-001` (`>= 4.5:1` contrast) verified across all 49 dark/light `text.*` (`primary`, `secondary`, `muted`), `accent`, and `semantic.*` foreground-background pairs on `canvas`, `elevated`, and `subtle` surfaces in `design-tokens.test.mjs`.
 - **Acceptance criteria (`CAP-001`, `CAP-006`):**
   - [x] Clean-room tokens synchronized to ESM/TypeScript (`dist/index.mjs`, `dist/index.d.ts`), CSS custom properties (`dist/tokens.css`), JSON (`dist/tokens.json`), and Flutter Dart (`dist/design_tokens.dart`).
   - [x] Zero external npm dependencies introduced (`pnpm-lock.yaml` remains clean and frozen).

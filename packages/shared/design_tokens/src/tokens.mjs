@@ -27,12 +27,12 @@ export const tokens = Object.freeze({
       dark: Object.freeze({
         primary: "#ffffff",
         secondary: "#cbd5e1",
-        muted: "#9ca3af",
+        muted: "#b8c0cc",
       }),
       light: Object.freeze({
         primary: "#0b0f19",
-        secondary: "#475569",
-        muted: "#64748b",
+        secondary: "#334155",
+        muted: "#475569",
       }),
     }),
     semantic: Object.freeze({
@@ -45,7 +45,7 @@ export const tokens = Object.freeze({
       light: Object.freeze({
         danger: "#b91c1c",
         warning: "#92400e",
-        success: "#15803d",
+        success: "#166534",
         info: "#1d4ed8",
       }),
     }),
