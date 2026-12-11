@@ -1,0 +1,49 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secret-and-cleanroom:
+    name: Secret Scan, Clean-Room Isolation & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Scan for leaked secrets & keys (DR-005)
+        run: pnpm run scan:secrets
+      - name: Scan for design-evidence clean-room violations (DR-006)
+        run: pnpm run scan:cleanroom
+      - name: Install dependencies deterministically
+        run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+      - name: Verify MIT-compatible production dependency licenses (A-006)
+        run: |
+          pnpm licenses list --json --prod | node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8") || "{}");
+            const bad = Object.keys(data).filter((lic) => /\b(A?GPL|SSPL)\b/i.test(lic) && !/\bLGPL\b/i.test(lic));
+            if (bad.length > 0) {
+              console.error("Incompatible production licenses found:", bad);
+              process.exit(1);
+            }
+            console.log("License check OK (0 incompatible production licenses)");
+          '
