@@ -3,6 +3,14 @@ import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SCAN_DIRS = ["applications", "packages", "native", "e2e", "infrastructure", ".github"];
+const ROOT_FILES = [
+  "package.json",
+  "pnpm-workspace.yaml",
+  "docker-compose.yml",
+  "tsconfig.base.json",
+  "eslint.config.mjs",
+  ".prettierrc",
+];
 const IGNORE_FILES = new Set([
   path.normalize("infrastructure/database/scan-secrets.mjs"),
   path.normalize("infrastructure/storage/scan-cleanroom.mjs"),
@@ -25,16 +33,23 @@ function walk(dir, results = []) {
   return results;
 }
 
-const findings = [];
+const filesToScan = [];
+for (const f of ROOT_FILES) {
+  const full = path.join(ROOT, f);
+  if (fs.existsSync(full)) filesToScan.push(full);
+}
 for (const sub of SCAN_DIRS) {
-  for (const file of walk(path.join(ROOT, sub))) {
-    const rel = path.relative(ROOT, file);
-    if (IGNORE_FILES.has(path.normalize(rel))) continue;
-    const content = fs.readFileSync(file, "utf8");
-    for (const { name, regex } of SECRET_PATTERNS) {
-      if (regex.test(content)) {
-        findings.push(`${rel}: matched ${name}`);
-      }
+  walk(path.join(ROOT, sub), filesToScan);
+}
+
+const findings = [];
+for (const file of filesToScan) {
+  const rel = path.relative(ROOT, file);
+  if (IGNORE_FILES.has(path.normalize(rel))) continue;
+  const content = fs.readFileSync(file, "utf8");
+  for (const { name, regex } of SECRET_PATTERNS) {
+    if (regex.test(content)) {
+      findings.push(`${rel}: matched ${name}`);
     }
   }
 }

@@ -6,7 +6,7 @@ pr: branch agent/ag-20261211-211219
 ---
 
 ### Verification Evidence: TASK-001
-- **Files created:** `.gitignore`, `.env.example`, `.node-version`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `.prettierrc`, `.prettierignore`, `docker-compose.yml`, `infrastructure/database/init.sql`, `infrastructure/database/foundation.test.mjs`, `infrastructure/database/scan-secrets.mjs`, `infrastructure/cache/redis.conf`, `infrastructure/streaming/mediamtx.yml`, `infrastructure/storage/init-buckets.mjs`, `infrastructure/storage/scan-cleanroom.mjs`
+- **Files created:** `.gitignore`, `.env.example`, `.node-version`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `.prettierrc`, `docker-compose.yml`, `infrastructure/database/init.sql`, `infrastructure/database/foundation.test.mjs`, `infrastructure/database/scan-secrets.mjs`, `infrastructure/cache/redis.conf`, `infrastructure/streaming/mediamtx.yml`, `infrastructure/storage/init-buckets.mjs`, `infrastructure/storage/scan-cleanroom.mjs`
 - **Files modified (within scope):** none (greenfield foundation files)
 - **Files modified outside scope:** NONE (verified all changed paths against `TASK-001` `INCLUDED` + implicit session/message/evidence paths)
 - **Tests seen failing first:** `infrastructure/database/foundation.test.mjs` (`5 failed, 0 passed`, `TEST_EXIT=1`, commit `18bb4f2`)
