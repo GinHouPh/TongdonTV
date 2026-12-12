@@ -56,6 +56,23 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 
 <!-- Keep for the audit trail. -->
 
+## CR-002: Include API package manifest in TASK-006 scope
+Status: applied
+Class: scope
+Proposed by: builder/cx-20261212-031500   Date: 2026-12-12   Raised from: TASK-006
+Change: Extend .specs/execution/tasks.md TASK-006 INCLUDED scope with applications/backend/api/package.json.
+Why: TASK-006 requires Drizzle PostgreSQL migrations and the infrastructure contract requires API db:migrate and db:rollback commands; the package manifest must declare the required tooling and scripts.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, US-002–US-007 (packaging only)
+  Slices and tasks: TASK-006 (in flight); no downstream dependencies change
+  Contracts and ADRs: none; respects ADR-006/ADR-008 and current API/database contracts
+  Tests: TASK-006 migration and API contract validation; frozen-lockfile install
+  Effort / schedule / risk: small (under 30 min), low risk; adds one package manifest to the task boundary
+Options: A (include API package manifest in TASK-006) | B (split manifest/scripts into a follow-up task, delaying migration verification)
+Recommended: A
+Decision: Human project owner, 2026-12-12, Option A approved; include API package.json
+Outcome: Applied to TASK-006 scope in this change commit; baseline/v2 records the approved targeted replan.
+
 ## CR-001: Allow `pnpm-lock.yaml` updates for workspace `package.json` tasks
 Status: applied
 Class: technical
@@ -72,3 +89,21 @@ Options: A (allow `pnpm-lock.yaml` in `cmd_scope` when `INCLUDED` covers `packag
 Recommended: A
 Decision: Human project owner (`GinHouPh`), 2026-12-12, Option A approved
 Outcome: Applied directly to `main`; unblocks `TASK-003` review/merge and downstream `TASK-004`.
+
+
+## CR-003: Allow esbuild install scripts for deterministic workspace installs
+Status: applied
+Class: scope
+Proposed by: builder/cx-20261212-031500   Date: 2026-12-12   Raised from: TASK-006
+Change: Add llowBuilds: esbuild: true to pnpm-workspace.yaml and include pnpm-workspace.yaml in TASK-006 INCLUDED scope.
+Why: With strict dependency build checks enabled, pnpm install --frozen-lockfile fails on the approved Drizzle Kit dependency graph because esbuild's install script is unapproved. Allowing only esbuild lets the locked install complete without permitting other dependency scripts.
+Impact analysis:
+  Requirements/stories: CAP-001, US-002–US-007 (tooling reproducibility only)
+  Slices and tasks: TASK-006 (in flight); no downstream dependencies change
+  Contracts and ADRs: none; respects the approved Drizzle ORM/toolchain decision in ADR-008
+  Tests: frozen-lockfile install, API build/lint/typecheck/test, migration integration
+  Effort / schedule / risk: small (under 30 min), low risk; permits only the esbuild build script
+Options: A (allow only esbuild in workspace policy) | B (keep install blocked and document manual approval)
+Recommended: A
+Decision: Human project owner, 2026-12-12, CR-003 approved; allow esbuild and include pnpm-workspace.yaml in TASK-006 scope
+Outcome: Applied on gent/codex-cr-003; awaiting human aseline/v3 tag and integrator merge.

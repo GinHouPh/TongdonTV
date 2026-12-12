@@ -119,7 +119,7 @@ updated: 2026-12-12
 **Spec refs:** `architecture/data_model.md`, `architecture/security_model.md`, `contracts/api_contracts.md`, `contracts/database_schema.md`, `execution/spikes.md`, `state/decisions_log.md`
 **Context pack:** Match `foundation/glossary.md`, `SPK-004` `tenant_id` convention, and `api_contracts.md` `/api/v1/*` + `/health/*` routes.
 **Scope boundary:**
-  - INCLUDED: `packages/shared/api_contracts/**`, `applications/backend/api/drizzle.config.ts`, `applications/backend/api/src/db/**`, `applications/backend/api/migrations/**`
+  - INCLUDED: `packages/shared/api_contracts/**`, `applications/backend/api/drizzle.config.ts`, `applications/backend/api/src/db/**`, `applications/backend/api/migrations/**`, `applications/backend/api/package.json`, `pnpm-workspace.yaml`
   - EXCLUDED: `packages/shared/design_tokens/**`, `applications/flutter/**`, `applications/web/**`, `.specs/**`, `design-evidence/**`
 **Tests first:** OpenAPI schema validation test + clean PostgreSQL `db:migrate` up/down test.
 **Verification target:** Contract validation and Drizzle migration tests pass against local PostgreSQL.
