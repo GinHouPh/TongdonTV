@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Writable } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
@@ -89,6 +90,14 @@ describe("Fastify core health, metrics, and module auto-discovery", () => {
   });
 
   it("returns 503 ERR_PROVIDER_UNAVAILABLE with zero connection strings when dependencies are down (DR-005)", async () => {
+    const logLines: string[] = [];
+    const logDestination = new Writable({
+      write(chunk, _encoding, callback) {
+        logLines.push(chunk.toString("utf8"));
+        callback();
+      },
+    });
+
     const app = await buildApp({
       config: loadConfig({
         ...BASE_ENV,
@@ -101,6 +110,7 @@ describe("Fastify core health, metrics, and module auto-discovery", () => {
         );
       },
       redisCheck: async () => false,
+      logDestination,
     });
 
     const res = await app.inject({
@@ -114,6 +124,8 @@ describe("Fastify core health, metrics, and module auto-discovery", () => {
     expect(res.body).not.toContain("leaky_redis_secret");
     expect(res.body).not.toContain("pg-host");
     expect(res.body).not.toContain("ECONNREFUSED");
+    expect(logLines.join("\n")).not.toContain("leaky_pg_secret");
+    expect(logLines.join("\n")).not.toContain("leaky_redis_secret");
 
     const body = res.json() as {
       error: { code: string; message: string; correlationId: string };
