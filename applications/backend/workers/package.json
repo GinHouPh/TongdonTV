@@ -1,0 +1,24 @@
+{
+  "name": "@tongdontv/workers",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint --config media/eslint.config.mjs media",
+    "typecheck": "tsc -p media/tsconfig.typecheck.json --noEmit",
+    "test": "vitest run --config media/vitest.config.ts"
+  },
+  "dependencies": {
+    "@tongdontv/services": "workspace:*",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "eslint": "^9.39.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.53.1",
+    "vitest": "^4.0.18"
+  }
+}
