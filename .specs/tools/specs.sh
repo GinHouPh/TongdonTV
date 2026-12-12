@@ -35,6 +35,18 @@ base_ref() {
 
 refresh() { has_remote && git -C "$ROOT" fetch -q "$REMOTE" "+refs/heads/*:refs/remotes/$REMOTE/*" 2>/dev/null; return 0; }
 
+# Print a file from a commit or branch without the "<rev>:<path>" object syntax.
+# Git Bash on Windows (MSYS) rewrites arguments that contain ':' into Windows paths,
+# which turns "origin/main:.specs/x.md" into "origin\main;.specs\x.md" and makes git fail.
+# Listing the tree first and reading the blob by SHA keeps every argument colon-free,
+# so the same code works on Windows Git Bash, Linux, macOS and CI.
+show_file() { # $1 rev, $2 repo-relative path -> content on stdout, non-zero if absent
+  local sha
+  sha="$(git -C "$ROOT" ls-tree "$1" -- "$2" 2>/dev/null | awk '{print $3}')"
+  [ -n "$sha" ] || return 1
+  git -C "$ROOT" cat-file -p "$sha"
+}
+
 # ---------- task parsing ----------
 task_ids() { grep -oE '^### TASK-[0-9]+' "$TASKS" | sed 's/^### //'; }
 
@@ -66,10 +78,15 @@ included() { # comma-separated INCLUDED patterns, backticks and parentheticals s
 is_done() {
   local ref; ref="$(base_ref)"
   if [ -n "$ref" ]; then
-    git -C "$ROOT" cat-file -e "$ref:.specs/state/completed/$1.md" 2>/dev/null
+    show_file "$ref" ".specs/state/completed/$1.md" >/dev/null
   else
     [ -f "$SPECS/state/completed/$1.md" ]
   fi
+}
+
+missing_deps() { # ids of this task's dependencies that are not done on the base ref
+  local d
+  for d in $(deps "$1"); do is_done "$d" || echo "$d"; done
 }
 
 is_claimed() {
@@ -100,6 +117,12 @@ cmd_status() {
     st="$(task_status "$id")"
     printf '%-10s %-9s %s\n' "$id" "$st" "$(task_title "$id")"
     out+="| $id | $(task_title "$id") | $st | $(deps "$id" | paste -sd, - | sed 's/,/, /g') |\n"
+  done
+  # reasons for blocked rows: which dependencies are still not done on the base ref
+  for id in $(task_ids); do
+    if [ "$(task_status "$id")" = blocked ]; then
+      echo "blocked $id: missing $(missing_deps "$id" | paste -sd, - | sed 's/,/, /g')"
+    fi
   done
   if [ "${1:-}" = "--write" ]; then
     local f="$SPECS/coordination/task_board.md"
@@ -151,7 +174,7 @@ cmd_claim() {
   case "$st" in
     done) die "$id is already done" ;;
     claimed) echo "COLLISION: $id is already claimed. Pick another task."; return 1 ;;
-    blocked) die "$id is blocked: dependencies not done on main" ;;
+    blocked) die "$id is blocked: dependencies not done on main ($(missing_deps "$id" | paste -sd, - | sed 's/,/, /g'))" ;;
   esac
   local mode; mode="$(field "$id" "Execution mode")"
   case "$mode" in human_required*|external*) die "$id is not AI-executable (Execution mode: $mode)";; esac
@@ -181,7 +204,7 @@ cmd_renew() {
   refresh
   git -C "$ROOT" rev-parse --verify -q "refs/remotes/$REMOTE/claim/$id" >/dev/null || die "no claim for $id"
   local tip="refs/remotes/$REMOTE/claim/$id" f; f="$(mktemp)"
-  git -C "$ROOT" show "$tip:.specs/coordination/claims/$id.claim.md" | sed -E "s/^lease_expires:.*/lease_expires: $(utc_plus_hours "$hours")/" > "$f"
+  show_file "$tip" ".specs/coordination/claims/$id.claim.md" | sed -E "s/^lease_expires:.*/lease_expires: $(utc_plus_hours "$hours")/" > "$f" || die "could not read claim file for $id"
   local commit; commit="$(make_commit_with_file "$tip" ".specs/coordination/claims/$id.claim.md" "$f" "renew lease $id")" || die "could not build commit"
   rm -f "$f"
   git -C "$ROOT" push -q "$REMOTE" "$commit:refs/heads/claim/$id" || die "renew rejected (claim moved?)"
@@ -239,7 +262,7 @@ cmd_messages() {
     local files; files="$(git -C "$ROOT" ls-tree -r --name-only "$b" -- .specs/coordination/messages 2>/dev/null | grep 'messages.md$')"
     for f in $files; do
       echo "=== $b : $f"
-      git -C "$ROOT" show "$b:$f" | tail -n "$n"
+      show_file "$b" "$f" | tail -n "$n"
     done
   done
 }
@@ -298,13 +321,17 @@ cmd_check() {
   fi
   rm -f "$edges" "$edges.err"
 
-  # path overlaps: identical INCLUDED strings must be ordered
-  local a b
+  # path overlaps: identical INCLUDED strings must be ordered.
+  # The lists are cached once per task: recomputing them per pair spawns thousands of
+  # subshells, which takes minutes under Git Bash on Windows.
+  local a b cache; cache="$(mktemp -d)"
+  for a in $ids; do included "$a" | sort | paste -sd, - > "$cache/$a"; done
   for a in $ids; do for b in $ids; do
     [[ "$a" < "$b" ]] || continue
-    [ "$(included "$a" | sort | paste -sd, -)" = "$(included "$b" | sort | paste -sd, -)" ] || continue
+    cmp -s "$cache/$a" "$cache/$b" || continue
     reaches "$a" "$b" || reaches "$b" "$a" || fail "$a and $b have identical INCLUDED scope but no ordering"
   done; done
+  rm -rf "$cache"
 
   # story coverage (warning)
   if [ -f "$SPECS/domain/user_stories.md" ]; then
