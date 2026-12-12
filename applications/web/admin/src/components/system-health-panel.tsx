@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 
 interface HealthPayload {
   status?: "ready" | "degraded";
@@ -10,7 +10,7 @@ interface HealthPayload {
   };
 }
 
-export default function AdminHealthPage() {
+export function SystemHealthPanel(): JSX.Element {
   const [payload, setPayload] = useState<HealthPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -43,30 +43,15 @@ export default function AdminHealthPage() {
   const ready = payload?.status === "ready";
 
   return (
-    <main>
-      <section className="panel" aria-labelledby="health-heading">
-        <p className="eyebrow">TongdonTV Administration</p>
-        <h1 id="health-heading">System Health</h1>
-
-        {loading ? (
-          <p className="status-message">Checking dependencies…</p>
-        ) : ready ? (
-          <p className="status-message ready">All systems ready</p>
-        ) : (
-          <p className="status-message degraded">Dependencies unavailable</p>
-        )}
-
-        <div className="checks">
-          <article>
-            <span>PostgreSQL</span>
-            <strong>{payload?.checks?.postgres === "up" ? "Up" : payload ? "Down" : "Checking"}</strong>
-          </article>
-          <article>
-            <span>Redis</span>
-            <strong>{payload?.checks?.redis === "up" ? "Up" : payload ? "Down" : "Checking"}</strong>
-          </article>
-        </div>
-      </section>
-    </main>
+    <section aria-labelledby="system-health-heading">
+      <h2 id="system-health-heading">System Health</h2>
+      {loading ? (
+        <p>Checking dependencies…</p>
+      ) : ready ? (
+        <p>All systems ready</p>
+      ) : (
+        <p>Dependencies unavailable</p>
+      )}
+    </section>
   );
 }
