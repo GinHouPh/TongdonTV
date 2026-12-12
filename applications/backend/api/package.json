@@ -11,16 +11,22 @@
     "test": "vitest run --config src/core/vitest.config.ts --exclude \"src/**/*.integration.test.ts\"",
     "test:integration": "vitest run --config src/core/vitest.config.ts integration",
     "dev": "node --watch --experimental-strip-types src/server.ts",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "db:migrate": "drizzle-kit migrate",
+    "db:rollback": "node --experimental-strip-types src/db/rollback.ts"
   },
   "dependencies": {
     "@tongdontv/services": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.7.4",
+    "pg": "^8.23.1",
     "prom-client": "^15.1.3",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.53.1",
