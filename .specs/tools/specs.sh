@@ -219,6 +219,8 @@ cmd_scope() {
     ok=0
     case "$f" in
       .specs/coordination/messages/*.messages.md|.specs/coordination/sessions/*.md|".specs/state/completed/$id.md") ok=1 ;;
+      pnpm-lock.yaml)
+        grep -qE '(^|/)package\.json$|^(applications|packages|e2e)/' <<<"$pats" && ok=1 ;;
     esac
     if [ $ok -eq 0 ]; then
       while IFS= read -r p; do match_scope "$f" "$p" && { ok=1; break; }; done <<<"$pats"

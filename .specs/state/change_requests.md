@@ -55,3 +55,20 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
+
+## CR-001: Allow `pnpm-lock.yaml` updates for workspace `package.json` tasks
+Status: applied
+Class: technical
+Proposed by: builder/ag-20261211-213743   Date: 2026-12-12   Raised from: TASK-003
+Change: Update `.specs/tools/specs.sh` (`cmd_scope`) and `.specs/coordination/protocol.md` §4 so `pnpm-lock.yaml` is an implicit allowed path when a task's `INCLUDED` scope includes a `package.json` (or a workspace package directory under `applications/`, `packages/`, or `e2e/`).
+Why: `implementation/infrastructure.md` and CI require `pnpm install --frozen-lockfile`, which fails unless `pnpm-lock.yaml` is updated whenever workspace tasks add or update package manifests/dependencies.
+Impact analysis:
+  Requirements/stories: CAP-001, US-001
+  Slices and tasks: TASK-003 (in review), plus upcoming workspace tasks (`TASK-004`, `TASK-005`, `TASK-006`, `TASK-009`, `TASK-014`, `TASK-018`, `TASK-022`, `TASK-023`)
+  Contracts and ADRs: `.specs/coordination/protocol.md` §4, `.specs/tools/specs.sh`
+  Tests: `specs.sh scope` and `pnpm install --frozen-lockfile` in CI
+  Effort / schedule / risk: negligible (< 15 min), low risk (only unblocks frozen-lockfile determinism)
+Options: A (allow `pnpm-lock.yaml` in `cmd_scope` when `INCLUDED` covers `package.json`/workspace dirs) | B (patch `INCLUDED` of every workspace task in `tasks.md`) | C (split lockfile commits into separate `TASK-001` follow-ups)
+Recommended: A
+Decision: Human project owner (`GinHouPh`), 2026-12-12, Option A approved
+Outcome: Applied directly to `main`; unblocks `TASK-003` review/merge and downstream `TASK-004`.

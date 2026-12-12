@@ -117,6 +117,7 @@ Every task defines:
 - `.specs/coordination/messages/{session_id}.messages.md`
 - `.specs/coordination/sessions/{session_id}.md`
 - `.specs/state/completed/TASK-NNN.md` (the task's own evidence file)
+- `pnpm-lock.yaml` — allowed when the task's `INCLUDED` scope covers a `package.json` or workspace package under `applications/`, `packages/`, or `e2e/` (`CR-001`, required by `pnpm install --frozen-lockfile`)
 
 > **Enforcement:** run `bash .specs/tools/specs.sh scope TASK-NNN` before every commit and in CI. A PR touching any other file fails review with `REVISION_REQUIRED`.
 
