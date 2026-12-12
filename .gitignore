@@ -50,5 +50,4 @@ pnpm-debug.log*
 
 # Documentatons
 /docs/
-/.specs/
 /design-evidence/
