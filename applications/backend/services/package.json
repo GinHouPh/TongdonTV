@@ -9,11 +9,31 @@
       "types": "./dist/core/index.d.ts",
       "development": "./core/index.ts",
       "import": "./dist/core/index.js"
+    },
+    "./identity": {
+      "types": "./dist/identity/index.d.ts",
+      "development": "./identity/index.ts",
+      "import": "./dist/identity/index.js"
+    },
+    "./content": {
+      "types": "./dist/content/index.d.ts",
+      "development": "./content/index.ts",
+      "import": "./dist/content/index.js"
+    },
+    "./commerce": {
+      "types": "./dist/commerce/index.d.ts",
+      "development": "./commerce/index.ts",
+      "import": "./dist/commerce/index.js"
+    },
+    "./streaming": {
+      "types": "./dist/streaming/index.d.ts",
+      "development": "./streaming/index.ts",
+      "import": "./dist/streaming/index.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "eslint --config core/eslint.config.mjs core",
+    "lint": "eslint --config core/eslint.config.mjs .",
     "typecheck": "tsc -p core/tsconfig.typecheck.json --noEmit",
     "test": "vitest run --config core/vitest.config.ts"
   },

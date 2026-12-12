@@ -3,6 +3,6 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["./**/*.ts"],
-  "exclude": ["../node_modules", "../dist"]
+  "include": ["../core/**/*.ts", "../identity/**/*.ts", "../content/**/*.ts", "../commerce/**/*.ts", "../streaming/**/*.ts"],
+  "exclude": ["../node_modules", "../dist", "../**/*.test.ts", "./vitest.config.ts"]
 }

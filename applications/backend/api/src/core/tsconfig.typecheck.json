@@ -5,7 +5,11 @@
     "rootDir": "../../..",
     "baseUrl": ".",
     "paths": {
-      "@tongdontv/services/core": ["../../../services/core/index.ts"]
+      "@tongdontv/services/core": ["../../../services/core/index.ts"],
+      "@tongdontv/services/identity": ["../../../services/identity/index.ts"],
+      "@tongdontv/services/content": ["../../../services/content/index.ts"],
+      "@tongdontv/services/commerce": ["../../../services/commerce/index.ts"],
+      "@tongdontv/services/streaming": ["../../../services/streaming/index.ts"]
     }
   },
   "include": ["../**/*.ts"],

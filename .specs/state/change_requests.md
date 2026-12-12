@@ -107,3 +107,21 @@ Options: A (allow only esbuild in workspace policy) | B (keep install blocked an
 Recommended: A
 Decision: Human project owner, 2026-12-12, CR-003 approved; allow esbuild and include pnpm-workspace.yaml in TASK-006 scope
 Outcome: Applied on gent/codex-cr-003; awaiting human aseline/v3 tag and integrator merge.
+
+
+## CR-004: Export domain service subpaths from `@tongdontv/services`
+Status: applied
+Class: bug
+Proposed by: builder/ag-20261212-180000   Date: 2026-12-12   Raised from: TASK-008
+Change: Add `./identity`, `./content`, `./commerce`, and `./streaming` exports to `applications/backend/services/package.json`, include domain folders in `services/tsconfig.json`, `services/core/tsconfig.typecheck.json`, `services/package.json` lint, `services/core/vitest.config.ts`, and map `@tongdontv/services/*` in `api/src/core/tsconfig.typecheck.json` and `api/src/core/vitest.config.ts`.
+Why: `TASK-008`, `TASK-014`, `TASK-015`, and `TASK-016` place shared domain services in `applications/backend/services/{identity,content,commerce,streaming}/**` without modifying `services/package.json` or `tsconfig.json`. Wiring these subpaths once lets `pnpm -r build/lint/typecheck/test` and `api` compile and run them without violating task scope boundaries.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005 (package wiring only)
+  Slices and tasks: TASK-008, TASK-014, TASK-015, TASK-016
+  Contracts and ADRs: none (`module_map.md` already assigns `applications/backend/services/*`)
+  Tests: `pnpm -r build`, `pnpm -r typecheck`, `pnpm -r lint`, `pnpm -r test`
+  Effort / schedule / risk: negligible (< 10 min), low risk
+Options: A (wire domain subpaths in `@tongdontv/services` and `@tongdontv/api` configs) | B (duplicate service code inside `api/src/modules/*`)
+Recommended: A
+Decision: Auto-approved local technical wiring (zero contract/scope/budget change per `change_requests.md` §1)
+Outcome: Applied on `main` prior to `TASK-008` implementation commits.

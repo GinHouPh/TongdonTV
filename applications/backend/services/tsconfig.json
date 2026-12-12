@@ -5,6 +5,6 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["core/**/*.ts"],
-  "exclude": ["node_modules", "dist", "core/**/*.test.ts", "core/vitest.config.ts"]
+  "include": ["core/**/*.ts", "identity/**/*.ts", "content/**/*.ts", "commerce/**/*.ts", "streaming/**/*.ts"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "core/vitest.config.ts"]
 }
