@@ -13,7 +13,7 @@ export default [
           patterns: [
             {
               group: ["*design-evidence*"],
-              message: "DR-006: Never import from design-evidence/ into implementation packages.",
+              message: "DR-006: Never import from reference design archive into implementation packages.",
             },
           ],
         },
