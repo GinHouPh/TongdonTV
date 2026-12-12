@@ -1,0 +1,21 @@
+name: tongdon_playback
+description: Shared Flutter clear HLS/DASH playback wrapper with 30s heartbeat and DR-005 redaction.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tongdon_design_system:
+    path: ../design_system
+  tongdon_networking:
+    path: ../networking
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
