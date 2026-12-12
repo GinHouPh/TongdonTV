@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type JSX } from "react";
+import { ApiClientError } from "@tongdontv/react-api-client";
+import type { HomeExperienceDto } from "@tongdontv/react-shared-models";
+import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
+import { AdminShell } from "@/components/admin-shell";
+import { createAdminApiClient } from "@/lib/api";
+import { useAdminSessionStore } from "@/stores/admin-session-store";
+
+export default function ExperienceBuilderPage(): JSX.Element {
+  const accessToken = useAdminSessionStore((s) => s.accessToken);
+  const [experience, setExperience] = useState<HomeExperienceDto>({ hero: null, rails: [] });
+  const [railTitle, setRailTitle] = useState("Featured Tonight");
+  const [titleIdsCsv, setTitleIdsCsv] = useState("");
+  const [platform, setPlatform] = useState<"all" | "web" | "mobile" | "desktop" | "tv">("web");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    createAdminApiClient()
+      .adminGetExperience()
+      .then((res) => {
+        if (active) setExperience(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setErrorMessage(
+            err instanceof ApiClientError ? err.message : "Failed to load CMS experience.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const ids = titleIdsCsv
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    setBusy(true);
+    try {
+      const updated = await createAdminApiClient().adminUpdateExperience({
+        platform,
+        publish: true,
+        layoutJson: {
+          hero: ids[0] ? { titleId: ids[0] } : null,
+          rails: [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              title: railTitle.trim() || "Featured",
+              titleIds: ids,
+            },
+          ],
+        },
+      });
+      setExperience(updated);
+      setStatusMessage("Experience configuration published.");
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Failed to save experience.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AdminShell title="Experience Rail Builder" requiredRoles={["content_editor", "super_admin"]}>
+      <div style={{ display: "grid", gap: "16px" }}>
+        <Toast
+          tone="info"
+          message="DR-002: Placement does not publish. Unpublished or geo-blocked titles placed into rails are filtered automatically from public APIs."
+        />
+        <Card title="Homepage Rails Configuration">
+          <form onSubmit={(e) => void handleSave(e)} style={{ display: "grid", gap: "12px" }}>
+            <label htmlFor="platform-select" style={{ display: "grid", gap: "6px" }}>
+              <span>Target platform</span>
+              <select
+                id="platform-select"
+                value={platform}
+                onChange={(e) =>
+                  setPlatform(e.target.value as "all" | "web" | "mobile" | "desktop" | "tv")
+                }
+                style={{ padding: "8px", borderRadius: "6px" }}
+              >
+                <option value="all">All Platforms</option>
+                <option value="web">Consumer Web</option>
+                <option value="mobile">Mobile</option>
+                <option value="desktop">Desktop</option>
+                <option value="tv">TV</option>
+              </select>
+            </label>
+            <Input
+              label="Featured rail title"
+              name="railTitle"
+              value={railTitle}
+              onChange={(e) => setRailTitle(e.target.value)}
+            />
+            <Input
+              label="Placed Title IDs (comma-separated UUIDs)"
+              name="titleIds"
+              value={titleIdsCsv}
+              onChange={(e) => setTitleIdsCsv(e.target.value)}
+            />
+            {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
+            {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+            <Button type="submit" loading={busy}>
+              Save &amp; Publish Experience
+            </Button>
+          </form>
+        </Card>
+
+        <Card title={`Configured Rails (${experience.rails.length})`}>
+          {experience.rails.length === 0 ? (
+            <p>No rails published yet.</p>
+          ) : (
+            <ul>
+              {experience.rails.map((rail) => (
+                <li key={rail.id}>
+                  <strong>{rail.title}</strong> — {rail.items.length} placed item(s)
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </AdminShell>
+  );
+}

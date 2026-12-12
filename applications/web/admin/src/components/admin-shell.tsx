@@ -23,6 +23,11 @@ export function AdminShell({
   const clearSession = useAdminSessionStore((s) => s.clearSession);
 
   const isSuperAdmin = roles.includes("super_admin");
+  const isContentRole =
+    isSuperAdmin || roles.includes("content_editor") || roles.includes("reviewer_publisher");
+  const isExperienceRole = isSuperAdmin || roles.includes("content_editor");
+  const isFinanceOrSupport =
+    isSuperAdmin || roles.includes("finance_operator") || roles.includes("support_operator");
   const hasPermission =
     !requiredRoles ||
     requiredRoles.length === 0 ||
@@ -34,6 +39,9 @@ export function AdminShell({
         <strong>TongdonTV Admin</strong>
         <Link href="/">Health</Link>
         <Link href="/dashboard">Dashboard</Link>
+        {isContentRole ? <Link href="/content">Content Studio</Link> : null}
+        {isExperienceRole ? <Link href="/experience">Experience Rails</Link> : null}
+        {isFinanceOrSupport ? <Link href="/finance">Finance &amp; Support</Link> : null}
         {isSuperAdmin ? <Link href="/settings/rbac">RBAC &amp; Roles</Link> : null}
         {isSuperAdmin ? <Link href="/audit">Audit Logs</Link> : null}
         {accessToken ? (

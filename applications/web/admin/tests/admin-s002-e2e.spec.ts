@@ -34,7 +34,7 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
       }),
     }),
   );
-  await page.route("**/api/v1/admin/titles", (route) => {
+  await page.route("**/api/v1/admin/titles*", (route) => {
     if (route.request().method() === "POST") {
       return route.fulfill({
         status: 201,
@@ -108,7 +108,7 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
 
   await page.getByRole("link", { name: "Content Studio" }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
-  await expect(page.getByText("S002 Feature")).toBeVisible();
+  await expect(page.getByText("S002 Feature", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Preview S002 Feature" }).click();
   await expect(page.getByLabel("Admin preview player")).toBeVisible();
 
