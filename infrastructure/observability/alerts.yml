@@ -1,0 +1,56 @@
+groups:
+  - name: tongdontv-mvp-slo-alerts
+    rules:
+      - alert: API_READINESS_DOWN
+        expr: up{job="tongdontv-api"} == 0
+        for: 2m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "API readiness probe down for > 2m"
+          runbook: ".specs/operations/runbook.md#alerts"
+
+      - alert: API_HIGH_5XX
+        expr: sum(rate(http_requests_total{status_code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "API 5xx ratio exceeded 1% over 5m"
+          runbook: ".specs/operations/runbook.md#alerts"
+
+      - alert: PLAYBACK_AUTH_LATENCY_HIGH
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{route="/api/v1/playback/authorize"}[5m])) by (le)) > 0.300
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Playback authorization p95 latency > 300ms"
+          runbook: ".specs/operations/runbook.md#alerts"
+
+      - alert: WEBHOOK_VERIFICATION_SPIKE
+        expr: sum(increase(http_requests_total{route=~"/api/v1/webhooks/payments/.*",status_code=~"400|401"}[5m])) > 10
+        for: 1m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Payment webhook signature/validation errors > 10 in 5m"
+          runbook: ".specs/operations/runbook.md#alerts"
+
+      - alert: FFMPEG_DLQ_NONZERO
+        expr: increase(ffmpeg_queue_failures_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "FFmpeg transcode failures detected in dead-letter path"
+          runbook: ".specs/operations/runbook.md#alerts"
+
+      - alert: REDIS_CONCURRENCY_FALLBACK
+        expr: increase(redis_fallback_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Playback concurrency store fell back from Redis to PostgreSQL (ARCH-20)"
+          runbook: ".specs/operations/runbook.md#alerts"
