@@ -1,0 +1,10 @@
+{
+  "id": "tv.tongdon.app",
+  "version": "0.1.0",
+  "type": "web",
+  "main": "index.html",
+  "title": "TongdonTV",
+  "vendor": "TongdonTV",
+  "requiredMemory": 256,
+  "resolution": "1920x1080"
+}

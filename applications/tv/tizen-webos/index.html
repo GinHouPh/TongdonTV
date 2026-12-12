@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TongdonTV Smart TV PoC (SPK-001)</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --fg: #f5f7fa;
+        --focus: #e50914;
+      }
+      body {
+        margin: 0;
+        padding: 48px;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, sans-serif;
+      }
+      .rail {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 32px;
+      }
+      .card {
+        padding: 20px;
+        min-width: 240px;
+        border: 3px solid transparent;
+        border-radius: 10px;
+        background: #1a1d24;
+      }
+      .card[data-focused="true"] {
+        border-color: var(--focus);
+        transform: scale(1.03);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>TongdonTV 10-Foot TV PoC</h1>
+      <p id="status">Use D-pad Arrow keys, Enter, and Escape/Back.</p>
+      <div id="rails"></div>
+    </main>
+    <script type="module">
+      import { createTvFocusEngine } from "../poc/dpad-focus.mjs";
+
+      const sampleRails = [
+        { id: "featured", items: ["Stellar Drift", "Orbit Zero", "Solar Forge"] },
+        { id: "continue", items: ["Night Horizon", "Horizon Signal"] },
+      ];
+      const engine = createTvFocusEngine({ rails: sampleRails });
+
+      function render() {
+        const active = engine.getFocusedItem();
+        const container = document.getElementById("rails");
+        container.innerHTML = sampleRails
+          .map(
+            (rail) => `
+            <section aria-label="${rail.id}">
+              <h2>${rail.id.toUpperCase()}</h2>
+              <div class="rail">
+                ${rail.items
+                  .map(
+                    (item) =>
+                      `<div class="card" tabindex="0" data-focused="${item === active}">${item}</div>`,
+                  )
+                  .join("")}
+              </div>
+            </section>`,
+          )
+          .join("");
+      }
+
+      window.addEventListener("keydown", (e) => {
+        const res = engine.handleKey(e.key);
+        if (res.action === "open_detail") {
+          document.getElementById("status").textContent = `Selected: ${res.itemId}`;
+        }
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
