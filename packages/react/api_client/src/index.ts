@@ -1,0 +1,388 @@
+import type {
+  AdminUserSummaryDto,
+  AuditEventDto,
+  AuthTokensResponse,
+  CheckoutResponseDto,
+  ContinueWatchingItemDto,
+  DeviceDto,
+  DeviceRegistrationDto,
+  EntitlementDto,
+  ErrorEnvelope,
+  HomeExperienceDto,
+  LoginResponse,
+  PaginatedResponse,
+  PlanDto,
+  PlaybackAuthorizationDto,
+  ProfileDto,
+  ProfileWriteDto,
+  ProviderConfigDto,
+  RefundDto,
+  RoleDto,
+  RolePermissionDto,
+  SubscriptionDto,
+  TitleDetailDto,
+  TitleSummaryDto,
+} from "@tongdontv/react-shared-models";
+
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly correlationId: string | null;
+  readonly details?: Record<string, unknown> | undefined;
+
+  constructor(params: {
+    status: number;
+    code: string;
+    message: string;
+    correlationId?: string | null | undefined;
+    details?: Record<string, unknown> | undefined;
+  }) {
+    super(params.message);
+    this.name = "ApiClientError";
+    this.status = params.status;
+    this.code = params.code;
+    this.correlationId = params.correlationId ?? null;
+    this.details = params.details;
+  }
+}
+
+export interface TongdonApiClientOptions {
+  baseUrl?: string | undefined;
+  fetchImpl?: typeof fetch | undefined;
+  getAccessToken?: (() => string | null | undefined) | undefined;
+}
+
+export class TongdonApiClient {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+  private accessToken: string | null = null;
+  private readonly getAccessTokenFn?: (() => string | null | undefined) | undefined;
+
+  constructor(options: TongdonApiClientOptions = {}) {
+    this.baseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    this.getAccessTokenFn = options.getAccessToken;
+  }
+
+  setAccessToken(token: string | null): void {
+    this.accessToken = token;
+  }
+
+  private async request<T>(
+    method: string,
+    path: string,
+    options?: {
+      body?: unknown;
+      auth?: boolean | undefined;
+      query?: Record<string, string | number | undefined> | undefined;
+      headers?: Record<string, string> | undefined;
+    },
+  ): Promise<T> {
+    const url = new URL(`${this.baseUrl}${path}`, "http://localhost");
+    if (options?.query) {
+      for (const [k, v] of Object.entries(options.query)) {
+        if (v !== undefined && v !== "") {
+          url.searchParams.set(k, String(v));
+        }
+      }
+    }
+    const targetUrl = this.baseUrl ? url.toString() : `${url.pathname}${url.search}`;
+
+    const headers: Record<string, string> = {
+      ...(options?.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(options?.headers ?? {}),
+    };
+
+    const token = this.getAccessTokenFn?.() ?? this.accessToken;
+    if (options?.auth !== false && token) {
+      headers.authorization = `Bearer ${token}`;
+    }
+
+    const res = await this.fetchImpl(targetUrl, {
+      method,
+      headers,
+      ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    });
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    const rawText = await res.text();
+    let parsed: unknown = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (!res.ok) {
+      const errEnv = parsed as Partial<ErrorEnvelope> | null;
+      throw new ApiClientError({
+        status: res.status,
+        code: errEnv?.error?.code ?? `HTTP_${res.status}`,
+        message: errEnv?.error?.message ?? `Request failed with status ${res.status}`,
+        correlationId: errEnv?.error?.correlationId ?? null,
+        details: errEnv?.error?.details,
+      });
+    }
+
+    return parsed as T;
+  }
+
+  register(input: { email: string; password: string; displayName: string }): Promise<AuthTokensResponse> {
+    return this.request("POST", "/api/v1/auth/register", { body: input, auth: false });
+  }
+
+  login(input: {
+    email: string;
+    password: string;
+    device?: DeviceRegistrationDto;
+  }): Promise<LoginResponse> {
+    return this.request("POST", "/api/v1/auth/login", { body: input, auth: false });
+  }
+
+  verifyMfa(input: { challengeToken: string; code: string }): Promise<AuthTokensResponse> {
+    return this.request("POST", "/api/v1/auth/mfa/verify", { body: input, auth: false });
+  }
+
+  refresh(refreshToken?: string): Promise<AuthTokensResponse> {
+    return this.request("POST", "/api/v1/auth/refresh", {
+      body: refreshToken ? { refreshToken } : {},
+      auth: false,
+    });
+  }
+
+  logout(refreshToken?: string): Promise<void> {
+    return this.request("POST", "/api/v1/auth/logout", {
+      body: refreshToken ? { refreshToken } : {},
+    });
+  }
+
+  requestPasswordReset(email: string): Promise<{ message: string }> {
+    return this.request("POST", "/api/v1/auth/password-reset", { body: { email }, auth: false });
+  }
+
+  listProfiles(): Promise<{ data: ProfileDto[] }> {
+    return this.request("GET", "/api/v1/profiles");
+  }
+
+  createProfile(input: ProfileWriteDto): Promise<{ data: ProfileDto }> {
+    return this.request("POST", "/api/v1/profiles", { body: input });
+  }
+
+  updateProfile(id: string, patch: Partial<ProfileWriteDto>): Promise<{ data: ProfileDto }> {
+    return this.request("PATCH", `/api/v1/profiles/${id}`, { body: patch });
+  }
+
+  deleteProfile(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/profiles/${id}`);
+  }
+
+  listDevices(): Promise<{ data: DeviceDto[] }> {
+    return this.request("GET", "/api/v1/devices");
+  }
+
+  registerDevice(input: DeviceRegistrationDto): Promise<{ data: DeviceDto }> {
+    return this.request("POST", "/api/v1/devices", { body: input });
+  }
+
+  revokeDevice(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/devices/${id}`);
+  }
+
+  getHomeExperience(params?: {
+    platform?: "web" | "mobile" | "desktop" | "tv";
+    profileId?: string;
+  }): Promise<HomeExperienceDto> {
+    return this.request("GET", "/api/v1/experience/home", {
+      ...(params ? { query: params } : {}),
+      auth: true,
+    });
+  }
+
+  listContinueWatching(profileId: string, limit = 20): Promise<{ data: ContinueWatchingItemDto[] }> {
+    return this.request("GET", "/api/v1/me/continue-watching", {
+      query: { profileId, limit },
+    });
+  }
+
+  listCatalogTitles(params?: {
+    type?: string;
+    genre?: string;
+    maturity?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<TitleSummaryDto>> {
+    return this.request("GET", "/api/v1/catalog/titles", {
+      ...(params ? { query: params } : {}),
+      auth: false,
+    });
+  }
+
+  getCatalogTitle(slug: string, profileId?: string): Promise<{ data: TitleDetailDto }> {
+    return this.request("GET", `/api/v1/catalog/titles/${encodeURIComponent(slug)}`, {
+      query: { profileId },
+      auth: false,
+    });
+  }
+
+  searchCatalog(q: string, page = 1, limit = 20): Promise<PaginatedResponse<TitleSummaryDto>> {
+    return this.request("GET", "/api/v1/catalog/search", {
+      query: { q, page, limit },
+      auth: false,
+    });
+  }
+
+  authorizePlayback(input: {
+    titleId: string;
+    profileId: string;
+    deviceId: string;
+    preferredProtocol?: "hls" | "dash";
+  }): Promise<PlaybackAuthorizationDto> {
+    return this.request("POST", "/api/v1/playback/authorize", { body: input });
+  }
+
+  heartbeatPlayback(input: {
+    sessionId: string;
+    positionSeconds: number;
+    durationSeconds: number;
+  }): Promise<{ sessionId: string; expiresAt: string }> {
+    return this.request("POST", "/api/v1/playback/heartbeat", { body: input });
+  }
+
+  stopPlayback(input: { sessionId: string; positionSeconds: number }): Promise<void> {
+    return this.request("POST", "/api/v1/playback/stop", { body: input });
+  }
+
+  listPlans(currency?: string): Promise<{ data: PlanDto[] }> {
+    return this.request("GET", "/api/v1/plans", { query: { currency }, auth: false });
+  }
+
+  createCheckoutSession(input: {
+    planId?: string;
+    titleId?: string;
+    purchaseType: "subscription" | "tvod";
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<CheckoutResponseDto> {
+    return this.request("POST", "/api/v1/checkout/session", { body: input });
+  }
+
+  listMySubscriptions(): Promise<{ data: SubscriptionDto[] }> {
+    return this.request("GET", "/api/v1/me/subscriptions");
+  }
+
+  listMyEntitlements(): Promise<{ data: EntitlementDto[] }> {
+    return this.request("GET", "/api/v1/me/entitlements");
+  }
+
+  adminSearchUsers(params?: {
+    email?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<AdminUserSummaryDto>> {
+    return this.request("GET", "/api/v1/admin/users", params ? { query: params } : undefined);
+  }
+
+  adminListRoles(): Promise<{ data: RoleDto[] }> {
+    return this.request("GET", "/api/v1/admin/rbac/roles");
+  }
+
+  adminCreateRole(input: {
+    slug: string;
+    description?: string;
+    permissions: RolePermissionDto[];
+  }): Promise<{ data: RoleDto }> {
+    return this.request("POST", "/api/v1/admin/rbac/roles", { body: input });
+  }
+
+  adminUpdateRole(input: {
+    slug: string;
+    description?: string;
+    permissions: RolePermissionDto[];
+  }): Promise<{ data: RoleDto }> {
+    return this.request("PATCH", "/api/v1/admin/rbac/roles", { body: input });
+  }
+
+  adminListAuditLogs(params?: {
+    actorId?: string;
+    action?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<AuditEventDto>> {
+    return this.request("GET", "/api/v1/admin/audit-logs", params ? { query: params } : undefined);
+  }
+
+  adminListTitles(params?: { page?: number; limit?: number }): Promise<PaginatedResponse<TitleSummaryDto>> {
+    return this.request("GET", "/api/v1/admin/titles", params ? { query: params } : undefined);
+  }
+
+  adminCreateTitle(input: {
+    slug: string;
+    type: string;
+    title: string;
+    synopsis?: string;
+    maturityRating: string;
+  }): Promise<{ data: TitleDetailDto }> {
+    return this.request("POST", "/api/v1/admin/titles", { body: input });
+  }
+
+  adminCreateAssetUploadUrl(input: {
+    titleId: string;
+    kind: string;
+    filename: string;
+    contentType: string;
+    byteSize: number;
+    checksum: string;
+  }): Promise<{ assetId: string; uploadUrl: string; storageKey: string }> {
+    return this.request("POST", "/api/v1/admin/assets/upload-url", { body: input });
+  }
+
+  adminTransitionTitle(
+    id: string,
+    input: { targetStatus: string; publishAt?: string },
+  ): Promise<{ data: TitleDetailDto }> {
+    return this.request("POST", `/api/v1/admin/titles/${id}/transition`, { body: input });
+  }
+
+  adminPreviewPlayback(
+    id: string,
+    preferredProtocol?: "hls" | "dash",
+  ): Promise<{ streamUrl: string; expiresAt: string }> {
+    return this.request("POST", `/api/v1/admin/titles/${id}/preview-playback`, {
+      body: preferredProtocol ? { preferredProtocol } : {},
+    });
+  }
+
+  adminGetExperience(): Promise<HomeExperienceDto> {
+    return this.request("GET", "/api/v1/admin/experience");
+  }
+
+  adminUpdateExperience(input: {
+    platform: "all" | "web" | "mobile" | "desktop" | "tv";
+    layoutJson: Record<string, unknown>;
+    publish?: boolean;
+  }): Promise<HomeExperienceDto> {
+    return this.request("PUT", "/api/v1/admin/experience", { body: input });
+  }
+
+  adminCreateRefund(input: {
+    paymentTransactionId: string;
+    amountMinor: number;
+    reason: string;
+  }): Promise<{ data: RefundDto }> {
+    return this.request("POST", "/api/v1/admin/refunds", { body: input });
+  }
+
+  adminUpdateProvider(
+    id: string,
+    input: { adapterKey: string; config: Record<string, unknown>; isActive: boolean },
+  ): Promise<ProviderConfigDto> {
+    return this.request("PUT", `/api/v1/admin/providers/${id}`, { body: input });
+  }
+}

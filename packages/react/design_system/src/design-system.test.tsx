@@ -49,7 +49,7 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
             {
               id: "t-1",
               slug: "night-sky",
-              type: "movie",
+              type: "movie" as const,
               title: "Night Sky",
               maturityRating: "PG-13",
               synopsis: "Space drama",

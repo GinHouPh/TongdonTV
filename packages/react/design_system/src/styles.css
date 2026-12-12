@@ -1,0 +1,114 @@
+/* Clean-room TongdonTV React Design System stylesheet (DR-006, NFR-A11Y-001). */
+.td-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--td-space-2, 8px);
+  min-height: var(--td-layout-min-tap-target-px, 44px);
+  padding: var(--td-space-2, 8px) var(--td-space-4, 16px);
+  border-radius: var(--td-radius-md, 8px);
+  font-weight: var(--td-font-weight-semibold, 600);
+  font-size: var(--td-font-size-base, 16px);
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color var(--td-motion-fast-ms, 150ms) ease;
+}
+
+.td-btn:focus-visible,
+.td-input:focus-visible,
+.td-title-card:focus-visible {
+  outline: var(--td-layout-focus-ring-width-px, 3px) solid var(--td-color-focus-ring, #f5c518);
+  outline-offset: 2px;
+}
+
+.td-btn--primary {
+  background: var(--td-color-accent-primary, #f5c518);
+  color: #0b0f19;
+}
+
+.td-btn--secondary {
+  background: var(--td-color-surface-dark-subtle, #322e2e);
+  color: var(--td-color-text-dark-primary, #ffffff);
+  border-color: var(--td-color-surface-dark-border, #443f3f);
+}
+
+.td-btn--ghost {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.td-btn--danger {
+  background: #991b1b;
+  color: #ffffff;
+}
+
+.td-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.td-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--td-space-1, 4px);
+}
+
+.td-label {
+  font-size: var(--td-font-size-sm, 14px);
+  font-weight: var(--td-font-weight-medium, 500);
+}
+
+.td-input {
+  min-height: var(--td-layout-min-tap-target-px, 44px);
+  padding: var(--td-space-2, 8px) var(--td-space-3, 12px);
+  border-radius: var(--td-radius-sm, 4px);
+  border: 1px solid var(--td-color-surface-dark-border, #443f3f);
+  background: inherit;
+  color: inherit;
+  font-size: var(--td-font-size-base, 16px);
+}
+
+.td-field-error {
+  color: var(--td-color-semantic-dark-danger, #f87171);
+  font-size: var(--td-font-size-sm, 14px);
+  margin: 0;
+}
+
+.td-card {
+  border-radius: var(--td-radius-lg, 16px);
+  padding: var(--td-space-5, 24px);
+  border: 1px solid var(--td-color-surface-dark-border, #443f3f);
+}
+
+.td-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 15, 25, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--td-space-4, 16px);
+  z-index: 50;
+}
+
+.td-modal {
+  max-width: 520px;
+  width: 100%;
+  background: var(--td-color-surface-dark-elevated, #262323);
+  color: var(--td-color-text-dark-primary, #ffffff);
+  border-radius: var(--td-radius-lg, 16px);
+  padding: var(--td-space-5, 24px);
+  border: 1px solid var(--td-color-surface-dark-border, #443f3f);
+}
+
+.td-skeleton {
+  border-radius: var(--td-radius-sm, 4px);
+  background: var(--td-color-surface-dark-subtle, #322e2e);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-btn {
+    transition: none;
+  }
+}

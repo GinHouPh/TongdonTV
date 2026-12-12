@@ -1,13 +1,14 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "../..",
     "baseUrl": ".",
+    "lib": ["ES2023", "DOM"],
     "paths": {
       "@tongdontv/react-shared-models": ["../shared_models/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "../shared_models/src/index.ts"],
   "exclude": ["node_modules", "dist"]
 }
