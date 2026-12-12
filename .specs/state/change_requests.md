@@ -60,7 +60,7 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 Status: applied
 Class: scope
 Proposed by: builder/cx-20261212-031500   Date: 2026-12-12   Raised from: TASK-006
-Change: Extend .specs/execution/tasks.md TASK-006 INCLUDED scope with pplications/backend/api/package.json.
+Change: Extend .specs/execution/tasks.md TASK-006 INCLUDED scope with applications/backend/api/package.json.
 Why: TASK-006 requires Drizzle PostgreSQL migrations and the infrastructure contract requires API db:migrate and db:rollback commands; the package manifest must declare the required tooling and scripts.
 Impact analysis:
   Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, US-002–US-007 (packaging only)
