@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@tongdontv/react-shared-models": ["../../../packages/react/shared_models/src/index.ts"],
+      "@tongdontv/react-api-client": ["../../../packages/react/api_client/src/index.ts"],
+      "@tongdontv/react-design-system": ["../../../packages/react/design_system/src/index.ts"]
+    }
+  }
+}
