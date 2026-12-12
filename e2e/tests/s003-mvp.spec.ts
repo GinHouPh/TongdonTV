@@ -99,18 +99,22 @@ test("S-003 Cross-Client MVP E2E: CMS publish -> Consumer Web register/checkout 
     },
   });
 
-  // 2. Consumer Web registers account, registers web device, and gets denied before subscribing
+  // 2. Consumer Web registers account -> signs in -> registers web device -> denied before subscribing
   await page.goto("/auth/register");
-  await page.getByLabel("Email").fill("s003-viewer@tongdontv.local");
   await page.getByLabel("Display name").fill("S003 Viewer");
+  await page.getByLabel("Email").fill("s003-viewer@tongdontv.local");
   await page.getByLabel("Password").fill("StrongConsumerPass!123");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText(/Account ready/i)).toBeVisible();
+  await expect(page.getByText(/Account created for/i)).toBeVisible();
+
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByText(/Active account:/i)).toBeVisible();
 
   await page.getByRole("link", { name: "Account & Devices" }).click();
-  await page.getByLabel("Device label").fill("Live Chromium");
-  await page.getByRole("button", { name: "Register browser device" }).click();
+  await page.getByLabel("Device name").fill("Live Chromium");
+  await page.getByRole("button", { name: "Register this device" }).click();
   await expect(page.getByText("Live Chromium")).toBeVisible();
+  await page.goBack();
 
   await page.getByRole("link", { name: "Browse" }).click();
   await expect(page.getByRole("heading", { name: "S003 Premieres" })).toBeVisible();
@@ -119,7 +123,7 @@ test("S-003 Cross-Client MVP E2E: CMS publish -> Consumer Web register/checkout 
   await expect(page.getByText(/Active subscription or purchase required/i)).toBeVisible();
 
   // 3. Consumer opens Plans -> Checkout stays pending until verified Stripe webhook reconciles
-  await page.getByRole("link", { name: "Plans" }).click();
+  await page.getByRole("link", { name: "Plans", exact: true }).click();
   await page.getByRole("button", { name: "Subscribe MVP Standard" }).click();
   await expect(page.getByText(/Pending payment webhook confirmation/i)).toBeVisible();
 
