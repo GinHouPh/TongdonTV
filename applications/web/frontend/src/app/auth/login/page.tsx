@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
+import { ConsumerNav } from "@/components/consumer-nav";
 import { createBrowserApiClient } from "@/lib/api";
 import { useSessionStore } from "@/stores/session-store";
 
@@ -56,6 +57,7 @@ export default function LoginPage(): JSX.Element {
 
   return (
     <main>
+      <ConsumerNav />
       <h1>Sign in to TongdonTV</h1>
       <Card>
         <form onSubmit={(e) => void handleSubmit(e)} noValidate style={{ display: "grid", gap: "16px" }}>

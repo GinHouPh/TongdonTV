@@ -143,15 +143,15 @@ test("Consumer Web UF-001 flow: browse -> title detail -> plans pending checkout
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(/Signed in as/i)).toBeVisible();
 
-  await page.goto("/browse");
+  await page.getByRole("link", { name: "Browse" }).click();
   await expect(page.getByRole("heading", { name: "Premieres" })).toBeVisible();
   await page.getByRole("link", { name: /Stellar Drift/i }).first().click();
-
+  await expect(page).toHaveURL(/\/title\/stellar-drift/);
   await expect(page.getByText("Sci-fi hit")).toBeVisible();
   await page.getByRole("link", { name: "Watch Now" }).click();
   await expect(page.getByLabel("TongdonTV Video Player")).toBeVisible();
 
-  await page.goto("/plans");
+  await page.getByRole("link", { name: "Plans" }).click();
   await page.getByRole("button", { name: "Subscribe Standard Monthly" }).click();
   await expect(page.getByText(/Pending payment webhook confirmation/i)).toBeVisible();
 });

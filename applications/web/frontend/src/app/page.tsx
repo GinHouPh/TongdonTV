@@ -1,22 +1,16 @@
-import Link from "next/link";
 import type { JSX } from "react";
+import { ConsumerNav } from "@/components/consumer-nav";
 import { ServiceStatus } from "@/components/service-status";
 
 export default function LandingPage(): JSX.Element {
   return (
     <main>
-      <nav aria-label="Main" style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
-        <span className="wordmark">TongdonTV</span>
-        <Link href="/auth/login">Sign in</Link>
-        <Link href="/auth/register">Register</Link>
-        <Link href="/profiles">Profiles</Link>
-        <Link href="/account">Account &amp; Devices</Link>
-      </nav>
+      <ConsumerNav />
       <header className="hero">
         <h1>Films and series on every screen</h1>
         <p>
-          One account for web, mobile, desktop and TV. This page is the walking skeleton for the
-          TongdonTV consumer web app.
+          One account for web, mobile, desktop and TV. Browse, subscribe, and stream across all your
+          registered devices.
         </p>
       </header>
       <ServiceStatus />
