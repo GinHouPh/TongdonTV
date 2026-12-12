@@ -39,6 +39,7 @@ export function createRedisClient(options: RedisClientOptions): RedisClient {
         const pong = await client.ping();
         return pong === "PONG";
       })();
+      probe.catch(() => {});
       return await Promise.race([probe, timeoutPromise]);
     } catch {
       return false;

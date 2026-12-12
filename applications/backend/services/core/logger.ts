@@ -66,6 +66,19 @@ export function redactSensitiveString(input: string): string {
     .replace(QUERY_SECRET_REGEX, "$1[REDACTED]");
 }
 
+function serializeSanitizedError(err: Error, depth = 0): Record<string, unknown> {
+  const serialized = pino.stdSerializers.err(err) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(serialized)) {
+    out[k] = sanitizeValue(v, depth + 1);
+  }
+  const cause = (err as Error & { cause?: unknown }).cause;
+  if (cause !== undefined && out.cause === undefined) {
+    out.cause = sanitizeValue(cause, depth + 1);
+  }
+  return out;
+}
+
 function sanitizeValue(value: unknown, depth = 0): unknown {
   if (depth > 6) return value;
   if (typeof value === "string") {
@@ -76,12 +89,7 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   }
   if (value !== null && typeof value === "object") {
     if (value instanceof Error) {
-      const serialized = pino.stdSerializers.err(value);
-      return {
-        ...serialized,
-        message: redactSensitiveString(serialized.message ?? ""),
-        ...(serialized.stack ? { stack: redactSensitiveString(serialized.stack) } : {}),
-      };
+      return serializeSanitizedError(value, depth);
     }
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
@@ -107,12 +115,7 @@ export function createRedactedLoggerOptions(options: CreateLoggerOptions = {}): 
     serializers: {
       err(err: unknown) {
         if (err instanceof Error) {
-          const serialized = pino.stdSerializers.err(err);
-          return {
-            ...serialized,
-            message: redactSensitiveString(serialized.message ?? ""),
-            ...(serialized.stack ? { stack: redactSensitiveString(serialized.stack) } : {}),
-          };
+          return serializeSanitizedError(err);
         }
         return sanitizeValue(err);
       },

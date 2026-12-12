@@ -5,7 +5,7 @@ import { loadConfig } from "./config.js";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ?? "postgresql://tongdontv:tongdontv_dev@localhost:5432/tongdontv";
-const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:16379";
+const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
 
 describe("Integration: GET /health/ready against PostgreSQL and Redis", () => {
   it("returns 200 ready when Docker PostgreSQL and Redis are reachable", async () => {

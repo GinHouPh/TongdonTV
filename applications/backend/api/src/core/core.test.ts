@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { loadConfig } from "./config.js";
+import { AppError } from "./errors.js";
 import { discoverAndRegisterModules } from "./module_registry.js";
 
 const BASE_ENV = {
@@ -198,5 +199,74 @@ describe("Fastify core health, metrics, and module auto-discovery", () => {
     });
     expect(loaded).toEqual([]);
     expect(mounted).toEqual([]);
+  });
+
+  it("formats AppError and Fastify validation errors into the standard error envelope and bounds 404 metric labels", async () => {
+    const app = await buildApp({
+      config: loadConfig(BASE_ENV),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      extraModules: [
+        {
+          name: "faults",
+          prefix: "/faults",
+          register: async (mod) => {
+            mod.get("/forbidden", async () => {
+              throw new AppError(403, "ERR_FORBIDDEN", "Access denied", { reason: "test" });
+            });
+            mod.post(
+              "/validate",
+              {
+                schema: {
+                  body: {
+                    type: "object",
+                    required: ["titleId"],
+                    properties: { titleId: { type: "string" } },
+                  },
+                },
+              },
+              async () => ({ ok: true }),
+            );
+          },
+        },
+      ],
+    });
+
+    const forbiddenRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/faults/forbidden",
+      headers: { "x-request-id": "corr-err-1" },
+    });
+    expect(forbiddenRes.statusCode).toBe(403);
+    expect(forbiddenRes.json()).toEqual({
+      error: {
+        code: "ERR_FORBIDDEN",
+        message: "Access denied",
+        correlationId: "corr-err-1",
+        details: { reason: "test" },
+      },
+    });
+
+    const validationRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/faults/validate",
+      headers: { "x-request-id": "corr-val-1" },
+      payload: {},
+    });
+    expect(validationRes.statusCode).toBe(400);
+    expect(validationRes.json()).toEqual({
+      error: {
+        code: "ERR_VALIDATION",
+        message: "Request validation failed",
+        correlationId: "corr-val-1",
+      },
+    });
+
+    await app.inject({ method: "GET", url: "/arbitrary/unmatched/path/123" });
+    const metricsRes = await app.inject({ method: "GET", url: "/metrics" });
+    expect(metricsRes.body).toContain('route="unmatched"');
+    expect(metricsRes.body).not.toContain("/arbitrary/unmatched/path/123");
+
+    await app.close();
   });
 });

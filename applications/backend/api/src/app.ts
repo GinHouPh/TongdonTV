@@ -52,7 +52,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     const start = (request as unknown as Record<symbol, bigint | undefined>)[
       REQUEST_DURATION_START
     ];
-    const route = request.routeOptions?.url ?? request.url.split("?")[0] ?? "unknown";
+    const route = request.routeOptions?.url ?? "unmatched";
     const labels = {
       method: request.method,
       route,
@@ -109,6 +109,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     redisCheck: options.redisCheck,
   });
 
+  // Internal network access is enforced at the ingress/reverse-proxy layer (infrastructure.md).
   app.get("/metrics", async (_request, reply) => {
     reply.header("content-type", metrics.registry.contentType);
     return metrics.registry.metrics();

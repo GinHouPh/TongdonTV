@@ -36,7 +36,9 @@ export function createPostgresClient(options: PostgresClientOptions): PostgresCl
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error("PostgreSQL health check timeout")), queryTimeoutMs);
       });
-      await Promise.race([pool.query("SELECT 1"), timeoutPromise]);
+      const queryPromise = pool.query("SELECT 1");
+      queryPromise.catch(() => {});
+      await Promise.race([queryPromise, timeoutPromise]);
       return true;
     } catch {
       return false;

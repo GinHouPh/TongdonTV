@@ -65,8 +65,13 @@ describe("DR-005 Pino logger redaction", () => {
     });
 
     const logger = createRedactedLogger({ level: "error", destination });
-    const err = new Error(
-      "Connection failed for postgresql://tongdontv:tongdontv_dev@db.internal:5432/tongdontv and redis://:redis_secret@cache:6379",
+    const cause = new Error("Upstream failed for redis://:cause_secret@cache:6379");
+    const err = Object.assign(
+      new Error(
+        "Connection failed for postgresql://tongdontv:tongdontv_dev@db.internal:5432/tongdontv and redis://:redis_secret@cache:6379",
+        { cause },
+      ),
+      { detail: "Bearer detail_bearer_secret" },
     );
 
     logger.error(
@@ -77,6 +82,8 @@ describe("DR-005 Pino logger redaction", () => {
     const output = lines.join("\n");
     expect(output).not.toContain("tongdontv_dev");
     expect(output).not.toContain("redis_secret");
+    expect(output).not.toContain("cause_secret");
+    expect(output).not.toContain("detail_bearer_secret");
     expect(output).not.toContain("secret_token");
     expect(output).not.toContain("sig_123");
     expect(redactSensitiveString("Bearer abc.def.ghi")).not.toContain("abc.def.ghi");
