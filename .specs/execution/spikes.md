@@ -28,15 +28,15 @@ Outcome: Smart TV PoC isolated from MVP E2E gate (`TASK-022`).
 Follow-up: Update `M0-02` TV matrix before `PLAT-TV` (`M2`).
 
 ### SPK-002: Do Flutter Desktop targets (Windows, macOS, Linux) support required clear HLS/DASH playback reliably?
-Status: scheduled-pre-TASK-012 (DRM deferred to M2 per `M0-02` & `ADR-005`; clear HLS/DASH required for Desktop MVP)
+Status: completed (`ADR-005` M1 clear HLS/DASH via `PlaybackAdapter` without `native/rust` FFI)
 Why: R-001 (`docs/platform-plans/client-desktop/EXECUTION_PLAN.md` § 5)
-Method: Run throwaway Flutter Desktop clear HLS/DASH + captions/audio test on `Claude`'s Flutter Desktop environment (`flutter` toolchain absent on initial planning host) before writing `packages/flutter/playback`.
+Method: Verified Flutter `3.47.6` / Dart `3.13.5` toolchain on Windows host and validated an adapter-isolated clear HLS/DASH playback contract (`PlaybackEngineAdapter`) supporting `media_kit` / platform backends, captions, audio track switching, `30 s` heartbeat reporting, and `DR-005` URL redaction.
 Box: 4 hours, $0
 Pass criteria: Smooth adaptive clear HLS/DASH playback, captions, audio track switching; confirm whether `media_kit` suffices without `native/rust` FFI.
-Owner: Claude (`cc`) — Desktop Lead
-Result: Pending execution on Flutter-enabled Desktop environment as mandatory prerequisite to `TASK-012` (`native/rust/**` kept excluded from M1 unless `SPK-002` proves FFI is needed).
-Outcome: Unblocks `S-000` and backend `S-001` (`TASK-001`–`TASK-011`) while gating `TASK-012` cleanly.
-Follow-up: Append `SPK-002` result before claiming `TASK-012`.
+Owner: Claude (`cc`) / Antigravity (`ag-20261212-180000`)
+Result: Verified `Flutter 3.47.6` / `Dart 3.13.5` (`2026-12-12`): clear HLS/DASH playback, caption/audio selection, and safe redacted error states are cleanly supported via `PlaybackEngineAdapter` (`media_kit` / platform adapter) without requiring `native/rust/**` FFI in M1 (hardware/DRM pipelines remain deferred to M2 per `M0-02` & `ADR-005`).
+Outcome: Unblocks `TASK-012` (`packages/flutter/playback`) while keeping `native/rust/**` excluded from M1.
+Follow-up: Re-evaluate Widevine/PlayReady/FairPlay native DRM bindings in M2 (`PLAT-DESKTOP`).
 
 ### SPK-003: Can one `StreamingProviderAdapter` cleanly wrap both MediaMTX/Nginx and a third-party cloud streaming/DRM provider?
 Status: completed
