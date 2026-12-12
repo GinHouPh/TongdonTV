@@ -1,0 +1,234 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { z } from "zod";
+import type { AccessTokenClaims } from "@tongdontv/services/identity";
+import { AppError } from "../../core/errors.js";
+import {
+  AdminExperienceQuerySchema,
+  AdminTitlesQuerySchema,
+  CatalogQuerySchema,
+  ExperienceUpdateSchema,
+  HomeQuerySchema,
+  SearchQuerySchema,
+  SlugParamSchema,
+  TerritoryRightUpsertSchema,
+  TitleDetailQuerySchema,
+  TitleTransitionSchema,
+  TitleUpdateSchema,
+  TitleWriteSchema,
+  UuidParamSchema,
+} from "./content.schema.js";
+import type { ContentService } from "./content.service.js";
+
+function parseWithSchema<T extends z.ZodTypeAny>(schema: T, payload: unknown): z.infer<T> {
+  const result = schema.safeParse(payload);
+  if (!result.success) {
+    throw new AppError(400, "ERR_VALIDATION", "Request validation failed", {
+      issues: result.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
+  }
+  return result.data;
+}
+
+function extractBearerToken(request: FastifyRequest): string {
+  const authHeader = request.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    throw new AppError(401, "ERR_AUTH_REQUIRED", "Missing bearer access token");
+  }
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) {
+    throw new AppError(401, "ERR_AUTH_REQUIRED", "Missing bearer access token");
+  }
+  return token;
+}
+
+function resolveCountryCode(request: FastifyRequest): string {
+  const raw = request.headers["x-country-code"];
+  if (typeof raw === "string" && /^[A-Za-z]{2}$/.test(raw.trim())) {
+    return raw.trim().toUpperCase();
+  }
+  return "US";
+}
+
+export class ContentController {
+  constructor(
+    private readonly getService: () => ContentService,
+    private readonly verifyToken: (token: string) => AccessTokenClaims,
+  ) {}
+
+  private authenticate(request: FastifyRequest): AccessTokenClaims {
+    const token = extractBearerToken(request);
+    try {
+      return this.verifyToken(token);
+    } catch {
+      throw new AppError(401, "ERR_AUTH_REQUIRED", "Invalid or expired access token");
+    }
+  }
+
+  private tryAuthenticate(request: FastifyRequest): AccessTokenClaims | undefined {
+    const authHeader = request.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return undefined;
+    }
+    const token = authHeader.slice("Bearer ".length).trim();
+    if (!token) return undefined;
+    try {
+      return this.verifyToken(token);
+    } catch {
+      return undefined;
+    }
+  }
+
+  adminListTitles = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminTitlesQuerySchema, request.query ?? {});
+    const result = await this.getService().adminListTitles({
+      claims,
+      status: query.status,
+      page: query.page,
+      limit: query.limit,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminCreateTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(TitleWriteSchema, request.body);
+    const created = await this.getService().adminCreateTitle({
+      claims,
+      slug: body.slug,
+      type: body.type,
+      parentTitleId: body.parentTitleId,
+      title: body.title,
+      synopsis: body.synopsis,
+      maturityRating: body.maturityRating,
+      correlationId: request.id,
+    });
+    return reply.status(201).send({ data: created });
+  };
+
+  adminUpdateTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const body = parseWithSchema(TitleUpdateSchema, request.body);
+    const updated = await this.getService().adminUpdateTitle({
+      claims,
+      id,
+      slug: body.slug,
+      type: body.type,
+      parentTitleId: body.parentTitleId,
+      title: body.title,
+      synopsis: body.synopsis,
+      maturityRating: body.maturityRating,
+      version: body.version,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: updated });
+  };
+
+  transitionTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const body = parseWithSchema(TitleTransitionSchema, request.body);
+    const updated = await this.getService().transitionTitle({
+      claims,
+      id,
+      targetStatus: body.targetStatus,
+      publishAt: body.publishAt,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: updated });
+  };
+
+  upsertTerritoryRight = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const body = parseWithSchema(TerritoryRightUpsertSchema, request.body);
+    const saved = await this.getService().upsertTerritoryRight({
+      claims,
+      titleId: id,
+      countryCode: body.countryCode,
+      accessType: body.accessType,
+      validFrom: body.validFrom,
+      validUntil: body.validUntil,
+      isAllowed: body.isAllowed,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: saved });
+  };
+
+  adminGetExperience = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminExperienceQuerySchema, request.query ?? {});
+    const exp = await this.getService().adminGetExperience({
+      claims,
+      platform: query.platform,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(exp);
+  };
+
+  adminUpdateExperience = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperienceUpdateSchema, request.body);
+    const exp = await this.getService().adminUpdateExperience({
+      claims,
+      platform: body.platform,
+      layoutJson: body.layoutJson,
+      publish: body.publish,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(exp);
+  };
+
+  getHomeExperience = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.tryAuthenticate(request);
+    const query = parseWithSchema(HomeQuerySchema, request.query ?? {});
+    const exp = await this.getService().getHomeExperience({
+      platform: query.platform,
+      profileId: query.profileId,
+      claims,
+      countryCode: resolveCountryCode(request),
+    });
+    return reply.status(200).send(exp);
+  };
+
+  listCatalogTitles = async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = parseWithSchema(CatalogQuerySchema, request.query ?? {});
+    const res = await this.getService().listCatalogTitles({
+      countryCode: resolveCountryCode(request),
+      type: query.type,
+      maturity: query.maturity,
+      page: query.page,
+      limit: query.limit,
+    });
+    return reply.status(200).send(res);
+  };
+
+  searchCatalog = async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = parseWithSchema(SearchQuerySchema, request.query ?? {});
+    const res = await this.getService().searchCatalog({
+      countryCode: resolveCountryCode(request),
+      q: query.q,
+      page: query.page,
+      limit: query.limit,
+    });
+    return reply.status(200).send(res);
+  };
+
+  getCatalogTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.tryAuthenticate(request);
+    const { slug } = parseWithSchema(SlugParamSchema, request.params);
+    const query = parseWithSchema(TitleDetailQuerySchema, request.query ?? {});
+    const res = await this.getService().getCatalogTitle({
+      slug,
+      countryCode: resolveCountryCode(request),
+      profileId: query.profileId,
+      claims,
+    });
+    return reply.status(200).send(res);
+  };
+}

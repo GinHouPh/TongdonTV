@@ -1,0 +1,803 @@
+import crypto from "node:crypto";
+import type { Pool } from "pg";
+import type {
+  ConsumerCatalogTitle,
+  EditorialStatus,
+  PublishBlockerAsset,
+  PublishBlockerTerritoryRight,
+} from "@tongdontv/services/content";
+
+export interface ContentTitleRecord {
+  id: string;
+  slug: string;
+  type: string;
+  parentTitleId: string | null;
+  title: string;
+  synopsis: string | null;
+  maturityRating: string;
+  editorialStatus: EditorialStatus;
+  publishAt: Date | null;
+  version: number;
+  createdAt: Date;
+}
+
+export interface TerritoryRightRecord {
+  id: string;
+  titleId: string;
+  countryCode: string;
+  accessType: string;
+  validFrom: Date;
+  validUntil: Date | null;
+  isAllowed: boolean;
+}
+
+export interface ExperienceConfigRecord {
+  id: string;
+  platform: string;
+  layoutJson: Record<string, unknown>;
+  status: "draft" | "published";
+  publishedAt: Date | null;
+}
+
+export interface ContentAuditInput {
+  actorUserId: string | null;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  correlationId: string;
+  outcome: "success" | "denied" | "failure";
+  metadataRedacted: Record<string, unknown>;
+}
+
+export interface ContentRepository {
+  getUserRoles(userId: string): Promise<string[]>;
+  getProfileForUser(
+    profileId: string,
+    userId: string,
+  ): Promise<{ id: string; maturityRating: string; isKids: boolean } | null>;
+
+  createTitle(input: {
+    slug: string;
+    type: string;
+    parentTitleId: string | null;
+    title: string;
+    synopsis: string | null;
+    maturityRating: string;
+  }): Promise<ContentTitleRecord>;
+
+  updateTitle(input: {
+    id: string;
+    slug: string;
+    type: string;
+    parentTitleId: string | null;
+    title: string;
+    synopsis: string | null;
+    maturityRating: string;
+    expectedVersion: number;
+  }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }>;
+
+  getTitleById(id: string): Promise<ContentTitleRecord | null>;
+  getTitleBySlug(slug: string): Promise<ContentTitleRecord | null>;
+
+  listTitles(options: {
+    status?: EditorialStatus | undefined;
+    page: number;
+    limit: number;
+  }): Promise<{ items: ContentTitleRecord[]; total: number }>;
+
+  listPublishedTitles(options: {
+    countryCode: string;
+    type?: string | undefined;
+    maturity?: string | undefined;
+    searchQ?: string | undefined;
+    page: number;
+    limit: number;
+  }): Promise<{ items: ContentTitleRecord[]; total: number }>;
+
+  getTitleAssets(titleId: string): Promise<PublishBlockerAsset[]>;
+  getTerritoryRights(titleId: string): Promise<PublishBlockerTerritoryRight[]>;
+  upsertTerritoryRight(input: {
+    titleId: string;
+    countryCode: string;
+    accessType: string;
+    validFrom: Date;
+    validUntil: Date | null;
+    isAllowed: boolean;
+  }): Promise<TerritoryRightRecord>;
+
+  updateTitleStatus(input: {
+    id: string;
+    targetStatus: EditorialStatus;
+    publishAt: Date | null;
+  }): Promise<ContentTitleRecord | null>;
+
+  getExperienceConfig(
+    platform: string,
+    includeDrafts: boolean,
+  ): Promise<ExperienceConfigRecord | null>;
+  saveExperienceConfig(input: {
+    platform: string;
+    layoutJson: Record<string, unknown>;
+    publish: boolean;
+  }): Promise<ExperienceConfigRecord>;
+
+  getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>>;
+
+  insertAuditEvent(input: ContentAuditInput): Promise<void>;
+}
+
+export class InMemoryContentRepository implements ContentRepository {
+  private readonly titles = new Map<string, ContentTitleRecord>();
+  private readonly assets = new Map<string, PublishBlockerAsset[]>();
+  private readonly rights = new Map<string, TerritoryRightRecord[]>();
+  private readonly experiences: ExperienceConfigRecord[] = [];
+  private readonly rolesByUserId: Map<string, string[]>;
+  private readonly profiles = new Map<
+    string,
+    { id: string; userId: string; maturityRating: string; isKids: boolean }
+  >();
+  readonly auditEvents: ContentAuditInput[] = [];
+
+  constructor(
+    options: {
+      rolesByUserId?: Map<string, string[]>;
+      initialAssets?: Map<string, PublishBlockerAsset[]>;
+    } = {},
+  ) {
+    this.rolesByUserId = options.rolesByUserId ?? new Map();
+    if (options.initialAssets) {
+      for (const [titleId, list] of options.initialAssets) {
+        this.assets.set(titleId, [...list]);
+      }
+    }
+  }
+
+  seedAsset(titleId: string, asset: PublishBlockerAsset): void {
+    const existing = this.assets.get(titleId) ?? [];
+    existing.push(asset);
+    this.assets.set(titleId, existing);
+  }
+
+  seedProfile(profile: { id: string; userId: string; maturityRating: string; isKids: boolean }): void {
+    this.profiles.set(profile.id, profile);
+  }
+
+  async getUserRoles(userId: string): Promise<string[]> {
+    return this.rolesByUserId.get(userId) ?? [];
+  }
+
+  async getProfileForUser(profileId: string, userId: string) {
+    const profile = this.profiles.get(profileId);
+    if (!profile || profile.userId !== userId) return null;
+    return { id: profile.id, maturityRating: profile.maturityRating, isKids: profile.isKids };
+  }
+
+  async createTitle(input: {
+    slug: string;
+    type: string;
+    parentTitleId: string | null;
+    title: string;
+    synopsis: string | null;
+    maturityRating: string;
+  }): Promise<ContentTitleRecord> {
+    for (const existing of this.titles.values()) {
+      if (existing.slug === input.slug) {
+        throw new Error("DUPLICATE_SLUG");
+      }
+    }
+    const record: ContentTitleRecord = {
+      id: crypto.randomUUID(),
+      slug: input.slug,
+      type: input.type,
+      parentTitleId: input.parentTitleId,
+      title: input.title,
+      synopsis: input.synopsis,
+      maturityRating: input.maturityRating,
+      editorialStatus: "draft",
+      publishAt: null,
+      version: 1,
+      createdAt: new Date(),
+    };
+    this.titles.set(record.id, record);
+    return record;
+  }
+
+  async updateTitle(input: {
+    id: string;
+    slug: string;
+    type: string;
+    parentTitleId: string | null;
+    title: string;
+    synopsis: string | null;
+    maturityRating: string;
+    expectedVersion: number;
+  }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }> {
+    const existing = this.titles.get(input.id);
+    if (!existing) {
+      return { title: null, conflict: false };
+    }
+    if (existing.version !== input.expectedVersion) {
+      return { title: null, conflict: true };
+    }
+    const updated: ContentTitleRecord = {
+      ...existing,
+      slug: input.slug,
+      type: input.type,
+      parentTitleId: input.parentTitleId,
+      title: input.title,
+      synopsis: input.synopsis,
+      maturityRating: input.maturityRating,
+      version: existing.version + 1,
+    };
+    this.titles.set(existing.id, updated);
+    return { title: updated, conflict: false };
+  }
+
+  async getTitleById(id: string): Promise<ContentTitleRecord | null> {
+    return this.titles.get(id) ?? null;
+  }
+
+  async getTitleBySlug(slug: string): Promise<ContentTitleRecord | null> {
+    for (const t of this.titles.values()) {
+      if (t.slug === slug) return t;
+    }
+    return null;
+  }
+
+  async listTitles(options: {
+    status?: EditorialStatus | undefined;
+    page: number;
+    limit: number;
+  }): Promise<{ items: ContentTitleRecord[]; total: number }> {
+    const all = [...this.titles.values()]
+      .filter((t) => (options.status ? t.editorialStatus === options.status : true))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const start = (options.page - 1) * options.limit;
+    return { items: all.slice(start, start + options.limit), total: all.length };
+  }
+
+  async listPublishedTitles(options: {
+    countryCode: string;
+    type?: string | undefined;
+    maturity?: string | undefined;
+    searchQ?: string | undefined;
+    page: number;
+    limit: number;
+  }): Promise<{ items: ContentTitleRecord[]; total: number }> {
+    const now = Date.now();
+    const country = options.countryCode.toUpperCase();
+    const q = options.searchQ?.trim().toLowerCase();
+    const filtered = [...this.titles.values()].filter((t) => {
+      if (t.editorialStatus !== "published") return false;
+      if (t.publishAt && t.publishAt.getTime() > now) return false;
+      if (options.type && t.type !== options.type) return false;
+      if (options.maturity && t.maturityRating.toLowerCase() !== options.maturity.toLowerCase()) {
+        return false;
+      }
+      if (
+        q &&
+        !t.title.toLowerCase().includes(q) &&
+        !(t.synopsis ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      const titleRights = this.rights.get(t.id) ?? [];
+      return titleRights.some(
+        (r) =>
+          r.isAllowed &&
+          r.countryCode.toUpperCase() === country &&
+          r.validFrom.getTime() <= now &&
+          (r.validUntil === null || r.validUntil.getTime() > now),
+      );
+    });
+    const start = (options.page - 1) * options.limit;
+    return { items: filtered.slice(start, start + options.limit), total: filtered.length };
+  }
+
+  async getTitleAssets(titleId: string): Promise<PublishBlockerAsset[]> {
+    return this.assets.get(titleId) ?? [];
+  }
+
+  async getTerritoryRights(titleId: string): Promise<PublishBlockerTerritoryRight[]> {
+    return this.rights.get(titleId) ?? [];
+  }
+
+  async upsertTerritoryRight(input: {
+    titleId: string;
+    countryCode: string;
+    accessType: string;
+    validFrom: Date;
+    validUntil: Date | null;
+    isAllowed: boolean;
+  }): Promise<TerritoryRightRecord> {
+    const list = this.rights.get(input.titleId) ?? [];
+    const upperCountry = input.countryCode.toUpperCase();
+    const filtered = list.filter((r) => r.countryCode !== upperCountry);
+    const created: TerritoryRightRecord = {
+      id: crypto.randomUUID(),
+      titleId: input.titleId,
+      countryCode: upperCountry,
+      accessType: input.accessType,
+      validFrom: input.validFrom,
+      validUntil: input.validUntil,
+      isAllowed: input.isAllowed,
+    };
+    filtered.push(created);
+    this.rights.set(input.titleId, filtered);
+    return created;
+  }
+
+  async updateTitleStatus(input: {
+    id: string;
+    targetStatus: EditorialStatus;
+    publishAt: Date | null;
+  }): Promise<ContentTitleRecord | null> {
+    const existing = this.titles.get(input.id);
+    if (!existing) return null;
+    const updated: ContentTitleRecord = {
+      ...existing,
+      editorialStatus: input.targetStatus,
+      publishAt: input.publishAt,
+      version: existing.version + 1,
+    };
+    this.titles.set(existing.id, updated);
+    return updated;
+  }
+
+  async getExperienceConfig(platform: string, includeDrafts: boolean) {
+    const candidates = this.experiences.filter((e) => {
+      const platformMatch = e.platform === platform || e.platform === "all";
+      const statusMatch = includeDrafts ? true : e.status === "published";
+      return platformMatch && statusMatch;
+    });
+    return candidates.length > 0 ? candidates[candidates.length - 1]! : null;
+  }
+
+  async saveExperienceConfig(input: {
+    platform: string;
+    layoutJson: Record<string, unknown>;
+    publish: boolean;
+  }): Promise<ExperienceConfigRecord> {
+    const rec: ExperienceConfigRecord = {
+      id: crypto.randomUUID(),
+      platform: input.platform,
+      layoutJson: input.layoutJson,
+      status: input.publish ? "published" : "draft",
+      publishedAt: input.publish ? new Date() : null,
+    };
+    this.experiences.push(rec);
+    return rec;
+  }
+
+  async getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>> {
+    const now = Date.now();
+    const map = new Map<string, ConsumerCatalogTitle>();
+    for (const id of ids) {
+      const title = this.titles.get(id);
+      if (!title) continue;
+      const titleRights = this.rights.get(id) ?? [];
+      const allowedCountries = new Set(
+        titleRights
+          .filter(
+            (r) =>
+              r.isAllowed &&
+              r.validFrom.getTime() <= now &&
+              (r.validUntil === null || r.validUntil.getTime() > now),
+          )
+          .map((r) => r.countryCode.toUpperCase()),
+      );
+      map.set(id, {
+        id: title.id,
+        slug: title.slug,
+        type: title.type,
+        title: title.title,
+        synopsis: title.synopsis,
+        maturityRating: title.maturityRating,
+        editorialStatus: title.editorialStatus,
+        publishAt: title.publishAt,
+        allowedCountries,
+      });
+    }
+    return map;
+  }
+
+  async insertAuditEvent(input: ContentAuditInput): Promise<void> {
+    this.auditEvents.push(input);
+  }
+}
+
+interface TitleRow {
+  id: string;
+  slug: string;
+  type: string;
+  parent_title_id: string | null;
+  title: string;
+  synopsis: string | null;
+  maturity_rating: string;
+  editorial_status: EditorialStatus;
+  publish_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+
+function mapTitleRow(row: TitleRow): ContentTitleRecord {
+  return {
+    id: row.id,
+    slug: row.slug,
+    type: row.type,
+    parentTitleId: row.parent_title_id,
+    title: row.title,
+    synopsis: row.synopsis,
+    maturityRating: row.maturity_rating,
+    editorialStatus: row.editorial_status,
+    publishAt: row.publish_at,
+    version: row.version,
+    createdAt: row.created_at,
+  };
+}
+
+export function createPostgresContentRepository(pool: Pool): ContentRepository {
+  return {
+    async getUserRoles(userId) {
+      const res = await pool.query<{ slug: string }>(
+        `SELECT r.slug FROM user_roles ur INNER JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`,
+        [userId],
+      );
+      return res.rows.map((r) => r.slug);
+    },
+
+    async getProfileForUser(profileId, userId) {
+      const res = await pool.query<{ id: string; maturity_rating: string; is_kids: boolean }>(
+        `SELECT id, maturity_rating, is_kids FROM profiles WHERE id = $1 AND user_id = $2 LIMIT 1`,
+        [profileId, userId],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return { id: row.id, maturityRating: row.maturity_rating, isKids: row.is_kids };
+    },
+
+    async createTitle(input) {
+      try {
+        const res = await pool.query<TitleRow>(
+          `
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+          `,
+          [input.slug, input.type, input.parentTitleId, input.title, input.synopsis, input.maturityRating],
+        );
+        return mapTitleRow(res.rows[0]!);
+      } catch (err) {
+        if (typeof err === "object" && err !== null && "code" in err && err.code === "23505") {
+          throw new Error("DUPLICATE_SLUG");
+        }
+        throw err;
+      }
+    },
+
+    async updateTitle(input) {
+      const updated = await pool.query<TitleRow>(
+        `
+        UPDATE titles
+        SET slug = $2,
+            type = $3,
+            parent_title_id = $4,
+            title = $5,
+            synopsis = $6,
+            maturity_rating = $7,
+            version = version + 1,
+            updated_at = now()
+        WHERE id = $1 AND version = $8
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+        `,
+        [
+          input.id,
+          input.slug,
+          input.type,
+          input.parentTitleId,
+          input.title,
+          input.synopsis,
+          input.maturityRating,
+          input.expectedVersion,
+        ],
+      );
+      if (updated.rows[0]) {
+        return { title: mapTitleRow(updated.rows[0]), conflict: false };
+      }
+      const exists = await pool.query<{ id: string }>(`SELECT id FROM titles WHERE id = $1 LIMIT 1`, [
+        input.id,
+      ]);
+      if (exists.rows[0]) {
+        return { title: null, conflict: true };
+      }
+      return { title: null, conflict: false };
+    },
+
+    async getTitleById(id) {
+      const res = await pool.query<TitleRow>(
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        [id],
+      );
+      return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
+    },
+
+    async getTitleBySlug(slug) {
+      const res = await pool.query<TitleRow>(
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        [slug],
+      );
+      return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
+    },
+
+    async listTitles(options) {
+      const values: unknown[] = [];
+      let where = "";
+      if (options.status) {
+        values.push(options.status);
+        where = `WHERE editorial_status = $1`;
+      }
+      const countRes = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM titles ${where}`,
+        values,
+      );
+      const total = Number(countRes.rows[0]?.count ?? "0");
+      const offset = (options.page - 1) * options.limit;
+      const rowsRes = await pool.query<TitleRow>(
+        `
+        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+        FROM titles
+        ${where}
+        ORDER BY created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+        `,
+        [...values, options.limit, offset],
+      );
+      return { items: rowsRes.rows.map(mapTitleRow), total };
+    },
+
+    async listPublishedTitles(options) {
+      const values: unknown[] = [options.countryCode.toUpperCase()];
+      const conditions = [
+        "t.editorial_status = 'published'",
+        "(t.publish_at IS NULL OR t.publish_at <= now())",
+        "EXISTS (SELECT 1 FROM territory_rights tr WHERE tr.title_id = t.id AND tr.country_code = $1 AND tr.is_allowed = true AND tr.valid_from <= now() AND (tr.valid_until IS NULL OR tr.valid_until > now()))",
+      ];
+      if (options.type) {
+        values.push(options.type);
+        conditions.push(`t.type = $${values.length}`);
+      }
+      if (options.maturity) {
+        values.push(options.maturity);
+        conditions.push(`lower(t.maturity_rating) = lower($${values.length})`);
+      }
+      if (options.searchQ) {
+        values.push(`%${options.searchQ}%`);
+        conditions.push(
+          `(t.title ILIKE $${values.length} OR COALESCE(t.synopsis, '') ILIKE $${values.length})`,
+        );
+      }
+      const where = conditions.join(" AND ");
+      const countRes = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM titles t WHERE ${where}`,
+        values,
+      );
+      const total = Number(countRes.rows[0]?.count ?? "0");
+      const offset = (options.page - 1) * options.limit;
+      const rowsRes = await pool.query<TitleRow>(
+        `
+        SELECT t.id, t.slug, t.type, t.parent_title_id, t.title, t.synopsis, t.maturity_rating, t.editorial_status, t.publish_at, t.version, t.created_at
+        FROM titles t
+        WHERE ${where}
+        ORDER BY t.publish_at DESC NULLS LAST, t.created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+        `,
+        [...values, options.limit, offset],
+      );
+      return { items: rowsRes.rows.map(mapTitleRow), total };
+    },
+
+    async getTitleAssets(titleId) {
+      const res = await pool.query<{ id: string; kind: string; processing_status: string }>(
+        `SELECT id, kind, processing_status FROM media_assets WHERE title_id = $1`,
+        [titleId],
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        processingStatus: r.processing_status,
+      }));
+    },
+
+    async getTerritoryRights(titleId) {
+      const res = await pool.query<{
+        country_code: string;
+        access_type: string;
+        valid_from: Date;
+        valid_until: Date | null;
+        is_allowed: boolean;
+      }>(
+        `SELECT country_code, access_type, valid_from, valid_until, is_allowed FROM territory_rights WHERE title_id = $1`,
+        [titleId],
+      );
+      return res.rows.map((r) => ({
+        countryCode: r.country_code.trim(),
+        accessType: r.access_type,
+        validFrom: r.valid_from,
+        validUntil: r.valid_until,
+        isAllowed: r.is_allowed,
+      }));
+    },
+
+    async upsertTerritoryRight(input) {
+      const country = input.countryCode.toUpperCase();
+      await pool.query(
+        `DELETE FROM territory_rights WHERE title_id = $1 AND country_code = $2`,
+        [input.titleId, country],
+      );
+      const res = await pool.query<{
+        id: string;
+        title_id: string;
+        country_code: string;
+        access_type: string;
+        valid_from: Date;
+        valid_until: Date | null;
+        is_allowed: boolean;
+      }>(
+        `
+        INSERT INTO territory_rights (title_id, country_code, access_type, valid_from, valid_until, is_allowed)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, title_id, country_code, access_type, valid_from, valid_until, is_allowed
+        `,
+        [input.titleId, country, input.accessType, input.validFrom, input.validUntil, input.isAllowed],
+      );
+      const row = res.rows[0]!;
+      return {
+        id: row.id,
+        titleId: row.title_id,
+        countryCode: row.country_code.trim(),
+        accessType: row.access_type,
+        validFrom: row.valid_from,
+        validUntil: row.valid_until,
+        isAllowed: row.is_allowed,
+      };
+    },
+
+    async updateTitleStatus(input) {
+      const res = await pool.query<TitleRow>(
+        `
+        UPDATE titles
+        SET editorial_status = $2,
+            publish_at = $3,
+            version = version + 1,
+            updated_at = now()
+        WHERE id = $1
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+        `,
+        [input.id, input.targetStatus, input.publishAt],
+      );
+      return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
+    },
+
+    async getExperienceConfig(platform, includeDrafts) {
+      const statusClause = includeDrafts ? "" : "AND status = 'published'";
+      const res = await pool.query<{
+        id: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        published_at: Date | null;
+      }>(
+        `
+        SELECT id, platform, layout_json, status, published_at
+        FROM experience_configs
+        WHERE (platform = $1 OR platform = 'all') ${statusClause}
+        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, published_at DESC NULLS LAST, created_at DESC
+        LIMIT 1
+        `,
+        [platform],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        publishedAt: row.published_at,
+      };
+    },
+
+    async saveExperienceConfig(input) {
+      const status = input.publish ? "published" : "draft";
+      const publishedAt = input.publish ? new Date() : null;
+      const res = await pool.query<{
+        id: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        published_at: Date | null;
+      }>(
+        `
+        INSERT INTO experience_configs (platform, layout_json, status, published_at)
+        VALUES ($1, $2::jsonb, $3, $4)
+        RETURNING id, platform, layout_json, status, published_at
+        `,
+        [input.platform, JSON.stringify(input.layoutJson), status, publishedAt],
+      );
+      const row = res.rows[0]!;
+      return {
+        id: row.id,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        publishedAt: row.published_at,
+      };
+    },
+
+    async getTitlesWithCountriesByIds(ids) {
+      const map = new Map<string, ConsumerCatalogTitle>();
+      if (ids.length === 0) return map;
+
+      const titlesRes = await pool.query<TitleRow>(
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at FROM titles WHERE id = ANY($1::uuid[])`,
+        [ids],
+      );
+      const rightsRes = await pool.query<{
+        title_id: string;
+        country_code: string;
+      }>(
+        `
+        SELECT title_id, country_code
+        FROM territory_rights
+        WHERE title_id = ANY($1::uuid[])
+          AND is_allowed = true
+          AND valid_from <= now()
+          AND (valid_until IS NULL OR valid_until > now())
+        `,
+        [ids],
+      );
+      const countriesByTitle = new Map<string, Set<string>>();
+      for (const r of rightsRes.rows) {
+        const set = countriesByTitle.get(r.title_id) ?? new Set<string>();
+        set.add(r.country_code.trim().toUpperCase());
+        countriesByTitle.set(r.title_id, set);
+      }
+
+      for (const t of titlesRes.rows) {
+        map.set(t.id, {
+          id: t.id,
+          slug: t.slug,
+          type: t.type,
+          title: t.title,
+          synopsis: t.synopsis,
+          maturityRating: t.maturity_rating,
+          editorialStatus: t.editorial_status,
+          publishAt: t.publish_at,
+          allowedCountries: countriesByTitle.get(t.id) ?? new Set<string>(),
+        });
+      }
+      return map;
+    },
+
+    async insertAuditEvent(input) {
+      await pool.query(
+        `
+        INSERT INTO audit_events (
+          actor_user_id, actor_role, action, target_type, target_id, correlation_id, outcome, metadata_redacted
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+        `,
+        [
+          input.actorUserId,
+          input.actorRole,
+          input.action,
+          input.targetType,
+          input.targetId,
+          input.correlationId,
+          input.outcome,
+          JSON.stringify(input.metadataRedacted),
+        ],
+      );
+    },
+  };
+}

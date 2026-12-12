@@ -1,0 +1,97 @@
+import crypto from "node:crypto";
+import type { FastifyPluginAsync } from "fastify";
+import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
+import { generateEphemeralEd25519Keys, verifyAccessToken } from "@tongdontv/services/identity";
+import type { PublishBlockerAsset } from "@tongdontv/services/content";
+import type { BackendModule } from "../../core/module_registry.js";
+import { ContentController } from "./content.controller.js";
+import {
+  createPostgresContentRepository,
+  InMemoryContentRepository,
+  type ContentRepository,
+} from "./content.repository.js";
+import { ContentService } from "./content.service.js";
+
+export const prefix = "/";
+
+export interface ContentRouterOptions {
+  repository?: ContentRepository | undefined;
+  jwtPublicKeyPem?: string | undefined;
+}
+
+function resolvePublicKeyPem(explicit?: string): string {
+  const pub = explicit ?? process.env.JWT_PUBLIC_KEY;
+  if (pub) return pub;
+  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {
+    throw new Error("JWT_PUBLIC_KEY is required in staging/production");
+  }
+  return generateEphemeralEd25519Keys().publicKeyPem;
+}
+
+export function createInMemoryContentRepository(
+  options: {
+    rolesByUserId?: Map<string, string[]>;
+    initialAssets?: Map<string, PublishBlockerAsset[]>;
+  } = {},
+): InMemoryContentRepository {
+  return new InMemoryContentRepository(options);
+}
+
+export function createContentRouter(options: ContentRouterOptions = {}): FastifyPluginAsync {
+  return async (app) => {
+    let ownedPgClient: PostgresClient | null = null;
+    let serviceInstance: ContentService | null = null;
+    const publicKeyPem = resolvePublicKeyPem(options.jwtPublicKeyPem);
+
+    const getService = (): ContentService => {
+      if (serviceInstance) return serviceInstance;
+      let repo = options.repository;
+      if (!repo) {
+        const databaseUrl = process.env.DATABASE_URL;
+        if (!databaseUrl) {
+          throw new Error("DATABASE_URL is required for content module");
+        }
+        ownedPgClient = createPostgresClient({ connectionString: databaseUrl });
+        repo = createPostgresContentRepository(ownedPgClient.pool);
+      }
+      serviceInstance = new ContentService(repo);
+      return serviceInstance;
+    };
+
+    app.addHook("onClose", async () => {
+      if (ownedPgClient) {
+        await ownedPgClient.close();
+        ownedPgClient = null;
+      }
+    });
+
+    const controller = new ContentController(getService, (token) => {
+      const claims = verifyAccessToken(token, { publicKeyPem });
+      return { ...claims, sub: claims.sub || crypto.randomUUID() };
+    });
+
+    app.get("/experience/home", controller.getHomeExperience);
+    app.get("/catalog/titles", controller.listCatalogTitles);
+    app.get("/catalog/search", controller.searchCatalog);
+    app.get("/catalog/titles/:slug", controller.getCatalogTitle);
+
+    app.get("/admin/titles", controller.adminListTitles);
+    app.post("/admin/titles", controller.adminCreateTitle);
+    app.patch("/admin/titles/:id", controller.adminUpdateTitle);
+    app.post("/admin/titles/:id/transition", controller.transitionTitle);
+    app.post("/admin/titles/:id/territories", controller.upsertTerritoryRight);
+    app.get("/admin/experience", controller.adminGetExperience);
+    app.put("/admin/experience", controller.adminUpdateExperience);
+  };
+}
+
+export function createContentModule(options: ContentRouterOptions = {}): BackendModule {
+  return {
+    name: "content",
+    prefix,
+    register: createContentRouter(options),
+  };
+}
+
+const contentRouter: FastifyPluginAsync = createContentRouter();
+export default contentRouter;
