@@ -1,0 +1,23 @@
+name: tongdon_mobile
+description: TongdonTV Consumer Mobile app (Android/iOS).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  dio: ^5.7.0
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  tongdon_design_system:
+    path: ../../../packages/flutter/design_system
+  tongdon_networking:
+    path: ../../../packages/flutter/networking
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
