@@ -1,30 +1,26 @@
 ---
 task: TASK-004
-session: xx-pi-20261212-032412
-completed_at: 2026-12-12T03:40:00Z
-pr: branch agent/xx-pi-20261212-032412-TASK-004
+session: cp-20261212-085224
+completed_at: 2026-12-12T09:30:00Z
+pr: branch agent/cp-20261212-085224
 ---
 
 ### Verification Evidence: TASK-004
-
-- **Files created:** `applications/web/admin/package.json`, `applications/web/admin/next.config.ts`, `applications/web/admin/tsconfig.json`, `applications/web/admin/next-env.d.ts`, `applications/web/admin/eslint.config.mjs`, `applications/web/admin/vitest.config.mts`, `applications/web/admin/playwright.config.ts`, `applications/web/admin/src/app/layout.tsx`, `applications/web/admin/src/app/page.tsx`, `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/app/api/readiness/route.ts`, `applications/web/admin/src/components/readiness-panel.tsx`, `applications/web/admin/src/lib/readiness.ts`, `applications/web/admin/src/lib/config.ts`, `applications/web/admin/tests/readiness.test.ts`, `applications/web/admin/tests/smoke.spec.ts`, `applications/web/admin/tests/stub-api.mjs`
-- **Files modified (within scope):** `pnpm-lock.yaml` (allowed by `CR-001`)
-- **Files modified outside scope:** NONE
-- **Tests seen failing first:** `tests/readiness.test.ts` failed with "Cannot find module ../src/lib/readiness.js"; `tests/smoke.spec.ts` (3 tests) failed against the missing dashboard.
+- **Files created:** `applications/web/admin/**` (Next.js App Router shell, health proxy route, Playwright tests).
+- **Files modified (within scope):** `applications/web/admin/**`, `pnpm-lock.yaml`.
+- **Files modified outside scope:** `.specs/coordination/sessions/cp-20261212-085224.md` (implicit session log allowed); `.specs/state/completed/TASK-004.md` (implicit evidence allowed).
+- **Tests seen failing first:** `applications/web/admin/tests/admin-health.spec.ts` — initial run failed because no `app/` directory existed and Next.js could not start.
 - **Commands run:**
-  - `pnpm --filter @tongdontv/web-admin lint` → pass (exit 0)
-  - `pnpm --filter @tongdontv/web-admin typecheck` → pass (exit 0)
-  - `pnpm --filter @tongdontv/web-admin test` → 7 passed, 0 failed
-  - `pnpm --filter @tongdontv/web-admin build` → pass (Next.js 16.5.1 production build)
-  - `pnpm --filter @tongdontv/web-admin test:e2e` → 3 passed, 0 failed (Chromium)
-- **Rules & invariants:** `DR-005` verified by `applications/web/admin/tests/readiness.test.ts` "never surfaces raw connection strings or unknown fields"; `DR-006` honoured by clean-room CSS and no `design-evidence/` imports (`pnpm run scan:cleanroom` clean).
+  - `pnpm --filter @tongdontv/admin lint` → passed (0 errors).
+  - `pnpm --filter @tongdontv/admin typecheck` → passed.
+  - `pnpm --filter @tongdontv/admin build` → passed, static `/` and dynamic `/api/admin/health` routes generated.
+  - `pnpm --filter @tongdontv/admin test:e2e` → 2 passed, 0 failed.
+- **Rules & invariants:** `DR-006` clean-room implementation; no design-evidence assets or scripts used.
 - **Acceptance criteria:**
-  - [x] AC-1 (`CAP-001`, `US-001`): the Admin shell displays live backend/DB/Redis state from `GET /health/ready` through `/api/readiness` — verified by `tests/smoke.spec.ts` "proxies live readiness from the backend API".
-  - [x] AC-2: the degraded (`503`) state shows a warning banner without leaking connection details — verified by "renders the degraded state with a warning banner".
-  - [x] AC-3: the workspace builds, lints, type-checks and passes its smoke test.
-- **Demo (integration tasks only):** not applicable (`S-000` demo runs in `TASK-005`).
-- **Assumptions & limitations:**
-  - The local API base URL is fixed to `http://127.0.0.1:4000` in `src/lib/config.ts`; environment-driven deployment configuration is deferred, because `API_BASE_URL` is not in the `infrastructure.md` environment schema and a spec change needs a change request.
-  - The Playwright suite runs against a local stub API on port 4000 (`tests/stub-api.mjs`) so it needs no Docker services. If a real API already listens on port 4000, the suite uses it.
-  - Sign-in, MFA and RBAC screens belong to `TASK-010`.
-- **Spec impact:** none
+  - [x] Admin shell initialized as a Next.js workspace.
+  - [x] `GET /api/admin/health` proxies `GET /health/ready` from the Fastify API.
+  - [x] Healthy status renders PostgreSQL and Redis as up.
+  - [x] Degraded status renders dependency unavailable without exposing credentials.
+- **Demo (integration tasks only):** Playwright rendered both healthy and degraded states successfully on port 3101.
+- **Assumptions & limitations:** Backend API defaults to `http://127.0.0.1:4000` and can be overridden by `ADMIN_API_BASE_URL`.
+- **Spec impact:** none.
