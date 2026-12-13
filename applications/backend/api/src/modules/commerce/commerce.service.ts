@@ -10,6 +10,7 @@ import type { CommerceRepository } from "./commerce.repository.js";
 import { WebhookPayloadSchema } from "./commerce.schema.js";
 
 const FINANCE_ROLES = ["finance_operator", "super_admin"];
+const SUPPORT_OR_FINANCE_ROLES = ["support_operator", "finance_operator", "super_admin"];
 
 export class CommerceService {
   constructor(
@@ -235,5 +236,87 @@ export class CommerceService {
       reason: refund.reason,
       status: refund.status,
     };
+  }
+
+  async adminGetUserBilling(input: {
+    claims: AccessTokenClaims;
+    userId: string;
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, SUPPORT_OR_FINANCE_ROLES)) {
+      await this.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "finance.user_billing.read",
+        targetType: "user",
+        targetId: input.userId,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Support or finance role required");
+    }
+
+    const [subscriptions, entitlements, transactions, refunds] = await Promise.all([
+      this.repository.listUserSubscriptions(input.userId),
+      this.repository.listUserEntitlements(input.userId),
+      this.repository.listUserTransactions(input.userId),
+      this.repository.listUserRefunds(input.userId),
+    ]);
+
+    return {
+      subscriptions: subscriptions.map((s) => ({
+        id: s.id,
+        planId: s.planId,
+        status: s.status,
+        currentPeriodStart: s.currentPeriodStart.toISOString(),
+        currentPeriodEnd: s.currentPeriodEnd.toISOString(),
+        provider: s.provider,
+      })),
+      entitlements: entitlements.map((e) => ({
+        id: e.id,
+        scopeType: e.scopeType,
+        scopeId: e.scopeId,
+        sourceType: e.sourceType,
+        status: e.status,
+        validFrom: e.validFrom.toISOString(),
+        validUntil: e.validUntil ? e.validUntil.toISOString() : null,
+      })),
+      transactions: transactions.map((t) => ({
+        id: t.id,
+        subscriptionId: t.subscriptionId,
+        provider: t.provider,
+        amountMinor: t.amountMinor,
+        currency: t.currency,
+        status: t.status,
+        createdAt: t.createdAt.toISOString(),
+      })),
+      refunds: refunds.map((r) => ({
+        id: r.id,
+        paymentTransactionId: r.paymentTransactionId,
+        amountMinor: r.amountMinor,
+        reason: r.reason,
+        status: r.status,
+      })),
+    };
+  }
+
+  async adminGetCommerceSummary(input: { claims: AccessTokenClaims; correlationId: string }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, SUPPORT_OR_FINANCE_ROLES)) {
+      await this.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "finance.summary.read",
+        targetType: "commerce",
+        targetId: null,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Support or finance role required");
+    }
+    return this.repository.getCommerceSummary();
   }
 }

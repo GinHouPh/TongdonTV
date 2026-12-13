@@ -174,6 +174,11 @@ export interface IdentityRepository {
     page: number;
     limit: number;
   }): Promise<PaginatedResult<{ id: string; email: string; status: string; createdAt: string }>>;
+  getAdminUserDetail(userId: string): Promise<{
+    user: { id: string; email: string; status: string; createdAt: string };
+    profiles: ProfileRecord[];
+    devices: DeviceRecord[];
+  } | null>;
   listRoles(): Promise<RoleRecord[]>;
   upsertRole(input: {
     slug: string;
@@ -190,6 +195,7 @@ export interface IdentityRepository {
     page: number;
     limit: number;
   }): Promise<PaginatedResult<AuditEventRecord>>;
+  listProviders(tenantId: string): Promise<ProviderConfigRecord[]>;
   upsertProviderConfig(input: {
     id: string;
     tenantId: string;
@@ -527,6 +533,45 @@ export function createInMemoryIdentityRepository(
           limit: params.limit,
           pages: total === 0 ? 0 : Math.ceil(total / params.limit),
         },
+      };
+    },
+
+    async listProviders() {
+      const result: ProviderConfigRecord[] = [];
+      for (const p of providers.values()) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(decryptSecret(p.configEncrypted, appEncryptionKey)) as Record<
+            string,
+            unknown
+          >;
+        } catch {
+          parsed = {};
+        }
+        result.push({
+          id: p.id,
+          adapterKey: p.adapterKey,
+          config: maskProviderConfig(parsed),
+          isActive: p.isActive,
+        });
+      }
+      return result;
+    },
+
+    async getAdminUserDetail(userId) {
+      const user = users.get(userId);
+      if (!user || user.status === "deleted") return null;
+      return {
+        user: {
+          id: user.id,
+          email: user.email,
+          status: user.status,
+          createdAt: user.createdAt,
+        },
+        profiles: Array.from(profiles.values()).filter((p) => p.userId === userId),
+        devices: Array.from(devices.values()).filter(
+          (d) => d.userId === userId && d.revokedAt === null,
+        ),
       };
     },
 
@@ -1342,6 +1387,104 @@ export function createPostgresIdentityRepository(
           limit: params.limit,
           pages: total === 0 ? 0 : Math.ceil(total / params.limit),
         },
+      };
+    },
+
+    async listProviders(tenantId) {
+      const res = await pool.query<{
+        id: string;
+        adapter_key: string;
+        config_encrypted: string;
+        is_active: boolean;
+      }>(
+        `SELECT id, adapter_key, config_encrypted, is_active
+         FROM streaming_providers
+         WHERE tenant_id = $1
+         ORDER BY priority ASC, adapter_key ASC`,
+        [tenantId],
+      );
+      return res.rows.map((r) => {
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(decryptSecret(r.config_encrypted, appEncryptionKey)) as Record<
+            string,
+            unknown
+          >;
+        } catch {
+          parsed = {};
+        }
+        return {
+          id: r.id,
+          adapterKey: r.adapter_key,
+          config: maskProviderConfig(parsed),
+          isActive: r.is_active,
+        };
+      });
+    },
+
+    async getAdminUserDetail(userId) {
+      const userRes = await pool.query<{
+        id: string;
+        email: string;
+        status: string;
+        created_at: Date;
+      }>(
+        `SELECT id, email, status, created_at FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+        [userId],
+      );
+      const u = userRes.rows[0];
+      if (!u) return null;
+      const [profilesRes, devicesRes] = await Promise.all([
+        pool.query<{
+          id: string;
+          user_id: string;
+          display_name: string;
+          maturity_rating: string;
+          is_kids: boolean;
+          preferred_locale: string;
+        }>(
+          `SELECT id, user_id, display_name, maturity_rating, is_kids, preferred_locale
+           FROM profiles WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId],
+        ),
+        pool.query<{
+          id: string;
+          user_id: string;
+          device_fingerprint: string;
+          platform: string;
+          display_name: string | null;
+          last_seen_at: Date;
+          revoked_at: Date | null;
+        }>(
+          `SELECT id, user_id, device_fingerprint, platform, display_name, last_seen_at, revoked_at
+           FROM devices WHERE user_id = $1 AND revoked_at IS NULL ORDER BY last_seen_at DESC`,
+          [userId],
+        ),
+      ]);
+      return {
+        user: {
+          id: u.id,
+          email: u.email,
+          status: u.status,
+          createdAt: u.created_at.toISOString(),
+        },
+        profiles: profilesRes.rows.map((p) => ({
+          id: p.id,
+          userId: p.user_id,
+          displayName: p.display_name,
+          maturityRating: p.maturity_rating,
+          isKids: p.is_kids,
+          preferredLocale: p.preferred_locale,
+        })),
+        devices: devicesRes.rows.map((d) => ({
+          id: d.id,
+          userId: d.user_id,
+          fingerprint: d.device_fingerprint,
+          platform: d.platform,
+          displayName: d.display_name,
+          lastSeenAt: d.last_seen_at.toISOString(),
+          revokedAt: d.revoked_at ? d.revoked_at.toISOString() : null,
+        })),
       };
     },
 

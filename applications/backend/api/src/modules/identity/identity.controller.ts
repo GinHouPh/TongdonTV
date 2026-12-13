@@ -214,6 +214,21 @@ export class IdentityController {
     return reply.status(200).send(page);
   };
 
+  getAdminUserDetail = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const detail = await this.getService().getAdminUserDetail({
+      claims,
+      userId: id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({
+      user: detail.user,
+      profiles: detail.profiles.map(serializeProfile),
+      devices: detail.devices.map(serializeDevice),
+    });
+  };
+
   listRoles = async (request: FastifyRequest, reply: FastifyReply) => {
     const claims = this.authenticate(request);
     const roles = await this.getService().listRoles(claims, request.id);
@@ -262,6 +277,12 @@ export class IdentityController {
       correlationId: request.id,
     });
     return reply.status(200).send(logs);
+  };
+
+  listProviders = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const providers = await this.getService().listProviders(claims, request.id);
+    return reply.status(200).send({ data: providers });
   };
 
   updateProvider = async (request: FastifyRequest, reply: FastifyReply) => {

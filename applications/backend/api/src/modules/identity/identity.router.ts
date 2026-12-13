@@ -97,10 +97,12 @@ export function createIdentityRouter(options: IdentityRouterOptions = {}): Fasti
     app.delete("/devices/:id", controller.revokeDevice);
 
     app.get("/admin/users", controller.listAdminUsers);
+    app.get("/admin/users/:id", controller.getAdminUserDetail);
     app.get("/admin/rbac/roles", controller.listRoles);
     app.post("/admin/rbac/roles", controller.createRole);
     app.patch("/admin/rbac/roles", controller.updateRole);
     app.get("/admin/audit-logs", controller.listAuditLogs);
+    app.get("/admin/providers", controller.listProviders);
     app.put("/admin/providers/:id", controller.updateProvider);
   };
 }

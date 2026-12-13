@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import type { AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
-import { AssetUploadSchema } from "./media.schema.js";
+import { AssetIdParamSchema, AssetUploadSchema, MediaJobsQuerySchema } from "./media.schema.js";
 import type { MediaService } from "./media.service.js";
 
 function parseWithSchema<T extends z.ZodTypeAny>(schema: T, payload: unknown): z.infer<T> {
@@ -59,5 +59,29 @@ export class MediaController {
       correlationId: request.id,
     });
     return reply.status(201).send(result);
+  };
+
+  listJobs = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(MediaJobsQuerySchema, request.query ?? {});
+    const page = await this.getService().listMediaJobs({
+      claims,
+      status: query.status,
+      page: query.page,
+      limit: query.limit,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(page);
+  };
+
+  retryJob = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(AssetIdParamSchema, request.params);
+    const job = await this.getService().retryMediaJob({
+      claims,
+      jobId: id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: job });
   };
 }

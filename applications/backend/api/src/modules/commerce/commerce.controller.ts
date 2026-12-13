@@ -4,6 +4,7 @@ import type { AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
 import {
   CheckoutBodySchema,
+  CommerceUserParamSchema,
   PlansQuerySchema,
   RefundCreateSchema,
   WebhookProviderParamSchema,
@@ -113,5 +114,25 @@ export class CommerceController {
       correlationId: request.id,
     });
     return reply.status(201).send({ data: refund });
+  };
+
+  adminGetUserBilling = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(CommerceUserParamSchema, request.params);
+    const result = await this.getService().adminGetUserBilling({
+      claims,
+      userId: id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminGetCommerceSummary = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const summary = await this.getService().adminGetCommerceSummary({
+      claims,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(summary);
   };
 }
