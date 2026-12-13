@@ -12,7 +12,7 @@ test.afterAll(async () => {
   await stack?.stop();
 });
 
-test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studio -> Media Queue -> Experience -> Finance -> RBAC -> Providers -> Audit Logs", async ({
+test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login -> Admins/Security -> Dashboard Analytics -> Content Studio Depth -> Media Queue -> Experience -> Finance -> RBAC -> Providers -> Audit Logs", async ({
   page,
 }) => {
   const s = stack!;
@@ -41,21 +41,57 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
 
   await expect(page.getByText(`MFA verified for ${s.adminOperator.email}`)).toBeVisible();
 
-  // 2. Dashboard: live Postgres metrics + operational modules
+  // 2. Module 14 (Administration): /settings/admins & /settings/security live against PG/Redis
   await page.getByRole("link", { name: "Open Dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Admin Users", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Admin Users & MFA Provisioning" })).toBeVisible();
+  await page.getByLabel("New operator email").fill("live-op2@tongdontv.local");
+  await page.getByLabel("Initial password (min 12 chars)").fill("LiveOperatorPass!123");
+  await page.getByLabel("Assigned roles (comma-separated)").fill("support_operator, content_editor");
+  await page.getByRole("button", { name: "Invite Operator" }).click();
+  await expect(page.getByText(/Provisioned operator live-op2@tongdontv\.local/i)).toBeVisible();
+  await expect(page.getByTestId("one-time-mfa-secret")).toBeVisible();
+
+  await page.getByRole("button", { name: "Suspend live-op2@tongdontv.local" }).click();
+  await expect(page.getByText(/status set to suspended/i)).toBeVisible();
+  await page.getByRole("button", { name: "Reset MFA live-op2@tongdontv.local" }).click();
+  await expect(page.getByText(/MFA reset and active sessions revoked/i)).toBeVisible();
+
+  await page.getByRole("link", { name: "Security Policies", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Security & Access Policies" })).toBeVisible();
+  await page.getByLabel("Session idle timeout (minutes)").fill("45");
+  await page.getByLabel("IP allowlist (comma or newline separated CIDR)").fill("10.0.0.0/8, 127.0.0.1/32");
+  await page.getByRole("button", { name: "Save Security Policy" }).click();
+  await expect(page.getByText("Security policy saved.")).toBeVisible();
+
+  // 3. Module 1 (Dashboard): live Postgres Operational Summary + Business & Streaming Analytics
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   await expect(page.getByText(`Operator: ${s.adminOperator.email}`)).toBeVisible();
   await expect(page.getByText("Operational Summary", { exact: true })).toBeVisible();
-  await expect(page.getByText("Total Titles")).toBeVisible();
+  await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible();
+  await expect(page.getByText("Streaming Analytics", { exact: true })).toBeVisible();
+  await expect(page.getByText(/MVP Standard/i)).toBeVisible();
+  await expect(page.getByText(/Seeded Media Pipeline Sample/i)).toBeVisible();
 
-  // 3. Content Studio (/content): Create draft -> Edit metadata -> Territory US -> Upload assets -> Publish
+  await page.getByLabel("Analytics range").selectOption("7d");
+  await expect(page).toHaveURL(/range=7d/);
+  await page.getByRole("button", { name: "Export Business Analytics CSV" }).click();
+  await expect(page.getByText(/metric,value/i)).toBeVisible();
+
+  // 4. Module 2 (Content Studio): Series/Episode hierarchy, Genres/Cast/Related, Assets Manager, Collections CRUD & Publish
   await page.getByRole("link", { name: "Content Studio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
 
+  await page.getByLabel("New title type").selectOption("series");
   await page.getByLabel("Title name", { exact: true }).fill("Live Admin Premiere");
   await page.getByLabel("URL slug", { exact: true }).fill("live-admin-premiere");
   await page.getByLabel("Maturity rating", { exact: true }).fill("pg13");
-  await page.getByLabel("Synopsis", { exact: true }).fill("Zero-mock live Postgres movie");
+  await page.getByLabel("Synopsis", { exact: true }).fill("Zero-mock live Postgres series");
+  await page.getByLabel("Genres (comma-separated)").fill("sci-fi, thriller");
+  await page.getByLabel("Cast & Crew (Name:Role per line)").fill("Maya Lin:Director");
   await page.getByRole("button", { name: "Create Draft Title" }).click();
   await expect(page.getByText(/Created draft title Live Admin Premiere/i)).toBeVisible();
 
@@ -71,7 +107,7 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
   await page.getByRole("button", { name: "Save Territory Right" }).click();
   await expect(page.getByText(/Territory US \(svod\) saved/i)).toBeVisible();
 
-  // Queue video_source + poster uploads against live Fastify + PG
+  // Queue video_source + poster uploads & inspect Media Assets Manager
   await page.getByLabel("Upload asset kind").selectOption("video_source");
   await page.getByRole("button", { name: "Queue Upload Live Admin Premiere Cut" }).click();
   await expect(page.getByText(/Upload queued \(video_source\) for Live Admin Premiere Cut/i)).toBeVisible();
@@ -80,8 +116,30 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
   await page.getByRole("button", { name: "Queue Upload Live Admin Premiere Cut" }).click();
   await expect(page.getByText(/Upload queued \(poster\) for Live Admin Premiere Cut/i)).toBeVisible();
 
+  await page.getByRole("button", { name: "Assets Live Admin Premiere Cut" }).click();
+  await expect(page.getByText(/Media Assets: Live Admin Premiere Cut/i)).toBeVisible();
+  await expect(page.getByText(/video_source/i).first()).toBeVisible();
+  await page.getByRole("button", { name: "Close Assets Manager" }).click();
+
   // Mark transcoded assets ready for WF-001 publish gate, then submit -> approve -> publish
   const publishedTitleId = await s.markTitleAssetsReady("live-admin-premiere");
+
+  // Create child Episode linked to published series + create Collections entry
+  await page.getByLabel("New title type").selectOption("episode");
+  await page.getByLabel("Parent title ID (optional)").fill(publishedTitleId);
+  await page.getByLabel("Title name", { exact: true }).fill("Live Admin Episode 1");
+  await page.getByLabel("URL slug", { exact: true }).fill("live-admin-ep1");
+  await page.getByLabel("Related Title IDs (comma-separated UUIDs)").fill(publishedTitleId);
+  await page.getByRole("button", { name: "Create Draft Title" }).click();
+  await expect(page.getByText(/Created draft title Live Admin Episode 1/i)).toBeVisible();
+
+  await page.getByRole("button", { name: "Load Categories & Collections" }).click();
+  await page.getByLabel("Collection title", { exact: true }).fill("Live Sci-Fi Vault");
+  await page.getByLabel("Collection slug").fill("live-sci-fi-vault");
+  await page.getByLabel("Collection title IDs (comma-separated UUIDs)").fill(publishedTitleId);
+  await page.getByRole("button", { name: "Save Collection" }).click();
+  await expect(page.getByText("Live Sci-Fi Vault", { exact: true })).toBeVisible();
+
   await page.getByRole("button", { name: "Submit Review Live Admin Premiere Cut" }).click();
   await expect(page.getByText(/moved to review/i)).toBeVisible();
   await page.getByRole("button", { name: "Approve Live Admin Premiere Cut" }).click();
