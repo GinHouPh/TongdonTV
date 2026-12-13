@@ -646,3 +646,131 @@ updated: 2026-12-13
 **Done when:** Live Admin E2E passes 100% with 0 console/runtime errors and `.specs/state/completed/TASK-034.md` is merged.
 **Budget:** Active effort `3–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: live API/DB startup or auth flow failure`
 **Review required:** yes   **Risk:** low
+
+---
+
+### TASK-035: Author Forward Migration & OpenAPI Contracts for Admin Modules 14, 1 & 2 (`CR-007`)
+**Slice:** S-004B   **Lane:** backend-core (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · CAP-003 · CAP-004 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Add forward Drizzle migration `applications/backend/api/migrations/20261213110000_admin_modules_14_1_2.sql` (+ `.down.sql` and `_journal.json`) for `security_policies` and `titles` metadata extensions (`genres`, `cast_crew`, `related_title_ids`), update `applications/backend/api/src/db/migrations.integration.test.ts` to apply and roll back all journal migrations cleanly, and extend `packages/shared/api_contracts/openapi.json` & `openapi.test.mjs` with `/api/v1/admin/admins*`, `/api/v1/admin/security/policy`, `/api/v1/admin/analytics/{business,streaming}`, extended `Title` fields (`audio` type, `parentTitleId`, `genres`, `castCrew`, `relatedTitleIds`), `/api/v1/admin/collections*`, and `/api/v1/admin/titles/:id/assets`.
+**Depends on:** TASK-030
+**Required capabilities:** database, architecture, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/database_schema.md`, `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`
+**Context pack:** Keep `20261212040000_baseline.sql` immutable; forward migration must roll back cleanly via `rollback.ts`.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/migrations/**`, `applications/backend/api/src/db/**`, `packages/shared/api_contracts/**`
+  - EXCLUDED: `applications/backend/api/src/modules/**`, `applications/web/**`, `applications/flutter/**`, `.specs/**`
+**Tests first:** Failing-first checks in `packages/shared/api_contracts/openapi.test.mjs`, `applications/backend/api/src/db/openapi.test.ts`, and `applications/backend/api/src/db/migrations.integration.test.ts`.
+**Verification target:** `node --test packages/shared/api_contracts/openapi.test.mjs && pnpm --filter @tongdontv/api test src/db/openapi.test.ts` and forward/rollback PG integration exit 0.
+**Done when:** Migration & OpenAPI tests pass cleanly and `.specs/state/completed/TASK-035.md` is merged.
+**Budget:** Active effort `2–3h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: Drizzle rollback conflict`
+**Review required:** yes   **Risk:** low
+
+### TASK-036: Implement Backend Admin Endpoints for Modules 14, 1 & 2 (`CR-007`)
+**Slice:** S-004B   **Lane:** backend-domain (Antigravity)   **Complexity:** L
+**Governs:** CAP-002 · CAP-003 · CAP-004 · CAP-005 · US-003 · US-004 · US-005 · US-007 · DR-004 · DR-005
+**Objective:** Implement module-isolated backend endpoints across `applications/backend/api/src/modules/**`: Identity (`/admin/admins*`, `/admin/admins/:id/reset-mfa`, `/admin/security/policy`), Commerce (`GET /admin/analytics/business`), Playback (`GET /admin/analytics/streaming`), Content (extended title types/hierarchy/`genres`/`castCrew`/`relatedTitleIds` + `/admin/collections*`), and Media (`GET /admin/titles/:id/assets`). Update `identity.integration.test.ts` and `admin-ops.integration.test.ts` to run `migrate()` across all Drizzle migrations.
+**Depends on:** TASK-035, TASK-031
+**Required capabilities:** backend, database, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/database_schema.md`, `architecture/module_map.md`, `architecture/security_model.md`
+**Context pack:** Enforce `module_map.md` zero cross-module repository imports, self-lockout/self-demotion protection (`409`), `DR-004` audit events, and `DR-005` secret redaction.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `packages/**`, `applications/backend/api/migrations/**`, `.specs/**`
+**Tests first:** Failing-first unit & PG16/Redis7 integration suites covering allow/deny (`403`), self-demotion guard, security policy persistence, business/streaming analytics aggregations, collections CRUD, and title assets list.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test` + integration tests exit 0.
+**Done when:** All backend unit & PG/Redis integration tests pass and `.specs/state/completed/TASK-036.md` is merged.
+**Budget:** Active effort `6–8h` (confidence: high) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: module boundary violation`
+**Review required:** yes   **Risk:** medium
+
+### TASK-037: Extend React Shared Models & API Client for Admin Modules 14, 1 & 2 (`CR-007`)
+**Slice:** S-004B   **Lane:** web-consumer (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · CAP-003 · CAP-004 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Extend `packages/react/shared_models/**` and `packages/react/api_client/**` with DTOs and typed methods for Admin Users (`adminListAdmins`, `adminCreateAdmin`, `adminUpdateAdmin`, `adminResetAdminMfa`), Security Policies (`adminGetSecurityPolicy`, `adminUpdateSecurityPolicy`), Business & Streaming Analytics (`adminGetBusinessAnalytics`, `adminGetStreamingAnalytics`), Extended Titles, Collections (`adminListCollections`, `adminCreateCollection`, `adminUpdateCollection`, `adminDeleteCollection`), and Title Assets (`adminListTitleAssets`).
+**Depends on:** TASK-035, TASK-032
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `implementation/frontend_guide.md`
+**Context pack:** Preserve full backward compatibility with all Consumer Web & Admin Console callers.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`
+  - EXCLUDED: `applications/**`, `packages/flutter/**`, `.specs/**`
+**Tests first:** Failing-first Vitest specs in `packages/react/api_client/src/client.test.ts` validating paths, payloads, and error handling.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && pnpm --filter @tongdontv/react-api-client typecheck && pnpm --filter @tongdontv/react-api-client lint && pnpm --filter @tongdontv/react-api-client build && pnpm --filter @tongdontv/react-api-client test` exits 0.
+**Done when:** Shared React SDK passes build, lint, typecheck, and Vitest and `.specs/state/completed/TASK-037.md` is merged.
+**Budget:** Active effort `2–3h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: DTO mismatch`
+**Review required:** yes   **Risk:** low
+
+### TASK-038: Build Admin UI Module 14 — Admin Users & Security/Access Policies (`CR-007`)
+**Slice:** S-004B   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · US-003 · DR-004 · DR-005
+**Objective:** Implement Admin Module 14 completion in `applications/web/admin/**`: `/settings/admins` (list operators, create/invite operator with one-time TOTP setup secret banner, update roles/status, reset MFA & revoke active sessions, self-guard feedback) and `/settings/security` (recent denied/failure security events, active sessions summary, tenant access/lockout/MFA/IP-allowlist policy form), plus `admin-shell.tsx` navigation & `/dashboard` shortcuts.
+**Depends on:** TASK-033, TASK-036, TASK-037
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `domain/nfr.md`
+**Context pack:** Maintain `super_admin` `403` guards, `DR-005` secret hygiene, 0 `axe-core` violations, and backward compatibility with all existing Admin suites.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium tests for `/settings/admins` & `/settings/security`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** Module 14 Admin UI passes all checks and `.specs/state/completed/TASK-038.md` is merged.
+**Budget:** Active effort `4–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: a11y or Next.js build error`
+**Review required:** yes   **Risk:** low
+
+### TASK-039: Build Admin UI Module 1 — Dashboard Business & Streaming Analytics (`CR-007`)
+**Slice:** S-004B   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-004 · CAP-005 · CAP-006 · US-003 · US-007 · US-008
+**Objective:** Implement Admin Module 1 completion in `applications/web/admin/**`: upgrade `/dashboard` with interactive date range selector (`7d` / `30d` / `90d`), **Business Analytics** panel (Revenue, Refunds, Active/Trialing/Canceled Subscriptions, Plan breakdown, Revenue trend, and Finance CSV export), and **Streaming Analytics** panel (Active Streams, Total Sessions, Completed Watches, Avg Position, Platform Breakdown `web`/`mobile`/`desktop`/`tv`, and Top Streamed Titles), strictly preserving role-based visibility and existing `/dashboard` tests.
+**Depends on:** TASK-038
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `domain/nfr.md`
+**Context pack:** Strict sequential order (`TASK-038` Module 14 -> `TASK-039` Module 1); maintain 0 `axe-core` violations and existing `/dashboard` test stability.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium specs covering date-range toggle, Business Analytics, Streaming Analytics, and CSV export.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** Module 1 Dashboard Analytics passes all checks and `.specs/state/completed/TASK-039.md` is merged.
+**Budget:** Active effort `3–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: mock call count conflict with legacy dashboard tests`
+**Review required:** yes   **Risk:** low
+
+### TASK-040: Build Admin UI Module 2 — Content Studio Hierarchy, Collections, Cast/Genres & Assets Manager (`CR-007`)
+**Slice:** S-004B   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-003 · US-004 · US-005
+**Objective:** Implement Admin Module 2 completion in `applications/web/admin/**` (`/content`): type & parent hierarchy selector (`movie`, `series`, `season`, `episode`, `short`, `trailer`, `audio` + `parentTitleId`), Genres/Categories, Cast & Crew, and Related Titles inputs across create & edit forms, per-title **Media Assets Manager** panel (`GET /admin/titles/:id/assets` listing kind/status/duration/storageKey + upload progress state), and **Categories & Collections** CRUD manager (`/admin/collections` supporting create, edit, title assignment, and delete).
+**Depends on:** TASK-039
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `domain/nfr.md`
+**Context pack:** Strict sequential order (`TASK-039` Module 1 -> `TASK-040` Module 2); preserve all existing `S-002`/`M2`/`CR-006` Content Studio tests and 0 `axe-core` violations.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium specs for Series/Episode hierarchy, Genres/Cast/Related edit, Assets Manager load, and Collections CRUD.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** Module 2 Content Studio passes all checks and `.specs/state/completed/TASK-040.md` is merged.
+**Budget:** Active effort `5–7h` (confidence: high) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: Content Studio regression or a11y error`
+**Review required:** yes   **Risk:** medium
+
+### TASK-041: Live Stack Admin E2E Verification for Modules 14, 1 & 2 (`CR-007`)
+**Slice:** S-004B   **Lane:** e2e-tests (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · CAP-003 · CAP-004 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Update `e2e/tests/helpers/live-stack.ts` to run full Drizzle migrations (`migrate()`) + seed playback sessions/collections/security baselines, and expand `e2e/tests/admin-live.spec.ts` to verify Modules **14 → 1 → 2** end-to-end against live PG16 + Redis 7 + Fastify API + Next.js Admin (`:3101`) with zero console or page errors.
+**Depends on:** TASK-034, TASK-040
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Zero mocks against real PG16/Redis7; keep `s003-mvp.spec.ts` passing cleanly alongside Admin E2E.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`, `e2e/tests/helpers/live-stack.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first live E2E assertions in `e2e/tests/admin-live.spec.ts` for `/settings/admins`, `/settings/security`, `/dashboard` Business/Streaming Analytics, and `/content` hierarchy/collections/assets.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Full live E2E suite passes with 0 errors and `.specs/state/completed/TASK-041.md` is merged.
+**Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: live DB/API assertion failure`
+**Review required:** yes   **Risk:** low

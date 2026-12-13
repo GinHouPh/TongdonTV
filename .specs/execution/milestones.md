@@ -76,6 +76,14 @@ Depends on slices: S-003
 Tasks: `TASK-030`, `TASK-031`, `TASK-032`, `TASK-033`, `TASK-034`
 Risk level: low · Spikes: —
 
+### S-004B: Admin Panel Expansion — Administration, Analytics & Content Studio Depth (`CR-007`)
+Milestone: M2 · Capability: CAP-002, CAP-003, CAP-004, CAP-005, CAP-006 · Stories: US-003, US-004, US-005, US-007, US-008
+Acceptance tests: Drizzle migration apply/rollback test, OpenAPI contract checks, backend unit + PG/Redis integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright tests ordered 14 -> 1 -> 2, and live Docker/API/Admin E2E (`TASK-041`)
+Demo: Admin Console implements Module 14 (Admin Users lifecycle & Security/Access Policies), Module 1 (Business & Streaming Analytics), and Module 2 (Series/Episode/Short/Audio hierarchy, Categories/Collections, Cast & Crew, Related Mappings, Asset Manager) verified end-to-end against live PG16/Redis7.
+Depends on slices: S-004A
+Tasks: `TASK-035`, `TASK-036`, `TASK-037`, `TASK-038`, `TASK-039`, `TASK-040`, `TASK-041`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).

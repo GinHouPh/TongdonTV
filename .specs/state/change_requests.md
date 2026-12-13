@@ -68,7 +68,7 @@ Decision: Human project owner (`proceed`, 2026-12-13), Option A approved; sync M
 Outcome: Applied on `main`; `specs.sh check --strict` and `specs.sh status --write` refreshed (`baseline/v3` tag optional at human discretion).
 
 ## CR-006: Complete Admin Panel operational contracts, backend endpoints, and live verification (`TASK-030`–`TASK-034`)
-Status: approved
+Status: applied
 Class: technical
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human `/goal` Admin Panel focus
 Change: Document existing `POST /api/v1/admin/titles/:id/territories` and add module-isolated Admin operational endpoints (`GET /api/v1/admin/providers`, `GET /api/v1/admin/users/:id`, `GET /api/v1/admin/users/:id/billing`, `GET /api/v1/admin/commerce/summary`, `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry`, `GET /api/v1/admin/titles/summary`) to `contracts/api_contracts.md`, `contracts/ui_contracts.md` (`/jobs`), `packages/shared/api_contracts/openapi.json`, and add `TASK-030`–`TASK-034` to `execution/tasks.md` and `execution/dependency_graph.md`.
@@ -82,7 +82,24 @@ Impact analysis:
 Options: A (add module-scoped admin operational endpoints + React client + full Admin Panel UI + live-stack verification) | B (keep Admin Panel on M1/M2 stub endpoints only)
 Recommended: A
 Decision: Human project owner (`/goal` Admin Panel focus, 2026-12-13), Option A approved.
-Outcome: Applied on `main`; tasks `TASK-030`–`TASK-034` scheduled for sequential execution and merge (`Merge always`).
+Outcome: Applied & merged (`6f380fc`); `TASK-030`–`TASK-034` verified and complete.
+
+## CR-007: Expand Admin Panel Modules 14 (Administration), 1 (Dashboard Analytics), and 2 (Content Studio Depth) (`TASK-035`–`TASK-041`)
+Status: approved
+Class: scope
+Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human `/goal From Admin Panel Features. Complete the features in order - 14, 1, 2`
+Change: Add forward Drizzle migration `20261213110000_admin_modules_14_1_2.sql` (`security_policies` table + `titles.genres`, `titles.cast_crew`, `titles.related_title_ids` columns), add module-isolated endpoints & OpenAPI contracts for Admin Users (`/api/v1/admin/admins*`), Security Policies (`/api/v1/admin/security/policy`), Business & Streaming Analytics (`/api/v1/admin/analytics/{business,streaming}`), Extended Titles (`audio` type, hierarchy, taxonomy/cast/related), Collections (`/api/v1/admin/collections*`), and Title Assets listing (`/api/v1/admin/titles/:id/assets`), extend React models/client, implement Admin UI strictly in order **14 → 1 → 2** (`/settings/admins`, `/settings/security`, `/dashboard` analytics, `/content` hierarchy/collections/assets), and run live-stack E2E (`TASK-041`).
+Why: User explicitly directed `/goal` completion of Admin Panel proposed features in exact sequence **14 (Administration) → 1 (Dashboard) → 2 (Content Studio)** while keeping Consumer M2 (`TASK-025`–`TASK-029`) paused.
+Impact analysis:
+  Requirements/stories: CAP-002, CAP-003, CAP-004, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
+  Slices and tasks: Adds `S-004B` (`TASK-035`–`TASK-041`) with ordered UI dependency chain (`TASK-038` Module 14 → `TASK-039` Module 1 → `TASK-040` Module 2 → `TASK-041` Live E2E)
+  Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json` (forward Drizzle migration only; preserves baseline `20261212040000_baseline.sql` and `module_map.md` isolation)
+  Tests: Migration apply/rollback integration test, module unit & PG/Redis integration suites, React API client tests, Admin Vitest/`axe-core`/Playwright specs per module, and zero-mock live Docker/Fastify/Admin E2E
+  Effort / schedule / risk: ~22–30 active hrs across 7 sequential tasks (`TASK-035`–`TASK-041`), low risk
+Options: A (forward Drizzle migration + module-isolated API + React SDK + sequential UI 14→1→2 + live E2E) | B (keep M3/M4 Admin features deferred until Consumer M2 finishes)
+Recommended: A
+Decision: Human project owner (`/goal From Admin Panel Features. Complete the features in order - 14, 1, 2`, 2026-12-13), Option A approved.
+Outcome: Approved on `main`; executing `TASK-035`–`TASK-041` sequentially with `"Merge always"`.
 
 ---
 

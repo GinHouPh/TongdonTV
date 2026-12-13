@@ -118,3 +118,16 @@ TASK-024 (PLAT-ADMIN done)
         └── TASK-033 (Admin Panel full workflows) [needs 024, 031, 032]
             └── TASK-034 (Live Docker/API/Admin browser E2E) [needs 022, 033]
 ```
+
+## Dependency tree (`S-004B` — Admin Modules 14 → 1 → 2 Expansion, `CR-007`)
+
+```text
+S-004A Exit (TASK-030..TASK-034 done)
+└── TASK-035 (Drizzle migration & OpenAPI contracts) [needs 030]
+    ├── TASK-036 (Backend Modules 14, 1, 2 endpoints) [needs 035, 031]
+    └── TASK-037 (React models & API client) [needs 035, 032]
+        └── TASK-038 (Admin UI Order #1: Module 14 Administration) [needs 033, 036, 037]
+            └── TASK-039 (Admin UI Order #2: Module 1 Dashboard Analytics) [needs 038]
+                └── TASK-040 (Admin UI Order #3: Module 2 Content Studio Depth) [needs 039]
+                    └── TASK-041 (Live Docker/API/Admin E2E) [needs 034, 040]
+```
