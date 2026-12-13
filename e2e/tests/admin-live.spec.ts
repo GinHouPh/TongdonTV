@@ -91,12 +91,12 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await dock.getByRole("button", { name: "Dashboard" }).click();
   await sidebar.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
-  await expect(page.getByText(`Operator: ${s.adminOperator.email}`)).toBeVisible();
+  await expect(page.getByText(`Operator: ${s.adminOperator.email}`, { exact: true })).toBeVisible();
   await expect(page.getByText("Operational Summary", { exact: true })).toBeVisible();
   await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible();
   await expect(page.getByText("Streaming Analytics", { exact: true })).toBeVisible();
-  await expect(page.getByText(/MVP Standard/i)).toBeVisible();
-  await expect(page.getByText(/Seeded Media Pipeline Sample/i)).toBeVisible();
+  await expect(page.getByText(/MVP Standard/i).first()).toBeVisible();
+  await expect(page.getByText(/Seeded Media Pipeline Sample/i).first()).toBeVisible();
 
   await page.getByLabel("Analytics range").selectOption("7d");
   await expect(page).toHaveURL(/range=7d/);
@@ -141,7 +141,7 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
 
   await page.getByRole("button", { name: "Assets Live Admin Premiere Cut" }).click();
   await expect(page.getByText(/Media Assets: Live Admin Premiere Cut/i)).toBeVisible();
-  await expect(page.getByText(/video_source/i).first()).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /video_source/i })).toBeVisible();
   await page.getByRole("button", { name: "Close Assets Manager" }).click();
 
   // Mark transcoded assets ready for WF-001 publish gate, then submit -> approve -> publish
