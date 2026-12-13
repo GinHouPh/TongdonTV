@@ -11,6 +11,20 @@ export interface MediaAssetRecord {
   durationSeconds: number | null;
 }
 
+export interface MediaJobRecord {
+  id: string;
+  assetId: string;
+  titleId: string;
+  titleName: string | null;
+  kind: string;
+  storageKey: string;
+  status: string;
+  attempts: number;
+  errorSummary: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
 export interface CreateMediaAssetInput {
   titleId: string;
   kind: string;
@@ -38,6 +52,17 @@ export interface MediaRepository {
     jobId: string | null;
   }>;
   getAssetById(assetId: string): Promise<MediaAssetRecord | null>;
+  listMediaJobs(params: {
+    status?: string | undefined;
+    page: number;
+    limit: number;
+  }): Promise<{
+    data: MediaJobRecord[];
+    pagination: { total: number; page: number; limit: number; pages: number };
+  }>;
+  retryMediaJob(
+    jobId: string,
+  ): Promise<{ job: MediaJobRecord | null; conflict: boolean }>;
   insertAuditEvent(input: MediaAuditInput): Promise<void>;
 }
 
@@ -45,6 +70,7 @@ export class InMemoryMediaRepository implements MediaRepository {
   private readonly knownTitleIds: Set<string>;
   private readonly rolesByUserId: Map<string, string[]>;
   private readonly assets = new Map<string, MediaAssetRecord>();
+  private readonly jobs = new Map<string, MediaJobRecord>();
   readonly auditEvents: MediaAuditInput[] = [];
 
   constructor(options: {
@@ -82,12 +108,74 @@ export class InMemoryMediaRepository implements MediaRepository {
       durationSeconds: null,
     };
     this.assets.set(id, asset);
-    const jobId = input.kind === "video_source" ? crypto.randomUUID() : null;
+    let jobId: string | null = null;
+    if (input.kind === "video_source") {
+      jobId = crypto.randomUUID();
+      this.jobs.set(jobId, {
+        id: jobId,
+        assetId: id,
+        titleId: input.titleId,
+        titleName: null,
+        kind: input.kind,
+        storageKey: input.storageKey,
+        status: "queued",
+        attempts: 0,
+        errorSummary: null,
+        startedAt: null,
+        finishedAt: null,
+      });
+    }
     return { asset, jobId };
+  }
+
+  markJobFailedForTest(jobId: string, errorSummary: string): void {
+    const existing = this.jobs.get(jobId);
+    if (existing) {
+      this.jobs.set(jobId, { ...existing, status: "failed", errorSummary });
+    }
   }
 
   async getAssetById(assetId: string): Promise<MediaAssetRecord | null> {
     return this.assets.get(assetId) ?? null;
+  }
+
+  async listMediaJobs(params: {
+    status?: string | undefined;
+    page: number;
+    limit: number;
+  }) {
+    const filtered = Array.from(this.jobs.values()).filter((job) =>
+      params.status ? job.status === params.status : true,
+    );
+    const total = filtered.length;
+    const offset = (params.page - 1) * params.limit;
+    return {
+      data: filtered.slice(offset, offset + params.limit),
+      pagination: {
+        total,
+        page: params.page,
+        limit: params.limit,
+        pages: total === 0 ? 0 : Math.ceil(total / params.limit),
+      },
+    };
+  }
+
+  async retryMediaJob(jobId: string) {
+    const existing = this.jobs.get(jobId);
+    if (!existing) return { job: null, conflict: false };
+    if (existing.status === "completed" || existing.status === "processing") {
+      return { job: existing, conflict: true };
+    }
+    const updated: MediaJobRecord = {
+      ...existing,
+      status: "queued",
+      attempts: existing.attempts + 1,
+      errorSummary: null,
+      startedAt: null,
+      finishedAt: null,
+    };
+    this.jobs.set(jobId, updated);
+    return { job: updated, conflict: false };
   }
 
   async insertAuditEvent(input: MediaAuditInput): Promise<void> {
@@ -186,6 +274,134 @@ export function createPostgresMediaRepository(pool: Pool): MediaRepository {
         processingStatus: row.processing_status,
         checksum: row.checksum,
         durationSeconds: row.duration_seconds,
+      };
+    },
+
+    async listMediaJobs(params) {
+      const conds: string[] = [];
+      const args: unknown[] = [];
+      if (params.status) {
+        args.push(params.status);
+        conds.push(`tj.status = $${args.length}`);
+      }
+      const whereClause = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+      const countRes = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM transcode_jobs tj ${whereClause}`,
+        args,
+      );
+      const total = Number(countRes.rows[0]?.count ?? "0");
+      const offset = (params.page - 1) * params.limit;
+      const rowsRes = await pool.query<{
+        id: string;
+        asset_id: string;
+        title_id: string;
+        title_name: string | null;
+        kind: string;
+        storage_key: string;
+        status: string;
+        attempts: number;
+        error_summary: string | null;
+        started_at: Date | null;
+        finished_at: Date | null;
+      }>(
+        `
+        SELECT tj.id, tj.asset_id, ma.title_id, t.title AS title_name, ma.kind, ma.storage_key,
+               tj.status, tj.attempts, tj.error_summary, tj.started_at, tj.finished_at
+        FROM transcode_jobs tj
+        INNER JOIN media_assets ma ON ma.id = tj.asset_id
+        LEFT JOIN titles t ON t.id = ma.title_id
+        ${whereClause}
+        ORDER BY COALESCE(tj.finished_at, tj.started_at, ma.created_at) DESC
+        LIMIT $${args.length + 1} OFFSET $${args.length + 2}
+        `,
+        [...args, params.limit, offset],
+      );
+      return {
+        data: rowsRes.rows.map((r) => ({
+          id: r.id,
+          assetId: r.asset_id,
+          titleId: r.title_id,
+          titleName: r.title_name,
+          kind: r.kind,
+          storageKey: r.storage_key,
+          status: r.status,
+          attempts: r.attempts,
+          errorSummary: r.error_summary,
+          startedAt: r.started_at ? r.started_at.toISOString() : null,
+          finishedAt: r.finished_at ? r.finished_at.toISOString() : null,
+        })),
+        pagination: {
+          total,
+          page: params.page,
+          limit: params.limit,
+          pages: total === 0 ? 0 : Math.ceil(total / params.limit),
+        },
+      };
+    },
+
+    async retryMediaJob(jobId) {
+      const existingRes = await pool.query<{ status: string }>(
+        `SELECT status FROM transcode_jobs WHERE id = $1 LIMIT 1`,
+        [jobId],
+      );
+      const current = existingRes.rows[0];
+      if (!current) return { job: null, conflict: false };
+      if (current.status === "completed" || current.status === "processing") {
+        return { job: null, conflict: true };
+      }
+      const res = await pool.query<{
+        id: string;
+        asset_id: string;
+        title_id: string;
+        title_name: string | null;
+        kind: string;
+        storage_key: string;
+        status: string;
+        attempts: number;
+        error_summary: string | null;
+        started_at: Date | null;
+        finished_at: Date | null;
+      }>(
+        `
+        WITH updated AS (
+          UPDATE transcode_jobs
+          SET status = 'queued',
+              attempts = attempts + 1,
+              error_summary = NULL,
+              started_at = NULL,
+              finished_at = NULL
+          WHERE id = $1
+          RETURNING id, asset_id, status, attempts, error_summary, started_at, finished_at
+        )
+        SELECT u.id, u.asset_id, ma.title_id, t.title AS title_name, ma.kind, ma.storage_key,
+               u.status, u.attempts, u.error_summary, u.started_at, u.finished_at
+        FROM updated u
+        INNER JOIN media_assets ma ON ma.id = u.asset_id
+        LEFT JOIN titles t ON t.id = ma.title_id
+        `,
+        [jobId],
+      );
+      const r = res.rows[0];
+      if (!r) return { job: null, conflict: false };
+      await pool.query(
+        `UPDATE media_assets SET processing_status = 'uploaded', updated_at = now() WHERE id = $1`,
+        [r.asset_id],
+      );
+      return {
+        job: {
+          id: r.id,
+          assetId: r.asset_id,
+          titleId: r.title_id,
+          titleName: r.title_name,
+          kind: r.kind,
+          storageKey: r.storage_key,
+          status: r.status,
+          attempts: r.attempts,
+          errorSummary: r.error_summary,
+          startedAt: r.started_at ? r.started_at.toISOString() : null,
+          finishedAt: r.finished_at ? r.finished_at.toISOString() : null,
+        },
+        conflict: false,
       };
     },
 

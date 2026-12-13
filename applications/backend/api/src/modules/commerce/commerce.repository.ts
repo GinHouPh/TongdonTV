@@ -94,6 +94,13 @@ export interface CommerceRepository {
   getPlanById(planId: string): Promise<PlanRecord | null>;
   listUserSubscriptions(userId: string): Promise<SubscriptionRecord[]>;
   listUserEntitlements(userId: string): Promise<EntitlementRecord[]>;
+  listUserTransactions(userId: string): Promise<PaymentTransactionRecord[]>;
+  listUserRefunds(userId: string): Promise<RefundRecord[]>;
+  getCommerceSummary(): Promise<{
+    activeSubscriptions: number;
+    totalTransactions: number;
+    totalRefunds: number;
+  }>;
   reconcileWebhookEvent(input: WebhookReconcileInput): Promise<{ idempotentDuplicate: boolean }>;
   getPaymentTransactionById(id: string): Promise<PaymentTransactionRecord | null>;
   getTotalRefundedForTransaction(paymentTransactionId: string): Promise<number>;
@@ -152,6 +159,25 @@ export class InMemoryCommerceRepository implements CommerceRepository {
 
   async listUserEntitlements(userId: string): Promise<EntitlementRecord[]> {
     return this.entitlements.filter((e) => e.userId === userId);
+  }
+
+  async listUserTransactions(userId: string): Promise<PaymentTransactionRecord[]> {
+    return this.transactions.filter((t) => t.userId === userId);
+  }
+
+  async listUserRefunds(userId: string): Promise<RefundRecord[]> {
+    const userTxIds = new Set(
+      this.transactions.filter((t) => t.userId === userId).map((t) => t.id),
+    );
+    return this.refunds.filter((r) => userTxIds.has(r.paymentTransactionId));
+  }
+
+  async getCommerceSummary() {
+    return {
+      activeSubscriptions: this.subscriptions.filter((s) => s.status === "active").length,
+      totalTransactions: this.transactions.length,
+      totalRefunds: this.refunds.length,
+    };
   }
 
   async reconcileWebhookEvent(
@@ -688,6 +714,80 @@ export function createPostgresCommerceRepository(pool: Pool): CommerceRepository
         reason: r.reason,
         providerRefundId: r.provider_refund_id,
         status: r.status,
+      };
+    },
+
+    async listUserTransactions(userId) {
+      const res = await pool.query<{
+        id: string;
+        user_id: string;
+        subscription_id: string | null;
+        provider: string;
+        provider_event_id: string;
+        amount_minor: number;
+        currency: string;
+        status: string;
+        created_at: Date;
+      }>(
+        `SELECT id, user_id, subscription_id, provider, provider_event_id, amount_minor, currency, status, created_at
+         FROM payment_transactions
+         WHERE user_id = $1
+         ORDER BY created_at DESC`,
+        [userId],
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        subscriptionId: r.subscription_id,
+        provider: r.provider,
+        providerEventId: r.provider_event_id,
+        amountMinor: r.amount_minor,
+        currency: r.currency.trim(),
+        status: r.status,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async listUserRefunds(userId) {
+      const res = await pool.query<{
+        id: string;
+        payment_transaction_id: string;
+        actor_user_id: string;
+        amount_minor: number;
+        reason: string;
+        provider_refund_id: string | null;
+        status: string;
+      }>(
+        `SELECT rf.id, rf.payment_transaction_id, rf.actor_user_id, rf.amount_minor, rf.reason, rf.provider_refund_id, rf.status
+         FROM refunds rf
+         INNER JOIN payment_transactions pt ON pt.id = rf.payment_transaction_id
+         WHERE pt.user_id = $1
+         ORDER BY rf.created_at DESC`,
+        [userId],
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        paymentTransactionId: r.payment_transaction_id,
+        actorUserId: r.actor_user_id,
+        amountMinor: r.amount_minor,
+        reason: r.reason,
+        providerRefundId: r.provider_refund_id,
+        status: r.status,
+      }));
+    },
+
+    async getCommerceSummary() {
+      const [subsRes, txRes, refRes] = await Promise.all([
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM subscriptions WHERE status = 'active'`,
+        ),
+        pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM payment_transactions`),
+        pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM refunds`),
+      ]);
+      return {
+        activeSubscriptions: Number(subsRes.rows[0]?.count ?? "0"),
+        totalTransactions: Number(txRes.rows[0]?.count ?? "0"),
+        totalRefunds: Number(refRes.rows[0]?.count ?? "0"),
       };
     },
 

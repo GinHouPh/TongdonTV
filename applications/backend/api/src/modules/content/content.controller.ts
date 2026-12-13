@@ -94,6 +94,15 @@ export class ContentController {
     return reply.status(200).send(result);
   };
 
+  adminGetTitleSummary = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const summary = await this.getService().adminGetTitleSummary({
+      claims,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(summary);
+  };
+
   adminCreateTitle = async (request: FastifyRequest, reply: FastifyReply) => {
     const claims = this.authenticate(request);
     const body = parseWithSchema(TitleWriteSchema, request.body);

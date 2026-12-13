@@ -154,11 +154,20 @@ describe("TASK-031 CR-006 Admin Operational Endpoints (unit)", () => {
           email: "cust-detail@tongdontv.local",
           password: "StrongPassword!12345",
           displayName: "Main Profile",
-          device: { fingerprint: "fp-cust-1", platform: "web", displayName: "Chrome" },
         },
       });
-      const regBody = regRes.json() as { user: { id: string } };
+      expect(regRes.statusCode).toBe(201);
+      const regBody = regRes.json() as {
+        user: { id: string };
+        tokens: { accessToken: string };
+      };
       const userId = regBody.user.id;
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/devices",
+        headers: { authorization: `Bearer ${regBody.tokens.accessToken}` },
+        payload: { fingerprint: "fp-cust-1", platform: "web", displayName: "Chrome" },
+      });
 
       const userDetail = await app.inject({
         method: "GET",

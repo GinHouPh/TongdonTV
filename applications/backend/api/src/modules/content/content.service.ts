@@ -132,6 +132,16 @@ export class ContentService {
     };
   }
 
+  async adminGetTitleSummary(input: { claims: AccessTokenClaims; correlationId: string }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.summary",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    return this.repository.getTitleSummaryCounts();
+  }
+
   async adminCreateTitle(input: {
     claims: AccessTokenClaims;
     slug: string;

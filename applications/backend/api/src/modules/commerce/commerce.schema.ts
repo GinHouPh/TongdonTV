@@ -65,3 +65,7 @@ export const RefundCreateSchema = z
     reason: z.string().min(1).max(1000),
   })
   .strict();
+
+export const CommerceUserParamSchema = z.object({
+  id: z.string().uuid(),
+});

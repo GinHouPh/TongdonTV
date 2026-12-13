@@ -86,6 +86,11 @@ export interface ContentRepository {
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }>;
 
+  getTitleSummaryCounts(): Promise<{
+    total: number;
+    byStatus: Record<EditorialStatus, number>;
+  }>;
+
   listPublishedTitles(options: {
     countryCode: string;
     type?: string | undefined;
@@ -255,6 +260,21 @@ export class InMemoryContentRepository implements ContentRepository {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const start = (options.page - 1) * options.limit;
     return { items: all.slice(start, start + options.limit), total: all.length };
+  }
+
+  async getTitleSummaryCounts() {
+    const byStatus: Record<EditorialStatus, number> = {
+      draft: 0,
+      review: 0,
+      approved: 0,
+      scheduled: 0,
+      published: 0,
+      archived: 0,
+    };
+    for (const t of this.titles.values()) {
+      byStatus[t.editorialStatus] = (byStatus[t.editorialStatus] ?? 0) + 1;
+    }
+    return { total: this.titles.size, byStatus };
   }
 
   async listPublishedTitles(options: {
@@ -554,6 +574,27 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         [...values, options.limit, offset],
       );
       return { items: rowsRes.rows.map(mapTitleRow), total };
+    },
+
+    async getTitleSummaryCounts() {
+      const byStatus: Record<EditorialStatus, number> = {
+        draft: 0,
+        review: 0,
+        approved: 0,
+        scheduled: 0,
+        published: 0,
+        archived: 0,
+      };
+      const res = await pool.query<{ editorial_status: EditorialStatus; count: string }>(
+        `SELECT editorial_status, COUNT(*)::text AS count FROM titles GROUP BY editorial_status`,
+      );
+      let total = 0;
+      for (const row of res.rows) {
+        const count = Number(row.count);
+        byStatus[row.editorial_status] = count;
+        total += count;
+      }
+      return { total, byStatus };
     },
 
     async listPublishedTitles(options) {

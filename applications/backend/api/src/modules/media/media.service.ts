@@ -22,6 +22,7 @@ export interface MediaServiceOptions {
 }
 
 const UPLOAD_ALLOWED_ROLES = ["content_editor", "super_admin"];
+const JOB_ADMIN_ROLES = ["content_editor", "reviewer_publisher", "super_admin"];
 
 function sanitizeFilename(raw: string): string {
   return raw.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "asset.bin";
@@ -130,5 +131,91 @@ export class MediaService {
       uploadUrl,
       storageKey,
     };
+  }
+
+  async listMediaJobs(input: {
+    claims: AccessTokenClaims;
+    status?: string | undefined;
+    page: number;
+    limit: number;
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, JOB_ADMIN_ROLES)) {
+      await this.options.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "media.jobs.list",
+        targetType: "transcode_job",
+        targetId: null,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Editorial or admin role required");
+    }
+    return this.options.repository.listMediaJobs({
+      status: input.status,
+      page: input.page,
+      limit: input.limit,
+    });
+  }
+
+  async retryMediaJob(input: {
+    claims: AccessTokenClaims;
+    jobId: string;
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, JOB_ADMIN_ROLES)) {
+      await this.options.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "media.job.retry",
+        targetType: "transcode_job",
+        targetId: input.jobId,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Editorial or admin role required");
+    }
+
+    const result = await this.options.repository.retryMediaJob(input.jobId);
+    if (result.conflict) {
+      throw new AppError(
+        409,
+        "ERR_CONFLICT",
+        "Cannot retry a media job that is already processing or completed",
+      );
+    }
+    if (!result.job) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Media job not found");
+    }
+
+    if (this.options.onEnqueueTranscode) {
+      await this.options.onEnqueueTranscode({
+        assetId: result.job.assetId,
+        titleId: result.job.titleId,
+        sourceKey: result.job.storageKey,
+        idempotencyKey: `${result.job.assetId}:retry:${result.job.attempts}`,
+      });
+    }
+
+    await this.options.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "media.job.retry",
+      targetType: "transcode_job",
+      targetId: result.job.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        assetId: result.job.assetId,
+        attempts: result.job.attempts,
+      }),
+    });
+
+    return result.job;
   }
 }

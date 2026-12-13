@@ -499,6 +499,26 @@ export class IdentityService {
     });
   }
 
+  async getAdminUserDetail(params: {
+    claims: AccessTokenClaims;
+    userId: string;
+    correlationId: string;
+  }) {
+    await this.assertAdminAuthorized({
+      claims: params.claims,
+      allowedRoles: ["support_operator", "finance_operator", "super_admin"],
+      action: "admin.users.read",
+      targetType: "user",
+      targetId: params.userId,
+      correlationId: params.correlationId,
+    });
+    const detail = await this.repo.getAdminUserDetail(params.userId);
+    if (!detail) {
+      throw new AppError(404, "ERR_NOT_FOUND", "User not found");
+    }
+    return detail;
+  }
+
   async listRoles(claims: AccessTokenClaims, correlationId: string): Promise<RoleRecord[]> {
     await this.assertAdminAuthorized({
       claims,
@@ -572,6 +592,17 @@ export class IdentityService {
       page: params.page,
       limit: params.limit,
     });
+  }
+
+  async listProviders(claims: AccessTokenClaims, correlationId: string): Promise<ProviderConfigRecord[]> {
+    await this.assertAdminAuthorized({
+      claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.provider.list",
+      targetType: "streaming_provider",
+      correlationId,
+    });
+    return this.repo.listProviders(claims.tenantId);
   }
 
   async updateProviderConfig(params: {
