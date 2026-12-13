@@ -81,11 +81,18 @@ export async function startLiveStack(options: LiveStackOptions = {}): Promise<Li
 
   const pgClient: PostgresClient = createPostgresClient({ connectionString: integrationDbUrl });
   const redisClient: RedisClient = createRedisClient({ url: REDIS_URL });
-  const baselineSql = readFileSync(
-    path.join(repoRoot, "applications/backend/api/migrations/20261212040000_baseline.sql"),
+  const journalRaw = readFileSync(
+    path.join(repoRoot, "applications/backend/api/migrations/meta/_journal.json"),
     "utf8",
   );
-  await pgClient.pool.query(baselineSql);
+  const journal = JSON.parse(journalRaw) as { entries: Array<{ tag: string }> };
+  for (const entry of journal.entries) {
+    const migrationSql = readFileSync(
+      path.join(repoRoot, "applications/backend/api/migrations", `${entry.tag}.sql`),
+      "utf8",
+    );
+    await pgClient.pool.query(migrationSql);
+  }
 
   const keys = crypto.generateKeyPairSync("ed25519", {
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -237,6 +244,16 @@ export async function startLiveStack(options: LiveStackOptions = {}): Promise<Li
       `INSERT INTO streaming_providers (id, adapter_key, display_name, config_encrypted, is_active, priority)
        VALUES ($1, 'mediamtx', 'MediaMTX Live Edge', $2, true, 1)`,
       [providerId, sealedProviderCfg],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO playback_sessions (id, user_id, profile_id, device_id, title_id, provider_id, is_preview, status, territory_code, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, false, 'active', 'US', now() + interval '1 hour')`,
+      [crypto.randomUUID(), customerId, profileId, deviceId, failedTitleId, providerId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO watch_progress (id, profile_id, title_id, position_seconds, duration_seconds, completed)
+       VALUES ($1, $2, $3, 600, 600, true)`,
+      [crypto.randomUUID(), profileId, failedTitleId],
     );
   }
 
