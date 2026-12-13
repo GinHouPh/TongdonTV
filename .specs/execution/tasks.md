@@ -828,3 +828,21 @@ updated: 2026-12-13
 **Done when:** All token generation, WCAG contrast, React `axe-core`, and Flutter design system tests pass cleanly and `.specs/state/completed/TASK-044.md` is merged.
 **Budget:** Active effort `3–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: contrast or downstream M1 app compilation failure`
 **Review required:** yes   **Risk:** low
+
+### TASK-045: Apply `CR-010` Midnight Cockpit Design Schema to Admin Console (`CR-011`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008 · DR-006
+**Objective:** Update `applications/web/admin/src/app/globals.css` and `applications/web/admin/src/components/admin-icons.tsx` to consume the canonical `CR-010` Midnight Cockpit / Coral Pulse tokens from `@tongdontv/design-tokens/css` and `@tongdontv/react-design-system` (`#040506` void-black canvas, `#07080a` ink panels, `#111214` obsidian recessed wells, `#1b1c1e` graphite badges, `#363739` hairline borders, `#e6e6e6`/`#454647` Mist/Iron neutral primary actions, `#ff6363` coral-pulse rationed brand mark/active accent, `#56c2ff` info, `#59d499` success, `--shadow-subtle-3` key-shadow inset elevation, `blur(48px)` glass dock, `Inter` + `GeistMono` typography) while preserving all `CR-009` 3-level Dock/Sidebar/Sub-Sidebar/Header geometry, `0` `axe-core` violations (`NFR-A11Y-001`), and existing Playwright selectors.
+**Depends on:** TASK-042, TASK-044
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `domain/nfr.md`, `implementation/frontend_guide.md`
+**Context pack:** Preserve `CR-009` twin full-height Sidebar/Sub-Sidebar geometry and non-overlapping Dock placement (`admin-cr009-shell.spec.ts`), `DR-006` clean-room isolation, and `NFR-A11Y-001` WCAG 2.2 AA contrast.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Failing-first Vitest assertions in `applications/web/admin/tests/admin-cr010-theme.test.tsx` verifying `globals.css` binds to `@tongdontv/design-tokens/css` `CR-010` variables (`--color-void-black`, `--color-ink`, `--color-obsidian`, `--color-edge-border`, `--color-mist`, `--color-coral-pulse`, `--shadow-subtle-3`, `blur(48px)`, `--font-inter`, `--font-geistmono`) without legacy `#0a0e16`/`#63d3c1` overrides, and `AdminBrandMark` renders `#ff6363`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, accessibility, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-045.md` is merged.
+**Budget:** Active effort `1.5–2.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: accessibility contrast or CR-009 geometry regression`
+**Review required:** yes   **Risk:** low

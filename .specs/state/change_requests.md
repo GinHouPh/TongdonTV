@@ -150,7 +150,24 @@ Impact analysis:
 Options: A (update `contracts/design_system.md` clean-room + queue `TASK-044` for shared packages without blocking `TASK-042`) | B (block `TASK-042` and force package edits directly into `TASK-042` scope)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved per explicit instruction to update the specs design schema so the design system can be used.
-Outcome: Applied to `.specs/` on `main`; `TASK-044` queued ready to claim alongside/after `TASK-042`.
+Outcome: Applied to `.specs/` on `main`; `TASK-044` completed and merged (`4c6d701`).
+
+## CR-011: Apply `CR-010` Midnight Cockpit Design Schema to Admin Console (`TASK-045`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213-1840   Date: 2026-12-13   Raised from: human request (`i don't see any changes on the admin panel with the udpated design schema`)
+Change: Add `TASK-045` to `S-004C` (`execution/tasks.md`, `execution/milestones.md`, `execution/dependency_graph.md`, `state/traceability.md`) scoped to `applications/web/admin/**` to migrate `applications/web/admin/src/app/globals.css` and `applications/web/admin/src/components/admin-icons.tsx` off the pre-`CR-010` navy/teal/gold variables (`#0a0e16`, `#131a26`, `#63d3c1`, `#f5c518`) onto the canonical `CR-010` Midnight Cockpit / Coral Pulse tokens from `@tongdontv/design-tokens/css` (`#040506` void-black canvas, `#07080a` ink surfaces, `#111214` obsidian recessed wells, `#1b1c1e` graphite badges, `#363739` hairline borders, `#e6e6e6`/`#454647` Mist/Iron neutral primary actions, `#ff6363` coral-pulse rationed brand mark/indicators, `--shadow-subtle-3` key-shadow cards, `blur(48px)` glass dock, and `Inter` + `GeistMono` typography).
+Why: `TASK-042` landed before `CR-010`/`TASK-044` and `TASK-044` excluded `applications/**`, leaving the Admin Console rendering its local navy/teal/gold `:root` overrides instead of the updated `CR-010` design system.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-045` to `S-004C` (depends on `TASK-042`, `TASK-044`; preserves `CR-009` 3-level layout geometry and `TASK-043` live E2E selectors)
+  Contracts and ADRs: `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB/contract changes)
+  Tests: Failing-first Vitest theme token checks (`admin-cr010-theme.test.tsx`), full `@tongdontv/admin` Vitest/`axe-core`, `typecheck`, `lint`, `build`, and Playwright `test:e2e`
+  Effort / schedule / risk: ~1.5–2.5h, low risk
+Options: A (add `TASK-045` scoped to `applications/web/admin/**` to adopt `CR-010` tokens while preserving `CR-009` geometry) | B (defer Admin styling update until M2 Consumer tasks resume)
+Recommended: A
+Decision: Human project owner (`2026-12-13`), Option A approved per direct feedback that the Admin Panel does not yet reflect the updated design schema.
+Outcome: Approved on `main`; ready to claim `TASK-045`.
 
 ---
 
