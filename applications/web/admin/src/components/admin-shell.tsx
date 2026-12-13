@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { JSX, ReactNode } from "react";
 import { Button, Toast } from "@tongdontv/react-design-system";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
@@ -16,6 +17,7 @@ export function AdminShell({
   requiredRoles,
   children,
 }: AdminShellProps): JSX.Element {
+  const pathname = usePathname() ?? "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const roles = useAdminSessionStore((s) => s.roles);
   const mfaVerified = useAdminSessionStore((s) => s.mfaVerified);
@@ -33,26 +35,67 @@ export function AdminShell({
     requiredRoles.length === 0 ||
     roles.some((r) => requiredRoles.includes(r));
 
+  function navAriaCurrent(href: string): "page" | undefined {
+    if (!pathname) return undefined;
+    return pathname === href ? "page" : undefined;
+  }
+
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
-      <nav aria-label="Admin navigation" style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
-        <strong>TongdonTV Admin</strong>
-        <Link href="/">Health</Link>
-        <Link href="/dashboard">Dashboard</Link>
-        {isContentRole ? <Link href="/content">Content Studio</Link> : null}
-        {isExperienceRole ? <Link href="/experience">Experience Rails</Link> : null}
-        {isFinanceOrSupport ? <Link href="/finance">Finance &amp; Support</Link> : null}
-        {isSuperAdmin ? <Link href="/settings/rbac">RBAC &amp; Roles</Link> : null}
-        {isSuperAdmin ? <Link href="/audit">Audit Logs</Link> : null}
-        {accessToken ? (
-          <Button variant="ghost" onClick={clearSession}>
-            Sign out ({user?.email ?? "operator"})
-          </Button>
-        ) : (
-          <Link href="/login">Operator Sign in</Link>
-        )}
-      </nav>
-      <main>
+    <div className="admin-shell">
+      <a href="#admin-main-content" className="admin-skip-link">
+        Skip to main content
+      </a>
+      <header className="admin-header">
+        <nav aria-label="Admin navigation" className="admin-nav">
+          <strong>TongdonTV Admin</strong>
+          <Link href="/" aria-current={navAriaCurrent("/")}>
+            Health
+          </Link>
+          <Link href="/dashboard" aria-current={navAriaCurrent("/dashboard")}>
+            Dashboard
+          </Link>
+          {isContentRole ? (
+            <Link href="/content" aria-current={navAriaCurrent("/content")}>
+              Content Studio
+            </Link>
+          ) : null}
+          {isExperienceRole ? (
+            <Link href="/experience" aria-current={navAriaCurrent("/experience")}>
+              Experience Rails
+            </Link>
+          ) : null}
+          {isFinanceOrSupport ? (
+            <Link href="/finance" aria-current={navAriaCurrent("/finance")}>
+              Finance &amp; Support
+            </Link>
+          ) : null}
+          {isSuperAdmin ? (
+            <Link href="/settings/rbac" aria-current={navAriaCurrent("/settings/rbac")}>
+              RBAC &amp; Roles
+            </Link>
+          ) : null}
+          {isSuperAdmin ? (
+            <Link href="/settings/providers" aria-current={navAriaCurrent("/settings/providers")}>
+              Providers &amp; Secrets
+            </Link>
+          ) : null}
+          {isSuperAdmin ? (
+            <Link href="/audit" aria-current={navAriaCurrent("/audit")}>
+              Audit Logs
+            </Link>
+          ) : null}
+          {accessToken ? (
+            <Button variant="ghost" onClick={clearSession}>
+              Sign out ({user?.email ?? "operator"})
+            </Button>
+          ) : (
+            <Link href="/login" aria-current={navAriaCurrent("/login")}>
+              Operator Sign in
+            </Link>
+          )}
+        </nav>
+      </header>
+      <main id="admin-main-content" tabIndex={-1} className="admin-main">
         <h1>{title}</h1>
         {!accessToken || !mfaVerified ? (
           <div style={{ display: "grid", gap: "12px" }}>

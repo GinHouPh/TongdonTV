@@ -90,7 +90,7 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
 
   await page.getByRole("link", { name: "Content Studio" }).click();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeAttached();
-  await expect(page.getByText("Nebula Run")).toBeVisible();
+  await expect(page.getByText("Nebula Run", { exact: true })).toBeVisible();
 
   await page.getByLabel("Search titles").fill("nebula");
   await expect(page).toHaveURL(/q=nebula/);
