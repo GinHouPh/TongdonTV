@@ -88,6 +88,19 @@ export interface WebhookReconcileInput {
   subscriptionStatus?: SubscriptionRecord["status"] | undefined;
 }
 
+export interface BusinessAnalyticsRecord {
+  range: "7d" | "30d" | "90d";
+  revenueMinor: number;
+  refundedMinor: number;
+  refundCount: number;
+  transactionCount: number;
+  activeSubscriptions: number;
+  trialingSubscriptions: number;
+  canceledSubscriptions: number;
+  subscriptionsByPlan: Array<{ planCode: string; planName: string; count: number }>;
+  revenueTrend: Array<{ date: string; revenueMinor: number; transactions: number }>;
+}
+
 export interface CommerceRepository {
   getUserRoles(userId: string): Promise<string[]>;
   listPlans(currency?: string): Promise<PlanRecord[]>;
@@ -101,6 +114,7 @@ export interface CommerceRepository {
     totalTransactions: number;
     totalRefunds: number;
   }>;
+  getBusinessAnalytics(range: "7d" | "30d" | "90d"): Promise<BusinessAnalyticsRecord>;
   reconcileWebhookEvent(input: WebhookReconcileInput): Promise<{ idempotentDuplicate: boolean }>;
   getPaymentTransactionById(id: string): Promise<PaymentTransactionRecord | null>;
   getTotalRefundedForTransaction(paymentTransactionId: string): Promise<number>;
@@ -328,6 +342,46 @@ export class InMemoryCommerceRepository implements CommerceRepository {
 
   async insertAuditEvent(input: CommerceAuditInput): Promise<void> {
     this.auditEvents.push(input);
+  }
+
+  async getBusinessAnalytics(range: "7d" | "30d" | "90d"): Promise<BusinessAnalyticsRecord> {
+    const days = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    const recentTx = this.transactions.filter(
+      (tx) => tx.createdAt.getTime() >= cutoffMs && tx.status === "succeeded",
+    );
+    const revenueMinor = recentTx.reduce((acc, tx) => acc + tx.amountMinor, 0);
+    const refundedMinor = this.refunds
+      .filter((r) => r.status === "succeeded")
+      .reduce((acc, r) => acc + r.amountMinor, 0);
+    const byPlanMap = new Map<string, { planCode: string; planName: string; count: number }>();
+    for (const s of this.subscriptions) {
+      const plan = this.plans.find((p) => p.id === s.planId);
+      const code = plan?.code ?? "unknown";
+      const cur = byPlanMap.get(code) ?? { planCode: code, planName: plan?.name ?? code, count: 0 };
+      cur.count += 1;
+      byPlanMap.set(code, cur);
+    }
+    const trendMap = new Map<string, { date: string; revenueMinor: number; transactions: number }>();
+    for (const tx of recentTx) {
+      const day = tx.createdAt.toISOString().slice(0, 10);
+      const cur = trendMap.get(day) ?? { date: day, revenueMinor: 0, transactions: 0 };
+      cur.revenueMinor += tx.amountMinor;
+      cur.transactions += 1;
+      trendMap.set(day, cur);
+    }
+    return {
+      range,
+      revenueMinor,
+      refundedMinor,
+      refundCount: this.refunds.length,
+      transactionCount: recentTx.length,
+      activeSubscriptions: this.subscriptions.filter((s) => s.status === "active").length,
+      trialingSubscriptions: this.subscriptions.filter((s) => s.status === "trialing").length,
+      canceledSubscriptions: this.subscriptions.filter((s) => s.status === "canceled").length,
+      subscriptionsByPlan: Array.from(byPlanMap.values()),
+      revenueTrend: Array.from(trendMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    };
   }
 }
 
@@ -788,6 +842,66 @@ export function createPostgresCommerceRepository(pool: Pool): CommerceRepository
         activeSubscriptions: Number(subsRes.rows[0]?.count ?? "0"),
         totalTransactions: Number(txRes.rows[0]?.count ?? "0"),
         totalRefunds: Number(refRes.rows[0]?.count ?? "0"),
+      };
+    },
+
+    async getBusinessAnalytics(range) {
+      const days = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+      const [txTotalsRes, refTotalsRes, subCountsRes, planRes, trendRes] = await Promise.all([
+        pool.query<{ revenue_minor: string; tx_count: string }>(
+          `SELECT COALESCE(SUM(amount_minor), 0)::text AS revenue_minor, COUNT(*)::text AS tx_count
+           FROM payment_transactions
+           WHERE status = 'succeeded' AND created_at >= now() - ($1::int || ' days')::interval`,
+          [days],
+        ),
+        pool.query<{ refunded_minor: string; refund_count: string }>(
+          `SELECT COALESCE(SUM(amount_minor), 0)::text AS refunded_minor, COUNT(*)::text AS refund_count
+           FROM refunds
+           WHERE created_at >= now() - ($1::int || ' days')::interval`,
+          [days],
+        ),
+        pool.query<{ status: string; count: string }>(
+          `SELECT status, COUNT(*)::text AS count FROM subscriptions GROUP BY status`,
+        ),
+        pool.query<{ plan_code: string; plan_name: string; count: string }>(
+          `SELECT p.code AS plan_code, p.name AS plan_name, COUNT(s.id)::text AS count
+           FROM plans p LEFT JOIN subscriptions s ON s.plan_id = p.id
+           GROUP BY p.id, p.code, p.name
+           ORDER BY COUNT(s.id) DESC, p.code ASC`,
+        ),
+        pool.query<{ day: string; revenue_minor: string; tx_count: string }>(
+          `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day,
+                  COALESCE(SUM(amount_minor), 0)::text AS revenue_minor,
+                  COUNT(*)::text AS tx_count
+           FROM payment_transactions
+           WHERE status = 'succeeded' AND created_at >= now() - ($1::int || ' days')::interval
+           GROUP BY 1 ORDER BY 1 ASC`,
+          [days],
+        ),
+      ]);
+      const byStatus = new Map<string, number>();
+      for (const r of subCountsRes.rows) {
+        byStatus.set(r.status, Number(r.count));
+      }
+      return {
+        range,
+        revenueMinor: Number(txTotalsRes.rows[0]?.revenue_minor ?? "0"),
+        refundedMinor: Number(refTotalsRes.rows[0]?.refunded_minor ?? "0"),
+        refundCount: Number(refTotalsRes.rows[0]?.refund_count ?? "0"),
+        transactionCount: Number(txTotalsRes.rows[0]?.tx_count ?? "0"),
+        activeSubscriptions: byStatus.get("active") ?? 0,
+        trialingSubscriptions: byStatus.get("trialing") ?? 0,
+        canceledSubscriptions: byStatus.get("canceled") ?? 0,
+        subscriptionsByPlan: planRes.rows.map((r) => ({
+          planCode: r.plan_code,
+          planName: r.plan_name,
+          count: Number(r.count),
+        })),
+        revenueTrend: trendRes.rows.map((r) => ({
+          date: r.day,
+          revenueMinor: Number(r.revenue_minor),
+          transactions: Number(r.tx_count),
+        })),
       };
     },
 

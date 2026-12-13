@@ -12,7 +12,11 @@ import {
   type AccessTokenClaims,
 } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
-import type { ContentRepository, ContentTitleRecord } from "./content.repository.js";
+import type {
+  CastCrewMember,
+  ContentRepository,
+  ContentTitleRecord,
+} from "./content.repository.js";
 
 const EDITOR_ROLES = ["content_editor", "reviewer_publisher", "super_admin"];
 const PUBLISHER_ROLES = ["reviewer_publisher", "super_admin"];
@@ -32,9 +36,13 @@ function serializeTitleSummary(t: ContentTitleRecord) {
     id: t.id,
     slug: t.slug,
     type: t.type,
+    parentTitleId: t.parentTitleId,
     title: t.title,
     synopsis: t.synopsis,
     maturityRating: t.maturityRating,
+    genres: t.genres,
+    castCrew: t.castCrew,
+    relatedTitleIds: t.relatedTitleIds,
   };
 }
 
@@ -150,6 +158,9 @@ export class ContentService {
     title: string;
     synopsis?: string | null | undefined;
     maturityRating: string;
+    genres?: string[] | undefined;
+    castCrew?: CastCrewMember[] | undefined;
+    relatedTitleIds?: string[] | undefined;
     correlationId: string;
   }) {
     const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
@@ -167,6 +178,9 @@ export class ContentService {
         title: input.title,
         synopsis: input.synopsis ?? null,
         maturityRating: input.maturityRating,
+        genres: input.genres ?? [],
+        castCrew: input.castCrew ?? [],
+        relatedTitleIds: input.relatedTitleIds ?? [],
       });
 
       await this.repository.insertAuditEvent({
@@ -197,6 +211,9 @@ export class ContentService {
     title: string;
     synopsis?: string | null | undefined;
     maturityRating: string;
+    genres?: string[] | undefined;
+    castCrew?: CastCrewMember[] | undefined;
+    relatedTitleIds?: string[] | undefined;
     version: number;
     correlationId: string;
   }) {
@@ -215,6 +232,9 @@ export class ContentService {
       title: input.title,
       synopsis: input.synopsis ?? null,
       maturityRating: input.maturityRating,
+      genres: input.genres ?? [],
+      castCrew: input.castCrew ?? [],
+      relatedTitleIds: input.relatedTitleIds ?? [],
       expectedVersion: input.version,
     });
 
@@ -586,5 +606,127 @@ export class ContentService {
         assets,
       },
     };
+  }
+
+  async adminListCollections(input: { claims: AccessTokenClaims; correlationId: string }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.collection.list",
+      targetType: "collection",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    return this.repository.listCollections();
+  }
+
+  async adminCreateCollection(input: {
+    claims: AccessTokenClaims;
+    slug: string;
+    title: string;
+    kind: string;
+    sortOrder: number;
+    isActive: boolean;
+    titleIds: string[];
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.collection.create",
+      targetType: "collection",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    try {
+      const col = await this.repository.createCollection({
+        slug: input.slug,
+        title: input.title,
+        kind: input.kind,
+        sortOrder: input.sortOrder,
+        isActive: input.isActive,
+        titleIds: input.titleIds,
+      });
+      await this.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "content_editor",
+        action: "cms.collection.create",
+        targetType: "collection",
+        targetId: col.id,
+        correlationId: input.correlationId,
+        outcome: "success",
+        metadataRedacted: redactAuditMetadata({ slug: col.slug, titleCount: col.titleIds.length }),
+      });
+      return col;
+    } catch (err) {
+      if (err instanceof Error && err.message === "DUPLICATE_SLUG") {
+        throw new AppError(409, "ERR_CONFLICT", "Collection slug already exists");
+      }
+      throw err;
+    }
+  }
+
+  async adminUpdateCollection(input: {
+    claims: AccessTokenClaims;
+    id: string;
+    slug: string;
+    title: string;
+    kind: string;
+    sortOrder: number;
+    isActive: boolean;
+    titleIds: string[];
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.collection.update",
+      targetType: "collection",
+      targetId: input.id,
+      correlationId: input.correlationId,
+    });
+    const col = await this.repository.updateCollection(input.id, {
+      slug: input.slug,
+      title: input.title,
+      kind: input.kind,
+      sortOrder: input.sortOrder,
+      isActive: input.isActive,
+      titleIds: input.titleIds,
+    });
+    if (!col) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Collection not found");
+    }
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.collection.update",
+      targetType: "collection",
+      targetId: col.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({ slug: col.slug, titleCount: col.titleIds.length }),
+    });
+    return col;
+  }
+
+  async adminDeleteCollection(input: {
+    claims: AccessTokenClaims;
+    id: string;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.collection.delete",
+      targetType: "collection",
+      targetId: input.id,
+      correlationId: input.correlationId,
+    });
+    const deleted = await this.repository.deleteCollection(input.id);
+    if (!deleted) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Collection not found");
+    }
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.collection.delete",
+      targetType: "collection",
+      targetId: input.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({ deleted: true }),
+    });
   }
 }

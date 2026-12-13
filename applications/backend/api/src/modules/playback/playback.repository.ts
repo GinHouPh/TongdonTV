@@ -115,6 +115,16 @@ export class RedisConcurrencyLeaseStore implements ConcurrencyLeaseStore {
   }
 }
 
+export interface StreamingAnalyticsRecord {
+  range: "7d" | "30d" | "90d";
+  activeSessions: number;
+  totalSessions: number;
+  completedWatches: number;
+  averagePositionSeconds: number;
+  sessionsByPlatform: Record<string, number>;
+  topTitles: Array<{ titleId: string; title: string; sessions: number }>;
+}
+
 export interface PlaybackRepository {
   getUserRoles(userId: string): Promise<string[]>;
   getOwnedProfile(profileId: string, userId: string): Promise<PlaybackProfileRecord | null>;
@@ -138,6 +148,7 @@ export interface PlaybackRepository {
     maxMaturityRating: string;
     limit: number;
   }): Promise<ContinueWatchingItem[]>;
+  getStreamingAnalytics(range: "7d" | "30d" | "90d"): Promise<StreamingAnalyticsRecord>;
   insertAuditEvent(input: PlaybackAuditInput): Promise<void>;
 }
 
@@ -332,6 +343,43 @@ export class InMemoryPlaybackRepository implements PlaybackRepository {
 
   async insertAuditEvent(input: PlaybackAuditInput): Promise<void> {
     this.auditEvents.push(input);
+  }
+
+  async getStreamingAnalytics(range: "7d" | "30d" | "90d"): Promise<StreamingAnalyticsRecord> {
+    const now = Date.now();
+    const sessions = Array.from(this.sessions.values()).filter((s) => !s.isPreview);
+    const activeSessions = sessions.filter(
+      (s) => s.status === "active" && s.expiresAt.getTime() > now,
+    ).length;
+    const progressVals = Array.from(this.progress.values());
+    const completedWatches = progressVals.filter((p) => p.completed).length;
+    const averagePositionSeconds =
+      progressVals.length === 0
+        ? 0
+        : Math.round(
+            progressVals.reduce((acc, p) => acc + p.positionSeconds, 0) / progressVals.length,
+          );
+    const titleCounts = new Map<string, number>();
+    for (const s of sessions) {
+      titleCounts.set(s.titleId, (titleCounts.get(s.titleId) ?? 0) + 1);
+    }
+    const topTitles = Array.from(titleCounts.entries())
+      .map(([titleId, count]) => ({
+        titleId,
+        title: this.titles.get(titleId)?.title ?? titleId,
+        sessions: count,
+      }))
+      .sort((a, b) => b.sessions - a.sessions)
+      .slice(0, 5);
+    return {
+      range,
+      activeSessions,
+      totalSessions: sessions.length,
+      completedWatches,
+      averagePositionSeconds,
+      sessionsByPlatform: sessions.length > 0 ? { web: sessions.length } : {},
+      topTitles,
+    };
   }
 }
 
@@ -696,6 +744,63 @@ export function createPostgresPlaybackRepository(pool: Pool): PlaybackRepository
           JSON.stringify(input.metadataRedacted),
         ],
       );
+    },
+
+    async getStreamingAnalytics(range) {
+      const days = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+      const [activeRes, totalRes, watchRes, platformRes, topTitlesRes] = await Promise.all([
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM playback_sessions
+           WHERE is_preview = false AND status = 'active' AND expires_at > now()`,
+        ),
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM playback_sessions
+           WHERE is_preview = false AND created_at >= now() - ($1::int || ' days')::interval`,
+          [days],
+        ),
+        pool.query<{ completed: string; avg_pos: string }>(
+          `SELECT COUNT(*) FILTER (WHERE completed = true)::text AS completed,
+                  COALESCE(ROUND(AVG(position_seconds)), 0)::text AS avg_pos
+           FROM watch_progress
+           WHERE updated_at >= now() - ($1::int || ' days')::interval`,
+          [days],
+        ),
+        pool.query<{ platform: string; count: string }>(
+          `SELECT COALESCE(d.platform, 'unknown') AS platform, COUNT(*)::text AS count
+           FROM playback_sessions ps
+           LEFT JOIN devices d ON d.id = ps.device_id
+           WHERE ps.is_preview = false AND ps.created_at >= now() - ($1::int || ' days')::interval
+           GROUP BY 1 ORDER BY 2 DESC`,
+          [days],
+        ),
+        pool.query<{ title_id: string; title: string; sessions: string }>(
+          `SELECT ps.title_id, t.title, COUNT(*)::text AS sessions
+           FROM playback_sessions ps
+           INNER JOIN titles t ON t.id = ps.title_id
+           WHERE ps.is_preview = false AND ps.created_at >= now() - ($1::int || ' days')::interval
+           GROUP BY ps.title_id, t.title
+           ORDER BY COUNT(*) DESC, t.title ASC
+           LIMIT 5`,
+          [days],
+        ),
+      ]);
+      const sessionsByPlatform: Record<string, number> = {};
+      for (const row of platformRes.rows) {
+        sessionsByPlatform[row.platform] = Number(row.count);
+      }
+      return {
+        range,
+        activeSessions: Number(activeRes.rows[0]?.count ?? "0"),
+        totalSessions: Number(totalRes.rows[0]?.count ?? "0"),
+        completedWatches: Number(watchRes.rows[0]?.completed ?? "0"),
+        averagePositionSeconds: Number(watchRes.rows[0]?.avg_pos ?? "0"),
+        sessionsByPlatform,
+        topTitles: topTitlesRes.rows.map((r) => ({
+          titleId: r.title_id,
+          title: r.title,
+          sessions: Number(r.sessions),
+        })),
+      };
     },
   };
 }

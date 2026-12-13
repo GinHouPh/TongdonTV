@@ -104,6 +104,12 @@ export function createIdentityRouter(options: IdentityRouterOptions = {}): Fasti
     app.get("/admin/audit-logs", controller.listAuditLogs);
     app.get("/admin/providers", controller.listProviders);
     app.put("/admin/providers/:id", controller.updateProvider);
+    app.get("/admin/admins", controller.listAdminOperators);
+    app.post("/admin/admins", controller.createAdminOperator);
+    app.patch("/admin/admins/:id", controller.updateAdminOperator);
+    app.post("/admin/admins/:id/reset-mfa", controller.resetAdminOperatorMfa);
+    app.get("/admin/security/policy", controller.getSecurityPolicy);
+    app.put("/admin/security/policy", controller.updateSecurityPolicy);
   };
 }
 

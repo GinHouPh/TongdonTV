@@ -641,4 +641,203 @@ export class IdentityService {
     });
     return updated;
   }
+
+  private generateBase32Secret(length = 24): string {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    const bytes = crypto.randomBytes(length);
+    let out = "";
+    for (let i = 0; i < length; i += 1) {
+      out += alphabet[(bytes[i] ?? 0) % 32]!;
+    }
+    return out;
+  }
+
+  async listAdminOperators(claims: AccessTokenClaims, correlationId: string) {
+    await this.assertAdminAuthorized({
+      claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.operator.list",
+      targetType: "user",
+      correlationId,
+    });
+    return this.repo.listAdminOperators(claims.tenantId);
+  }
+
+  async createAdminOperator(params: {
+    claims: AccessTokenClaims;
+    email: string;
+    password: string;
+    roles: string[];
+    correlationId: string;
+  }) {
+    await this.assertAdminAuthorized({
+      claims: params.claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.operator.create",
+      targetType: "user",
+      correlationId: params.correlationId,
+    });
+    const passwordHash = await hashPassword(params.password);
+    const oneTimeMfaSecret = this.generateBase32Secret();
+    try {
+      const data = await this.repo.createAdminOperator({
+        tenantId: params.claims.tenantId,
+        email: params.email,
+        passwordHash,
+        roles: params.roles,
+        totpSecret: oneTimeMfaSecret,
+        assignedBy: params.claims.sub,
+      });
+      await this.repo.appendAuditEvent({
+        tenantId: params.claims.tenantId,
+        actorUserId: params.claims.sub,
+        actorRole: params.claims.roles[0] ?? "super_admin",
+        action: "admin.operator.create",
+        targetType: "user",
+        targetId: data.id,
+        correlationId: normalizeCorrelationUuid(params.correlationId),
+        outcome: "success",
+        metadata: { email: data.email, roles: data.roles },
+      });
+      return { data, oneTimeMfaSecret };
+    } catch (err) {
+      if (err instanceof DuplicateEmailError) {
+        throw new AppError(409, "ERR_CONFLICT", "Operator email already exists");
+      }
+      throw err;
+    }
+  }
+
+  async updateAdminOperator(params: {
+    claims: AccessTokenClaims;
+    userId: string;
+    status?: "active" | "suspended" | undefined;
+    roles?: string[] | undefined;
+    correlationId: string;
+  }) {
+    await this.assertAdminAuthorized({
+      claims: params.claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.operator.update",
+      targetType: "user",
+      targetId: params.userId,
+      correlationId: params.correlationId,
+    });
+    if (params.userId === params.claims.sub) {
+      if (params.status === "suspended" || (params.roles && !params.roles.includes("super_admin"))) {
+        throw new AppError(409, "ERR_CONFLICT", "Cannot suspend or remove super_admin from active self");
+      }
+    }
+    const updated = await this.repo.updateAdminOperator({
+      userId: params.userId,
+      status: params.status,
+      roles: params.roles,
+      assignedBy: params.claims.sub,
+    });
+    if (!updated) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Operator not found");
+    }
+    await this.repo.appendAuditEvent({
+      tenantId: params.claims.tenantId,
+      actorUserId: params.claims.sub,
+      actorRole: params.claims.roles[0] ?? "super_admin",
+      action: "admin.operator.update",
+      targetType: "user",
+      targetId: updated.id,
+      correlationId: normalizeCorrelationUuid(params.correlationId),
+      outcome: "success",
+      metadata: { status: updated.status, roles: updated.roles },
+    });
+    return updated;
+  }
+
+  async resetAdminOperatorMfa(params: {
+    claims: AccessTokenClaims;
+    userId: string;
+    correlationId: string;
+  }) {
+    await this.assertAdminAuthorized({
+      claims: params.claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.operator.reset_mfa",
+      targetType: "user",
+      targetId: params.userId,
+      correlationId: params.correlationId,
+    });
+    const oneTimeMfaSecret = this.generateBase32Secret();
+    const updated = await this.repo.resetAdminOperatorMfa({
+      userId: params.userId,
+      totpSecret: oneTimeMfaSecret,
+    });
+    if (!updated) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Operator not found");
+    }
+    await this.repo.appendAuditEvent({
+      tenantId: params.claims.tenantId,
+      actorUserId: params.claims.sub,
+      actorRole: params.claims.roles[0] ?? "super_admin",
+      action: "admin.operator.reset_mfa",
+      targetType: "user",
+      targetId: updated.id,
+      correlationId: normalizeCorrelationUuid(params.correlationId),
+      outcome: "success",
+      metadata: { mfaRotated: true },
+    });
+    return { data: updated, oneTimeMfaSecret };
+  }
+
+  async getSecurityPolicy(claims: AccessTokenClaims, correlationId: string) {
+    await this.assertAdminAuthorized({
+      claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.security.policy.read",
+      targetType: "security_policy",
+      correlationId,
+    });
+    return this.repo.getSecurityPolicyStatus(claims.tenantId);
+  }
+
+  async updateSecurityPolicy(params: {
+    claims: AccessTokenClaims;
+    mfaRequiredForAdmins: boolean;
+    sessionIdleTimeoutMinutes: number;
+    maxFailedLoginAttempts: number;
+    lockoutDurationMinutes: number;
+    ipAllowlist: string[];
+    correlationId: string;
+  }) {
+    await this.assertAdminAuthorized({
+      claims: params.claims,
+      allowedRoles: ["super_admin"],
+      action: "admin.security.policy.update",
+      targetType: "security_policy",
+      targetId: params.claims.tenantId,
+      correlationId: params.correlationId,
+    });
+    const status = await this.repo.upsertSecurityPolicy({
+      tenantId: params.claims.tenantId,
+      mfaRequiredForAdmins: params.mfaRequiredForAdmins,
+      sessionIdleTimeoutMinutes: params.sessionIdleTimeoutMinutes,
+      maxFailedLoginAttempts: params.maxFailedLoginAttempts,
+      lockoutDurationMinutes: params.lockoutDurationMinutes,
+      ipAllowlist: params.ipAllowlist,
+      updatedBy: params.claims.sub,
+    });
+    await this.repo.appendAuditEvent({
+      tenantId: params.claims.tenantId,
+      actorUserId: params.claims.sub,
+      actorRole: params.claims.roles[0] ?? "super_admin",
+      action: "admin.security.policy.update",
+      targetType: "security_policy",
+      targetId: params.claims.tenantId,
+      correlationId: normalizeCorrelationUuid(params.correlationId),
+      outcome: "success",
+      metadata: {
+        mfaRequiredForAdmins: status.policy.mfaRequiredForAdmins,
+        sessionIdleTimeoutMinutes: status.policy.sessionIdleTimeoutMinutes,
+        maxFailedLoginAttempts: status.policy.maxFailedLoginAttempts,
+      },
+    });
+    return status;
+  }
 }

@@ -3,6 +3,8 @@ import type { z } from "zod";
 import type { AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
 import {
+  AdminOperatorCreateSchema,
+  AdminOperatorUpdateSchema,
   AdminUsersQuerySchema,
   AuditLogsQuerySchema,
   DeviceRegistrationSchema,
@@ -16,6 +18,7 @@ import {
   RefreshBodySchema,
   RegisterBodySchema,
   RoleWriteSchema,
+  SecurityPolicyUpdateSchema,
   UuidParamSchema,
 } from "./identity.schema.js";
 import type { IdentityService } from "./identity.service.js";
@@ -298,5 +301,70 @@ export class IdentityController {
       correlationId: request.id,
     });
     return reply.status(200).send(updated);
+  };
+
+  listAdminOperators = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const data = await this.getService().listAdminOperators(claims, request.id);
+    return reply.status(200).send({ data });
+  };
+
+  createAdminOperator = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(AdminOperatorCreateSchema, request.body);
+    const created = await this.getService().createAdminOperator({
+      claims,
+      email: body.email,
+      password: body.password,
+      roles: body.roles,
+      correlationId: request.id,
+    });
+    return reply.status(201).send(created);
+  };
+
+  updateAdminOperator = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const body = parseWithSchema(AdminOperatorUpdateSchema, request.body);
+    const data = await this.getService().updateAdminOperator({
+      claims,
+      userId: id,
+      status: body.status,
+      roles: body.roles,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data });
+  };
+
+  resetAdminOperatorMfa = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const res = await this.getService().resetAdminOperatorMfa({
+      claims,
+      userId: id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  getSecurityPolicy = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const status = await this.getService().getSecurityPolicy(claims, request.id);
+    return reply.status(200).send(status);
+  };
+
+  updateSecurityPolicy = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(SecurityPolicyUpdateSchema, request.body);
+    const status = await this.getService().updateSecurityPolicy({
+      claims,
+      mfaRequiredForAdmins: body.mfaRequiredForAdmins,
+      sessionIdleTimeoutMinutes: body.sessionIdleTimeoutMinutes,
+      maxFailedLoginAttempts: body.maxFailedLoginAttempts,
+      lockoutDurationMinutes: body.lockoutDurationMinutes,
+      ipAllowlist: body.ipAllowlist,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(status);
   };
 }

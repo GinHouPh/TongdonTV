@@ -218,4 +218,30 @@ export class MediaService {
 
     return result.job;
   }
+
+  async listTitleAssets(input: {
+    claims: AccessTokenClaims;
+    titleId: string;
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, JOB_ADMIN_ROLES)) {
+      await this.options.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "media.title_assets.read",
+        targetType: "title",
+        targetId: input.titleId,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Editorial or admin role required");
+    }
+    const exists = await this.options.repository.titleExists(input.titleId);
+    if (!exists) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    }
+    return this.options.repository.listTitleAssets(input.titleId);
+  }
 }

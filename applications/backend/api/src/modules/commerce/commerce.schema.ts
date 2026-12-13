@@ -69,3 +69,7 @@ export const RefundCreateSchema = z
 export const CommerceUserParamSchema = z.object({
   id: z.string().uuid(),
 });
+
+export const AnalyticsRangeQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "90d"]).default("30d"),
+});

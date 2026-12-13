@@ -9,6 +9,7 @@ export interface MediaAssetRecord {
   processingStatus: string;
   checksum: string | null;
   durationSeconds: number | null;
+  createdAt?: string;
 }
 
 export interface MediaJobRecord {
@@ -52,6 +53,7 @@ export interface MediaRepository {
     jobId: string | null;
   }>;
   getAssetById(assetId: string): Promise<MediaAssetRecord | null>;
+  listTitleAssets(titleId: string): Promise<MediaAssetRecord[]>;
   listMediaJobs(params: {
     status?: string | undefined;
     page: number;
@@ -137,6 +139,12 @@ export class InMemoryMediaRepository implements MediaRepository {
 
   async getAssetById(assetId: string): Promise<MediaAssetRecord | null> {
     return this.assets.get(assetId) ?? null;
+  }
+
+  async listTitleAssets(titleId: string): Promise<MediaAssetRecord[]> {
+    return Array.from(this.assets.values())
+      .filter((a) => a.titleId === titleId)
+      .map((a) => ({ ...a, createdAt: a.createdAt ?? new Date().toISOString() }));
   }
 
   async listMediaJobs(params: {
@@ -423,6 +431,35 @@ export function createPostgresMediaRepository(pool: Pool): MediaRepository {
           JSON.stringify(input.metadataRedacted),
         ],
       );
+    },
+
+    async listTitleAssets(titleId) {
+      const res = await pool.query<{
+        id: string;
+        title_id: string;
+        kind: string;
+        storage_key: string;
+        processing_status: string;
+        checksum: string | null;
+        duration_seconds: number | null;
+        created_at: Date;
+      }>(
+        `SELECT id, title_id, kind, storage_key, processing_status, checksum, duration_seconds, created_at
+         FROM media_assets
+         WHERE title_id = $1
+         ORDER BY created_at DESC`,
+        [titleId],
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        titleId: r.title_id,
+        kind: r.kind,
+        storageKey: r.storage_key,
+        processingStatus: r.processing_status,
+        checksum: r.checksum,
+        durationSeconds: r.duration_seconds,
+        createdAt: r.created_at.toISOString(),
+      }));
     },
   };
 }

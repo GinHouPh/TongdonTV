@@ -123,3 +123,31 @@ export const AuditLogsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
+
+export const AdminOperatorCreateSchema = z
+  .object({
+    email: z.string().email().max(255),
+    password: z.string().min(12),
+    roles: z.array(z.string().min(1).max(64)).min(1),
+  })
+  .strict();
+
+export const AdminOperatorUpdateSchema = z
+  .object({
+    status: z.enum(["active", "suspended"]).optional(),
+    roles: z.array(z.string().min(1).max(64)).min(1).optional(),
+  })
+  .strict()
+  .refine((v) => v.status !== undefined || v.roles !== undefined, {
+    message: "At least status or roles is required",
+  });
+
+export const SecurityPolicyUpdateSchema = z
+  .object({
+    mfaRequiredForAdmins: z.boolean(),
+    sessionIdleTimeoutMinutes: z.number().int().min(5).max(1440),
+    maxFailedLoginAttempts: z.number().int().min(1).max(20),
+    lockoutDurationMinutes: z.number().int().min(1).max(1440),
+    ipAllowlist: z.array(z.string().min(1).max(64)),
+  })
+  .strict();

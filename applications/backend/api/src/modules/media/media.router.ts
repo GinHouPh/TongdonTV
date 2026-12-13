@@ -80,6 +80,7 @@ export function createMediaRouter(options: MediaRouterOptions = {}): FastifyPlug
     });
 
     app.post("/admin/assets/upload-url", controller.createUploadUrl);
+    app.get("/admin/titles/:id/assets", controller.listTitleAssets);
     app.get("/admin/jobs", controller.listJobs);
     app.post("/admin/jobs/:id/retry", controller.retryJob);
   };

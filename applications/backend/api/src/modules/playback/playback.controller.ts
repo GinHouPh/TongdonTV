@@ -8,6 +8,7 @@ import {
   PlaybackHeartbeatSchema,
   PlaybackStopSchema,
   PreviewPlaybackSchema,
+  StreamingAnalyticsQuerySchema,
   UuidParamSchema,
 } from "./playback.schema.js";
 import type { PlaybackService } from "./playback.service.js";
@@ -117,6 +118,17 @@ export class PlaybackController {
       claims,
       profileId: query.profileId,
       limit: query.limit,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminGetStreamingAnalytics = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(StreamingAnalyticsQuerySchema, request.query ?? {});
+    const result = await this.getService().adminGetStreamingAnalytics({
+      claims,
+      range: query.range,
+      correlationId: request.id,
     });
     return reply.status(200).send(result);
   };

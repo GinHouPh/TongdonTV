@@ -7,6 +7,11 @@ import type {
   PublishBlockerTerritoryRight,
 } from "@tongdontv/services/content";
 
+export interface CastCrewMember {
+  name: string;
+  role: string;
+}
+
 export interface ContentTitleRecord {
   id: string;
   slug: string;
@@ -18,7 +23,20 @@ export interface ContentTitleRecord {
   editorialStatus: EditorialStatus;
   publishAt: Date | null;
   version: number;
+  genres: string[];
+  castCrew: CastCrewMember[];
+  relatedTitleIds: string[];
   createdAt: Date;
+}
+
+export interface ContentCollectionRecord {
+  id: string;
+  slug: string;
+  title: string;
+  kind: string;
+  sortOrder: number;
+  isActive: boolean;
+  titleIds: string[];
 }
 
 export interface TerritoryRightRecord {
@@ -64,6 +82,9 @@ export interface ContentRepository {
     title: string;
     synopsis: string | null;
     maturityRating: string;
+    genres: string[];
+    castCrew: CastCrewMember[];
+    relatedTitleIds: string[];
   }): Promise<ContentTitleRecord>;
 
   updateTitle(input: {
@@ -74,6 +95,9 @@ export interface ContentRepository {
     title: string;
     synopsis: string | null;
     maturityRating: string;
+    genres: string[];
+    castCrew: CastCrewMember[];
+    relatedTitleIds: string[];
     expectedVersion: number;
   }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }>;
 
@@ -129,6 +153,28 @@ export interface ContentRepository {
 
   getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>>;
 
+  listCollections(): Promise<ContentCollectionRecord[]>;
+  createCollection(input: {
+    slug: string;
+    title: string;
+    kind: string;
+    sortOrder: number;
+    isActive: boolean;
+    titleIds: string[];
+  }): Promise<ContentCollectionRecord>;
+  updateCollection(
+    id: string,
+    input: {
+      slug: string;
+      title: string;
+      kind: string;
+      sortOrder: number;
+      isActive: boolean;
+      titleIds: string[];
+    },
+  ): Promise<ContentCollectionRecord | null>;
+  deleteCollection(id: string): Promise<boolean>;
+
   insertAuditEvent(input: ContentAuditInput): Promise<void>;
 }
 
@@ -137,6 +183,7 @@ export class InMemoryContentRepository implements ContentRepository {
   private readonly assets = new Map<string, PublishBlockerAsset[]>();
   private readonly rights = new Map<string, TerritoryRightRecord[]>();
   private readonly experiences: ExperienceConfigRecord[] = [];
+  private readonly collections = new Map<string, ContentCollectionRecord>();
   private readonly rolesByUserId: Map<string, string[]>;
   private readonly profiles = new Map<
     string,
@@ -185,6 +232,9 @@ export class InMemoryContentRepository implements ContentRepository {
     title: string;
     synopsis: string | null;
     maturityRating: string;
+    genres: string[];
+    castCrew: CastCrewMember[];
+    relatedTitleIds: string[];
   }): Promise<ContentTitleRecord> {
     for (const existing of this.titles.values()) {
       if (existing.slug === input.slug) {
@@ -202,6 +252,9 @@ export class InMemoryContentRepository implements ContentRepository {
       editorialStatus: "draft",
       publishAt: null,
       version: 1,
+      genres: input.genres,
+      castCrew: input.castCrew,
+      relatedTitleIds: input.relatedTitleIds,
       createdAt: new Date(),
     };
     this.titles.set(record.id, record);
@@ -216,6 +269,9 @@ export class InMemoryContentRepository implements ContentRepository {
     title: string;
     synopsis: string | null;
     maturityRating: string;
+    genres: string[];
+    castCrew: CastCrewMember[];
+    relatedTitleIds: string[];
     expectedVersion: number;
   }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }> {
     const existing = this.titles.get(input.id);
@@ -233,6 +289,9 @@ export class InMemoryContentRepository implements ContentRepository {
       title: input.title,
       synopsis: input.synopsis,
       maturityRating: input.maturityRating,
+      genres: input.genres,
+      castCrew: input.castCrew,
+      relatedTitleIds: input.relatedTitleIds,
       version: existing.version + 1,
     };
     this.titles.set(existing.id, updated);
@@ -425,6 +484,52 @@ export class InMemoryContentRepository implements ContentRepository {
   async insertAuditEvent(input: ContentAuditInput): Promise<void> {
     this.auditEvents.push(input);
   }
+
+  async listCollections(): Promise<ContentCollectionRecord[]> {
+    return Array.from(this.collections.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  async createCollection(input: {
+    slug: string;
+    title: string;
+    kind: string;
+    sortOrder: number;
+    isActive: boolean;
+    titleIds: string[];
+  }): Promise<ContentCollectionRecord> {
+    for (const existing of this.collections.values()) {
+      if (existing.slug === input.slug) {
+        throw new Error("DUPLICATE_SLUG");
+      }
+    }
+    const rec: ContentCollectionRecord = {
+      id: crypto.randomUUID(),
+      ...input,
+    };
+    this.collections.set(rec.id, rec);
+    return rec;
+  }
+
+  async updateCollection(
+    id: string,
+    input: {
+      slug: string;
+      title: string;
+      kind: string;
+      sortOrder: number;
+      isActive: boolean;
+      titleIds: string[];
+    },
+  ): Promise<ContentCollectionRecord | null> {
+    if (!this.collections.has(id)) return null;
+    const rec: ContentCollectionRecord = { id, ...input };
+    this.collections.set(id, rec);
+    return rec;
+  }
+
+  async deleteCollection(id: string): Promise<boolean> {
+    return this.collections.delete(id);
+  }
 }
 
 interface TitleRow {
@@ -438,7 +543,25 @@ interface TitleRow {
   editorial_status: EditorialStatus;
   publish_at: Date | null;
   version: number;
+  genres?: unknown;
+  cast_crew?: unknown;
+  related_title_ids?: unknown;
   created_at: Date;
+}
+
+function asStringArray(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+}
+
+function asCastCrewArray(raw: unknown): CastCrewMember[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (v): v is CastCrewMember =>
+      typeof v === "object" &&
+      v !== null &&
+      typeof (v as CastCrewMember).name === "string" &&
+      typeof (v as CastCrewMember).role === "string",
+  );
 }
 
 function mapTitleRow(row: TitleRow): ContentTitleRecord {
@@ -453,6 +576,9 @@ function mapTitleRow(row: TitleRow): ContentTitleRecord {
     editorialStatus: row.editorial_status,
     publishAt: row.publish_at,
     version: row.version,
+    genres: asStringArray(row.genres),
+    castCrew: asCastCrewArray(row.cast_crew),
+    relatedTitleIds: asStringArray(row.related_title_ids),
     createdAt: row.created_at,
   };
 }
@@ -481,11 +607,21 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       try {
         const res = await pool.query<TitleRow>(
           `
-          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating)
-          VALUES ($1, $2, $3, $4, $5, $6)
-          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb)
+          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
           `,
-          [input.slug, input.type, input.parentTitleId, input.title, input.synopsis, input.maturityRating],
+          [
+            input.slug,
+            input.type,
+            input.parentTitleId,
+            input.title,
+            input.synopsis,
+            input.maturityRating,
+            JSON.stringify(input.genres),
+            JSON.stringify(input.castCrew),
+            JSON.stringify(input.relatedTitleIds),
+          ],
         );
         return mapTitleRow(res.rows[0]!);
       } catch (err) {
@@ -506,10 +642,13 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             title = $5,
             synopsis = $6,
             maturity_rating = $7,
+            genres = $8::jsonb,
+            cast_crew = $9::jsonb,
+            related_title_ids = $10::jsonb,
             version = version + 1,
             updated_at = now()
-        WHERE id = $1 AND version = $8
-        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+        WHERE id = $1 AND version = $11
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
         `,
         [
           input.id,
@@ -519,6 +658,9 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
           input.title,
           input.synopsis,
           input.maturityRating,
+          JSON.stringify(input.genres),
+          JSON.stringify(input.castCrew),
+          JSON.stringify(input.relatedTitleIds),
           input.expectedVersion,
         ],
       );
@@ -536,7 +678,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleById(id) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at FROM titles WHERE id = $1 LIMIT 1`,
         [id],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -544,7 +686,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleBySlug(slug) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at FROM titles WHERE slug = $1 LIMIT 1`,
         [slug],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -565,7 +707,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const offset = (options.page - 1) * options.limit;
       const rowsRes = await pool.query<TitleRow>(
         `
-        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, created_at
+        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
         FROM titles
         ${where}
         ORDER BY created_at DESC
@@ -839,6 +981,139 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
           JSON.stringify(input.metadataRedacted),
         ],
       );
+    },
+
+    async listCollections() {
+      const [colRes, itemRes] = await Promise.all([
+        pool.query<{
+          id: string;
+          slug: string;
+          title: string;
+          kind: string;
+          sort_order: number;
+          is_active: boolean;
+        }>(
+          `SELECT id, slug, title, kind, sort_order, is_active FROM collections ORDER BY sort_order ASC, title ASC`,
+        ),
+        pool.query<{ collection_id: string; title_id: string }>(
+          `SELECT collection_id, title_id FROM collection_items ORDER BY position ASC`,
+        ),
+      ]);
+      const itemsByCol = new Map<string, string[]>();
+      for (const row of itemRes.rows) {
+        const list = itemsByCol.get(row.collection_id) ?? [];
+        list.push(row.title_id);
+        itemsByCol.set(row.collection_id, list);
+      }
+      return colRes.rows.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        kind: c.kind,
+        sortOrder: c.sort_order,
+        isActive: c.is_active,
+        titleIds: itemsByCol.get(c.id) ?? [],
+      }));
+    },
+
+    async createCollection(input) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const colRes = await client.query<{
+          id: string;
+          slug: string;
+          title: string;
+          kind: string;
+          sort_order: number;
+          is_active: boolean;
+        }>(
+          `INSERT INTO collections (slug, title, kind, sort_order, is_active)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id, slug, title, kind, sort_order, is_active`,
+          [input.slug, input.title, input.kind, input.sortOrder, input.isActive],
+        );
+        const col = colRes.rows[0]!;
+        for (let i = 0; i < input.titleIds.length; i += 1) {
+          await client.query(
+            `INSERT INTO collection_items (collection_id, title_id, position) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [col.id, input.titleIds[i], i],
+          );
+        }
+        await client.query("COMMIT");
+        return {
+          id: col.id,
+          slug: col.slug,
+          title: col.title,
+          kind: col.kind,
+          sortOrder: col.sort_order,
+          isActive: col.is_active,
+          titleIds: input.titleIds,
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        if (typeof err === "object" && err !== null && "code" in err && err.code === "23505") {
+          throw new Error("DUPLICATE_SLUG");
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async updateCollection(id, input) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const colRes = await client.query<{
+          id: string;
+          slug: string;
+          title: string;
+          kind: string;
+          sort_order: number;
+          is_active: boolean;
+        }>(
+          `UPDATE collections SET slug = $2, title = $3, kind = $4, sort_order = $5, is_active = $6
+           WHERE id = $1
+           RETURNING id, slug, title, kind, sort_order, is_active`,
+          [id, input.slug, input.title, input.kind, input.sortOrder, input.isActive],
+        );
+        const col = colRes.rows[0];
+        if (!col) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        await client.query(`DELETE FROM collection_items WHERE collection_id = $1`, [id]);
+        for (let i = 0; i < input.titleIds.length; i += 1) {
+          await client.query(
+            `INSERT INTO collection_items (collection_id, title_id, position) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [col.id, input.titleIds[i], i],
+          );
+        }
+        await client.query("COMMIT");
+        return {
+          id: col.id,
+          slug: col.slug,
+          title: col.title,
+          kind: col.kind,
+          sortOrder: col.sort_order,
+          isActive: col.is_active,
+          titleIds: input.titleIds,
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        if (typeof err === "object" && err !== null && "code" in err && err.code === "23505") {
+          throw new Error("DUPLICATE_SLUG");
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async deleteCollection(id) {
+      const res = await pool.query(`DELETE FROM collections WHERE id = $1`, [id]);
+      return (res.rowCount ?? 0) > 0;
     },
   };
 }

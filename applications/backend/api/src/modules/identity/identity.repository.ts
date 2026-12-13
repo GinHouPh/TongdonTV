@@ -95,6 +95,34 @@ export interface ProviderConfigRecord {
   isActive: boolean;
 }
 
+export interface AdminOperatorSummary {
+  id: string;
+  email: string;
+  status: string;
+  mfaEnabled: boolean;
+  roles: string[];
+  createdAt: string;
+}
+
+export interface SecurityPolicyRecord {
+  mfaRequiredForAdmins: boolean;
+  sessionIdleTimeoutMinutes: number;
+  maxFailedLoginAttempts: number;
+  lockoutDurationMinutes: number;
+  ipAllowlist: string[];
+  updatedAt: string;
+}
+
+export interface SecurityPolicyStatusRecord {
+  policy: SecurityPolicyRecord;
+  summary: {
+    deniedEvents24h: number;
+    failedLogins24h: number;
+    activeAdminSessions: number;
+  };
+  recentEvents: AuditEventRecord[];
+}
+
 export interface PaginatedResult<T> {
   data: T[];
   pagination: {
@@ -203,6 +231,35 @@ export interface IdentityRepository {
     config: Record<string, unknown>;
     isActive: boolean;
   }): Promise<ProviderConfigRecord>;
+  listAdminOperators(tenantId: string): Promise<AdminOperatorSummary[]>;
+  createAdminOperator(input: {
+    tenantId: string;
+    email: string;
+    passwordHash: string;
+    roles: string[];
+    totpSecret: string;
+    assignedBy: string;
+  }): Promise<AdminOperatorSummary>;
+  updateAdminOperator(input: {
+    userId: string;
+    status?: "active" | "suspended" | undefined;
+    roles?: string[] | undefined;
+    assignedBy: string;
+  }): Promise<AdminOperatorSummary | null>;
+  resetAdminOperatorMfa(input: {
+    userId: string;
+    totpSecret: string;
+  }): Promise<AdminOperatorSummary | null>;
+  getSecurityPolicyStatus(tenantId: string): Promise<SecurityPolicyStatusRecord>;
+  upsertSecurityPolicy(input: {
+    tenantId: string;
+    mfaRequiredForAdmins: boolean;
+    sessionIdleTimeoutMinutes: number;
+    maxFailedLoginAttempts: number;
+    lockoutDurationMinutes: number;
+    ipAllowlist: string[];
+    updatedBy: string;
+  }): Promise<SecurityPolicyStatusRecord>;
 }
 
 export class DuplicateEmailError extends Error {
@@ -224,6 +281,7 @@ export function createInMemoryIdentityRepository(
   const roles = new Map<string, RoleRecord>();
   const auditEvents: AuditEventRecord[] = [];
   const providers = new Map<string, { id: string; adapterKey: string; configEncrypted: string; isActive: boolean }>();
+  const securityPolicies = new Map<string, SecurityPolicyRecord>();
 
   for (const slug of [
     "viewer",
@@ -573,6 +631,141 @@ export function createInMemoryIdentityRepository(
           (d) => d.userId === userId && d.revokedAt === null,
         ),
       };
+    },
+
+    async listAdminOperators(tenantId) {
+      const list: AdminOperatorSummary[] = [];
+      for (const u of users.values()) {
+        if (u.tenantId !== tenantId || u.status === "deleted") continue;
+        const r = Array.from(userRoles.get(u.id) ?? []);
+        const hasAdminRole = r.some((slug) => slug !== "viewer");
+        if (!hasAdminRole) continue;
+        list.push({
+          id: u.id,
+          email: u.email,
+          status: u.status,
+          mfaEnabled: u.mfaEnabled,
+          roles: r,
+          createdAt: u.createdAt,
+        });
+      }
+      return list;
+    },
+
+    async createAdminOperator(input) {
+      const normalized = input.email.trim().toLowerCase();
+      for (const existing of users.values()) {
+        if (existing.tenantId === input.tenantId && existing.email === normalized && existing.status !== "deleted") {
+          throw new DuplicateEmailError();
+        }
+      }
+      const userId = crypto.randomUUID();
+      const createdAt = new Date().toISOString();
+      const rec: UserRecord = {
+        id: userId,
+        tenantId: input.tenantId,
+        email: normalized,
+        passwordHash: input.passwordHash,
+        status: "active",
+        mfaEnabled: true,
+        createdAt,
+      };
+      users.set(userId, rec);
+      userRoles.set(userId, new Set(input.roles));
+      mfaSecrets.set(userId, encryptSecret(input.totpSecret, appEncryptionKey));
+      return {
+        id: rec.id,
+        email: rec.email,
+        status: rec.status,
+        mfaEnabled: rec.mfaEnabled,
+        roles: [...input.roles],
+        createdAt: rec.createdAt,
+      };
+    },
+
+    async updateAdminOperator(input) {
+      const u = users.get(input.userId);
+      if (!u || u.status === "deleted") return null;
+      if (input.status) {
+        u.status = input.status;
+        if (input.status === "suspended") {
+          for (const rt of refreshTokens.values()) {
+            if (rt.userId === input.userId && !rt.revokedAt) {
+              rt.revokedAt = new Date().toISOString();
+            }
+          }
+        }
+      }
+      if (input.roles) {
+        userRoles.set(input.userId, new Set(input.roles));
+      }
+      return {
+        id: u.id,
+        email: u.email,
+        status: u.status,
+        mfaEnabled: u.mfaEnabled,
+        roles: Array.from(userRoles.get(u.id) ?? []),
+        createdAt: u.createdAt,
+      };
+    },
+
+    async resetAdminOperatorMfa(input) {
+      const u = users.get(input.userId);
+      if (!u || u.status === "deleted") return null;
+      u.mfaEnabled = true;
+      mfaSecrets.set(u.id, encryptSecret(input.totpSecret, appEncryptionKey));
+      for (const rt of refreshTokens.values()) {
+        if (rt.userId === input.userId && !rt.revokedAt) {
+          rt.revokedAt = new Date().toISOString();
+        }
+      }
+      return {
+        id: u.id,
+        email: u.email,
+        status: u.status,
+        mfaEnabled: true,
+        roles: Array.from(userRoles.get(u.id) ?? []),
+        createdAt: u.createdAt,
+      };
+    },
+
+    async getSecurityPolicyStatus(tenantId) {
+      const policy = securityPolicies.get(tenantId) ?? {
+        mfaRequiredForAdmins: true,
+        sessionIdleTimeoutMinutes: 60,
+        maxFailedLoginAttempts: 5,
+        lockoutDurationMinutes: 15,
+        ipAllowlist: [],
+        updatedAt: new Date().toISOString(),
+      };
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      const recent24 = auditEvents.filter((ev) => Date.parse(ev.createdAt) >= cutoff);
+      const deniedEvents24h = recent24.filter((ev) => ev.outcome === "denied").length;
+      const failedLogins24h = recent24.filter(
+        (ev) => ev.outcome === "failure" || ev.action.includes("login"),
+      ).filter((ev) => ev.outcome !== "success").length;
+      const activeAdminSessions = Array.from(refreshTokens.values()).filter(
+        (rt) => !rt.revokedAt && Date.parse(rt.expiresAt) > Date.now(),
+      ).length;
+      const recentEvents = auditEvents.filter((ev) => ev.outcome !== "success").slice(0, 15);
+      return {
+        policy,
+        summary: { deniedEvents24h, failedLogins24h, activeAdminSessions },
+        recentEvents,
+      };
+    },
+
+    async upsertSecurityPolicy(input) {
+      const policy: SecurityPolicyRecord = {
+        mfaRequiredForAdmins: input.mfaRequiredForAdmins,
+        sessionIdleTimeoutMinutes: input.sessionIdleTimeoutMinutes,
+        maxFailedLoginAttempts: input.maxFailedLoginAttempts,
+        lockoutDurationMinutes: input.lockoutDurationMinutes,
+        ipAllowlist: input.ipAllowlist,
+        updatedAt: new Date().toISOString(),
+      };
+      securityPolicies.set(input.tenantId, policy);
+      return this.getSecurityPolicyStatus(input.tenantId);
     },
 
     async upsertProviderConfig(input) {
@@ -1504,6 +1697,318 @@ export function createPostgresIdentityRepository(
         config: maskProviderConfig(input.config),
         isActive: r.is_active,
       };
+    },
+
+    async listAdminOperators(tenantId) {
+      const res = await pool.query<{
+        id: string;
+        email: string;
+        status: string;
+        mfa_enabled: boolean;
+        created_at: Date;
+        roles: string[];
+      }>(
+        `SELECT u.id, u.email, u.status, u.mfa_enabled, u.created_at,
+                COALESCE(ARRAY_AGG(r.slug ORDER BY r.slug) FILTER (WHERE r.slug IS NOT NULL), '{}') AS roles
+         FROM users u
+         INNER JOIN user_roles ur ON ur.user_id = u.id
+         INNER JOIN roles r ON r.id = ur.role_id
+         WHERE u.tenant_id = $1 AND u.deleted_at IS NULL AND r.slug <> 'viewer'
+         GROUP BY u.id
+         ORDER BY u.created_at DESC`,
+        [tenantId],
+      );
+      return res.rows.map((row) => ({
+        id: row.id,
+        email: row.email,
+        status: row.status,
+        mfaEnabled: row.mfa_enabled,
+        roles: row.roles,
+        createdAt: row.created_at.toISOString(),
+      }));
+    },
+
+    async createAdminOperator(input) {
+      const encryptedSecret = encryptSecret(input.totpSecret, appEncryptionKey);
+      const normalized = input.email.trim().toLowerCase();
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const userRes = await client.query<{
+          id: string;
+          email: string;
+          status: string;
+          mfa_enabled: boolean;
+          created_at: Date;
+        }>(
+          `INSERT INTO users (tenant_id, email, password_hash, status, mfa_enabled)
+           VALUES ($1, $2, $3, 'active', true)
+           RETURNING id, email, status, mfa_enabled, created_at`,
+          [input.tenantId, normalized, input.passwordHash],
+        );
+        const u = userRes.rows[0]!;
+        for (const roleSlug of input.roles) {
+          const roleId = await ensureRoleId(roleSlug, client);
+          await client.query(
+            `INSERT INTO user_roles (user_id, role_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [u.id, roleId, input.assignedBy],
+          );
+        }
+        await client.query(
+          `INSERT INTO mfa_factors (user_id, type, secret_encrypted, recovery_codes_hash, verified_at)
+           VALUES ($1, 'totp', $2, '[]'::jsonb, now())`,
+          [u.id, encryptedSecret],
+        );
+        await client.query("COMMIT");
+        return {
+          id: u.id,
+          email: u.email,
+          status: u.status,
+          mfaEnabled: u.mfa_enabled,
+          roles: [...input.roles],
+          createdAt: u.created_at.toISOString(),
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        if (typeof err === "object" && err !== null && "code" in err && err.code === "23505") {
+          throw new DuplicateEmailError();
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async updateAdminOperator(input) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const existingRes = await client.query<{
+          id: string;
+          email: string;
+          status: string;
+          mfa_enabled: boolean;
+          created_at: Date;
+        }>(
+          `SELECT id, email, status, mfa_enabled, created_at FROM users WHERE id = $1 AND deleted_at IS NULL`,
+          [input.userId],
+        );
+        let u = existingRes.rows[0];
+        if (!u) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        if (input.status) {
+          const upd = await client.query<{
+            id: string;
+            email: string;
+            status: string;
+            mfa_enabled: boolean;
+            created_at: Date;
+          }>(
+            `UPDATE users SET status = $2, updated_at = now() WHERE id = $1 RETURNING id, email, status, mfa_enabled, created_at`,
+            [input.userId, input.status],
+          );
+          u = upd.rows[0]!;
+          if (input.status === "suspended") {
+            await client.query(
+              `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+              [input.userId],
+            );
+          }
+        }
+        if (input.roles) {
+          await client.query(`DELETE FROM user_roles WHERE user_id = $1`, [input.userId]);
+          for (const roleSlug of input.roles) {
+            const roleId = await ensureRoleId(roleSlug, client);
+            await client.query(
+              `INSERT INTO user_roles (user_id, role_id, assigned_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+              [input.userId, roleId, input.assignedBy],
+            );
+          }
+        }
+        const rolesRes = await client.query<{ slug: string }>(
+          `SELECT r.slug FROM roles r INNER JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = $1 ORDER BY r.slug ASC`,
+          [input.userId],
+        );
+        await client.query("COMMIT");
+        return {
+          id: u.id,
+          email: u.email,
+          status: u.status,
+          mfaEnabled: u.mfa_enabled,
+          roles: rolesRes.rows.map((r) => r.slug),
+          createdAt: u.created_at.toISOString(),
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async resetAdminOperatorMfa(input) {
+      const encryptedSecret = encryptSecret(input.totpSecret, appEncryptionKey);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const existingRes = await client.query<{
+          id: string;
+          email: string;
+          status: string;
+          created_at: Date;
+        }>(`SELECT id, email, status, created_at FROM users WHERE id = $1 AND deleted_at IS NULL`, [
+          input.userId,
+        ]);
+        const u = existingRes.rows[0];
+        if (!u) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        await client.query(`UPDATE users SET mfa_enabled = true, updated_at = now() WHERE id = $1`, [
+          input.userId,
+        ]);
+        await client.query(`DELETE FROM mfa_factors WHERE user_id = $1 AND type = 'totp'`, [
+          input.userId,
+        ]);
+        await client.query(
+          `INSERT INTO mfa_factors (user_id, type, secret_encrypted, recovery_codes_hash, verified_at)
+           VALUES ($1, 'totp', $2, '[]'::jsonb, now())`,
+          [input.userId, encryptedSecret],
+        );
+        await client.query(
+          `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+          [input.userId],
+        );
+        const rolesRes = await client.query<{ slug: string }>(
+          `SELECT r.slug FROM roles r INNER JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = $1 ORDER BY r.slug ASC`,
+          [input.userId],
+        );
+        await client.query("COMMIT");
+        return {
+          id: u.id,
+          email: u.email,
+          status: u.status,
+          mfaEnabled: true,
+          roles: rolesRes.rows.map((r) => r.slug),
+          createdAt: u.created_at.toISOString(),
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async getSecurityPolicyStatus(tenantId) {
+      const [polRes, deniedRes, failedRes, sessionRes, eventsRes] = await Promise.all([
+        pool.query<{
+          mfa_required_for_admins: boolean;
+          session_idle_timeout_minutes: number;
+          max_failed_login_attempts: number;
+          lockout_duration_minutes: number;
+          ip_allowlist: unknown;
+          updated_at: Date;
+        }>(
+          `SELECT mfa_required_for_admins, session_idle_timeout_minutes, max_failed_login_attempts,
+                  lockout_duration_minutes, ip_allowlist, updated_at
+           FROM security_policies WHERE tenant_id = $1`,
+          [tenantId],
+        ),
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM audit_events
+           WHERE tenant_id = $1 AND outcome = 'denied' AND created_at >= now() - interval '24 hours'`,
+          [tenantId],
+        ),
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM audit_events
+           WHERE tenant_id = $1 AND outcome = 'failure' AND created_at >= now() - interval '24 hours'`,
+          [tenantId],
+        ),
+        pool.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM refresh_tokens rt
+           INNER JOIN user_roles ur ON ur.user_id = rt.user_id
+           INNER JOIN roles r ON r.id = ur.role_id
+           WHERE rt.revoked_at IS NULL AND rt.expires_at > now() AND r.slug <> 'viewer'`,
+        ),
+        pool.query<{
+          id: string;
+          actor_user_id: string | null;
+          actor_role: string;
+          action: string;
+          target_type: string;
+          target_id: string | null;
+          correlation_id: string;
+          outcome: string;
+          metadata_redacted: Record<string, unknown>;
+          created_at: Date;
+        }>(
+          `SELECT id, actor_user_id, actor_role, action, target_type, target_id, correlation_id, outcome, metadata_redacted, created_at
+           FROM audit_events
+           WHERE tenant_id = $1 AND outcome <> 'success'
+           ORDER BY created_at DESC LIMIT 15`,
+          [tenantId],
+        ),
+      ]);
+      const p = polRes.rows[0];
+      return {
+        policy: {
+          mfaRequiredForAdmins: p?.mfa_required_for_admins ?? true,
+          sessionIdleTimeoutMinutes: p?.session_idle_timeout_minutes ?? 60,
+          maxFailedLoginAttempts: p?.max_failed_login_attempts ?? 5,
+          lockoutDurationMinutes: p?.lockout_duration_minutes ?? 15,
+          ipAllowlist: Array.isArray(p?.ip_allowlist)
+            ? p.ip_allowlist.filter((item): item is string => typeof item === "string")
+            : [],
+          updatedAt: (p?.updated_at ?? new Date()).toISOString(),
+        },
+        summary: {
+          deniedEvents24h: Number(deniedRes.rows[0]?.count ?? "0"),
+          failedLogins24h: Number(failedRes.rows[0]?.count ?? "0"),
+          activeAdminSessions: Number(sessionRes.rows[0]?.count ?? "0"),
+        },
+        recentEvents: eventsRes.rows.map((ev) => ({
+          id: ev.id,
+          actorUserId: ev.actor_user_id,
+          actorRole: ev.actor_role,
+          action: ev.action,
+          targetType: ev.target_type,
+          targetId: ev.target_id,
+          correlationId: ev.correlation_id,
+          outcome: ev.outcome,
+          metadataRedacted: ev.metadata_redacted,
+          createdAt: ev.created_at.toISOString(),
+        })),
+      };
+    },
+
+    async upsertSecurityPolicy(input) {
+      await pool.query(
+        `INSERT INTO security_policies (
+           tenant_id, mfa_required_for_admins, session_idle_timeout_minutes,
+           max_failed_login_attempts, lockout_duration_minutes, ip_allowlist, updated_by, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, now())
+         ON CONFLICT (tenant_id) DO UPDATE SET
+           mfa_required_for_admins = EXCLUDED.mfa_required_for_admins,
+           session_idle_timeout_minutes = EXCLUDED.session_idle_timeout_minutes,
+           max_failed_login_attempts = EXCLUDED.max_failed_login_attempts,
+           lockout_duration_minutes = EXCLUDED.lockout_duration_minutes,
+           ip_allowlist = EXCLUDED.ip_allowlist,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = now()`,
+        [
+          input.tenantId,
+          input.mfaRequiredForAdmins,
+          input.sessionIdleTimeoutMinutes,
+          input.maxFailedLoginAttempts,
+          input.lockoutDurationMinutes,
+          JSON.stringify(input.ipAllowlist),
+          input.updatedBy,
+        ],
+      );
+      return this.getSecurityPolicyStatus(input.tenantId);
     },
   };
 }

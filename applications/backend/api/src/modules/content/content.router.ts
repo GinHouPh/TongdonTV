@@ -83,6 +83,10 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.post("/admin/titles/:id/territories", controller.upsertTerritoryRight);
     app.get("/admin/experience", controller.adminGetExperience);
     app.put("/admin/experience", controller.adminUpdateExperience);
+    app.get("/admin/collections", controller.adminListCollections);
+    app.post("/admin/collections", controller.adminCreateCollection);
+    app.patch("/admin/collections/:id", controller.adminUpdateCollection);
+    app.delete("/admin/collections/:id", controller.adminDeleteCollection);
   };
 }
 

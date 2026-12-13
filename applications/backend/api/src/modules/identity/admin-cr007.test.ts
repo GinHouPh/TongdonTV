@@ -3,6 +3,18 @@ import { describe, expect, it } from "vitest";
 import { generateEphemeralEd25519Keys, signAccessToken } from "@tongdontv/services/identity";
 import { buildApp } from "../../app.js";
 import { loadConfig } from "../../core/config.js";
+import { createCommerceModule } from "../commerce/commerce.router.js";
+import { createPostgresCommerceRepository, InMemoryCommerceRepository } from "../commerce/commerce.repository.js";
+import { InMemoryContentRepository } from "../content/content.repository.js";
+import { createContentModule } from "../content/content.router.js";
+import { InMemoryMediaRepository } from "../media/media.repository.js";
+import { createMediaModule } from "../media/media.router.js";
+import { InMemoryPlaybackRepository } from "../playback/playback.repository.js";
+import { createPlaybackModule } from "../playback/playback.router.js";
+import { createInMemoryIdentityRepository } from "./identity.repository.js";
+import { createIdentityModule } from "./identity.router.js";
+
+void createPostgresCommerceRepository;
 
 describe("TASK-036 CR-007 Backend Admin Endpoints (Modules 14, 1, 2)", () => {
   async function setupApp() {
@@ -12,9 +24,22 @@ describe("TASK-036 CR-007 Backend Admin Endpoints (Modules 14, 1, 2)", () => {
     const tenantId = "00000000-0000-0000-0000-000000000001";
     const encKey = crypto.randomBytes(32).toString("base64");
 
-    process.env.JWT_PRIVATE_KEY = keys.privateKeyPem;
-    process.env.JWT_PUBLIC_KEY = keys.publicKeyPem;
-    process.env.APP_ENCRYPTION_KEY = encKey;
+    const rolesByUserId = new Map<string, string[]>([
+      [superId, ["super_admin"]],
+      [editorId, ["content_editor"]],
+    ]);
+    const identityRepo = createInMemoryIdentityRepository(encKey);
+    const contentRepo = new InMemoryContentRepository({ rolesByUserId });
+    const commerceRepo = new InMemoryCommerceRepository({ rolesByUserId });
+    const playbackRepo = new InMemoryPlaybackRepository({ rolesByUserId });
+    const mediaRepo = new InMemoryMediaRepository({ rolesByUserId });
+
+    // Intercept titleIds created via Content Studio in Media titleExists check
+    const origTitleExists = mediaRepo.titleExists.bind(mediaRepo);
+    mediaRepo.titleExists = async (titleId: string) => {
+      if (await contentRepo.getTitleById(titleId)) return true;
+      return origTitleExists(titleId);
+    };
 
     const app = await buildApp({
       config: loadConfig({
@@ -29,7 +54,30 @@ describe("TASK-036 CR-007 Backend Admin Endpoints (Modules 14, 1, 2)", () => {
       }),
       postgresCheck: async () => true,
       redisCheck: async () => true,
-      skipDatabase: true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [
+        createIdentityModule({
+          repository: identityRepo,
+          jwtPrivateKeyPem: keys.privateKeyPem,
+          jwtPublicKeyPem: keys.publicKeyPem,
+        }),
+        createCommerceModule({
+          repository: commerceRepo,
+          jwtPublicKeyPem: keys.publicKeyPem,
+        }),
+        createPlaybackModule({
+          repository: playbackRepo,
+          jwtPublicKeyPem: keys.publicKeyPem,
+        }),
+        createContentModule({
+          repository: contentRepo,
+          jwtPublicKeyPem: keys.publicKeyPem,
+        }),
+        createMediaModule({
+          repository: mediaRepo,
+          jwtPublicKeyPem: keys.publicKeyPem,
+        }),
+      ],
     });
 
     const superToken = signAccessToken(
