@@ -167,7 +167,24 @@ Impact analysis:
 Options: A (add `TASK-045` scoped to `applications/web/admin/**` to adopt `CR-010` tokens while preserving `CR-009` geometry) | B (defer Admin styling update until M2 Consumer tasks resume)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved per direct feedback that the Admin Panel does not yet reflect the updated design schema.
-Outcome: Approved on `main`; ready to claim `TASK-045`.
+Outcome: Approved on `main`; `TASK-045` merged (`c4dbe8e`).
+
+## CR-012: Adopt StreamIt-Inspired Dashboard & Content Studio Layouts with `CR-010` Design Schema Primitives (`TASK-046`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213-2145   Date: 2026-12-13   Raised from: human review (`- Leave the Navigation shell but adopt the best parts of the layout; - approved the take aways and streamit UI; - the design schema that is in the specs i don't still find it implement.`)
+Change: Add `TASK-046` to `S-004C` (`execution/tasks.md`, `execution/milestones.md`, `execution/dependency_graph.md`, `state/traceability.md`) scoped to `applications/web/admin/**` to redesign `/dashboard` and `/content` (plus shared Admin visual primitives & chart components) using the StreamIt-inspired OTT layout takeaways (equal-height 8-col KPI sparkline grid + 4-col breakdown donut card, multi-chart Business/Streaming analytics, zero-overflow summary tables, and Content Studio action/filter toolbar + structured media catalog rows) built strictly with `CR-010` design-schema primitives (`td-card` key-shadow `#07080a` cards, `CircularIconContainer`, `BadgeTag`, `FooterMetaStrip`, `Mist`/`Iron` neutral primary CTAs, rationed `Coral Pulse` `#ff6363` accents, `#56c2ff` / `#59d499` / `#fbbf24` / `#9c9c9d` AA-safe chart ramp, and `Inter` + `GeistMono` hierarchy), while leaving the `CR-009` 3-level Navigation Shell (`Dock`, `Sidebar`, `Sub-Sidebar`, `Header`) intact.
+Why: Although `globals.css` bound `CR-010` color tokens (`TASK-045`), `/dashboard` and `/content` still rendered plain unstyled `<dl>`/`<ul>` HTML blocks and flat button stacks without KPI sparklines, visual charts, `CircularIconContainer`, `BadgeTag`, `FooterMetaStrip`, or StreamIt's OTT layout density.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-046` to `S-004C` (depends on `TASK-045`; preserves `CR-009` shell and all `CR-006`/`CR-007` E2E selectors)
+  Contracts and ADRs: `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB/contract changes)
+  Tests: Failing-first Vitest specs (`admin-cr012-layout.test.tsx`), full `@tongdontv/admin` Vitest (`axe-core` `0` violations), `typecheck`, `lint`, `build`, and Playwright `test:e2e`
+  Effort / schedule / risk: ~3–4h, low risk
+Options: A (add `TASK-046` in `applications/web/admin/**` adopting StreamIt OTT layout takeaways + `CR-010` primitives while preserving `CR-009` shell and existing selectors) | B (keep plain `<dl>`/`<ul>` dashboard & content layouts)
+Recommended: A
+Decision: Human project owner (`2026-12-13`), Option A approved (`Leave the Navigation shell but adopt the best parts of the layout` + `approved the take aways and streamit UI`).
+Outcome: Approved on `main`; ready to claim `TASK-046`.
 
 ---
 

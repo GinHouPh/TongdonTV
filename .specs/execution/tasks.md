@@ -846,3 +846,21 @@ updated: 2026-12-13
 **Done when:** All Admin unit, accessibility, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-045.md` is merged.
 **Budget:** Active effort `1.5–2.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: accessibility contrast or CR-009 geometry regression`
 **Review required:** yes   **Risk:** low
+
+### TASK-046: Redesign Admin Dashboard & Content Studio with StreamIt-Inspired OTT Layout & `CR-010` Design Schema Primitives (`CR-012`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008 · DR-006
+**Objective:** Preserve the `CR-009` 3-level Navigation Shell (`Dock`, `Sidebar`, `Sub-Sidebar`, `Header`) and upgrade `applications/web/admin` pages (`/dashboard`, `/content`, shared `src/components/admin-charts.tsx` & `globals.css`) to visibly implement the `CR-010` design schema (`Card` key-shadow `#07080a` panels, `CircularIconContainer`, `BadgeTag`, `FooterMetaStrip`, `Mist`/`Iron` primary CTAs, rationed `Coral Pulse` `#ff6363` accents, `GeistMono` uppercase eyebrows, and `Inter` `400`-weight large numerals with `tabular-nums`) combined with the approved StreamIt OTT layout takeaways: (1) `/dashboard` hero banner + equal-height 8-col KPI sparkline grid + 4-col AA-safe multi-hue breakdown donut card, Business & Streaming SVG trend/bar charts, and zero-overflow summary table; (2) `/content` Content Studio action/filter toolbar + structured media catalog rows (artwork tile + title/genres/meta stack + status `BadgeTag` + grouped workflow/asset/territory actions) without horizontal overflow at `1280px`.
+**Depends on:** TASK-045
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `domain/nfr.md`, `implementation/frontend_guide.md`
+**Context pack:** Enforce `DR-006` clean-room IP (zero copied StreamIt HTML/CSS/assets), `NFR-A11Y-001` (`0` `axe-core` violations and `>= 4.5:1` contrast), and preserve all existing `CR-006`/`CR-007`/`CR-009` test labels and live E2E selectors (`e2e/tests/admin-live.spec.ts`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Failing-first Vitest assertions in `applications/web/admin/tests/admin-cr012-layout.test.tsx` verifying `/dashboard` renders equal-height KPI sparkline cards (`CircularIconContainer`, `BadgeTag`, SVG sparklines, breakdown chart) + `FooterMetaStrip` + clean summary table, and `/content` renders the Content Studio toolbar + media artwork/badge row structure, both with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, accessibility, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-046.md` is merged.
+**Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: accessibility or E2E selector regression`
+**Review required:** yes   **Risk:** low
