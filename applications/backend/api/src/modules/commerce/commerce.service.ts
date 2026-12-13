@@ -319,4 +319,26 @@ export class CommerceService {
     }
     return this.repository.getCommerceSummary();
   }
+
+  async adminGetBusinessAnalytics(input: {
+    claims: AccessTokenClaims;
+    range: "7d" | "30d" | "90d";
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, SUPPORT_OR_FINANCE_ROLES)) {
+      await this.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "finance.analytics.read",
+        targetType: "commerce",
+        targetId: null,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Support or finance role required");
+    }
+    return this.repository.getBusinessAnalytics(input.range);
+  }
 }

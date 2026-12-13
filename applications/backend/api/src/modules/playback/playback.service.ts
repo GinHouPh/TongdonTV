@@ -318,4 +318,26 @@ export class PlaybackService {
       })),
     };
   }
+
+  async adminGetStreamingAnalytics(input: {
+    claims: AccessTokenClaims;
+    range: "7d" | "30d" | "90d";
+    correlationId: string;
+  }) {
+    const roles = await this.resolveRoles(input.claims);
+    if (!hasRequiredRole(roles, PREVIEW_ROLES)) {
+      await this.repository.insertAuditEvent({
+        actorUserId: input.claims.sub,
+        actorRole: roles[0] ?? "viewer",
+        action: "playback.analytics.read",
+        targetType: "playback",
+        targetId: null,
+        correlationId: input.correlationId,
+        outcome: "denied",
+        metadataRedacted: redactAuditMetadata({ reason: "ERR_FORBIDDEN" }),
+      });
+      throw new AppError(403, "ERR_FORBIDDEN", "Editorial or admin role required");
+    }
+    return this.repository.getStreamingAnalytics(input.range);
+  }
 }

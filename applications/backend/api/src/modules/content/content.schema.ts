@@ -7,7 +7,15 @@ export const TitleTypeSchema = z.enum([
   "episode",
   "short",
   "trailer",
+  "audio",
 ]);
+
+export const CastCrewItemSchema = z
+  .object({
+    name: z.string().min(1).max(128),
+    role: z.string().min(1).max(64),
+  })
+  .strict();
 
 export const TitleWriteSchema = z
   .object({
@@ -17,6 +25,9 @@ export const TitleWriteSchema = z
     title: z.string().min(1).max(255),
     synopsis: z.string().nullable().optional(),
     maturityRating: z.string().min(1).max(16),
+    genres: z.array(z.string().min(1).max(64)).optional(),
+    castCrew: z.array(CastCrewItemSchema).optional(),
+    relatedTitleIds: z.array(z.string().uuid()).optional(),
     version: z.number().int().min(1).optional(),
   })
   .strict();
@@ -96,3 +107,14 @@ export const SlugParamSchema = z.object({
 export const TitleDetailQuerySchema = z.object({
   profileId: z.string().uuid().optional(),
 });
+
+export const CollectionWriteSchema = z
+  .object({
+    slug: z.string().min(1).max(160),
+    title: z.string().min(1).max(255),
+    kind: z.string().min(1).max(32),
+    sortOrder: z.number().int().default(0),
+    isActive: z.boolean().default(true),
+    titleIds: z.array(z.string().uuid()).default([]),
+  })
+  .strict();

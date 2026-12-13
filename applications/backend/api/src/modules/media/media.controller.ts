@@ -84,4 +84,15 @@ export class MediaController {
     });
     return reply.status(200).send({ data: job });
   };
+
+  listTitleAssets = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(AssetIdParamSchema, request.params);
+    const data = await this.getService().listTitleAssets({
+      claims,
+      titleId: id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data });
+  };
 }

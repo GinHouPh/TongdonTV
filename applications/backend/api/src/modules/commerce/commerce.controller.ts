@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
 import {
+  AnalyticsRangeQuerySchema,
   CheckoutBodySchema,
   CommerceUserParamSchema,
   PlansQuerySchema,
@@ -134,5 +135,16 @@ export class CommerceController {
       correlationId: request.id,
     });
     return reply.status(200).send(summary);
+  };
+
+  adminGetBusinessAnalytics = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AnalyticsRangeQuerySchema, request.query ?? {});
+    const result = await this.getService().adminGetBusinessAnalytics({
+      claims,
+      range: query.range,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
   };
 }

@@ -118,6 +118,7 @@ export function createPlaybackRouter(options: PlaybackRouterOptions = {}): Fasti
     app.post("/playback/heartbeat", controller.heartbeat);
     app.post("/playback/stop", controller.stop);
     app.post("/admin/titles/:id/preview-playback", controller.adminPreview);
+    app.get("/admin/analytics/streaming", controller.adminGetStreamingAnalytics);
     app.get("/me/continue-watching", controller.continueWatching);
   };
 }

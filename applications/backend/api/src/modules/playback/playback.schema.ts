@@ -40,3 +40,7 @@ export const ContinueWatchingQuerySchema = z.object({
 export const UuidParamSchema = z.object({
   id: z.string().uuid(),
 });
+
+export const StreamingAnalyticsQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "90d"]).default("30d"),
+});

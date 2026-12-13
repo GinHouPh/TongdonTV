@@ -88,6 +88,7 @@ export function createCommerceRouter(options: CommerceRouterOptions = {}): Fasti
     app.get("/me/entitlements", controller.listMyEntitlements);
     app.get("/admin/users/:id/billing", controller.adminGetUserBilling);
     app.get("/admin/commerce/summary", controller.adminGetCommerceSummary);
+    app.get("/admin/analytics/business", controller.adminGetBusinessAnalytics);
     app.post("/admin/refunds", controller.createRefund);
 
     // Encapsulated raw-body JSON parser so Stripe-Signature HMAC verifies exact bytes

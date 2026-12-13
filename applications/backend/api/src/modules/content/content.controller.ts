@@ -6,6 +6,7 @@ import {
   AdminExperienceQuerySchema,
   AdminTitlesQuerySchema,
   CatalogQuerySchema,
+  CollectionWriteSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
   SearchQuerySchema,
@@ -114,6 +115,9 @@ export class ContentController {
       title: body.title,
       synopsis: body.synopsis,
       maturityRating: body.maturityRating,
+      genres: body.genres,
+      castCrew: body.castCrew,
+      relatedTitleIds: body.relatedTitleIds,
       correlationId: request.id,
     });
     return reply.status(201).send({ data: created });
@@ -132,6 +136,9 @@ export class ContentController {
       title: body.title,
       synopsis: body.synopsis,
       maturityRating: body.maturityRating,
+      genres: body.genres,
+      castCrew: body.castCrew,
+      relatedTitleIds: body.relatedTitleIds,
       version: body.version,
       correlationId: request.id,
     });
@@ -191,6 +198,60 @@ export class ContentController {
       correlationId: request.id,
     });
     return reply.status(200).send(exp);
+  };
+
+  adminListCollections = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const data = await this.getService().adminListCollections({
+      claims,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data });
+  };
+
+  adminCreateCollection = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(CollectionWriteSchema, request.body);
+    const data = await this.getService().adminCreateCollection({
+      claims,
+      slug: body.slug,
+      title: body.title,
+      kind: body.kind,
+      sortOrder: body.sortOrder,
+      isActive: body.isActive,
+      titleIds: body.titleIds,
+      correlationId: request.id,
+    });
+    return reply.status(201).send({ data });
+  };
+
+  adminUpdateCollection = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const body = parseWithSchema(CollectionWriteSchema, request.body);
+    const data = await this.getService().adminUpdateCollection({
+      claims,
+      id,
+      slug: body.slug,
+      title: body.title,
+      kind: body.kind,
+      sortOrder: body.sortOrder,
+      isActive: body.isActive,
+      titleIds: body.titleIds,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data });
+  };
+
+  adminDeleteCollection = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    await this.getService().adminDeleteCollection({
+      claims,
+      id,
+      correlationId: request.id,
+    });
+    return reply.status(204).send();
   };
 
   getHomeExperience = async (request: FastifyRequest, reply: FastifyReply) => {
