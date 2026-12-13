@@ -36,7 +36,7 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
           </CircularIconContainer>
           <BadgeTag>Beta</BadgeTag>
           <Input label="Email" name="email" error="Invalid email" defaultValue="bad" />
-          <Button variant="primary" onClick={onSelect}>
+          <Button variant="primary" hint="Proceed to next step" onClick={onSelect}>
             Continue
           </Button>
           <Button variant="secondary" onClick={onSelect}>
@@ -84,7 +84,16 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
     expect(screen.getByRole("dialog", { name: "Confirm Action" })).toBeInTheDocument();
     expect(screen.getByText("Beta")).toHaveClass("td-badge");
     expect(screen.getByText("Dark Cockpit")).toBeInTheDocument();
-    expect(fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8")).toContain("#d90429");
+    const css = fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8");
+    expect(css).toContain("#d90429");
+    expect(css).toMatch(/\.td-btn\s*\{[\s\S]*?min-height:\s*36px/);
+    expect(css).toMatch(/\.td-btn:hover:not\(:disabled\)\s*\{[\s\S]*?transform:\s*scale\(/);
+    expect(css).toMatch(/\.td-input\s*\{[\s\S]*?min-height:\s*36px/);
+    expect(css).toMatch(/\.td-card\s*\{[\s\S]*?padding:\s*16px/);
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveAttribute(
+      "data-hint",
+      "Proceed to next step",
+    );
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
 
