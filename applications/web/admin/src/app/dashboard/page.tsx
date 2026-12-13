@@ -26,6 +26,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { ReadinessPanel } from "@/components/readiness-panel";
 import { SystemHealthPanel } from "@/components/system-health-panel";
 import { createAdminApiClient } from "@/lib/api";
+import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -74,7 +75,7 @@ export default function AdminDashboardPage(): JSX.Element {
   const [csvExportText, setCsvExportText] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accessToken || !mfaVerified) return;
+    if (!accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified)) return;
     let active = true;
     setMetrics((prev) => ({ ...prev, loading: true }));
     const client = createAdminApiClient();
@@ -241,7 +242,9 @@ export default function AdminDashboardPage(): JSX.Element {
             <FooterMetaStrip
               items={[
                 `Window: ${analyticsRange}`,
-                `MFA: ${mfaVerified ? "Verified" : "Pending"}`,
+                ADMIN_MFA_REQUIRED
+                  ? `MFA: ${mfaVerified ? "Verified" : "Pending"}`
+                  : "MFA: Disabled (Temp)",
                 `Role: ${roles[0] ?? "operator"}`,
               ]}
             />
@@ -599,7 +602,9 @@ export default function AdminDashboardPage(): JSX.Element {
             </p>
             <FooterMetaStrip
               items={[
-                `MFA: ${mfaVerified ? "Verified" : "Pending"}`,
+                ADMIN_MFA_REQUIRED
+                  ? `MFA: ${mfaVerified ? "Verified" : "Pending"}`
+                  : "MFA: Disabled (Temp)",
                 `Range: ${analyticsRange}`,
                 "WCAG 2.2 AA",
               ]}

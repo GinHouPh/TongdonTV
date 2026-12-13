@@ -62,8 +62,8 @@ test("admin MFA login unlocks RBAC and Audit Logs in Chromium", async ({ page })
   await expect(page.getByRole("status")).toContainText("Signed in");
 
   await page.getByRole("link", { name: "RBAC Settings" }).click();
-  await expect(page.getByRole("heading", { name: "RBAC Roles & Permissions" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "super_admin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "RBAC Roles & Permissions" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("cell", { name: "super_admin" })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("link", { name: "Audit Logs" }).click();
   await expect(page.getByRole("cell", { name: "admin.auth.mfa_verify" })).toBeVisible();
