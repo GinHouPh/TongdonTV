@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
-import { Button, Toast } from "@tongdontv/react-design-system";
+import { Toast } from "@tongdontv/react-design-system";
 import {
   AdminBrandMark,
   AdminIcon,
   BellIcon,
-  PanelToggleIcon,
   SearchIcon,
+  SignOutIcon,
   type AdminIconName,
 } from "@/components/admin-icons";
 import {
@@ -223,6 +223,8 @@ export function AdminShell({
             aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-hint={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-hint-pos="right"
             onClick={() => setSidebarCollapsed((prev) => !prev)}
           >
             <AdminBrandMark />
@@ -284,6 +286,8 @@ export function AdminShell({
             href="/"
             className="admin-sidebar-health-link"
             title="Operational Health Check"
+            data-hint="Operational Health Check"
+            data-hint-pos="right"
           >
             <span className="admin-health-dot" aria-hidden="true" />
             {!sidebarCollapsed ? <span>System Health</span> : <span className="sr-only">System Health</span>}
@@ -304,6 +308,8 @@ export function AdminShell({
               className="admin-close-btn"
               aria-label="Close sub-sidebar"
               title="Close sub-sidebar"
+              data-hint="Close sub-sidebar"
+              data-hint-pos="bottom"
               onClick={() => setSubSidebarOpen(false)}
             >
               ×
@@ -333,32 +339,26 @@ export function AdminShell({
       <div className="admin-right-pane">
         <header className="admin-header">
           <div className="admin-header-left">
-            {!subSidebarOpen && activeLevel2.level3.length > 0 ? (
-              <button
-                type="button"
-                className="admin-header-chip-btn"
-                aria-label="Show sub-sidebar"
-                onClick={() => setSubSidebarOpen(true)}
-              >
-                <PanelToggleIcon />
-                <span>Sub-Menu</span>
-              </button>
-            ) : null}
-            <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
-              <span className="admin-crumb">{activeDock.label}</span>
-              <span className="admin-crumb-sep" aria-hidden="true">
-                /
-              </span>
-              <span className="admin-crumb admin-crumb--l2">{activeLevel2.label}</span>
-              {activeLevel3 ? (
-                <>
-                  <span className="admin-crumb-sep" aria-hidden="true">
-                    /
-                  </span>
-                  <span className="admin-crumb admin-crumb--active">{activeLevel3.label}</span>
-                </>
-              ) : null}
-            </nav>
+            <div className="admin-header-title-group">
+              <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
+                <span className="admin-crumb">{activeDock.label}</span>
+                <span className="admin-crumb-sep" aria-hidden="true">
+                  /
+                </span>
+                <span className="admin-crumb admin-crumb--l2">{activeLevel2.label}</span>
+                {activeLevel3 ? (
+                  <>
+                    <span className="admin-crumb-sep" aria-hidden="true">
+                      /
+                    </span>
+                    <span className="admin-crumb admin-crumb--active">{activeLevel3.label}</span>
+                  </>
+                ) : null}
+              </nav>
+              <h1 className="admin-header-title">
+                {dockOverrideId && activeDock.id !== routeResolvedDock.id ? activeDock.label : title}
+              </h1>
+            </div>
           </div>
 
           <div className="admin-header-actions">
@@ -366,6 +366,9 @@ export function AdminShell({
               type="button"
               className="admin-header-chip-btn"
               aria-label="Quick module jump"
+              title="Quick module jump (Ctrl+K)"
+              data-hint="Quick module jump"
+              data-hint-pos="bottom"
               onClick={() => setQuickJumpOpen((prev) => !prev)}
             >
               <SearchIcon />
@@ -373,7 +376,13 @@ export function AdminShell({
               <kbd className="admin-kbd">Ctrl+K</kbd>
             </button>
 
-            <Link href={contextAction.href} className="admin-header-cta">
+            <Link
+              href={contextAction.href}
+              className="admin-header-cta"
+              title={contextAction.label}
+              data-hint={contextAction.label}
+              data-hint-pos="bottom"
+            >
               {contextAction.label}
             </Link>
 
@@ -382,6 +391,9 @@ export function AdminShell({
                 type="button"
                 className="admin-icon-btn"
                 aria-label="Notifications"
+                title="Notifications"
+                data-hint="Notifications"
+                data-hint-pos="bottom"
                 aria-expanded={notificationsOpen}
                 onClick={() => setNotificationsOpen((prev) => !prev)}
               >
@@ -396,6 +408,9 @@ export function AdminShell({
                       type="button"
                       className="admin-close-btn"
                       aria-label="Close notifications"
+                      title="Close notifications"
+                      data-hint="Close notifications"
+                      data-hint-pos="bottom"
                       onClick={() => setNotificationsOpen(false)}
                     >
                       ×
@@ -427,12 +442,26 @@ export function AdminShell({
                     {ADMIN_MFA_REQUIRED ? (mfaVerified ? "MFA Verified" : "MFA Pending") : "Password Auth"}
                   </span>
                 </div>
-                <Button variant="ghost" onClick={clearSession}>
-                  Sign out
-                </Button>
+                <button
+                  type="button"
+                  className="admin-icon-btn admin-signout-btn"
+                  aria-label="Sign out"
+                  title="Sign out"
+                  data-hint="Sign out"
+                  data-hint-pos="bottom"
+                  onClick={clearSession}
+                >
+                  <SignOutIcon />
+                </button>
               </div>
             ) : (
-              <Link href="/login" className="admin-header-cta">
+              <Link
+                href="/login"
+                className="admin-header-cta"
+                title="Operator Sign in"
+                data-hint="Sign in to Admin Console"
+                data-hint-pos="bottom"
+              >
                 Operator Sign in
               </Link>
             )}
@@ -484,15 +513,6 @@ export function AdminShell({
         ) : null}
 
         <main id="admin-main-content" tabIndex={-1} className="admin-main">
-          <div className="admin-page-heading">
-            <div>
-              <p className="admin-page-eyebrow">{activeDock.capabilityRef}</p>
-              <h1>{title}</h1>
-            </div>
-            <span className={`admin-status-pill admin-status-pill--${activeDock.status}`}>
-              {activeDock.label} · {activeDock.status}
-            </span>
-          </div>
 
           {!accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified) ? (
             <div className="admin-auth-gate">

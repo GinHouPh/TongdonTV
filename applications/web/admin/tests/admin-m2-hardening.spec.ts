@@ -76,7 +76,9 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await page.getByRole("link", { name: "Content Studio" }).click();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Content Studio" }).click();
+  await expect(page).toHaveURL(/\/content/, { timeout: 10_000 });
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeAttached();
   await expect(page.getByText("Nebula Run", { exact: true })).toBeVisible();
 

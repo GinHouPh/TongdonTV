@@ -94,7 +94,7 @@ test("CR-006 Admin Panel workflows: Dashboard summary, Content Edit/Territories,
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await page.getByRole("link", { name: "Open Dashboard" }).click();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
   await expect(page.getByText("15", { exact: true })).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Streaming Infra" }).click();

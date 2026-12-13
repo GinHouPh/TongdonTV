@@ -81,8 +81,9 @@ test("CR-007 Module 14 E2E: /settings/admins operator invite/reset and /settings
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await page.getByRole("link", { name: "Admin Users" }).click();
-  await expect(page.getByRole("heading", { name: "Admin Users & MFA Provisioning" })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Administration" }).click();
+  await expect(page.getByRole("heading", { name: "Admin Users & MFA Provisioning" })).toBeVisible({ timeout: 10_000 });
   await page.getByLabel("New operator email").fill("auditor@tongdontv.local");
   await page.getByLabel("Initial password (min 12 chars)").fill("AuditorPass!12345");
   await page.getByRole("button", { name: "Invite Operator" }).click();

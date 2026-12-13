@@ -100,7 +100,7 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(signOutBtn).toHaveAttribute("data-hint", "Sign out");
 
     // Reopen Sub-Sidebar by clicking a Level 2 link in Sidebar
-    fireEvent.click(within(sidebar).getByRole("link", { name: "Collections" }));
+    fireEvent.click(within(sidebar).getByRole("link", { name: "Categories & Collections" }));
     expect(
       screen.getByRole("complementary", { name: "Level 3 sub-sidebar" }),
     ).toBeInTheDocument();
