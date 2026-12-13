@@ -230,4 +230,145 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
       }),
     ).rejects.toMatchObject({ status: 409, code: "ERR_CONFLICT" } satisfies Partial<ApiClientError>);
   });
+
+  it("calls CR-007 Admin Modules 14, 1, and 2 methods cleanly", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const jsonOk = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonOk({
+          data: [
+            {
+              id: "adm-1",
+              email: "super@tongdontv.local",
+              status: "active",
+              mfaEnabled: true,
+              roles: ["super_admin"],
+              createdAt: "2026-12-13T00:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk(
+          {
+            data: {
+              id: "adm-2",
+              email: "sec@tongdontv.local",
+              status: "active",
+              mfaEnabled: true,
+              roles: ["support_operator"],
+              createdAt: "2026-12-13T00:00:00Z",
+            },
+            oneTimeMfaSecret: "JBSWY3DPEHPK3PXP",
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          policy: {
+            mfaRequiredForAdmins: true,
+            sessionIdleTimeoutMinutes: 30,
+            maxFailedLoginAttempts: 5,
+            lockoutDurationMinutes: 15,
+            ipAllowlist: ["10.0.0.0/8"],
+            updatedAt: "2026-12-13T00:00:00Z",
+          },
+          summary: { deniedEvents24h: 1, failedLogins24h: 0, activeAdminSessions: 2 },
+          recentEvents: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          range: "30d",
+          revenueMinor: 5000,
+          refundedMinor: 500,
+          refundCount: 1,
+          transactionCount: 4,
+          activeSubscriptions: 2,
+          trialingSubscriptions: 1,
+          canceledSubscriptions: 0,
+          subscriptionsByPlan: [{ planCode: "std", planName: "Standard", count: 2 }],
+          revenueTrend: [{ date: "2026-12-13", revenueMinor: 5000, transactions: 4 }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          range: "7d",
+          activeSessions: 3,
+          totalSessions: 10,
+          completedWatches: 6,
+          averagePositionSeconds: 420,
+          sessionsByPlatform: { web: 7, tv: 3 },
+          topTitles: [{ titleId: "t-1", title: "Nebula", sessions: 5 }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          data: [
+            {
+              id: "col-1",
+              slug: "trending",
+              title: "Trending",
+              kind: "editorial",
+              sortOrder: 1,
+              isActive: true,
+              titleIds: ["t-1"],
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          data: [
+            {
+              id: "asset-1",
+              titleId: "t-1",
+              kind: "video_source",
+              storageKey: "uploads/t-1/video.mp4",
+              processingStatus: "ready",
+              checksum: "sha256:abc",
+              durationSeconds: 1200,
+            },
+          ],
+        }),
+      );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("super-at");
+
+    const admins = await client.adminListAdmins();
+    expect(admins.data[0]?.email).toBe("super@tongdontv.local");
+
+    const created = await client.adminCreateAdmin({
+      email: "sec@tongdontv.local",
+      password: "OperatorPass!12345",
+      roles: ["support_operator"],
+    });
+    expect(created.oneTimeMfaSecret).toBe("JBSWY3DPEHPK3PXP");
+
+    const sec = await client.adminGetSecurityPolicy();
+    expect(sec.policy.sessionIdleTimeoutMinutes).toBe(30);
+
+    const biz = await client.adminGetBusinessAnalytics("30d");
+    expect(biz.revenueMinor).toBe(5000);
+
+    const stream = await client.adminGetStreamingAnalytics("7d");
+    expect(stream.activeSessions).toBe(3);
+
+    const cols = await client.adminListCollections();
+    expect(cols.data[0]?.slug).toBe("trending");
+
+    const assets = await client.adminListTitleAssets("t-1");
+    expect(assets.data[0]?.processingStatus).toBe("ready");
+  });
 });
