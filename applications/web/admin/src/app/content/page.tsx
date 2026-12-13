@@ -9,7 +9,16 @@ import type {
   TitleDetailDto,
   TitleType,
 } from "@tongdontv/react-shared-models";
-import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
+import {
+  BadgeTag,
+  Button,
+  Card,
+  FooterMetaStrip,
+  Input,
+  Skeleton,
+  Toast,
+  type BadgeTone,
+} from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import { useBookmarkableFilters } from "@/lib/url-filters";
@@ -55,6 +64,22 @@ function parseCastCrewLines(raw: string): CastCrewMemberDto[] {
 function formatCastCrewLines(list?: CastCrewMemberDto[]): string {
   if (!list || list.length === 0) return "";
   return list.map((m) => `${m.name}:${m.role}`).join("\n");
+}
+
+function statusBadgeTone(status?: string): BadgeTone {
+  switch (status) {
+    case "published":
+      return "success";
+    case "review":
+    case "approved":
+    case "scheduled":
+      return "info";
+    case "archived":
+    case "unpublished":
+      return "coral";
+    default:
+      return "neutral";
+  }
 }
 
 const ASSET_KINDS = [
@@ -508,17 +533,42 @@ export default function ContentStudioPage(): JSX.Element {
       title="Content Studio"
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
-      <div style={{ display: "grid", gap: "20px" }}>
-        <Card title="Create Editorial Draft">
-          <form onSubmit={(e) => void handleCreateTitle(e)} style={{ display: "grid", gap: "12px" }}>
-            <label htmlFor="create-title-type" style={{ display: "grid", gap: "6px" }}>
-              <span>New title type</span>
+      <div className="admin-stack-lg">
+        {/* StreamIt-Inspired Studio Action & Filter Toolbar */}
+        <section className="td-card admin-studio-toolbar" data-testid="content-toolbar">
+          <div className="admin-toolbar-group">
+            <BadgeTag tone={selectedIds.length > 0 ? "coral" : "neutral"}>
+              {selectedIds.length} selected
+            </BadgeTag>
+            <Button
+              variant="secondary"
+              disabled={selectedIds.length === 0 || busy}
+              onClick={() => void handleBulkSubmitReview()}
+            >
+              Submit Selected for Review
+            </Button>
+            <a href="#create-editorial-draft" className="admin-header-cta">
+              + New Draft
+            </a>
+          </div>
+
+          <div className="admin-toolbar-group">
+            <Input
+              label="Search titles"
+              name="contentSearch"
+              value={filters.q}
+              onChange={(e) => setFilter("q", e.target.value)}
+              placeholder="Search title, slug, synopsis"
+            />
+            <label htmlFor="content-type-filter" className="td-field">
+              <span className="td-label">Filter by type</span>
               <select
-                id="create-title-type"
-                value={createType}
-                onChange={(e) => setCreateType(e.target.value as TitleType)}
-                style={{ padding: "8px", borderRadius: "6px" }}
+                id="content-type-filter"
+                className="td-input"
+                value={filters.type}
+                onChange={(e) => setFilter("type", e.target.value)}
               >
+                <option value="all">All types</option>
                 {TITLE_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -526,77 +576,199 @@ export default function ContentStudioPage(): JSX.Element {
                 ))}
               </select>
             </label>
-            <Input
-              label="Parent title ID (optional)"
-              name="parentTitleId"
-              value={parentTitleId}
-              onChange={(e) => setParentTitleId(e.target.value)}
-            />
-            <Input
-              label="Title name"
-              name="titleName"
-              value={titleText}
-              onChange={(e) => setTitleText(e.target.value)}
-            />
-            <Input
-              label="URL slug"
-              name="slug"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-            />
-            <Input
-              label="Maturity rating"
-              name="maturityRating"
-              value={maturityRating}
-              onChange={(e) => setMaturityRating(e.target.value)}
-            />
-            <Input
-              label="Synopsis"
-              name="synopsis"
-              value={synopsis}
-              onChange={(e) => setSynopsis(e.target.value)}
-            />
-            <Input
-              label="Genres (comma-separated)"
-              name="genres"
-              value={genresText}
-              onChange={(e) => setGenresText(e.target.value)}
-            />
-            <label htmlFor="create-cast-crew" style={{ display: "grid", gap: "6px" }}>
-              <span>Cast &amp; Crew (Name:Role per line)</span>
-              <textarea
-                id="create-cast-crew"
-                rows={2}
-                value={castCrewText}
-                onChange={(e) => setCastCrewText(e.target.value)}
-                style={{ padding: "8px", borderRadius: "6px" }}
-              />
+            <label htmlFor="content-maturity-filter" className="td-field">
+              <span className="td-label">Filter by maturity</span>
+              <select
+                id="content-maturity-filter"
+                className="td-input"
+                value={filters.maturity}
+                onChange={(e) => setFilter("maturity", e.target.value)}
+              >
+                <option value="all">All ratings</option>
+                <option value="g">g</option>
+                <option value="pg">pg</option>
+                <option value="pg13">pg13</option>
+                <option value="tv14">tv14</option>
+                <option value="r">r</option>
+              </select>
             </label>
-            <Input
-              label="Related Title IDs (comma-separated UUIDs)"
-              name="relatedTitleIds"
-              value={relatedIdsText}
-              onChange={(e) => setRelatedIdsText(e.target.value)}
-            />
-            <Button type="submit" loading={busy}>
-              Create Draft Title
-            </Button>
-          </form>
+            <label htmlFor="upload-asset-kind" className="td-field">
+              <span className="td-label">Upload asset kind</span>
+              <select
+                id="upload-asset-kind"
+                className="td-input"
+                value={assetKind}
+                onChange={(e) => setAssetKind(e.target.value as (typeof ASSET_KINDS)[number])}
+              >
+                {ASSET_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {hasActiveFilters ? (
+              <Button variant="ghost" onClick={resetFilters}>
+                Clear filters
+              </Button>
+            ) : null}
+          </div>
+        </section>
+
+        {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+        {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
+
+        {/* Structured StreamIt-Inspired Editorial Catalog List */}
+        <Card title="Editorial Catalog">
+          <div className="admin-stack-md">
+            <div className="admin-section-header">
+              <FooterMetaStrip
+                items={[
+                  `Showing ${filteredTitles.length} of ${titles.length} title(s)`,
+                  "WF-001 gate: metadata + asset + territory",
+                ]}
+              />
+              <label htmlFor="schedule-publish-at" className="td-field">
+                <span className="td-label">Schedule publishAt (ISO, optional)</span>
+                <input
+                  id="schedule-publish-at"
+                  type="text"
+                  className="td-input"
+                  value={schedulePublishAt}
+                  onChange={(e) => setSchedulePublishAt(e.target.value)}
+                  placeholder="2026-12-20T00:00:00Z"
+                />
+              </label>
+            </div>
+
+            {loadingTitles ? (
+              <Skeleton height={80} label="Loading editorial catalog" />
+            ) : loadError ? (
+              <Toast tone="danger" message={loadError} />
+            ) : filteredTitles.length === 0 ? (
+              <div className="admin-stack-sm">
+                <p>No titles match current filters.</p>
+                <div>
+                  <Button variant="secondary" onClick={resetFilters}>
+                    Clear title filters
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="admin-catalog-list" data-testid="content-catalog-table">
+                {filteredTitles.map((item) => {
+                  const initials = item.title
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() ?? "")
+                    .join("");
+                  return (
+                    <article key={item.id} className="admin-media-row">
+                      <div className="admin-media-row-head">
+                        <div className="admin-media-identity">
+                          <label className="admin-checkbox-wrap">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${item.title}`}
+                              checked={selectedIds.includes(item.id)}
+                              onChange={() => toggleSelected(item.id)}
+                            />
+                          </label>
+                          <div className="admin-media-thumb" aria-hidden="true">
+                            <span>{initials || "TD"}</span>
+                          </div>
+                          <div className="admin-media-details">
+                            <div className="admin-media-title-row">
+                              <strong className="admin-media-title">{item.title}</strong>
+                              <BadgeTag tone={statusBadgeTone(item.editorialStatus)}>
+                                {item.editorialStatus ?? "draft"}
+                              </BadgeTag>
+                              <BadgeTag tone="neutral">{item.type}</BadgeTag>
+                            </div>
+                            {item.genres && item.genres.length > 0 ? (
+                              <div className="admin-media-genres">{item.genres.join(", ")}</div>
+                            ) : null}
+                            <div className="admin-media-meta">
+                              ({item.slug} · {item.type} · {item.maturityRating} · v
+                              {item.version ?? 1} · {item.editorialStatus ?? "draft"})
+                            </div>
+                          </div>
+                        </div>
+                        <span className="admin-media-gate-hint">
+                          WF-001 gate: metadata + packaged asset + territory rights required
+                        </span>
+                      </div>
+
+                      <div className="admin-media-actions">
+                        <Button variant="ghost" onClick={() => openEditForm(item)}>
+                          Edit {item.title}
+                        </Button>
+                        <Button variant="ghost" onClick={() => void openAssetsManager(item)}>
+                          Assets {item.title}
+                        </Button>
+                        <Button variant="ghost" onClick={() => openTerritoryForm(item)}>
+                          Territory Rights {item.title}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void handleUploadSource(item.id, item.title)}
+                        >
+                          Queue Upload {item.title}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void handleTransition(item.id, item.title, "review")}
+                        >
+                          Submit Review {item.title}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void handleTransition(item.id, item.title, "approved")}
+                        >
+                          Approve {item.title}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void handleTransition(item.id, item.title, "scheduled")}
+                        >
+                          Schedule {item.title}
+                        </Button>
+                        <Button
+                          onClick={() => void handleTransition(item.id, item.title, "published")}
+                        >
+                          Publish {item.title}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() => void handleTransition(item.id, item.title, "archived")}
+                        >
+                          Archive {item.title}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() => void handlePreview(item.id, item.title)}
+                        >
+                          Preview {item.title}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </Card>
 
-        {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
-        {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
-
         {editingTitle ? (
-          <Card title={`Edit Metadata: ${editingTitle.title} (v${editingTitle.version ?? 1})`}>
-            <form onSubmit={(e) => void handleUpdateTitle(e)} style={{ display: "grid", gap: "12px" }}>
-              <label htmlFor="edit-title-type" style={{ display: "grid", gap: "6px" }}>
-                <span>Edit title type</span>
+          <Card title={`Edit Title: ${editingTitle.title} (v${editingTitle.version ?? 1})`}>
+            <form onSubmit={(e) => void handleUpdateTitle(e)} className="admin-form-grid-2">
+              <label htmlFor="edit-title-type" className="td-field">
+                <span className="td-label">Edit title type</span>
                 <select
                   id="edit-title-type"
+                  className="td-input"
                   value={editType}
                   onChange={(e) => setEditType(e.target.value as TitleType)}
-                  style={{ padding: "8px", borderRadius: "6px" }}
                 >
                   {TITLE_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -607,18 +779,18 @@ export default function ContentStudioPage(): JSX.Element {
               </label>
               <Input
                 label="Edit parent title ID"
-                name="editParentId"
+                name="editParentTitleId"
                 value={editParentId}
                 onChange={(e) => setEditParentId(e.target.value)}
               />
               <Input
                 label="Edit title name"
-                name="editTitleName"
+                name="editTitle"
                 value={editTitleText}
                 onChange={(e) => setEditTitleText(e.target.value)}
               />
               <Input
-                label="Edit slug"
+                label="Edit URL slug"
                 name="editSlug"
                 value={editSlug}
                 onChange={(e) => setEditSlug(e.target.value)}
@@ -641,23 +813,23 @@ export default function ContentStudioPage(): JSX.Element {
                 value={editGenresText}
                 onChange={(e) => setEditGenresText(e.target.value)}
               />
-              <label htmlFor="edit-cast-crew" style={{ display: "grid", gap: "6px" }}>
-                <span>Edit Cast &amp; Crew (Name:Role per line)</span>
-                <textarea
-                  id="edit-cast-crew"
-                  rows={2}
-                  value={editCastCrewText}
-                  onChange={(e) => setEditCastCrewText(e.target.value)}
-                  style={{ padding: "8px", borderRadius: "6px" }}
-                />
-              </label>
               <Input
-                label="Edit related title IDs"
+                label="Edit related title IDs (comma-separated UUIDs)"
                 name="editRelatedIds"
                 value={editRelatedIdsText}
                 onChange={(e) => setEditRelatedIdsText(e.target.value)}
               />
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <label htmlFor="edit-cast-crew" className="td-field admin-col-span-2">
+                <span className="td-label">Edit cast &amp; crew (Name:Role per line)</span>
+                <textarea
+                  id="edit-cast-crew"
+                  rows={2}
+                  className="td-input"
+                  value={editCastCrewText}
+                  onChange={(e) => setEditCastCrewText(e.target.value)}
+                />
+              </label>
+              <div className="admin-toolbar-group admin-col-span-2">
                 <Button type="submit" loading={busy}>
                   Save Title Changes
                 </Button>
@@ -672,23 +844,30 @@ export default function ContentStudioPage(): JSX.Element {
         {assetsTarget ? (
           <Card title={`Media Assets: ${assetsTarget.title}`}>
             {loadingAssets ? (
-              <Skeleton height={36} />
+              <Skeleton height={44} />
             ) : titleAssets.length === 0 ? (
               <p style={{ margin: "0 0 8px" }}>No assets uploaded yet for {assetsTarget.title}.</p>
             ) : (
-              <ul style={{ margin: "0 0 10px", paddingLeft: "1.25rem", display: "grid", gap: "6px" }}>
+              <ul className="admin-clean-list">
                 {titleAssets.map((a) => (
-                  <li key={a.id}>
-                    <strong>{a.kind}</strong> · {a.processingStatus} ·{" "}
-                    {a.durationSeconds ? `${a.durationSeconds}s · ` : ""}
-                    <code>{a.storageKey}</code>
+                  <li key={a.id} className="admin-clean-list-row">
+                    <span>
+                      <strong>{a.kind}</strong> · {a.storageKey} · {a.processingStatus}
+                      {a.durationSeconds ? ` · ${a.durationSeconds}s` : ""}
+                    </span>
+                    <BadgeTag tone={a.processingStatus === "ready" ? "success" : "info"}>
+                      {a.processingStatus}
+                    </BadgeTag>
                   </li>
                 ))}
               </ul>
             )}
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <Button variant="secondary" onClick={() => void handleUploadSource(assetsTarget.id, assetsTarget.title)}>
-                Upload / Replace Selected Kind
+            <div className="admin-toolbar-group" style={{ marginTop: "12px" }}>
+              <Button
+                variant="secondary"
+                onClick={() => void handleUploadSource(assetsTarget.id, assetsTarget.title)}
+              >
+                Queue {assetKind} Upload
               </Button>
               <Button variant="ghost" onClick={() => setAssetsTarget(null)}>
                 Close Assets Manager
@@ -699,43 +878,44 @@ export default function ContentStudioPage(): JSX.Element {
 
         {territoryTarget ? (
           <Card title={`Territory Rights: ${territoryTarget.title}`}>
-            <form onSubmit={(e) => void handleSaveTerritory(e)} style={{ display: "grid", gap: "12px" }}>
+            <form onSubmit={(e) => void handleSaveTerritory(e)} className="admin-form-grid-2">
               <Input
                 label="Territory country code"
                 name="countryCode"
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
+                placeholder="US"
               />
-              <label htmlFor="territory-access-type" style={{ display: "grid", gap: "6px" }}>
-                <span>Access type</span>
+              <label htmlFor="territory-access-type" className="td-field">
+                <span className="td-label">Access type</span>
                 <select
                   id="territory-access-type"
+                  className="td-input"
                   value={accessType}
                   onChange={(e) =>
                     setAccessType(e.target.value as "svod" | "tvod" | "avod" | "free")
                   }
-                  style={{ padding: "8px", borderRadius: "6px" }}
                 >
-                  <option value="svod">SVOD</option>
-                  <option value="tvod">TVOD</option>
-                  <option value="avod">AVOD</option>
-                  <option value="free">Free</option>
+                  <option value="svod">svod</option>
+                  <option value="tvod">tvod</option>
+                  <option value="avod">avod</option>
+                  <option value="free">free</option>
                 </select>
               </label>
-              <label style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <label className="admin-checkbox-label admin-col-span-2">
                 <input
                   type="checkbox"
                   checked={isTerritoryAllowed}
                   onChange={(e) => setIsTerritoryAllowed(e.target.checked)}
                 />
-                <span>Allow territory</span>
+                <span>Allowed in territory (uncheck to geo-block)</span>
               </label>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <div className="admin-toolbar-group admin-col-span-2">
                 <Button type="submit" loading={busy}>
                   Save Territory Right
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setTerritoryTarget(null)}>
-                  Cancel Rights
+                  Cancel Territory
                 </Button>
               </div>
             </form>
@@ -743,314 +923,216 @@ export default function ContentStudioPage(): JSX.Element {
         ) : null}
 
         {previewUrl ? (
-          <Card title="Audited Editorial Preview (<= 5 min TTL)">
+          <Card title="Admin Preview Player">
             <video
               aria-label="Admin preview player"
-              controls
               src={previewUrl}
-              style={{ width: "100%", maxHeight: "360px", background: "#000" }}
+              controls
+              style={{ width: "100%", maxHeight: "360px", background: "#000", borderRadius: "8px" }}
             />
           </Card>
         ) : null}
 
-        <Card title="Filter, Asset Kind & Bulk Actions">
-          <div className="admin-filter-row">
-            <Input
-              label="Search titles"
-              name="titleSearch"
-              value={filters.q}
-              onChange={(e) => setFilter("q", e.target.value)}
-            />
-            <label htmlFor="content-type-filter" style={{ display: "grid", gap: "6px" }}>
-              <span>Content type</span>
-              <select
-                id="content-type-filter"
-                value={filters.type}
-                onChange={(e) => setFilter("type", e.target.value)}
-                style={{ padding: "8px", borderRadius: "6px" }}
-              >
-                <option value="all">All types</option>
-                <option value="movie">Movie</option>
-                <option value="series">Series</option>
-                <option value="season">Season</option>
-                <option value="episode">Episode</option>
-                <option value="short">Short</option>
-                <option value="trailer">Trailer</option>
-                <option value="audio">Audio</option>
-              </select>
-            </label>
-            <label htmlFor="content-maturity-filter" style={{ display: "grid", gap: "6px" }}>
-              <span>Maturity filter</span>
-              <select
-                id="content-maturity-filter"
-                value={filters.maturity}
-                onChange={(e) => setFilter("maturity", e.target.value)}
-                style={{ padding: "8px", borderRadius: "6px" }}
-              >
-                <option value="all">All ratings</option>
-                <option value="g">G</option>
-                <option value="pg">PG</option>
-                <option value="pg13">PG-13</option>
-                <option value="r">R</option>
-              </select>
-            </label>
-            <label htmlFor="upload-asset-kind" style={{ display: "grid", gap: "6px" }}>
-              <span>Upload asset kind</span>
-              <select
-                id="upload-asset-kind"
-                value={assetKind}
-                onChange={(e) => setAssetKind(e.target.value as (typeof ASSET_KINDS)[number])}
-                style={{ padding: "8px", borderRadius: "6px" }}
-              >
-                {ASSET_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kind}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Input
-              label="Schedule publish at (ISO UTC)"
-              name="schedulePublishAt"
-              value={schedulePublishAt}
-              onChange={(e) => setSchedulePublishAt(e.target.value)}
-            />
-            {hasActiveFilters ? (
-              <Button variant="ghost" onClick={resetFilters}>
-                Reset filters
-              </Button>
-            ) : null}
-            <Button
-              variant="secondary"
-              disabled={selectedIds.length === 0 || busy}
-              onClick={() => void handleBulkSubmitReview()}
-            >
-              Submit Selected for Review
-            </Button>
-          </div>
-        </Card>
-
-        <Card title="Catalog Titles & WF-001 Workflow">
-          {loadingTitles ? (
-            <div style={{ display: "grid", gap: "8px" }} aria-busy="true">
-              <Skeleton height={36} />
-              <Skeleton height={36} />
-            </div>
-          ) : loadError ? (
-            <div style={{ display: "grid", gap: "12px" }}>
-              <Toast tone="danger" message={loadError} />
-              <div>
-                <Button variant="secondary" onClick={() => void refreshTitles()}>
-                  Retry Loading Titles
-                </Button>
-              </div>
-            </div>
-          ) : titles.length === 0 ? (
-            <p>No titles in workspace yet.</p>
-          ) : filteredTitles.length === 0 ? (
-            <div style={{ display: "grid", gap: "10px" }}>
-              <p>No titles match current filters.</p>
-              <div>
-                <Button variant="secondary" onClick={resetFilters}>
-                  Clear title filters
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: "grid", gap: "12px" }}>
-              {filteredTitles.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: "8px",
-                    padding: "12px",
-                    display: "grid",
-                    gap: "8px",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${item.title}`}
-                        checked={selectedIds.includes(item.id)}
-                        onChange={() => toggleSelected(item.id)}
-                      />
-                    </label>
-                    <strong>{item.title}</strong>
-                    <span>
-                      ({item.slug} · {item.type} · {item.maturityRating} · v{item.version ?? 1} ·{" "}
-                      {item.editorialStatus ?? "draft"})
-                    </span>
-                    <span style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>
-                      WF-001 gate: metadata + packaged asset + territory rights required
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <Button variant="ghost" onClick={() => openEditForm(item)}>
-                      Edit {item.title}
-                    </Button>
-                    <Button variant="ghost" onClick={() => void openAssetsManager(item)}>
-                      Assets {item.title}
-                    </Button>
-                    <Button variant="ghost" onClick={() => openTerritoryForm(item)}>
-                      Territory Rights {item.title}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => void handleUploadSource(item.id, item.title)}
-                    >
-                      Queue Upload {item.title}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => void handleTransition(item.id, item.title, "review")}
-                    >
-                      Submit Review {item.title}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => void handleTransition(item.id, item.title, "approved")}
-                    >
-                      Approve {item.title}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => void handleTransition(item.id, item.title, "scheduled")}
-                    >
-                      Schedule {item.title}
-                    </Button>
-                    <Button onClick={() => void handleTransition(item.id, item.title, "published")}>
-                      Publish {item.title}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => void handleTransition(item.id, item.title, "archived")}
-                    >
-                      Archive {item.title}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => void handlePreview(item.id, item.title)}
-                    >
-                      Preview {item.title}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card title="Categories & Collections">
-          <div style={{ display: "grid", gap: "12px" }}>
-            <div>
-              <Button variant="secondary" loading={loadingCollections} onClick={() => void loadCollections()}>
-                Load Categories &amp; Collections
-              </Button>
-            </div>
-            {collectionsLoaded ? (
-              collections.length === 0 ? (
-                <p style={{ margin: 0 }}>No collections created yet.</p>
-              ) : (
-                <ul style={{ margin: 0, paddingLeft: "1.25rem", display: "grid", gap: "8px" }}>
-                  {collections.map((col) => (
-                    <li
-                      key={col.id}
-                      style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}
-                    >
-                      <span>
-                        <strong>{col.title}</strong> ({col.slug} · {col.kind} · {col.titleIds.length} title(s))
-                      </span>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingCollection(col);
-                          setCollectionTitle(col.title);
-                          setCollectionSlug(col.slug);
-                          setCollectionKind(col.kind);
-                          setCollectionSortOrder(String(col.sortOrder));
-                          setCollectionTitleIdsCsv(col.titleIds.join(", "));
-                        }}
-                      >
-                        Edit {col.slug}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        aria-label={`Delete collection ${col.slug}`}
-                        onClick={() => void handleDeleteCollection(col)}
-                      >
-                        Delete
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-
-            <form onSubmit={(e) => void handleSaveCollection(e)} style={{ display: "grid", gap: "10px" }}>
-              <Input
-                label="Collection title"
-                name="collectionTitle"
-                value={collectionTitle}
-                onChange={(e) => setCollectionTitle(e.target.value)}
-              />
-              <Input
-                label="Collection slug"
-                name="collectionSlug"
-                value={collectionSlug}
-                onChange={(e) => setCollectionSlug(e.target.value)}
-              />
-              <label htmlFor="collection-kind-select" style={{ display: "grid", gap: "6px" }}>
-                <span>Collection kind</span>
-                <select
-                  id="collection-kind-select"
-                  value={collectionKind}
-                  onChange={(e) => setCollectionKind(e.target.value)}
-                  style={{ padding: "8px", borderRadius: "6px" }}
-                >
-                  <option value="genre">Genre</option>
-                  <option value="editorial">Editorial</option>
-                  <option value="franchise">Franchise</option>
-                  <option value="playlist">Playlist</option>
-                </select>
-              </label>
-              <Input
-                label="Sort order"
-                name="collectionSortOrder"
-                type="number"
-                value={collectionSortOrder}
-                onChange={(e) => setCollectionSortOrder(e.target.value)}
-              />
-              <Input
-                label="Collection title IDs (comma-separated UUIDs)"
-                name="collectionTitleIds"
-                value={collectionTitleIdsCsv}
-                onChange={(e) => setCollectionTitleIdsCsv(e.target.value)}
-              />
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <Button type="submit" loading={savingCollection}>
-                  Save Collection
-                </Button>
-                {editingCollection ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditingCollection(null);
-                      setCollectionTitle("");
-                      setCollectionSlug("");
-                      setCollectionTitleIdsCsv("");
-                    }}
+        <div className="admin-grid-2">
+          <div id="create-editorial-draft">
+            <Card title="Create Editorial Draft">
+              <form onSubmit={(e) => void handleCreateTitle(e)} className="admin-form-grid-2">
+                <label htmlFor="create-title-type" className="td-field">
+                  <span className="td-label">New title type</span>
+                  <select
+                    id="create-title-type"
+                    className="td-input"
+                    value={createType}
+                    onChange={(e) => setCreateType(e.target.value as TitleType)}
                   >
-                    Cancel Collection Edit
+                    {TITLE_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Input
+                  label="Parent title ID (optional)"
+                  name="parentTitleId"
+                  value={parentTitleId}
+                  onChange={(e) => setParentTitleId(e.target.value)}
+                  placeholder="UUID of Series or Season"
+                />
+                <Input
+                  label="Title name"
+                  name="title"
+                  value={titleText}
+                  onChange={(e) => setTitleText(e.target.value)}
+                  placeholder="Night Sky"
+                />
+                <Input
+                  label="URL slug"
+                  name="slug"
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  placeholder="night-sky"
+                />
+                <Input
+                  label="Maturity rating"
+                  name="maturityRating"
+                  value={maturityRating}
+                  onChange={(e) => setMaturityRating(e.target.value)}
+                />
+                <Input
+                  label="Synopsis"
+                  name="synopsis"
+                  value={synopsis}
+                  onChange={(e) => setSynopsis(e.target.value)}
+                />
+                <Input
+                  label="Genres (comma-separated)"
+                  name="genres"
+                  value={genresText}
+                  onChange={(e) => setGenresText(e.target.value)}
+                  placeholder="sci-fi, drama"
+                />
+                <Input
+                  label="Related Title IDs (comma-separated UUIDs)"
+                  name="relatedTitleIds"
+                  value={relatedIdsText}
+                  onChange={(e) => setRelatedIdsText(e.target.value)}
+                />
+                <label htmlFor="create-cast-crew" className="td-field admin-col-span-2">
+                  <span className="td-label">Cast &amp; Crew (Name:Role per line)</span>
+                  <textarea
+                    id="create-cast-crew"
+                    rows={2}
+                    className="td-input"
+                    value={castCrewText}
+                    onChange={(e) => setCastCrewText(e.target.value)}
+                    placeholder="Aria Lin:Director"
+                  />
+                </label>
+                <div className="admin-col-span-2">
+                  <Button type="submit" loading={busy}>
+                    Create Draft Title
                   </Button>
-                ) : null}
-              </div>
-            </form>
+                </div>
+              </form>
+            </Card>
           </div>
-        </Card>
+
+          <Card title="Categories & Collections">
+            <div className="admin-stack-md">
+              <div>
+                <Button
+                  variant="secondary"
+                  loading={loadingCollections}
+                  onClick={() => void loadCollections()}
+                >
+                  Load Categories &amp; Collections
+                </Button>
+              </div>
+              {collectionsLoaded ? (
+                collections.length === 0 ? (
+                  <p style={{ margin: 0 }}>No collections created yet.</p>
+                ) : (
+                  <ul className="admin-clean-list">
+                    {collections.map((col) => (
+                      <li key={col.id} className="admin-clean-list-row">
+                        <span>
+                          <strong>{col.title}</strong> ({col.slug} · {col.kind} ·{" "}
+                          {col.titleIds.length} title(s))
+                        </span>
+                        <div className="admin-toolbar-group">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingCollection(col);
+                              setCollectionTitle(col.title);
+                              setCollectionSlug(col.slug);
+                              setCollectionKind(col.kind);
+                              setCollectionSortOrder(String(col.sortOrder));
+                              setCollectionTitleIdsCsv(col.titleIds.join(", "));
+                            }}
+                          >
+                            Edit {col.slug}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            aria-label={`Delete collection ${col.slug}`}
+                            onClick={() => void handleDeleteCollection(col)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+
+              <form onSubmit={(e) => void handleSaveCollection(e)} className="admin-form-grid-2">
+                <Input
+                  label="Collection title"
+                  name="collectionTitle"
+                  value={collectionTitle}
+                  onChange={(e) => setCollectionTitle(e.target.value)}
+                />
+                <Input
+                  label="Collection slug"
+                  name="collectionSlug"
+                  value={collectionSlug}
+                  onChange={(e) => setCollectionSlug(e.target.value)}
+                />
+                <label htmlFor="collection-kind-select" className="td-field">
+                  <span className="td-label">Collection kind</span>
+                  <select
+                    id="collection-kind-select"
+                    className="td-input"
+                    value={collectionKind}
+                    onChange={(e) => setCollectionKind(e.target.value)}
+                  >
+                    <option value="genre">Genre</option>
+                    <option value="editorial">Editorial</option>
+                    <option value="franchise">Franchise</option>
+                    <option value="playlist">Playlist</option>
+                  </select>
+                </label>
+                <Input
+                  label="Sort order"
+                  name="collectionSortOrder"
+                  type="number"
+                  value={collectionSortOrder}
+                  onChange={(e) => setCollectionSortOrder(e.target.value)}
+                />
+                <div className="admin-col-span-2">
+                  <Input
+                    label="Collection title IDs (comma-separated UUIDs)"
+                    name="collectionTitleIds"
+                    value={collectionTitleIdsCsv}
+                    onChange={(e) => setCollectionTitleIdsCsv(e.target.value)}
+                  />
+                </div>
+                <div className="admin-toolbar-group admin-col-span-2">
+                  <Button type="submit" loading={savingCollection}>
+                    Save Collection
+                  </Button>
+                  {editingCollection ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingCollection(null);
+                        setCollectionTitle("");
+                        setCollectionSlug("");
+                        setCollectionTitleIdsCsv("");
+                      }}
+                    >
+                      Cancel Collection Edit
+                    </Button>
+                  ) : null}
+                </div>
+              </form>
+            </div>
+          </Card>
+        </div>
       </div>
     </AdminShell>
   );
