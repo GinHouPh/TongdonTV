@@ -37,6 +37,7 @@ export interface IdentityServiceOptions {
   jwtPublicKeyPem: string;
   jwtKeyId?: string | undefined;
   maxDevicesDefault?: number | undefined;
+  mfaRequired?: boolean | undefined;
 }
 
 export interface AuthTokensDto {
@@ -61,6 +62,7 @@ export class IdentityService {
   private readonly publicKeyPem: string;
   private readonly keyId: string;
   private readonly maxDevicesDefault: number;
+  private readonly mfaRequired: boolean;
 
   constructor(options: IdentityServiceOptions) {
     this.repo = options.repository;
@@ -68,6 +70,7 @@ export class IdentityService {
     this.publicKeyPem = options.jwtPublicKeyPem;
     this.keyId = options.jwtKeyId ?? "tongdontv-v1";
     this.maxDevicesDefault = options.maxDevicesDefault ?? 5;
+    this.mfaRequired = options.mfaRequired ?? false;
   }
 
   private async issueTokenPair(params: {
@@ -191,7 +194,7 @@ export class IdentityService {
       deviceId = upserted.device.id;
     }
 
-    const requiresMfa = user.mfaEnabled || hasAdminRole(roles);
+    const requiresMfa = this.mfaRequired && (user.mfaEnabled || hasAdminRole(roles));
     if (requiresMfa) {
       const mfaSecret = await this.repo.getMfaSecret(user.id);
       if (!mfaSecret) {
@@ -334,7 +337,7 @@ export class IdentityService {
         sub: user.id,
         tenantId: user.tenantId,
         roles,
-        mfaVerified: hasAdminRole(roles) ? true : user.mfaEnabled,
+        mfaVerified: this.mfaRequired ? (hasAdminRole(roles) ? true : user.mfaEnabled) : false,
       },
       {
         privateKeyPem: this.privateKeyPem,
@@ -440,7 +443,8 @@ export class IdentityService {
     targetId?: string | null | undefined;
     correlationId: string;
   }): Promise<void> {
-    if (!hasAdminRole(params.claims.roles) || !params.claims.mfaVerified) {
+    const mfaMissing = this.mfaRequired && !params.claims.mfaVerified;
+    if (!hasAdminRole(params.claims.roles) || mfaMissing) {
       await this.repo.appendAuditEvent({
         tenantId: params.claims.tenantId,
         actorUserId: params.claims.sub,
@@ -450,12 +454,12 @@ export class IdentityService {
         targetId: params.targetId ?? null,
         correlationId: normalizeCorrelationUuid(params.correlationId),
         outcome: "denied",
-        metadata: { reason: !params.claims.mfaVerified ? "mfa_required" : "non_admin_role" },
+        metadata: { reason: mfaMissing ? "mfa_required" : "non_admin_role" },
       });
       throw new AppError(
-        !params.claims.mfaVerified ? 401 : 403,
-        !params.claims.mfaVerified ? "ERR_AUTH_REQUIRED" : "ERR_FORBIDDEN",
-        !params.claims.mfaVerified
+        mfaMissing ? 401 : 403,
+        mfaMissing ? "ERR_AUTH_REQUIRED" : "ERR_FORBIDDEN",
+        mfaMissing
           ? "MFA verification is required for administrative routes"
           : "Insufficient permissions for this action",
       );

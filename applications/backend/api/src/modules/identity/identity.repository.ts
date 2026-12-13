@@ -1955,7 +1955,7 @@ export function createPostgresIdentityRepository(
       const p = polRes.rows[0];
       return {
         policy: {
-          mfaRequiredForAdmins: p?.mfa_required_for_admins ?? true,
+          mfaRequiredForAdmins: p?.mfa_required_for_admins ?? false,
           sessionIdleTimeoutMinutes: p?.session_idle_timeout_minutes ?? 60,
           maxFailedLoginAttempts: p?.max_failed_login_attempts ?? 5,
           lockoutDurationMinutes: p?.lockout_duration_minutes ?? 15,

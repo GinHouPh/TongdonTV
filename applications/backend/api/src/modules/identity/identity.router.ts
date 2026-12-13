@@ -16,6 +16,7 @@ export interface IdentityRouterOptions {
   jwtKeyId?: string | undefined;
   appEncryptionKey?: string | undefined;
   maxDevicesDefault?: number | undefined;
+  mfaRequired?: boolean | undefined;
 }
 
 function resolveRuntimeSecrets(options: IdentityRouterOptions): {
@@ -67,6 +68,7 @@ export function createIdentityRouter(options: IdentityRouterOptions = {}): Fasti
         jwtPublicKeyPem: secrets.publicKeyPem,
         jwtKeyId: options.jwtKeyId,
         maxDevicesDefault: options.maxDevicesDefault,
+        mfaRequired: options.mfaRequired ?? (process.env.ADMIN_MFA_REQUIRED === "true"),
       });
       return serviceInstance;
     };
