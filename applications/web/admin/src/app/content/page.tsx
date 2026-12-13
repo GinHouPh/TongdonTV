@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type { TitleDetailDto } from "@tongdontv/react-shared-models";
+import type {
+  CastCrewMemberDto,
+  ContentCollectionDto,
+  MediaAssetItemDto,
+  TitleDetailDto,
+  TitleType,
+} from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
@@ -14,6 +20,42 @@ const DEFAULT_CONTENT_FILTERS = {
   type: "all",
   maturity: "all",
 };
+
+const TITLE_TYPES: readonly TitleType[] = [
+  "movie",
+  "series",
+  "season",
+  "episode",
+  "short",
+  "trailer",
+  "audio",
+];
+
+function parseCsvList(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseCastCrewLines(raw: string): CastCrewMemberDto[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [nameRaw, roleRaw] = line.split(":");
+      return {
+        name: (nameRaw ?? "").trim() || "Unknown",
+        role: (roleRaw ?? "").trim() || "Cast",
+      };
+    });
+}
+
+function formatCastCrewLines(list?: CastCrewMemberDto[]): string {
+  if (!list || list.length === 0) return "";
+  return list.map((m) => `${m.name}:${m.role}`).join("\n");
+}
 
 const ASSET_KINDS = [
   "video_source",
@@ -36,14 +78,39 @@ export default function ContentStudioPage(): JSX.Element {
 
   const [slug, setSlug] = useState("");
   const [titleText, setTitleText] = useState("");
+  const [createType, setCreateType] = useState<TitleType>("movie");
+  const [parentTitleId, setParentTitleId] = useState("");
   const [maturityRating, setMaturityRating] = useState("pg13");
   const [synopsis, setSynopsis] = useState("");
+  const [genresText, setGenresText] = useState("");
+  const [castCrewText, setCastCrewText] = useState("");
+  const [relatedIdsText, setRelatedIdsText] = useState("");
 
   const [editingTitle, setEditingTitle] = useState<TitleDetailDto | null>(null);
   const [editTitleText, setEditTitleText] = useState("");
   const [editSlug, setEditSlug] = useState("");
+  const [editType, setEditType] = useState<TitleType>("movie");
+  const [editParentId, setEditParentId] = useState("");
   const [editMaturity, setEditMaturity] = useState("pg13");
   const [editSynopsis, setEditSynopsis] = useState("");
+  const [editGenresText, setEditGenresText] = useState("");
+  const [editCastCrewText, setEditCastCrewText] = useState("");
+  const [editRelatedIdsText, setEditRelatedIdsText] = useState("");
+
+  const [assetsTarget, setAssetsTarget] = useState<TitleDetailDto | null>(null);
+  const [titleAssets, setTitleAssets] = useState<MediaAssetItemDto[]>([]);
+  const [loadingAssets, setLoadingAssets] = useState(false);
+
+  const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
+  const [collectionsLoaded, setCollectionsLoaded] = useState(false);
+  const [loadingCollections, setLoadingCollections] = useState(false);
+  const [savingCollection, setSavingCollection] = useState(false);
+  const [editingCollection, setEditingCollection] = useState<ContentCollectionDto | null>(null);
+  const [collectionTitle, setCollectionTitle] = useState("");
+  const [collectionSlug, setCollectionSlug] = useState("");
+  const [collectionKind, setCollectionKind] = useState("genre");
+  const [collectionSortOrder, setCollectionSortOrder] = useState("1");
+  const [collectionTitleIdsCsv, setCollectionTitleIdsCsv] = useState("");
 
   const [territoryTarget, setTerritoryTarget] = useState<TitleDetailDto | null>(null);
   const [countryCode, setCountryCode] = useState("US");
@@ -122,10 +189,106 @@ export default function ContentStudioPage(): JSX.Element {
     setEditingTitle(item);
     setEditTitleText(item.title);
     setEditSlug(item.slug);
+    setEditType(item.type);
+    setEditParentId(item.parentTitleId ?? "");
     setEditMaturity(item.maturityRating);
     setEditSynopsis(item.synopsis ?? "");
+    setEditGenresText((item.genres ?? []).join(", "));
+    setEditCastCrewText(formatCastCrewLines(item.castCrew));
+    setEditRelatedIdsText((item.relatedTitleIds ?? []).join(", "));
     setErrorMessage(null);
     setStatusMessage(null);
+  }
+
+  async function openAssetsManager(item: TitleDetailDto) {
+    setAssetsTarget(item);
+    setLoadingAssets(true);
+    setErrorMessage(null);
+    try {
+      const res = await createAdminApiClient().adminListTitleAssets(item.id);
+      setTitleAssets(res.data);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Unable to load media assets.",
+      );
+    } finally {
+      setLoadingAssets(false);
+    }
+  }
+
+  async function loadCollections() {
+    setErrorMessage(null);
+    setLoadingCollections(true);
+    try {
+      const res = await createAdminApiClient().adminListCollections();
+      setCollections(res.data);
+      setCollectionsLoaded(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Failed to load collections.",
+      );
+    } finally {
+      setLoadingCollections(false);
+    }
+  }
+
+  async function handleSaveCollection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    if (!collectionTitle.trim() || !collectionSlug.trim()) {
+      setErrorMessage("Collection title and slug are required.");
+      return;
+    }
+    const payload = {
+      slug: collectionSlug.trim(),
+      title: collectionTitle.trim(),
+      kind: collectionKind.trim() || "genre",
+      sortOrder: Number.parseInt(collectionSortOrder, 10) || 0,
+      isActive: true,
+      titleIds: parseCsvList(collectionTitleIdsCsv),
+    };
+    setSavingCollection(true);
+    try {
+      if (editingCollection) {
+        const res = await createAdminApiClient().adminUpdateCollection(
+          editingCollection.id,
+          payload,
+        );
+        setCollections((prev) =>
+          prev.map((c) => (c.id === editingCollection.id ? res.data : c)),
+        );
+        setStatusMessage(`Updated collection ${res.data.title}.`);
+        setEditingCollection(null);
+      } else {
+        const res = await createAdminApiClient().adminCreateCollection(payload);
+        setCollections((prev) => [...prev, res.data]);
+        setCollectionsLoaded(true);
+        setStatusMessage(`Created collection ${res.data.title}.`);
+      }
+      setCollectionTitle("");
+      setCollectionSlug("");
+      setCollectionTitleIdsCsv("");
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Failed to save collection.");
+    } finally {
+      setSavingCollection(false);
+    }
+  }
+
+  async function handleDeleteCollection(col: ContentCollectionDto) {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setBusy(true);
+    try {
+      await createAdminApiClient().adminDeleteCollection(col.id);
+      setCollections((prev) => prev.filter((c) => c.id !== col.id));
+      setStatusMessage(`Deleted collection ${col.title}.`);
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Delete collection failed.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function openTerritoryForm(item: TitleDetailDto) {
@@ -147,17 +310,28 @@ export default function ContentStudioPage(): JSX.Element {
     }
     setBusy(true);
     try {
+      const genres = parseCsvList(genresText);
+      const castCrew = parseCastCrewLines(castCrewText);
+      const relatedTitleIds = parseCsvList(relatedIdsText);
       const created = await createAdminApiClient().adminCreateTitle({
         slug: slug.trim(),
-        type: "movie",
+        type: createType,
+        ...(parentTitleId.trim() ? { parentTitleId: parentTitleId.trim() } : {}),
         title: titleText.trim(),
         ...(synopsis.trim() ? { synopsis: synopsis.trim() } : {}),
         maturityRating: maturityRating.trim() || "pg13",
+        ...(genres.length > 0 ? { genres } : {}),
+        ...(castCrew.length > 0 ? { castCrew } : {}),
+        ...(relatedTitleIds.length > 0 ? { relatedTitleIds } : {}),
       });
       setStatusMessage(`Created draft title ${created.data.title}`);
       setSlug("");
       setTitleText("");
+      setParentTitleId("");
       setSynopsis("");
+      setGenresText("");
+      setCastCrewText("");
+      setRelatedIdsText("");
       await refreshTitles();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Create title failed.");
@@ -177,12 +351,19 @@ export default function ContentStudioPage(): JSX.Element {
     }
     setBusy(true);
     try {
+      const genres = parseCsvList(editGenresText);
+      const castCrew = parseCastCrewLines(editCastCrewText);
+      const relatedTitleIds = parseCsvList(editRelatedIdsText);
       const res = await createAdminApiClient().adminUpdateTitle(editingTitle.id, {
         slug: editSlug.trim(),
-        type: editingTitle.type,
+        type: editType,
+        ...(editParentId.trim() ? { parentTitleId: editParentId.trim() } : { parentTitleId: null }),
         title: editTitleText.trim(),
         synopsis: editSynopsis.trim() || null,
         maturityRating: editMaturity.trim() || "pg13",
+        genres,
+        castCrew,
+        relatedTitleIds,
         version: editingTitle.version ?? 1,
       });
       setTitles((prev) => prev.map((t) => (t.id === res.data.id ? res.data : t)));
@@ -330,6 +511,27 @@ export default function ContentStudioPage(): JSX.Element {
       <div style={{ display: "grid", gap: "20px" }}>
         <Card title="Create Editorial Draft">
           <form onSubmit={(e) => void handleCreateTitle(e)} style={{ display: "grid", gap: "12px" }}>
+            <label htmlFor="create-title-type" style={{ display: "grid", gap: "6px" }}>
+              <span>New title type</span>
+              <select
+                id="create-title-type"
+                value={createType}
+                onChange={(e) => setCreateType(e.target.value as TitleType)}
+                style={{ padding: "8px", borderRadius: "6px" }}
+              >
+                {TITLE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Input
+              label="Parent title ID (optional)"
+              name="parentTitleId"
+              value={parentTitleId}
+              onChange={(e) => setParentTitleId(e.target.value)}
+            />
             <Input
               label="Title name"
               name="titleName"
@@ -354,6 +556,28 @@ export default function ContentStudioPage(): JSX.Element {
               value={synopsis}
               onChange={(e) => setSynopsis(e.target.value)}
             />
+            <Input
+              label="Genres (comma-separated)"
+              name="genres"
+              value={genresText}
+              onChange={(e) => setGenresText(e.target.value)}
+            />
+            <label htmlFor="create-cast-crew" style={{ display: "grid", gap: "6px" }}>
+              <span>Cast &amp; Crew (Name:Role per line)</span>
+              <textarea
+                id="create-cast-crew"
+                rows={2}
+                value={castCrewText}
+                onChange={(e) => setCastCrewText(e.target.value)}
+                style={{ padding: "8px", borderRadius: "6px" }}
+              />
+            </label>
+            <Input
+              label="Related Title IDs (comma-separated UUIDs)"
+              name="relatedTitleIds"
+              value={relatedIdsText}
+              onChange={(e) => setRelatedIdsText(e.target.value)}
+            />
             <Button type="submit" loading={busy}>
               Create Draft Title
             </Button>
@@ -366,6 +590,27 @@ export default function ContentStudioPage(): JSX.Element {
         {editingTitle ? (
           <Card title={`Edit Metadata: ${editingTitle.title} (v${editingTitle.version ?? 1})`}>
             <form onSubmit={(e) => void handleUpdateTitle(e)} style={{ display: "grid", gap: "12px" }}>
+              <label htmlFor="edit-title-type" style={{ display: "grid", gap: "6px" }}>
+                <span>Edit title type</span>
+                <select
+                  id="edit-title-type"
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value as TitleType)}
+                  style={{ padding: "8px", borderRadius: "6px" }}
+                >
+                  {TITLE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Input
+                label="Edit parent title ID"
+                name="editParentId"
+                value={editParentId}
+                onChange={(e) => setEditParentId(e.target.value)}
+              />
               <Input
                 label="Edit title name"
                 name="editTitleName"
@@ -390,6 +635,28 @@ export default function ContentStudioPage(): JSX.Element {
                 value={editSynopsis}
                 onChange={(e) => setEditSynopsis(e.target.value)}
               />
+              <Input
+                label="Edit genres (comma-separated)"
+                name="editGenres"
+                value={editGenresText}
+                onChange={(e) => setEditGenresText(e.target.value)}
+              />
+              <label htmlFor="edit-cast-crew" style={{ display: "grid", gap: "6px" }}>
+                <span>Edit Cast &amp; Crew (Name:Role per line)</span>
+                <textarea
+                  id="edit-cast-crew"
+                  rows={2}
+                  value={editCastCrewText}
+                  onChange={(e) => setEditCastCrewText(e.target.value)}
+                  style={{ padding: "8px", borderRadius: "6px" }}
+                />
+              </label>
+              <Input
+                label="Edit related title IDs"
+                name="editRelatedIds"
+                value={editRelatedIdsText}
+                onChange={(e) => setEditRelatedIdsText(e.target.value)}
+              />
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <Button type="submit" loading={busy}>
                   Save Title Changes
@@ -399,6 +666,34 @@ export default function ContentStudioPage(): JSX.Element {
                 </Button>
               </div>
             </form>
+          </Card>
+        ) : null}
+
+        {assetsTarget ? (
+          <Card title={`Media Assets: ${assetsTarget.title}`}>
+            {loadingAssets ? (
+              <Skeleton height={36} />
+            ) : titleAssets.length === 0 ? (
+              <p style={{ margin: "0 0 8px" }}>No assets uploaded yet for {assetsTarget.title}.</p>
+            ) : (
+              <ul style={{ margin: "0 0 10px", paddingLeft: "1.25rem", display: "grid", gap: "6px" }}>
+                {titleAssets.map((a) => (
+                  <li key={a.id}>
+                    <strong>{a.kind}</strong> · {a.processingStatus} ·{" "}
+                    {a.durationSeconds ? `${a.durationSeconds}s · ` : ""}
+                    <code>{a.storageKey}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <Button variant="secondary" onClick={() => void handleUploadSource(assetsTarget.id, assetsTarget.title)}>
+                Upload / Replace Selected Kind
+              </Button>
+              <Button variant="ghost" onClick={() => setAssetsTarget(null)}>
+                Close Assets Manager
+              </Button>
+            </div>
           </Card>
         ) : null}
 
@@ -477,7 +772,11 @@ export default function ContentStudioPage(): JSX.Element {
                 <option value="all">All types</option>
                 <option value="movie">Movie</option>
                 <option value="series">Series</option>
+                <option value="season">Season</option>
                 <option value="episode">Episode</option>
+                <option value="short">Short</option>
+                <option value="trailer">Trailer</option>
+                <option value="audio">Audio</option>
               </select>
             </label>
             <label htmlFor="content-maturity-filter" style={{ display: "grid", gap: "6px" }}>
@@ -592,6 +891,9 @@ export default function ContentStudioPage(): JSX.Element {
                     <Button variant="ghost" onClick={() => openEditForm(item)}>
                       Edit {item.title}
                     </Button>
+                    <Button variant="ghost" onClick={() => void openAssetsManager(item)}>
+                      Assets {item.title}
+                    </Button>
                     <Button variant="ghost" onClick={() => openTerritoryForm(item)}>
                       Territory Rights {item.title}
                     </Button>
@@ -639,6 +941,115 @@ export default function ContentStudioPage(): JSX.Element {
               ))}
             </div>
           )}
+        </Card>
+
+        <Card title="Categories & Collections">
+          <div style={{ display: "grid", gap: "12px" }}>
+            <div>
+              <Button variant="secondary" loading={loadingCollections} onClick={() => void loadCollections()}>
+                Load Categories &amp; Collections
+              </Button>
+            </div>
+            {collectionsLoaded ? (
+              collections.length === 0 ? (
+                <p style={{ margin: 0 }}>No collections created yet.</p>
+              ) : (
+                <ul style={{ margin: 0, paddingLeft: "1.25rem", display: "grid", gap: "8px" }}>
+                  {collections.map((col) => (
+                    <li
+                      key={col.id}
+                      style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}
+                    >
+                      <span>
+                        <strong>{col.title}</strong> ({col.slug} · {col.kind} · {col.titleIds.length} title(s))
+                      </span>
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingCollection(col);
+                          setCollectionTitle(col.title);
+                          setCollectionSlug(col.slug);
+                          setCollectionKind(col.kind);
+                          setCollectionSortOrder(String(col.sortOrder));
+                          setCollectionTitleIdsCsv(col.titleIds.join(", "));
+                        }}
+                      >
+                        Edit {col.slug}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Delete collection ${col.slug}`}
+                        onClick={() => void handleDeleteCollection(col)}
+                      >
+                        Delete
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : null}
+
+            <form onSubmit={(e) => void handleSaveCollection(e)} style={{ display: "grid", gap: "10px" }}>
+              <Input
+                label="Collection title"
+                name="collectionTitle"
+                value={collectionTitle}
+                onChange={(e) => setCollectionTitle(e.target.value)}
+              />
+              <Input
+                label="Collection slug"
+                name="collectionSlug"
+                value={collectionSlug}
+                onChange={(e) => setCollectionSlug(e.target.value)}
+              />
+              <label htmlFor="collection-kind-select" style={{ display: "grid", gap: "6px" }}>
+                <span>Collection kind</span>
+                <select
+                  id="collection-kind-select"
+                  value={collectionKind}
+                  onChange={(e) => setCollectionKind(e.target.value)}
+                  style={{ padding: "8px", borderRadius: "6px" }}
+                >
+                  <option value="genre">Genre</option>
+                  <option value="editorial">Editorial</option>
+                  <option value="franchise">Franchise</option>
+                  <option value="playlist">Playlist</option>
+                </select>
+              </label>
+              <Input
+                label="Sort order"
+                name="collectionSortOrder"
+                type="number"
+                value={collectionSortOrder}
+                onChange={(e) => setCollectionSortOrder(e.target.value)}
+              />
+              <Input
+                label="Collection title IDs (comma-separated UUIDs)"
+                name="collectionTitleIds"
+                value={collectionTitleIdsCsv}
+                onChange={(e) => setCollectionTitleIdsCsv(e.target.value)}
+              />
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <Button type="submit" loading={savingCollection}>
+                  Save Collection
+                </Button>
+                {editingCollection ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingCollection(null);
+                      setCollectionTitle("");
+                      setCollectionSlug("");
+                      setCollectionTitleIdsCsv("");
+                    }}
+                  >
+                    Cancel Collection Edit
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+          </div>
         </Card>
       </div>
     </AdminShell>
