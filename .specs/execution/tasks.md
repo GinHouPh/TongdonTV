@@ -4,7 +4,7 @@ role: canonical-task-definitions
 depends-on: execution/milestones.md · domain/user_stories.md · architecture/module_map.md · all Tier 4 guides
 feeds-into: execution/dependency_graph.md · coordination/task_board.md (derived) · state/traceability.md
 owner: AI-generated in P6 · human-approved at Gate G3
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Task definitions
@@ -439,4 +439,116 @@ updated: 2026-12-12
 **Verification target:** TV PoC scaffold lint/focus smoke passes and feasibility matrix is documented.
 **Done when:** TV PoC feasibility validated for M2 selection and `.specs/state/completed/TASK-023.md` merged.
 **Budget:** Active effort `6–8h` (confidence: low) · Elapsed `1–2d` · `max_iterations: 3` · `escalate_if: proprietary TV SDK unavailable locally`
+**Review required:** yes   **Risk:** medium
+
+---
+
+## Slice S-004 — Platform Completion (M2 Rolling Wave)
+
+### TASK-024: Harden Admin Console operational workflows, governance views, and accessibility (`PLAT-ADMIN`)
+**Slice:** S-004   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-006 · CAP-011 · US-003 · US-005 · US-008
+**Objective:** Complete M2 `PLAT-ADMIN` hardening in `applications/web/admin/**`: bookmarkable filters and explicit loading/empty/error/permission-denied states across Content Studio, Customer/Support, Finance/Reconciliation, Rights/Territory, and Experience Rails; preview-by-device (including 10-foot TV layout variants), masked secrets/provider health cards, responsive desktop/tablet layout, and `axe-core` keyboard accessibility coverage.
+**Depends on:** TASK-017, TASK-022
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `domain/nfr.md`
+**Context pack:** Honor `DR-004` RBAC/audit invariants and `DR-005` secret masking; consume existing OpenAPI & `@tongdontv/react-*` packages read-only.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Playwright + `axe-core` specs for Admin RBAC permission-denied states, secret masking, bulk-safe editorial transitions, and responsive tablet/desktop navigation.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** `PLAT-ADMIN` acceptance checks pass and `.specs/state/completed/TASK-024.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: high) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: missing backend contract for governance view`
+**Review required:** yes   **Risk:** medium
+
+### TASK-025: Harden Consumer Web SEO, CSP/security headers, cross-tab sign-out, and playback recovery (`PLAT-WEB`)
+**Slice:** S-004   **Lane:** web-consumer (pi)   **Complexity:** L
+**Governs:** CAP-006 · CAP-011 · US-006 · US-008 · DR-005 · DR-006
+**Objective:** Complete M2 `PLAT-WEB` production hardening in `applications/web/frontend/**`: canonical URLs and structured catalog metadata without indexing private/geo-blocked states, Next.js CSP and security headers, cross-tab sign-out and session isolation, browser HLS/DASH/EME capability detection with graceful unsupported-device messaging, and network/token-expiry playback recovery across Chrome/Firefox/Safari/Edge targets.
+**Depends on:** TASK-018, TASK-022
+**Required capabilities:** frontend, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/client-web/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `domain/nfr.md`
+**Context pack:** Honor `M0-02` browser matrix, `DR-005` token redaction (never cache signed URLs in public storage), and `DR-006` clean-room UI tokens.
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Unit and Playwright specs verifying CSP headers, cross-tab logout invalidation, private-route `noindex`, EME/codec unsupported fallback, and stream retry recovery.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint && pnpm --filter @tongdontv/web-consumer build && pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer test:e2e` exits 0.
+**Done when:** `PLAT-WEB` acceptance checks pass and `.specs/state/completed/TASK-025.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: high) · Elapsed `1.5d` · `max_iterations: 3` · `escalate_if: browser MSE/EME incompatibility`
+**Review required:** yes   **Risk:** medium
+
+### TASK-026: Harden Consumer Mobile lifecycle, accessibility scaling, store receipt hooks, and release builds (`PLAT-MOBILE`)
+**Slice:** S-004   **Lane:** flutter-mobile (opencode)   **Complexity:** L
+**Governs:** CAP-006 · US-002 · US-006 · US-007 · US-008
+**Objective:** Complete M2 `PLAT-MOBILE` readiness in `applications/flutter/mobile/**`: dev/staging/prod flavor config, app background/foreground & audio-focus interruption recovery, accessibility text scaling & screen-reader semantics across auth/browse/detail/player/checkout, server-verified store receipt/restore UI adapter hooks (`DR-003`), and Android/iOS build/signing configuration.
+**Depends on:** TASK-019, TASK-022
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `domain/nfr.md`
+**Context pack:** Honor `M0-02` Android 10+ / iOS 15+ matrix and `A-004` (offline DRM downloads remain out of scope unless explicitly enabled via CR).
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/mobile/**`
+  - EXCLUDED: `applications/flutter/desktop/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Flutter widget/lifecycle tests covering background/resume playback state, accessibility large-text overflow/semantics, deep-link auth guard, and store restore failure/pending states.
+**Verification target:** `dart analyze --fatal-infos` and `flutter test` pass cleanly inside `applications/flutter/mobile`.
+**Done when:** `PLAT-MOBILE` acceptance checks pass and `.specs/state/completed/TASK-026.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: Android/iOS signing or store SDK credential gap`
+**Review required:** yes   **Risk:** medium
+
+### TASK-027: Harden Consumer Desktop windowing, keyboard matrix, codec fallback, and installer packaging (`PLAT-DESKTOP`)
+**Slice:** S-004   **Lane:** flutter-desktop (Claude)   **Complexity:** L
+**Governs:** CAP-006 · US-006 · US-008
+**Objective:** Complete M2 `PLAT-DESKTOP` readiness in `applications/flutter/desktop/**`: resizable/multi-monitor DPI scaling & minimum window bounds, full keyboard-only navigation & player shortcut matrix with focus restoration, per-OS (Windows/macOS/Linux) codec & DRM capability fallback matrix (`SPK-002`), resume persistence across app restart, and desktop packaging/update metadata.
+**Depends on:** TASK-020, TASK-022
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/user_flows.md`, `docs/platform-plans/client-desktop/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `execution/spikes.md`
+**Context pack:** Honor `M0-02` Windows 10+ / macOS 12+ / Ubuntu 22.04+ LTS matrix and `SPK-002` clear HLS/DASH findings without leaking signed URLs (`DR-005`).
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/flutter/mobile/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Flutter Desktop widget/integration tests for keyboard-only traversal, window resize/scaling bounds, restart resume persistence, and unsupported-codec redaction.
+**Verification target:** `dart analyze --fatal-infos` and `flutter test` pass cleanly inside `applications/flutter/desktop`.
+**Done when:** `PLAT-DESKTOP` acceptance checks pass and `.specs/state/completed/TASK-027.md` is merged.
+**Budget:** Active effort `8–10h` (confidence: medium) · Elapsed `1.5–2d` · `max_iterations: 3` · `escalate_if: Desktop signing/notarization or native codec dependency block`
+**Review required:** yes   **Risk:** medium
+
+### TASK-028: Implement Smart TV launch targets, 10-foot playback/DRM, and store packaging (`PLAT-TV`)
+**Slice:** S-004   **Lane:** tv-clients (opencode)   **Complexity:** L
+**Governs:** CAP-007 · US-008
+**Objective:** Implement the Gate-approved Smart TV launch target(s) in `applications/tv/**` building on `SPK-001` (`applications/tv/SPK-001_FEASIBILITY_MATRIX.md`): 10-foot overscan-safe UI, full remote D-pad focus/back-restoration model, device activation/profile selection, backend-authorized HLS/DASH playback with target DRM validation, and vendor store packaging manifests.
+**Depends on:** TASK-022, TASK-023
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_assisted
+**Spec refs:** `docs/platform-plans/client-tv/EXECUTION_PLAN.md`, `applications/tv/SPK-001_FEASIBILITY_MATRIX.md`, `contracts/ui_contracts.md`, `execution/spikes.md`, `state/decisions_log.md`
+**Context pack:** Blocked on human decision `M2-TV-TARGETS` (selecting launch OS targets from `SPK-001`) and `M2-PROVIDERS` (vendor SDK/cert access); strictly keep target code isolated under `applications/tv/**`.
+**Scope boundary:**
+  - INCLUDED: `applications/tv/**`
+  - EXCLUDED: `applications/backend/**`, `applications/web/**`, `applications/flutter/**`, `e2e/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Remote-only D-pad navigation, focus restoration, expired-session recovery, and authorized stream contract tests for each approved launch target.
+**Verification target:** Target TV builds, remote navigation tests, and playback capability checks pass for all human-approved `M2-TV-TARGETS`.
+**Done when:** Approved TV launch targets pass `PLAT-TV` acceptance criteria and `.specs/state/completed/TASK-028.md` is merged.
+**Budget:** Active effort `8–12h` (confidence: low) · Elapsed `2–3d` · `max_iterations: 3` · `escalate_if: vendor TV SDK or certified hardware unavailable`
+**Review required:** yes   **Risk:** high
+
+### TASK-029: Run M2 Cross-Platform Hardening E2E & Release-Readiness Suite (`S-004` demo)
+**Slice:** S-004   **Lane:** e2e-tests (opencode)   **Complexity:** M
+**Governs:** CAP-006 · CAP-007 · US-008
+**Objective:** Expand `e2e/**` to verify M2 `S-004` end-to-end hardening across Admin Console (`TASK-024`), Consumer Web (`TASK-025`), Mobile (`TASK-026`), Desktop (`TASK-027`), and approved Smart TV targets (`TASK-028`), validating security headers, cross-tab sign-out, accessibility gates, and cross-client parity against live backend services.
+**Depends on:** TASK-024, TASK-025, TASK-026, TASK-027, TASK-028
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/user_flows.md`, `implementation/testing_strategy.md`, `execution/milestones.md`, `domain/nfr.md`
+**Context pack:** Extends live `e2e/tests/s003-mvp.spec.ts` baseline (`TASK-022`) without modifying application source packages.
+**Scope boundary:**
+  - INCLUDED: `e2e/**`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Playwright + cross-platform M2 regression suite covering CSP/cross-tab logout, Admin governance/RBAC states, and `S-004` release-readiness checks.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0.
+**Done when:** `S-004` M2 demo passes on `main` and `.specs/state/completed/TASK-029.md` is merged.
+**Budget:** Active effort `5–7h` (confidence: medium) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: cross-platform E2E flakiness`
 **Review required:** yes   **Risk:** medium

@@ -13,14 +13,20 @@ owner: AI appends · human reviews
 
 ## Open issues
 
+*(No open operational blockers; deferred M2 hardware DRM & vendor SDK items remain tracked in `execution/spikes.md` `SPK-001`/`SPK-002`.)*
+
+---
+
+## Closed issues
+
 ### ISSUE-001: Application workspace and `.gitignore` not yet scaffolded
-Status: open
+Status: closed
 Severity: medium
 Area: `docs/platform-plans/project-setup/EXECUTION_PLAN.md` · `execution/tasks.md` (`TASK-001`)
 Reported: 2026-12-12
 Description: Repository currently contains planning documentation (`docs/`, `.specs/`), `README.md`, `LICENSE`, and `design-evidence/` reference captures only; no `applications/`, `packages/`, or `.gitignore` exist yet.
 Workaround: Intentional while in `Phase: planning` prior to Gate G1–G3 approvals.
-Resolution: —
+Resolution: Resolved in `TASK-001`–`TASK-023` (`2026-12-12`): root `.gitignore`, monorepo packages, backend API/services/workers, Web/Admin Next.js apps, Flutter Mobile/Desktop apps, isolated TV PoC, `e2e/`, and `infrastructure/` are scaffolded and verified on `main`.
 Linked task: `TASK-001`
 
 ---

@@ -4,7 +4,7 @@ role: task-ordering-lanes-and-critical-path
 depends-on: execution/tasks.md · execution/milestones.md · architecture/module_map.md
 feeds-into: execution/sprint_plan.md
 owner: AI-generated · regenerate when tasks.md changes
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Dependency graph
@@ -84,4 +84,24 @@ TASK-001 (Antigravity: monorepo + root configs + Docker PG/Redis/MinIO/MediaMTX)
 
 ## Critical path
 
-`TASK-001 → TASK-003 → TASK-006 → TASK-008 → TASK-014 → TASK-016 → TASK-017/018/019/020 → TASK-022`
+`TASK-001 → TASK-003 → TASK-006 → TASK-008 → TASK-014 → TASK-016 → TASK-017/018/019/020 → TASK-022 → TASK-024..028 → TASK-029`
+
+---
+
+## Dependency tree (M2 — `S-004` Platform Completion)
+
+```text
+M1 Exit (TASK-022 & TASK-023 complete)
+├── TASK-024 (Antigravity: PLAT-ADMIN hardening) [needs 017, 022]
+├── TASK-025 (pi: PLAT-WEB hardening) [needs 018, 022]
+├── TASK-026 (opencode: PLAT-MOBILE hardening) [needs 019, 022]
+├── TASK-027 (Claude: PLAT-DESKTOP hardening) [needs 020, 022]
+└── TASK-028 (opencode: PLAT-TV launch targets — gated on M2-TV-TARGETS) [needs 022, 023]
+    └── TASK-029 (opencode: M2 Cross-Platform Hardening E2E + S-004 demo) [needs 024..028]
+```
+
+### M2 Parallel Group (`F`)
+
+| Group | Tasks | Unblocked after |
+|---|---|---|
+| F | `TASK-024` (Antigravity), `TASK-025` (pi), `TASK-026` (opencode), `TASK-027` (Claude), `TASK-028` (opencode, gated on `M2-TV-TARGETS`) | `TASK-022` (+ `TASK-023` for `TASK-028`) |

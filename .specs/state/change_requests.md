@@ -50,6 +50,23 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 
 *(none)*
 
+## CR-005: Detail M2 (`S-004` Platform Completion) rolling-wave tasks at M1 exit
+Status: approved
+Class: plan
+Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: M1 exit
+Change: Update `state/current_state.md`, `execution/milestones.md`, `execution/sprint_plan.md`, `execution/tasks.md` (`TASK-024`–`TASK-029`), `execution/dependency_graph.md`, `state/known_issues.md` (close `ISSUE-001`), and `state/traceability.md` to mark `M0`/`M1` complete and detail rolling-wave `M2` (`S-004`) tasks per `execution/milestones.md`.
+Why: All `M0`–`M1` tasks (`TASK-001`–`TASK-023`) are complete with verified evidence in `.specs/state/completed/`; `execution/milestones.md` schedules `S-004` rolling-wave detailing at M1 exit.
+Impact analysis:
+  Requirements/stories: CAP-006, CAP-007, CAP-011, US-002, US-003, US-005, US-006, US-007, US-008 (zero contract or requirement additions)
+  Slices and tasks: S-000..S-003 (`TASK-001`–`TASK-023` done); adds `S-004` (`TASK-024`–`TASK-029`)
+  Contracts and ADRs: none (`module_map.md` boundaries and `ADR-005`–`008` preserved)
+  Tests: Adds M2 platform hardening and `TASK-029` cross-platform E2E suite
+  Effort / schedule / risk: ~37–49 active hrs across 5 parallel client lanes; `TASK-028` (`PLAT-TV`) carries high external SDK/target risk pending `M2-TV-TARGETS`
+Options: A (detail `S-004` tasks now and surface `M2-TV-TARGETS` / `M2-PROVIDERS` as explicit open decisions) | B (leave M2 at slice level until TV targets & cloud vendors are finalized)
+Recommended: A
+Decision: Human project owner (`proceed`, 2026-12-13), Option A approved; sync M1 completion ledgers and detail `S-004` rolling-wave tasks (`TASK-024`–`TASK-027` ready to claim; `TASK-028` gated on `M2-TV-TARGETS`).
+Outcome: Applied on `main`; `specs.sh check --strict` and `specs.sh status --write` refreshed (`baseline/v3` tag optional at human discretion).
+
 ---
 
 ## Closed change requests
