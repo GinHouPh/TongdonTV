@@ -8,15 +8,24 @@ const openapiPath = path.resolve(import.meta.dirname, "openapi.json");
 const expectedAdminOps = {
   "/api/v1/admin/titles/summary": ["get"],
   "/api/v1/admin/titles/{id}/territories": ["post"],
+  "/api/v1/admin/titles/{id}/assets": ["get"],
+  "/api/v1/admin/collections": ["get", "post"],
+  "/api/v1/admin/collections/{id}": ["patch", "delete"],
   "/api/v1/admin/jobs": ["get"],
   "/api/v1/admin/jobs/{id}/retry": ["post"],
   "/api/v1/admin/users/{id}": ["get"],
   "/api/v1/admin/users/{id}/billing": ["get"],
   "/api/v1/admin/commerce/summary": ["get"],
+  "/api/v1/admin/analytics/business": ["get"],
+  "/api/v1/admin/analytics/streaming": ["get"],
+  "/api/v1/admin/admins": ["get", "post"],
+  "/api/v1/admin/admins/{id}": ["patch"],
+  "/api/v1/admin/admins/{id}/reset-mfa": ["post"],
+  "/api/v1/admin/security/policy": ["get", "put"],
   "/api/v1/admin/providers": ["get"],
 };
 
-test("openapi.json covers all CR-006 Admin operational endpoints and valid schema refs", () => {
+test("openapi.json covers all CR-006 & CR-007 Admin operational endpoints and valid schema refs", () => {
   const doc = JSON.parse(readFileSync(openapiPath, "utf8"));
   assert.match(doc.openapi, /^3\./);
   const schemas = doc.components?.schemas ?? {};
@@ -29,16 +38,30 @@ test("openapi.json covers all CR-006 Admin operational endpoints and valid schem
       const op = item[method];
       assert.ok(op, `Missing ${method.toUpperCase()} ${route}`);
       assert.ok(op.operationId, `Missing operationId for ${method.toUpperCase()} ${route}`);
-      assert.ok(op.responses?.["200"], `Missing 200 response for ${method.toUpperCase()} ${route}`);
+      const hasSuccess =
+        Boolean(op.responses?.["200"]) ||
+        Boolean(op.responses?.["201"]) ||
+        Boolean(op.responses?.["204"]);
+      assert.ok(hasSuccess, `Missing 2xx response for ${method.toUpperCase()} ${route}`);
     }
   }
 
   assert.ok(requestBodies.TerritoryRightUpsert, "Missing TerritoryRightUpsert requestBody");
+  assert.ok(requestBodies.AdminCreate, "Missing AdminCreate requestBody");
+  assert.ok(requestBodies.AdminUpdate, "Missing AdminUpdate requestBody");
+  assert.ok(requestBodies.SecurityPolicyUpdate, "Missing SecurityPolicyUpdate requestBody");
+  assert.ok(requestBodies.CollectionWrite, "Missing CollectionWrite requestBody");
   assert.ok(schemas.TitleSummaryCounts, "Missing TitleSummaryCounts schema");
   assert.ok(schemas.MediaJobPage, "Missing MediaJobPage schema");
   assert.ok(schemas.MediaJobEnvelope, "Missing MediaJobEnvelope schema");
+  assert.ok(schemas.MediaAssetList, "Missing MediaAssetList schema");
   assert.ok(schemas.AdminUserDetail, "Missing AdminUserDetail schema");
   assert.ok(schemas.AdminUserBilling, "Missing AdminUserBilling schema");
   assert.ok(schemas.CommerceSummary, "Missing CommerceSummary schema");
   assert.ok(schemas.ProviderConfigList, "Missing ProviderConfigList schema");
+  assert.ok(schemas.AdminOperatorList, "Missing AdminOperatorList schema");
+  assert.ok(schemas.SecurityPolicyStatus, "Missing SecurityPolicyStatus schema");
+  assert.ok(schemas.BusinessAnalytics, "Missing BusinessAnalytics schema");
+  assert.ok(schemas.StreamingAnalytics, "Missing StreamingAnalytics schema");
+  assert.ok(schemas.CollectionList, "Missing CollectionList schema");
 });

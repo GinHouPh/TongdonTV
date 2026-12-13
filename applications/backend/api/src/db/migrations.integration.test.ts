@@ -14,20 +14,23 @@ afterAll(async () => {
   await client?.close();
 });
 
-describe("baseline PostgreSQL migration", () => {
-  it("applies all baseline tables and rolls them back in a dedicated test database", async () => {
+describe("PostgreSQL migrations (baseline + forward CR-007)", () => {
+  it("applies all journaled tables/columns and rolls them back cleanly in a dedicated test database", async () => {
     const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
       dialect?: string;
       entries?: Array<{ tag?: string }>;
     };
     expect(journal.dialect).toBe("postgresql");
-    expect(journal.entries).toHaveLength(1);
+    expect(journal.entries).toHaveLength(2);
 
-    const migrationTag = journal.entries?.[0]?.tag;
-    expect(migrationTag).toMatch(/^\d{14}_[a-z0-9_]+$/);
-    expect(await readdir(migrationDirectory)).toEqual(
-      expect.arrayContaining([`${migrationTag}.sql`, `${migrationTag}.down.sql`]),
-    );
+    const files = await readdir(migrationDirectory);
+    for (const entry of journal.entries ?? []) {
+      const migrationTag = entry.tag;
+      expect(migrationTag).toMatch(/^\d{14}_[a-z0-9_]+$/);
+      expect(files).toEqual(
+        expect.arrayContaining([`${migrationTag}.sql`, `${migrationTag}.down.sql`]),
+      );
+    }
     expect(databaseUrl, "DATABASE_URL must point to a disposable database named for TASK-006").toBeTruthy();
     expect(new URL(databaseUrl!).pathname).toMatch(/task006/i);
     expect(client).toBeDefined();
@@ -45,6 +48,8 @@ describe("baseline PostgreSQL migration", () => {
         "profiles",
         "devices",
         "titles",
+        "collections",
+        "collection_items",
         "media_assets",
         "streaming_providers",
         "playback_sessions",
@@ -53,14 +58,24 @@ describe("baseline PostgreSQL migration", () => {
         "payment_transactions",
         "entitlements",
         "audit_events",
+        "security_policies",
       ]),
     );
 
-    execFileSync(process.execPath, ["--experimental-strip-types", "src/db/rollback.ts"], {
-      cwd: process.cwd(),
-      env: process.env,
-      stdio: "pipe",
-    });
+    const titleCols = await client!.pool.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'titles'",
+    );
+    expect(titleCols.rows.map(({ column_name }) => column_name)).toEqual(
+      expect.arrayContaining(["genres", "cast_crew", "related_title_ids"]),
+    );
+
+    for (let i = 0; i < (journal.entries?.length ?? 0); i += 1) {
+      execFileSync(process.execPath, ["--experimental-strip-types", "src/db/rollback.ts"], {
+        cwd: process.cwd(),
+        env: process.env,
+        stdio: "pipe",
+      });
+    }
     const remainingTables = await client!.pool.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
     );
