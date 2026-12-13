@@ -92,9 +92,9 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("status")).toContainText("Signed in");
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
-  await page.getByRole("link", { name: "Content Studio" }).click();
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Content Studio" }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
   await expect(page.getByText("S002 Feature", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Preview S002 Feature" }).click();

@@ -61,7 +61,7 @@ test("CR-007 Module 1 E2E: /dashboard renders Business & Streaming Analytics wit
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await page.getByRole("link", { name: "Open Dashboard" }).click();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
   await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Streaming Analytics", { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/Pro Plan/i)).toBeVisible({ timeout: 10_000 });

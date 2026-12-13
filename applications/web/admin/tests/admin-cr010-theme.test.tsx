@@ -26,8 +26,9 @@ describe("TASK-051 CR-014 Admin Console agapeinfosys Editorial Crimson Dark Desi
     expect(css).toContain("'Roboto'");
     expect(css).toContain("prefers-reduced-motion");
 
-    // Ensures sharp 0px architectural cards/sidebars while keeping 9999px pill Dock
-    expect(css).toMatch(/--radius-sharp,\s*0px|--radius-cards,\s*0px/);
+    // Ensures rounded 20px sidebar layout restored alongside sharp 0px content primitives and 9999px pill Dock
+    expect(css).toMatch(/\.admin-sidebar\s*\{[\s\S]*?border-radius:\s*var\(--radius-largecards,\s*20px\)/);
+    expect(css).toMatch(/border-radius:\s*var\(--radius-cards,\s*0px\)/);
     expect(css).toMatch(/\.admin-dock\s*\{[\s\S]*?border-radius:\s*var\(--radius-pills,\s*9999px\)/);
 
     // Removes old Midnight Cockpit (#040506 / #ff6363) and pre-CR-010 navy/teal overrides

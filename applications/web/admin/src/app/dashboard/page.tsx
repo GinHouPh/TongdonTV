@@ -473,7 +473,11 @@ export default function AdminDashboardPage(): JSX.Element {
                     )}
                   </div>
                   <div>
-                    <Button variant="secondary" onClick={handleExportBusinessCsv}>
+                    <Button
+                      variant="secondary"
+                      hint="Download business analytics report as CSV"
+                      onClick={handleExportBusinessCsv}
+                    >
                       Export Business Analytics CSV
                     </Button>
                   </div>

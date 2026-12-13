@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
 import { AdminBrandMark } from "@/components/admin-icons";
+import { MfaOtpInput } from "@/components/mfa-otp-input";
 import { createAdminApiClient } from "@/lib/api";
 import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
 import { decodeRolesFromJwt, useAdminSessionStore } from "@/stores/admin-session-store";
 
 export default function AdminLoginPage(): JSX.Element {
+  const router = useRouter();
   const mfaChallengeToken = useAdminSessionStore((s) => s.mfaChallengeToken);
   const user = useAdminSessionStore((s) => s.user);
   const accessToken = useAdminSessionStore((s) => s.accessToken);
@@ -67,6 +70,7 @@ export default function AdminLoginPage(): JSX.Element {
         mfaVerified: false,
       });
       setStatusMessage(`Signed in as ${resolvedUser.email}`);
+      router.push("/dashboard");
     } catch (err) {
       setErrorMessage(
         err instanceof ApiClientError ? err.message : "Invalid operator credentials.",
@@ -101,6 +105,7 @@ export default function AdminLoginPage(): JSX.Element {
         mfaVerified: true,
       });
       setStatusMessage(`MFA verified for ${res.user.email}`);
+      router.push("/dashboard");
     } catch (err) {
       setErrorMessage(
         err instanceof ApiClientError ? err.message : "Invalid MFA code.",
@@ -122,7 +127,7 @@ export default function AdminLoginPage(): JSX.Element {
         </div>
         <Card>
         {!mfaChallengeToken ? (
-          <form onSubmit={(e) => void handleCredentialsSubmit(e)} noValidate style={{ display: "grid", gap: "16px" }}>
+          <form onSubmit={(e) => void handleCredentialsSubmit(e)} noValidate style={{ display: "grid", gap: "12px" }}>
             <Input
               label="Operator email"
               type="email"
@@ -138,22 +143,24 @@ export default function AdminLoginPage(): JSX.Element {
               onChange={(e) => setPassword(e.target.value)}
             />
             {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
-            <Button type="submit" loading={submitting}>
+            <Button
+              type="submit"
+              loading={submitting}
+              hint={ADMIN_MFA_REQUIRED ? "Verify credentials and proceed to MFA" : "Sign in and open Admin Dashboard"}
+            >
               {ADMIN_MFA_REQUIRED ? "Continue to MFA" : "Sign in"}
             </Button>
           </form>
         ) : (
-          <form onSubmit={(e) => void handleMfaSubmit(e)} noValidate style={{ display: "grid", gap: "16px" }}>
+          <form onSubmit={(e) => void handleMfaSubmit(e)} noValidate style={{ display: "grid", gap: "12px" }}>
             <p>Enter the 6-digit TOTP authenticator code for {user?.email ?? "your account"}.</p>
-            <Input
-              label="Authenticator code"
-              name="code"
-              inputMode="numeric"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
+            <MfaOtpInput value={code} onChange={setCode} disabled={submitting} />
             {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
-            <Button type="submit" loading={submitting}>
+            <Button
+              type="submit"
+              loading={submitting}
+              hint="Verify 6-digit MFA code and open Admin Dashboard"
+            >
               Verify MFA &amp; Sign in
             </Button>
           </form>

@@ -543,11 +543,18 @@ export default function ContentStudioPage(): JSX.Element {
             <Button
               variant="secondary"
               disabled={selectedIds.length === 0 || busy}
+              hint="Submit all selected titles for editorial review"
               onClick={() => void handleBulkSubmitReview()}
             >
               Submit Selected for Review
             </Button>
-            <a href="#create-editorial-draft" className="admin-header-cta">
+            <a
+              href="#create-editorial-draft"
+              className="admin-header-cta"
+              title="Create new editorial draft"
+              data-hint="Create new editorial draft"
+              data-hint-pos="bottom"
+            >
               + New Draft
             </a>
           </div>
@@ -700,52 +707,59 @@ export default function ContentStudioPage(): JSX.Element {
                       </div>
 
                       <div className="admin-media-actions">
-                        <Button variant="ghost" onClick={() => openEditForm(item)}>
+                        <Button variant="ghost" hint={`Edit metadata for ${item.title}`} onClick={() => openEditForm(item)}>
                           Edit {item.title}
                         </Button>
-                        <Button variant="ghost" onClick={() => void openAssetsManager(item)}>
+                        <Button variant="ghost" hint={`Manage video & image assets for ${item.title}`} onClick={() => void openAssetsManager(item)}>
                           Assets {item.title}
                         </Button>
-                        <Button variant="ghost" onClick={() => openTerritoryForm(item)}>
+                        <Button variant="ghost" hint={`Configure territory rights for ${item.title}`} onClick={() => openTerritoryForm(item)}>
                           Territory Rights {item.title}
                         </Button>
                         <Button
                           variant="secondary"
+                          hint={`Queue source media upload for ${item.title}`}
                           onClick={() => void handleUploadSource(item.id, item.title)}
                         >
                           Queue Upload {item.title}
                         </Button>
                         <Button
                           variant="secondary"
+                          hint={`Submit ${item.title} for reviewer inspection`}
                           onClick={() => void handleTransition(item.id, item.title, "review")}
                         >
                           Submit Review {item.title}
                         </Button>
                         <Button
                           variant="secondary"
+                          hint={`Approve ${item.title} for scheduling or publish`}
                           onClick={() => void handleTransition(item.id, item.title, "approved")}
                         >
                           Approve {item.title}
                         </Button>
                         <Button
                           variant="secondary"
+                          hint={`Schedule release window for ${item.title}`}
                           onClick={() => void handleTransition(item.id, item.title, "scheduled")}
                         >
                           Schedule {item.title}
                         </Button>
                         <Button
+                          hint={`Publish ${item.title} live to catalog`}
                           onClick={() => void handleTransition(item.id, item.title, "published")}
                         >
                           Publish {item.title}
                         </Button>
                         <Button
                           variant="ghost"
+                          hint={`Archive ${item.title} from active catalog`}
                           onClick={() => void handleTransition(item.id, item.title, "archived")}
                         >
                           Archive {item.title}
                         </Button>
                         <Button
                           variant="ghost"
+                          hint={`Preview playback & metadata for ${item.title}`}
                           onClick={() => void handlePreview(item.id, item.title)}
                         >
                           Preview {item.title}

@@ -85,14 +85,22 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
       screen.queryByRole("complementary", { name: "Level 3 sub-sidebar" }),
     ).not.toBeInTheDocument();
 
-    // Header starts strictly after Sidebar + Sub-Sidebar inside right workspace column
+    // Header starts strictly after Sidebar + Sub-Sidebar, carries inline H1 title & no Sub-Menu button,
+    // and replaces Sign out text button with an icon-only button carrying a hover hint
     expect(sidebar.contains(header)).toBe(false);
     expect(within(header).getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
+    expect(within(header).getByRole("heading", { name: "Content Studio" })).toBeInTheDocument();
+    expect(container.querySelector(".admin-page-heading")).toBeNull();
+    expect(within(header).queryByRole("button", { name: /Sub-Menu|Show sub-sidebar/i })).toBeNull();
     expect(within(header).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
     expect(within(header).getByText("admin@tongdontv.local")).toBeInTheDocument();
+    const signOutBtn = within(header).getByRole("button", { name: "Sign out" });
+    expect(signOutBtn.querySelector("svg")).not.toBeNull();
+    expect(signOutBtn.textContent?.trim()).toBe("");
+    expect(signOutBtn).toHaveAttribute("data-hint", "Sign out");
 
-    // Reopen Sub-Sidebar from Header action button
-    fireEvent.click(within(header).getByRole("button", { name: "Show sub-sidebar" }));
+    // Reopen Sub-Sidebar by clicking a Level 2 link in Sidebar
+    fireEvent.click(within(sidebar).getByRole("link", { name: "Categories & Collections" }));
     expect(
       screen.getByRole("complementary", { name: "Level 3 sub-sidebar" }),
     ).toBeInTheDocument();
@@ -101,7 +109,7 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(a11y.violations).toEqual([]);
   });
 
-  it("CR-013: unlocks AdminShell without MFA, merges Sidebar/Sub-Sidebar seam, centers Dock on screen, and defines smooth reduced-motion-safe animations", () => {
+  it("CR-013 & CR-015: compacts collapsed sidebar (64px) and header (60px), restores rounded sidebar corners, zooms on hover instead of translating upward, and defines [data-hint] tooltips", () => {
     useAdminSessionStore.getState().setSession({
       user: { id: "admin-nomfa", email: "admin@tongdontv.local", status: "active" },
       accessToken: "jwt-password-only",
@@ -110,7 +118,7 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
       mfaVerified: false,
     });
 
-    render(
+    const { container } = render(
       <AdminProviders>
         <AdminShell title="Content Studio" requiredRoles={["content_editor", "super_admin"]}>
           <div data-testid="unlocked-content">Content body</div>
@@ -120,16 +128,25 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
 
     expect(screen.getByTestId("unlocked-content")).toBeInTheDocument();
     expect(screen.queryByText(/MFA-verified administrator session required/i)).not.toBeInTheDocument();
+    expect(container.querySelector(".admin-page-heading")).toBeNull();
 
     const css = readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8");
-    // 1. Unified Sidebar + Sub-Sidebar (zero separation gap & flush adjoining corners)
+    // 1. Unified Sidebar + Sub-Sidebar with 20px outer rounded corners & flush 0px adjoining seam
     expect(css).toContain("column-gap: 0");
+    expect(css).toMatch(/\.admin-sidebar\s*\{[\s\S]*?border-radius:\s*var\(--radius-largecards,\s*20px\)/);
     expect(css).toMatch(/\[data-subsidebar-open="true"\]\s+\.admin-sidebar/);
     expect(css).toMatch(/border-top-right-radius:\s*0/);
     expect(css).toMatch(/border-top-left-radius:\s*0/);
-    // 2. Always viewport-centered Dock regardless of sidebar state
+    // 2. 20% compacted collapsed sidebar (64px) & 20% compacted header (60px)
+    expect(css).toMatch(/\[data-sidebar-collapsed="true"\]\s*\{\s*grid-template-columns:\s*64px/);
+    expect(css).toMatch(/\.admin-header\s*\{[\s\S]*?min-height:\s*60px/);
+    // 3. Always viewport-centered Dock with unclipped tooltips
     expect(css).toMatch(/\.admin-dock\s*\{[\s\S]*?position:\s*fixed[\s\S]*?left:\s*50%[\s\S]*?transform:\s*translateX\(-50%\)/);
-    // 3. Smooth state-change animations + prefers-reduced-motion compliance
+    // 4. Zoom/enlarge hover micro-interactions instead of translateY(-2px), plus visual hover hints
+    expect(css).toContain("transform: scale(");
+    expect(css).not.toContain("translateY(-2px)");
+    expect(css).toContain("[data-hint]");
+    expect(css).toContain("[data-tooltip]");
     expect(css).toContain("--ease-cockpit:");
     expect(css).toContain("@keyframes adminSubSidebarIn");
     expect(css).toContain("@keyframes adminDockLabelIn");

@@ -59,9 +59,10 @@ test("admin MFA login unlocks RBAC and Audit Logs in Chromium", async ({ page })
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("status")).toContainText("Signed in");
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
-  await page.getByRole("link", { name: "RBAC Settings" }).click();
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Administration" }).click();
+  await page.getByRole("link", { name: "RBAC & Roles" }).click();
   await expect(page.getByRole("heading", { name: "RBAC Roles & Permissions" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("cell", { name: "super_admin" })).toBeVisible({ timeout: 15_000 });
 
