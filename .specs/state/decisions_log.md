@@ -184,3 +184,24 @@ owner: AI appends · human reviews
 **Reversibility:** moderate-to-reverse (before `TASK-006` migrations; costly after)  
 **Consequences:** Unblocks `TASK-001` Project commands (`drizzle-kit migrate`), `TASK-003` DB core client, and `TASK-006` baseline migrations.  
 **Affects:** `implementation/infrastructure.md` · `contracts/database_schema.md` · `foundation/brief.md` · `execution/tasks.md`
+
+---
+
+## ADR-009: M2 Smart TV Launch Targets & Provider Sandbox Continuity (`M2-TV-TARGETS`, `M2-PROVIDERS`)
+**Date:** 2026-12-13  
+**Status:** accepted  
+**Decided by:** Human Project Owner (M2 Gate Decision)  
+**Proposed in:** M1 Exit / M2 Kickoff (`CR-005`)  
+**Reviewers:** Human Project Owner  
+
+**Context:** `ADR-005` deferred Smart TV launch target selection to `M2` (`SPK-001`, `TASK-023`), and `M2` client hardening (`TASK-024`–`TASK-028`) requires confirming whether to launch all 7 Smart TV OS targets at once or phase them, and whether to block client hardening on paid cloud CDN/DRM/store accounts.
+
+**Options considered:**
+- `M2-TV-TARGETS`: A. Android TV/Google TV + LG webOS first (defer Tizen, Fire TV, tvOS, Roku to later) | B. All 7 TV platforms in M2 | C. Defer `PLAT-TV` to M3.
+- `M2-PROVIDERS`: A. Keep `MediaMTX`/`MinIO`/`Stripe` test sandboxes for `TASK-024`–`TASK-027` while provisioning cloud DRM/signing secrets | B. Block M2 until production cloud CDN/DRM vendor is provisioned.
+
+**Decision:** Option A for both (`M2-TV-TARGETS`: **Android TV/Google TV + LG webOS** first, deferring Tizen/Fire TV/tvOS/Roku; `M2-PROVIDERS`: continue using **MediaMTX / MinIO / Stripe test sandboxes** for `TASK-024`–`TASK-027` while provisioning cloud DRM/signing secrets).
+
+**Reversibility:** reversible (additional TV targets and cloud CDN/DRM adapters plug in via `applications/tv/**` and `StreamingProviderAdapter` without breaking contracts)  
+**Consequences:** Unblocks `TASK-028` (`PLAT-TV`) scoped to Android TV/Google TV and LG webOS (`applications/tv/**`) and allows `TASK-024`–`TASK-027` to proceed immediately on local/sandbox adapters.  
+**Affects:** `state/current_state.md` · `execution/tasks.md` (`TASK-028`) · `applications/tv/SPK-001_FEASIBILITY_MATRIX.md`

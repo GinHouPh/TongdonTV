@@ -24,15 +24,14 @@ updated: 2026-12-13 03:45 UTC
 **Active milestone:** `M2 (Platform Completion)` — `M0` & `M1` (`TASK-001`–`TASK-023`) complete  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
 **Trunk status:** `main` holds completed `M0` (`S-000`) and `M1` (`S-001`–`S-003`) deliverables plus `TASK-023` Smart TV PoC (`baseline/v2` + `CR-003`/`CR-004` + `TASK-001`–`TASK-023`); Build-mode agents work in isolated worktrees via `claim/TASK-NNN` branches.
-**Next recommended action:** Review and approve M2 decisions (Smart TV launch targets from `SPK-001`, cloud CDN/DRM & store signing credentials, and optional `baseline/v3` tag for `CR-005`), then claim unblocked `S-004` tasks (`TASK-024` `web-admin`, `TASK-025` `web-consumer`, `TASK-026` `flutter-mobile`, `TASK-027` `flutter-desktop`).
+**Next recommended action:** Claim and execute unblocked `S-004` tasks in parallel (`TASK-024` `web-admin`, `TASK-025` `web-consumer`, `TASK-026` `flutter-mobile`, `TASK-027` `flutter-desktop`, `TASK-028` `tv-clients` for Android TV/Google TV + LG webOS per `ADR-009`).
 
 ---
 
 ## Open Gates & Pending Decisions
 
 <!-- One line per item. Remove when decided. Format: G# | question | recommended default | asked at -->
-- `M2-TV-TARGETS` | Which Smart TV targets from `SPK-001` launch in M2 (`PLAT-TV`, `TASK-028`)? | Recommend Android TV/Google TV + LG webOS first (defer Tizen/Fire TV/tvOS/Roku pending vendor certs) | 2026-12-13
-- `M2-PROVIDERS` | Which staging cloud CDN/DRM/store signing accounts are provisioned for M2 (`M0-03`)? | Recommend continuing MediaMTX/MinIO/Stripe sandbox for `TASK-024`–`TASK-027` while provisioning cloud DRM/signing secrets | 2026-12-13
+*(None — `M2-TV-TARGETS` and `M2-PROVIDERS` decided via `ADR-009` on 2026-12-13. Next gate: `G4 Release` at M4 completion.)*
 
 ---
 

@@ -520,18 +520,18 @@ updated: 2026-12-13
 ### TASK-028: Implement Smart TV launch targets, 10-foot playback/DRM, and store packaging (`PLAT-TV`)
 **Slice:** S-004   **Lane:** tv-clients (opencode)   **Complexity:** L
 **Governs:** CAP-007 · US-008
-**Objective:** Implement the Gate-approved Smart TV launch target(s) in `applications/tv/**` building on `SPK-001` (`applications/tv/SPK-001_FEASIBILITY_MATRIX.md`): 10-foot overscan-safe UI, full remote D-pad focus/back-restoration model, device activation/profile selection, backend-authorized HLS/DASH playback with target DRM validation, and vendor store packaging manifests.
+**Objective:** Implement the Gate-approved M2 Smart TV launch targets (`Android TV / Google TV` and `LG webOS` per `ADR-009`, deferring Tizen, Fire TV, tvOS, and Roku) in `applications/tv/**` building on `SPK-001` (`applications/tv/SPK-001_FEASIBILITY_MATRIX.md`): 10-foot overscan-safe UI, full remote D-pad focus/back-restoration model, device activation/profile selection, backend-authorized HLS/DASH playback with DRM/sandbox adapter validation, and LG Content Store / Google Play TV packaging manifests.
 **Depends on:** TASK-022, TASK-023
 **Required capabilities:** frontend, testing
 **Execution mode:** ai_assisted
 **Spec refs:** `docs/platform-plans/client-tv/EXECUTION_PLAN.md`, `applications/tv/SPK-001_FEASIBILITY_MATRIX.md`, `contracts/ui_contracts.md`, `execution/spikes.md`, `state/decisions_log.md`
-**Context pack:** Blocked on human decision `M2-TV-TARGETS` (selecting launch OS targets from `SPK-001`) and `M2-PROVIDERS` (vendor SDK/cert access); strictly keep target code isolated under `applications/tv/**`.
+**Context pack:** `ADR-009` selects `Android TV / Google TV` and `LG webOS` for M2 using MediaMTX/sandbox streams while vendor DRM/store signing keys are provisioned; strictly keep target code isolated under `applications/tv/**`.
 **Scope boundary:**
   - INCLUDED: `applications/tv/**`
   - EXCLUDED: `applications/backend/**`, `applications/web/**`, `applications/flutter/**`, `e2e/**`, `.specs/**`, `design-evidence/**`
-**Tests first:** Remote-only D-pad navigation, focus restoration, expired-session recovery, and authorized stream contract tests for each approved launch target.
-**Verification target:** Target TV builds, remote navigation tests, and playback capability checks pass for all human-approved `M2-TV-TARGETS`.
-**Done when:** Approved TV launch targets pass `PLAT-TV` acceptance criteria and `.specs/state/completed/TASK-028.md` is merged.
+**Tests first:** Remote-only D-pad navigation, focus restoration, expired-session recovery, and authorized stream contract tests for `Android TV / Google TV` and `LG webOS`.
+**Verification target:** Target TV builds, remote navigation tests, and playback capability checks pass for `Android TV / Google TV` and `LG webOS`.
+**Done when:** `Android TV / Google TV` and `LG webOS` pass `PLAT-TV` acceptance criteria and `.specs/state/completed/TASK-028.md` is merged.
 **Budget:** Active effort `8–12h` (confidence: low) · Elapsed `2–3d` · `max_iterations: 3` · `escalate_if: vendor TV SDK or certified hardware unavailable`
 **Review required:** yes   **Risk:** high
 
