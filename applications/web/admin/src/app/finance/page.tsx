@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type { AdminUserSummaryDto } from "@tongdontv/react-shared-models";
+import type {
+  AdminUserBillingDto,
+  AdminUserDetailDto,
+  AdminUserSummaryDto,
+} from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
@@ -20,7 +24,10 @@ export default function FinanceSupportPage(): JSX.Element {
   const { filters, setFilter, resetFilters } = useBookmarkableFilters(DEFAULT_FINANCE_FILTERS);
 
   const [customers, setCustomers] = useState<AdminUserSummaryDto[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<AdminUserSummaryDto | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<AdminUserDetailDto | null>(null);
+  const [selectedBilling, setSelectedBilling] = useState<AdminUserBillingDto | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -46,6 +53,28 @@ export default function FinanceSupportPage(): JSX.Element {
     }
   }, []);
 
+  async function inspectCustomer(customer: AdminUserSummaryDto) {
+    setLoadingDetail(true);
+    setDetailError(null);
+    setSelectedDetail(null);
+    setSelectedBilling(null);
+    try {
+      const client = createAdminApiClient();
+      const [detail, billing] = await Promise.all([
+        client.adminGetUserDetail(customer.id),
+        client.adminGetUserBilling(customer.id),
+      ]);
+      setSelectedDetail(detail);
+      setSelectedBilling(billing);
+    } catch (err) {
+      setDetailError(
+        err instanceof ApiClientError ? err.message : "Failed to inspect customer context.",
+      );
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
@@ -70,7 +99,6 @@ export default function FinanceSupportPage(): JSX.Element {
     return () => {
       active = false;
     };
-    // Initial load respects bookmarkable ?email= on mount/sign-in; explicit searches use Search Customers
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
 
@@ -151,14 +179,17 @@ export default function FinanceSupportPage(): JSX.Element {
           ) : (
             <ul style={{ display: "grid", gap: "8px", paddingLeft: "1.25rem" }}>
               {customers.map((c) => (
-                <li key={c.id} style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                <li
+                  key={c.id}
+                  style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}
+                >
                   <span>
                     <strong>{c.email}</strong> — {c.status} ({c.id})
                   </span>
                   <Button
                     variant="ghost"
                     aria-label={`Inspect customer ${c.id}`}
-                    onClick={() => setSelectedCustomer(c)}
+                    onClick={() => void inspectCustomer(c)}
                   >
                     Inspect account
                   </Button>
@@ -167,20 +198,77 @@ export default function FinanceSupportPage(): JSX.Element {
             </ul>
           )}
 
-          {selectedCustomer ? (
+          {loadingDetail ? <Skeleton height={48} /> : null}
+          {detailError ? <Toast tone="danger" message={detailError} /> : null}
+
+          {selectedDetail && selectedBilling ? (
             <div
               style={{
                 marginTop: "12px",
                 padding: "12px",
                 borderRadius: "8px",
                 border: "1px solid var(--border)",
+                display: "grid",
+                gap: "10px",
               }}
             >
-              <strong>Support Context: {selectedCustomer.email}</strong>
-              <p style={{ margin: "6px 0 0", color: "var(--text-muted)" }}>
-                Account ID: {selectedCustomer.id} · Status: {selectedCustomer.status}
-                {selectedCustomer.createdAt ? ` · Created: ${selectedCustomer.createdAt}` : ""}
+              <strong>Support Context: {selectedDetail.user.email}</strong>
+              <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                Account ID: {selectedDetail.user.id} · Status: {selectedDetail.user.status}
               </p>
+              <div>
+                <strong>Profiles ({selectedDetail.profiles.length}):</strong>{" "}
+                {selectedDetail.profiles.length === 0
+                  ? "none"
+                  : selectedDetail.profiles
+                      .map((p) => `${p.displayName} (${p.maturityRating})`)
+                      .join(", ")}
+              </div>
+              <div>
+                <strong>Devices ({selectedDetail.devices.length}):</strong>{" "}
+                {selectedDetail.devices.length === 0
+                  ? "none"
+                  : selectedDetail.devices
+                      .map((d) => `${d.displayName ?? d.fingerprint} [${d.platform}]`)
+                      .join(", ")}
+              </div>
+              <div>
+                <strong>
+                  Subscriptions ({selectedBilling.subscriptions.length}) · Entitlements (
+                  {selectedBilling.entitlements.length})
+                </strong>
+              </div>
+              <div>
+                <strong>Payment Transactions ({selectedBilling.transactions.length})</strong>
+                {selectedBilling.transactions.length === 0 ? (
+                  <p style={{ margin: "4px 0 0" }}>No payment transactions recorded.</p>
+                ) : (
+                  <ul style={{ margin: "6px 0 0", paddingLeft: "1.25rem", display: "grid", gap: "6px" }}>
+                    {selectedBilling.transactions.map((tx) => (
+                      <li
+                        key={tx.id}
+                        style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}
+                      >
+                        <span>
+                          {tx.id} · {tx.amountMinor} {tx.currency} · {tx.status} ({tx.provider})
+                        </span>
+                        {canRefund ? (
+                          <Button
+                            variant="secondary"
+                            aria-label={`Prefill refund ${tx.id}`}
+                            onClick={() => {
+                              setPaymentTransactionId(tx.id);
+                              setAmountMinor(String(tx.amountMinor));
+                            }}
+                          >
+                            Prefill Refund
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           ) : null}
         </Card>

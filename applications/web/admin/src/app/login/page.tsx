@@ -132,6 +132,7 @@ export default function AdminLoginPage(): JSX.Element {
           <p>
             <Link href="/dashboard">Open Dashboard</Link> ·{" "}
             <Link href="/content">Content Studio</Link> ·{" "}
+            <Link href="/jobs">Media Queue</Link> ·{" "}
             <Link href="/experience">Experience Rails</Link> ·{" "}
             <Link href="/finance">Finance &amp; Support</Link> ·{" "}
             <Link href="/settings/rbac">RBAC Settings</Link> ·{" "}

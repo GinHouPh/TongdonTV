@@ -35,7 +35,7 @@ export interface ProviderCardSeed {
 
 export const INITIAL_PROVIDER_CARDS: ProviderCardSeed[] = [
   {
-    id: "prov-streaming-1",
+    id: "00000000-0000-4000-8000-000000000101",
     label: "Streaming Origin (MediaMTX / HLS-DASH)",
     category: "streaming",
     adapterKey: "mediamtx",
@@ -48,7 +48,7 @@ export const INITIAL_PROVIDER_CARDS: ProviderCardSeed[] = [
     },
   },
   {
-    id: "prov-storage-1",
+    id: "00000000-0000-4000-8000-000000000102",
     label: "Object Storage (MinIO / S3)",
     category: "storage",
     adapterKey: "minio_s3",
@@ -62,7 +62,7 @@ export const INITIAL_PROVIDER_CARDS: ProviderCardSeed[] = [
     },
   },
   {
-    id: "prov-billing-1",
+    id: "00000000-0000-4000-8000-000000000103",
     label: "Payment Gateway (Stripe Sandbox)",
     category: "billing",
     adapterKey: "stripe",
