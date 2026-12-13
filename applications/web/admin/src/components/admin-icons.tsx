@@ -27,9 +27,9 @@ export function AdminBrandMark(): JSX.Element {
       aria-hidden="true"
       className="admin-brand-svg"
     >
-      <rect x="2" y="2" width="20" height="20" rx="6" fill="#ff6363" />
-      <path d="M8 8.5H16M12 8.5V16.5" stroke="#040506" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="16.5" cy="15.5" r="1.5" fill="#040506" />
+      <rect x="2" y="2" width="20" height="20" fill="#d90429" />
+      <path d="M8 8.5H16M12 8.5V16.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="square" />
+      <rect x="15" y="14" width="3" height="3" fill="#ffffff" />
     </svg>
   );
 }
