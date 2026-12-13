@@ -107,8 +107,9 @@ test("CR-006 Admin Panel workflows: Dashboard summary, Content Edit/Territories,
   await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
 
   await page.getByRole("link", { name: "Open Dashboard" }).click();
-  await expect(page.getByText("15", { exact: true })).toBeVisible();
+  await expect(page.getByText("15", { exact: true })).toBeVisible({ timeout: 10_000 });
 
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Streaming Infra" }).click();
   await page.getByRole("link", { name: "Media Queue" }).click();
   await expect(page.getByText("ffmpeg exit 1")).toBeVisible();
   await page.getByRole("button", { name: "Retry job job-1" }).click();

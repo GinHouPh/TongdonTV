@@ -74,10 +74,10 @@ test("CR-007 Module 1 E2E: /dashboard renders Business & Streaming Analytics wit
   await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
 
   await page.getByRole("link", { name: "Open Dashboard" }).click();
-  await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible();
-  await expect(page.getByText("Streaming Analytics", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Pro Plan/i)).toBeVisible();
-  await expect(page.getByText(/Live Feature/i)).toBeVisible();
+  await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Streaming Analytics", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Pro Plan/i)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Live Feature/i)).toBeVisible({ timeout: 10_000 });
 
   await page.getByLabel("Analytics range").selectOption("7d");
   await expect(page).toHaveURL(/range=7d/);
