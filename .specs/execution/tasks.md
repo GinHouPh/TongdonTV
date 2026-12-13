@@ -918,3 +918,39 @@ updated: 2026-12-13
 **Done when:** Live Admin & MVP E2E pass with 0 errors and `.specs/state/completed/TASK-049.md` is merged.
 **Budget:** Active effort `1h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live stack startup or API error`
 **Review required:** yes   **Risk:** low
+
+### TASK-050: Sync Shared Design Tokens & React/Flutter Design Systems to `agapeinfosys` Editorial Crimson Dark Schema (`CR-014`)
+**Slice:** S-004C   **Lane:** platform (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008 · DR-006 · NFR-A11Y-001
+**Objective:** Update `packages/shared/design_tokens` (`src/tokens.mjs`, `scripts/build.mjs`, `test/design-tokens.test.mjs`, generated `dist/*`), `packages/react/design_system` (`src/styles.css`, `src/primitives.tsx`, `src/design-system.test.tsx`), and `packages/flutter/design_system` (`lib/src/tokens.dart`, `lib/src/theme.dart`, `lib/src/widgets.dart`, `test/design_system_test.dart`) to adopt the clean-room `CR-014` `agapeinfosys` Editorial Crimson Dark design schema (`#0c0c0c` ink, `#141414` surface, `#2c2c2c` box, `#383838` line, `#828282`/`#949494` muted, `#d8d8d8` body, `#ffffff` headline, `#d90429` crimson accent, `rgba(217, 4, 41, 0.14)` accent-soft, `#ffffff` on-accent, `#ff4d63` AA-safe crimson text, light theme `#f6f6f3`/`#ecebe7`/`#e1e0db`/`#cdccc6`/`#64635e`/`#2b2a28`, `Akshar` display + `Roboto` body typography, sharp `0px` corners on cards/inputs/buttons/badges and `9999px` pill Dock/circle tokens).
+**Depends on:** TASK-044
+**Required capabilities:** frontend, flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `domain/nfr.md`, `domain/domain_rules.md`, `implementation/frontend_guide.md`
+**Context pack:** Enforce `DR-006` clean-room IP (zero third-party names/branding from `D:\PROJECTS\agapeinfosys`), guarantee WCAG 2.2 AA contrast (`>= 4.5:1`) and `0` `axe-core` violations, and retain `dist/tokens.css` variables needed by M1/M2 packages.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`, `packages/react/design_system/**`, `packages/flutter/design_system/**`
+  - EXCLUDED: `applications/**`, `packages/shared/api_contracts/**`, `packages/react/api_client/**`, `packages/react/shared_models/**`, `packages/flutter/networking/**`, `packages/flutter/playback/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first assertions in `packages/shared/design_tokens/test/design-tokens.test.mjs`, `packages/react/design_system/src/design-system.test.tsx`, and `packages/flutter/design_system/test/design_system_test.dart` verifying `#0c0c0c` / `#141414` / `#2c2c2c` / `#383838` / `#d90429`, `Akshar` & `Roboto`, `0px` architectural card/button radii, AA contrast ratios, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && pnpm --filter @tongdontv/design-tokens typecheck && pnpm --filter @tongdontv/design-tokens lint && pnpm --filter @tongdontv/design-tokens test && pnpm --filter @tongdontv/react-design-system build && pnpm --filter @tongdontv/react-design-system typecheck && pnpm --filter @tongdontv/react-design-system lint && pnpm --filter @tongdontv/react-design-system test` (plus `flutter analyze && flutter test` in `packages/flutter/design_system`) exits 0.
+**Done when:** All token generation, WCAG contrast, React `axe-core`, and Flutter design system checks pass cleanly and `.specs/state/completed/TASK-050.md` is merged.
+**Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: contrast or Flutter compile regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-051: Apply `agapeinfosys` Editorial Crimson Dark Design Schema to Admin Console (`CR-014`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-001 · US-003 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/admin` (`src/app/globals.css`, `src/components/admin-icons.tsx`, `src/components/admin-charts.tsx`, `src/app/dashboard/page.tsx`, and tests) to adopt the `CR-014` `agapeinfosys` Editorial Crimson Dark schema (`#0c0c0c` ink, `#141414` surface, `#2c2c2c` box, `#383838` `1px` architectural borders, `#828282`/`#d8d8d8`/`#ffffff`, `#d90429` crimson accent, `Akshar` display + `Roboto` body typography, sharp `0px` architectural cards/buttons/inputs/tags/sidebars/header, and `#d90429` active pill inside the fixed screen-centered `9999px` Dock) while preserving all `CR-009` + `CR-012` + `CR-013` shell behaviors (0px Sidebar+Sub-Sidebar seam, fixed centered Dock, smooth `cubic-bezier(0.22, 1, 0.36, 1)` animations, StreamIt KPI/Content layouts, and password-only login).
+**Depends on:** TASK-048, TASK-050
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `domain/nfr.md`, `implementation/frontend_guide.md`
+**Context pack:** Enforce `DR-006` clean-room isolation, `0` `axe-core` violations (`NFR-A11Y-001`), sharp `0px` architectural corners alongside `9999px` pill Dock geometry, and update `admin-cr010-theme.test.tsx` + `admin-cr012-layout.test.tsx` cleanly to assert `CR-014` tokens.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first checks in `applications/web/admin/tests/admin-cr010-theme.test.tsx` & `admin-cr012-layout.test.tsx` verifying `globals.css` uses `--color-ink`, `--color-surface`, `--color-box`, `--color-line`, `--color-accent`, `--font-display` (`Akshar`), `--font-body` (`Roboto`), sharp `0px` card/button radius, no stale `#040506` / `#ff6363` Midnight Cockpit tokens, and `AdminBrandMark` renders `#d90429`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-051.md` is merged.
+**Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: contrast or layout regression`
+**Review required:** yes   **Risk:** low

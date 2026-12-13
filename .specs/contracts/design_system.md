@@ -5,152 +5,107 @@ depends-on: foundation/brief.md · domain/nfr.md · domain/capabilities.md
 feeds-into: contracts/ui_contracts.md · implementation/frontend_guide.md
 owner: AI-generated in P4 · human-approved
 sync-rule: If a token or rule changes, regenerate ui_contracts.md component styles and shared design_tokens package.
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # Design system
 
-> AI instruction: Frontend code uses only clean-room tokens and components defined in `packages/shared/design_tokens`, `packages/react/design_system`, and `packages/flutter/design_system` (or local app CSS variables mapped strictly to the canonical tokens below). Treat `design-evidence/design-schema/` strictly as non-executable visual/layout reference (`DR-006`). Never copy third-party brand names, third-party logos, extraction metadata, HTML, hashed CSS bundles, or scripts.
+> AI instruction: Frontend code uses only clean-room tokens and components defined in `packages/shared/design_tokens`, `packages/react/design_system`, and `packages/flutter/design_system` (or local app CSS variables mapped strictly to the canonical tokens below). Enforce `DR-006` clean-room IP isolation: never copy third-party brand names, third-party logos, extraction metadata, HTML, hashed CSS bundles, or scripts.
 
 ---
 
 ## Brand and tone
-- **Theme identity:** Midnight Command Center, Coral Pulse (`dark`-first power-tool cockpit).
-- **Personality:** Cinematic, austere, fast, trustworthy. ~98% achromatic near-black surfaces (`#040506`–`#1b1c1e`) defined by hairline borders, inset highlight strokes, and tactile "keyboard key" inner-shadow elevation rather than heavy drop shadows, punctuated by rationed warm coral (`#ff6363`) brand/active accents and neutral Mist (`#e6e6e6`) primary action surfaces.
+- **Theme identity:** Editorial Crimson Dark (`D:\PROJECTS\agapeinfosys` design schema — architectural dark-first canvas paired with warm-bone Light theme support).
+- **Personality:** Crisp, high-contrast architectural minimalism built on `#0c0c0c` ink, `#141414` alternating surfaces, `#2c2c2c` control boxes, `1px solid #383838` hairline borders, `0px` sharp rectangular geometry across cards/inputs/buttons/sidebars, uppercase `Akshar` display typography + `Roboto` body copy, and bold crimson `#d90429` brand accents (with `9999px` pill reserved for the screen-centered bottom Dock and circular icon containers).
 - **Voice:** Concise, clear availability/error copy; never expose raw provider error codes or technical stack traces to viewers.
 
 ---
 
-## Surface hierarchy (Levels 0–4)
+## Surface hierarchy & Color tokens (`CR-014` — `agapeinfosys` Editorial Crimson Dark)
 
-| Level | Name | Token | Hex | Purpose |
-|---|---|---|---|---|
-| 0 | Canvas | `surface.canvas` / `--color-void-black` | `#040506` | Default page canvas — near-pure black base that all UI sits on |
-| 1 | Card | `surface.card` / `--color-ink` | `#07080a` | Elevated content blocks, panels, hero image backdrops (first visible step up) |
-| 2 | Recessed | `surface.recessed` / `--color-obsidian` | `#111214` | Input wells, pressed states, recessed containers (paired with `rgba(255,255,255,0.05)` input fill) |
-| 3 | Badge | `surface.badge` / `--color-graphite` | `#1b1c1e` | Dense tag surfaces, badge fills, quiet form/monogram tiles *(corrects `#1b1c1` typo in reference `design-schema`)* |
-| 4 | Accent Tint | `surface.accentTint` / `--color-ember-hush` | `#452324` | Desaturated warm coral backdrop for brand-anchored cards and highlight surfaces |
-
----
-
-## Color tokens (`design-evidence/design-schema` clean-room palette)
-
-### Core palette
+### Dark palette (canonical default)
 
 | Name | CSS Token | Value | Role & usage guardrail |
 |---|---|---|---|
-| Void Black | `--color-void-black` | `#040506` | Page canvas, dominant background (Level 0) |
-| Ink | `--color-ink` | `#07080a` | Card surfaces, elevated panels, media backdrops (Level 1) |
-| Obsidian | `--color-obsidian` | `#111214` | Input wells, pressed states, recessed containers (Level 2) |
-| Graphite | `--color-graphite` | `#1b1c1e` | Badge surfaces, neutral form states, quiet UI feedback (Level 3) |
-| Edge Border | `--color-edge-border` | `#363739` | Hairline 1px borders on glass nav/dock, edge-highlight cards, and tiles |
-| Slate | `--color-slate` | `#2f3031` | Dark/ghost button borders and secondary dark button labels |
-| Iron | `--color-iron` | `#454647` | Primary button text on Mist (`#e6e6e6`) fills (`7.58:1` contrast) and mid-gray borders |
-| Smoke | `--color-smoke` | `#6a6b6c` | Decorative/large metadata & non-critical mono labels (`3.19–3.82:1` on dark; **do not** use for `< 18px` body/form text per WCAG 2.2 AA) |
-| Ash | `--color-ash` | `#9c9c9d` | Secondary body text, nav links, placeholders, captions (`6.22–7.44:1` across Levels 0–3, `5.04:1` on Level 4) |
-| Mist | `--color-mist` | `#e6e6e6` | Primary neutral action fill for filled CTA buttons on dark surfaces |
-| Pure White | `--color-pure-white` | `#ffffff` | Headings, high-emphasis text, active nav hover (`17.05–20.40:1` across Levels 0–3) |
-| Coral Pulse | `--color-coral-pulse` | `#ff6363` | **Rationed brand accent** — brand mark, active/live indicator, AI badge fill, hero artwork, active row highlight (`5.86–7.01:1` across Levels 0–3). Never use for general body links or generic CTA fills |
-| Ember Hush | `--color-ember-hush` | `#452324` | Warm-tinted card backdrop for coral-anchored surfaces (Level 4) |
-| Electric Sky | `--color-electric-sky` | `#63a1ff` | Hero atmospheric gradient mid-tone (decorative hero/SDUI banner artwork only, not UI controls) |
-| Cobalt Edge | `--color-cobalt-edge` | `#143ca3` | Hero atmospheric gradient stroke/anchor (decorative artwork only) |
-| Deep Space | `--color-deep-space` | `#02193b` | Hero atmospheric gradient darkest blue fill (decorative artwork only) |
-| Info Blue | `--color-info-blue` | `#56c2ff` | Supporting highlight wash and info status text on dark surfaces (`8.57–10.25:1`) |
-| Success Green | `--color-success-green` | `#59d499` | Supporting highlight wash and success status text on dark surfaces (`9.18–10.98:1`) |
+| Ink | `--color-ink` | `#0c0c0c` | Deep architectural canvas — cards, main sidebar, modals, alternating bands |
+| Surface | `--color-surface` | `#141414` | Primary Admin shell workspace background, sub-sidebar, header bar |
+| Box | `--color-box` | `#2c2c2c` | Secondary/solid button fill, muted option surfaces, inactive badge fill |
+| Line | `--color-line` | `#383838` | `1px` crisp structural hairline borders on cards, table cells, sidebars, header, and dock |
+| Muted | `--color-muted` | `#828282` | Eyebrow labels, uppercase table column headers, secondary timestamps (`5.04:1` on `#0c0c0c`, `4.68:1` on `#141414`) |
+| Muted AA (Box) | `--color-muted-aa` | `#949494` | Secondary labels sitting specifically inside `#2c2c2c` Box surfaces (`4.66:1` AA) |
+| Body | `--color-body` | `#d8d8d8` | Primary body text, table cells, and sidebar links (`13.4:1` on `#0c0c0c`, `12.1:1` on `#141414`) |
+| Headline | `--color-headline` | `#ffffff` | Headings, KPI numerals, active nav text, emphatic labels (`19.5:1` on `#0c0c0c`) |
+| Accent Crimson | `--color-accent` | `#d90429` | Signature crimson brand accent — `.btn--accent` fills (`5.49:1` with `#ffffff`), active dock pill, active left sidebar border (`2px`), hover states, `focus-visible` outlines |
+| Accent Soft | `--color-accent-soft` | `rgba(217, 4, 41, 0.14)` | Soft crimson tint for `.badge--on` pills, status callouts, and subtle row highlights |
+| Accent Text (AA) | `--color-accent-text` | `#ff4d63` | Small `< 18px` crimson links/validation errors on `#0c0c0c`/`#141414` (`>= 5.58:1` AA) |
+| On Accent | `--color-on-accent` | `#ffffff` | Immutable white foreground on `#d90429` accent surfaces in both dark and light modes (`5.49:1` AA) |
+| Info Blue | `--color-info-blue` | `#56c2ff` | Supporting info chart/status highlight on dark surfaces (`>= 9.4:1`) |
+| Success Green | `--color-success-green` | `#59d499` | Supporting success chart/status highlight on dark surfaces (`>= 10.1:1`) |
+| Warning Amber | `--color-warning-amber` | `#fbbf24` | Clean-room AA warning status (`>= 11.2:1`) |
 
-### Semantic, accessibility & legacy compatibility mapping
+### Optional Light theme (`html.light`)
 
-| Semantic Token | Value | Contrast / Notes (`NFR-A11Y-001`) |
-|---|---|---|
-| `color.text.primary` | `#ffffff` (`pure-white`) | `>= 13.8:1` across all 5 dark surfaces |
-| `color.text.secondary` | `#9c9c9d` (`ash`) | `>= 5.04:1` across all 5 dark surfaces (`>= 4.5:1` AA) |
-| `color.text.muted` (AA-safe) | `#8c8d8e` | `5.13–6.13:1` across Levels 0–3 (`#9c9c9d` required on Level 4 `#452324`) |
-| `color.text.metaLarge` | `#6a6b6c` (`smoke`) | Use only for large text (`>= 18px` / `14px` bold), icons, or decorative mono separators |
-| `color.action.primary.bg` | `#e6e6e6` (`mist`) | Neutral non-chromatic filled CTA background |
-| `color.action.primary.fg` | `#454647` (`iron`) / `#040506` | `7.58:1` (`iron`) / `16.34:1` (`void-black`) on `#e6e6e6` |
-| `color.semantic.info` | `#56c2ff` (`info-blue`) | `>= 6.95:1` across all dark surfaces |
-| `color.semantic.success` | `#59d499` (`success-green`) | `>= 7.44:1` across all dark surfaces |
-| `color.semantic.warning` | `#fbbf24` | Clean-room AA amber (`>= 8.28:1` across all dark surfaces) |
-| `color.semantic.danger` | `#ff6363` (`coral-pulse` text) / `#991b1b` (solid CTA + `#ffffff`) | `>= 4.75:1` (`#ff6363` text); `8.31:1` (`#ffffff` on `#991b1b` danger button) |
-| `color.focus.ring` | `#ffffff` (or `#56c2ff` on light Mist fills) | `3px` visible focus ring with `2px` offset (`NFR-A11Y-001`) |
-| `color.surface.light.*` | Deprecated (`#f4f7fe` / `#ffffff`) | Retained only as legacy aliases for existing `M1` packages until `TASK-044` syncs shared packages; TongdonTV UI is dark-first (`#040506`) |
+| Name | CSS Token | Value | Purpose |
+|---|---|---|---|
+| Light Ink | `--color-ink` (`light`) | `#f6f6f3` | Warm architectural canvas |
+| Light Surface | `--color-surface` (`light`) | `#ecebe7` | Raised panel / workspace surface |
+| Light Box | `--color-box` (`light`) | `#e1e0db` | Control boxes |
+| Light Line | `--color-line` (`light`) | `#cdccc6` | Hairline borders |
+| Light Muted | `--color-muted` (`light`) | `#64635e` | Subtitles & headers |
+| Light Body | `--color-body` (`light`) | `#2b2a28` | Body copy |
+| Light Headline | `--color-headline` (`light`) | `#0c0c0c` | Headings & high-emphasis text |
+| Accent & On-Accent | `--color-accent` / `--color-on-accent` | `#d90429` / `#ffffff` | Preserved verbatim across dark and light modes |
+
+### Focus ring (`NFR-A11Y-001`)
+- Keyboard `:focus-visible` uses `2px solid #d90429` with `3px` outline offset (or high-contrast `#ffffff` on crimson surfaces), ensuring immediate visibility and >= 3:1 non-text contrast across dark and light themes.
 
 ---
 
-## Typography (`DR-006` clean-room stack)
+## Typography (`Akshar` + `Roboto`)
 
 ### Font families
 
-| Token | Stack | Weights | OpenType features | Role |
-|---|---|---|---|---|
-| `--font-inter` | `'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` | `400`, `500`, `600` | `'calt', 'kern', 'liga', 'ss03'` | Primary interface typeface (body `16px/400`, nav/labels `13–14px/500`, headings `32–56px/400`, display `64px/600`) |
-| `--font-geistmono` | `'GeistMono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` | `300`, `400`, `500` | `'calt', 'kern', 'liga', 'ss03', 'ss09'` | Version strings, technical micro-labels, pipe-separated footer metadata, `10px` uppercase eyebrow tags |
-| Icon & numeric glyphs | `Inter` (`font-variant-numeric: tabular-nums`) + clean-room vector icons (`lucide-react` / Material Symbols) | `500`, `700` | `'calt', 'kern', 'liga', 'ss03'` | Cross-platform clean-room replacement for Apple-only `SF Pro` / `SF Pro Text` (`DR-006`); Apple native apps may optionally fall back to system font |
+| Token | Stack | Weights | Role |
+|---|---|---|---|
+| `--font-display` | `'Akshar', ui-sans-serif, system-ui, sans-serif` | `400`, `500`, `600` | Display headlines (`h1`–`h6`), section eyebrows (`tracking: 0.24em–0.34em`), `.btn` labels (`0.24em`), `.tag` / `.badge` (`0.14em–0.2em`), table `<th>` headers, KPI numerals, and Dock item labels |
+| `--font-body` | `'Roboto', ui-sans-serif, system-ui, sans-serif` | `400`, `500`, `700` | Body prose (`16px`), table cell text, sidebar links, form inputs, and helper descriptions |
+| `--font-mono` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` | `400`, `500` | Identifiers, timestamps, slug/keyboard shortcut hints (`Ctrl+K`) |
 
 ### Type scale
 
 | Role | Token | Family | Weight | Size | Line height | Letter spacing |
 |---|---|---|---|---|---|---|
-| `mono-micro` (`xs`) | `--text-mono-micro` | `GeistMono` | `300` | `10px` | `1.2` | `0.05em` (`0.5px`) |
-| `eyebrow` (`xs-2`) | `--text-eyebrow` | `Inter` | `600` | `11px` | `0.91` | `0.8px` (`0.073em`, uppercase) |
-| `mono-meta` (`xs-3`) | `--text-mono-meta` | `GeistMono` | `400` | `12px` | `1.6` | `0.017em` |
-| `caption` (`xs-5`/`xs-6`) | `--text-caption` | `Inter` | `400` / `600` | `12px` | `1.15–1.33` | `0.008em` |
-| `ui-compact` (`sm-2`..`sm-6`) | `--text-ui-compact` | `Inter` | `400` / `500` | `13px` | `1.15–1.23` | `0.008em` |
-| `ui-label` (`sm-8`..`sm-17`) | `--text-ui-label` | `Inter` / `GeistMono` | `500` / `600` | `14px` | `1.14–1.6` | `0.014em` (sans) / `0.021em` (mono) |
-| `body` | `--text-body` | `Inter` | `400` / `500` | `16px` | `1.15` (UI) / `1.5` (prose) | `0px` |
-| `body-lg` | `--text-body-lg` | `Inter` | `400` | `18px` | `1.15` | `0px` |
-| `subheading` | `--text-subheading` | `Inter` | `500` | `20px` | `1.2` | `0.2px` (`0.01em`) |
-| `subheading-lg` (`xl-3`) | `--text-subheading-lg` | `Inter` | `400` | `22px` | `1.15` | `0px` |
-| `heading-sm` | `--text-heading-sm` | `Inter` | `500` / `600` | `24px` | `1.15–1.17` | `0px` / `-0.002em` |
-| `heading` | `--text-heading` | `Inter` | `400` | `32px` | `1.15` | `0px` |
-| `heading-lg` (Hero) | `--text-heading-lg` | `Inter` | `400` | `56px` | `1.17` | `0.22px` (`0.004em`) |
-| `display` | `--text-display` | `Inter` | `600` | `64px` | `1.1` | `0px` |
+| `eyebrow` / `tag` | `--text-eyebrow` | `Akshar` | `500` | `12px` | `1.1` | `0.24em` (`uppercase`) |
+| `ui-label` / `btn` | `--text-ui-label` | `Akshar` / `Roboto` | `400` / `500` | `14px`–`16px` | `1.2` | `0.24em` (Akshar CTA) / `0.02em` (Roboto) |
+| `body` | `--text-body` | `Roboto` | `400` | `16px` | `1.5`–`1.75` | `0.02em` |
+| `heading-sm` (`h5`/`h4`) | `--text-heading-sm` | `Akshar` | `400` | `24px` | `1.3` | `0.08em` |
+| `heading` (`h2`/`h3`) | `--text-heading` | `Akshar` | `400` | `32px` | `1.3` | `0.04em` |
+| `display` (`h1` / KPI) | `--text-display` | `Akshar` | `400` | `48px`–`64px` | `1.1` | `0.06em` |
 
 ---
 
 ## Spacing, layout & border radius
 
-### Spacing scale (`8px` base unit)
-- **Base unit:** `8px` (`--spacing-unit: 8px`), comfortable density.
-- **Scale tokens:** `--spacing-8` (`8px`), `--spacing-16` (`16px`), `--spacing-24` (`24px`), `--spacing-32` (`32px`), `--spacing-40` (`40px`), `--spacing-48` (`48px`), `--spacing-56` (`56px`), `--spacing-64` (`64px`), `--spacing-80` (`80px`), `--spacing-96` (`96px`), `--spacing-120` (`120px`), `--spacing-224` (`224px`).
-- **Compact control sub-steps (explicitly permitted):** `4px` (`0.5u`, dense badges/gap) and `12px` (`1.5u`, `8px 12px` horizontal padding on buttons and inputs).
-- **Layout tokens (normalized from range strings to valid CSS lengths):**
-  - `--page-max-width: 1200px` (consumer/public centered container; hero & Admin workspace shell use full viewport width)
-  - `--section-gap-min: 80px`, `--section-gap-max: 120px`
-  - `--card-padding: 24px`
-  - `--element-gap-min: 8px`, `--element-gap-max: 16px`
+### Spacing scale
+- **Base unit:** `8px` (`--spacing-unit: 8px`), compact control sub-steps `4px` / `12px`, generous section rhythm (`56px` mobile / `72px` tablet / `144px` editorial landing, `16px`–`24px` compact Admin grid rhythm).
+- **Layout tokens:** `--container-content: 1300px`, `--card-padding: 24px`, `--element-gap-min: 8px`, `--element-gap-max: 16px`.
 
-### Border radius
+### Border radius (Sharp architectural geometry)
 
 | Semantic / Scale Token | Value | Use |
 |---|---|---|
-| `--radius-badges` | `6px` | Compact badge tags, version pills |
-| `--radius-inputs` / `--radius-buttons` / `--radius-lg` | `8px` | Text inputs, buttons, glass nav bar, compact tiles |
-| `--radius-lg-2` | `11px` | Nested panel corners |
-| `--radius-cards` / `--radius-2xl` | `16px` | Standard feature cards, command/search bars |
-| `--radius-largecards` / `--radius-2xl-2` | `20px` | Featured edge-highlight cards, modal shells |
-| `--radius-3xl` / `3xl-2` / `3xl-3` / `full` / `full-2` | `31px` / `36px` / `43px` / `86px` / `1000px` | Hero geometry, large rounded Dock/Sidebar shells |
-| `--radius-pills` / `--radius-full-3` | `9999px` | Rounded pill buttons, floating Dock pill |
-| `--radius-iconcontainers` / `--radius-full-4` | `99999px` | Perfect circular icon containers |
+| `--radius-sharp` / `--radius-cards` / `--radius-buttons` / `--radius-inputs` / `--radius-badges` | `0px` | Sharp rectangular architectural geometry across cards, panels, buttons, tags, inputs, tables, Sidebars, and Header |
+| `--radius-pills` / `--radius-full` | `9999px` | Screen-centered floating Dock pill and active Dock pill item |
+| `--radius-iconcontainers` | `99999px` | Circular icon badges (`CircularIconContainer`) and Dock icon triggers |
 
 ---
 
-## Elevation, shadows & glassmorphism
+## Elevation & chrome
 
-Elevation relies on **inset highlight strokes + 1px hairline rings** ("keyboard key" tactile treatment) and **backdrop blur**, never heavy outer drop shadows.
-
-| Token | CSS Value | Role |
+| Surface / Treatment | CSS Value | Role |
 |---|---|---|
-| `--shadow-subtle-3` (**Key Card**) | `rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.25) 0px 0px 0px 1px, rgba(0, 0, 0, 0.2) 0px -1px 0px 0px inset` | Signature pressed "keyboard key" card elevation (top highlight, 1px ring, bottom inset) |
-| `--shadow-subtle-2` (**Edge Card**) | `rgb(27, 28, 30) 0px 0px 0px 1px, rgb(7, 8, 10) 0px 0px 0px 1px inset` | Edge-highlight cards paired with `1px solid #363739` border |
-| `--shadow-subtle-4` (**Button Lift**) | `rgba(0, 0, 0, 0.03) 0px 7px 3px 0px, rgba(0, 0, 0, 0.25) 0px 4px 4px 0px` | Subtle lift on Mist (`#e6e6e6`) filled action buttons |
-| `--shadow-sm` | `rgba(0, 0, 0, 0.25) 0px 4px 4px 0px` | Compact dropdown/chip lift |
-| `--shadow-lg` | `rgba(215, 201, 175, 0.05) 0px 0px 20px 5px, rgba(215, 201, 175, 0.05) 0px 0px 16px -7px` | Warm ambient highlight glow |
-| `--shadow-xl` | `rgba(0, 0, 0, 0.4) 0px 4px 40px 8px, rgba(0, 0, 0, 0.8) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.3) 0px 0.5px 0px 0px inset` | Modal / floating command palette chrome |
-| `--shadow-xl-2` | `rgba(255, 255, 255, 0.03) 0px 0px 40px 20px, rgba(255, 255, 255, 0.3) 0px 0.5px 0px 0px inset` | Elevated preview frame |
-| `--shadow-subtle`, `subtle-5`..`subtle-11` | Preserved verbatim from `design-evidence/design-schema/variables.css` | Fine-grained inset highlight & deep atmospheric glass stacks (`blur(48px)` nav/dock/overlays) |
-| **Glass Navigation / Dock** | `backdrop-filter: blur(48px); border: 1px solid #363739; background: rgba(7, 8, 10, 0.72);` | Floating top nav bar and Admin bottom-center Dock over `#040506` |
-| **Hero Atmospheric Backdrop** | Radial blue wash `rgba(4, 63, 150, 0.7)` to `rgba(6, 18, 37, 0.25)` + blurred diagonal `#ff6363` (`blur >= 40px`) | Full-bleed atmospheric backdrop for consumer hero / SDUI hero banners only |
+| **Architectural Hairline** | `1px solid #383838` (`border: 1px solid var(--color-line)`) | Primary depth mechanism across cards (`#0c0c0c`), tables, tags, sidebars, and headers — zero soft fuzzy outer glows |
+| **Dock Elevation & Glass** | `background: color-mix(in srgb, #0c0c0c 95%, transparent); backdrop-filter: blur(12px); border: 1px solid #383838; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);` | Floating bottom-center capsule Dock |
 
 ---
 
@@ -160,24 +115,20 @@ Elevation relies on **inset highlight strokes + 1px hairline rings** ("keyboard 
 
 | Component | Variants / Styling | States | Notes |
 |---|---|---|---|
-| **Button** | `primary` (`#e6e6e6` Mist fill, `#454647` Iron text, `8px` radius, `8px 12px` padding, `--shadow-subtle-4`), `secondary` (transparent/`#111214` fill, `1px solid #2f3031` Slate, `#ffffff` text), `ghost` (transparent, `#9c9c9d` Ash -> `#ffffff` Pure White hover), `danger` (`#991b1b` fill, `#ffffff` text) | default, hover, focus, disabled, loading | Non-chromatic primary CTA by default; `min-height: 44px` tap target on interactive controls; visible focus ring for keyboard & TV remote |
-| **Input / Select** | text, password, select, search (`8px` radius, `rgba(255,255,255,0.05)` / `#111214` recessed well, `8px 12px` padding, `#ffffff` `16px/400` text, `#9c9c9d` placeholder, `1px solid #363739`) | default, focus, error, disabled | Inline validation message in `#ff6363` (`role="alert"`) |
-| **FeatureCard / EdgeCard** | `key` (`16px` radius, `24px` padding, `#07080a` Ink surface, `--shadow-subtle-3`), `edge` (`16–20px` radius, `1px solid #363739`, `--shadow-subtle-2`) | default, hover, focus | Used for dashboard KPI blocks, studio panels, and feature showcases |
-| **BadgeTag** | `#1b1c1e` Graphite fill, `#ffffff` text, `6px` radius, `0 6px` padding (or semantic status wash `#452324` / `#56c2ff` / `#59d499` tints) | static, interactive | Compact inline metadata, version labels, status pills |
-| **CircularIconContainer** | `99999px` radius, dark `#111214`/`#1b1c1e` fill, `16–24px` vector icon in `#e6e6e6` | default, hover, active | Used for extension/module tiles and Dock items |
-| **TitleCard** | poster (`2:3`), landscape (`16:9`), ranked (`top_10_ranked`) on `#07080a` with `--shadow-subtle-3` | default, hover, focus, restricted, unavailable | Shows entitlement/availability `BadgeTag` cleanly |
-| **MediaRail** | horizontal carousel, grid, `HeroGradientBanner` (for `hero_banner` / `hero_carousel` SDUI blocks) | loading (skeleton), empty, error, populated | Keyboard & remote directional support; respects `prefers-reduced-motion` |
-| **VideoPlayer** | VOD, live, preview | loading, playing, paused, buffering, error | Subtitles, audio track, quality, resume |
-| **FooterMetaStrip** | `GeistMono` `12px/400` in `#9c9c9d` / `#6a6b6c`, pipe-separated (`\|`) | static | Technical metadata, build/version strings, shortcuts |
+| **Button** | `primary` (`.btn--accent`: `#d90429` fill, `#ffffff` text, `0px` corners, `Akshar` uppercase `0.24em` tracking, hover `#ffffff` fill / `#0c0c0c` text), `solid` (`.btn--solid`: `#2c2c2c` fill, `#ffffff` text, hover `#d90429`), `ghost` (`.btn--ghost`: `transparent`, `1px solid #383838`, `#ffffff` text, hover `#d90429`), `danger` (`#991b1b` fill, `#ffffff` text) | default, hover, focus, disabled, loading | `min-height: 44px` tap target; `2px solid #d90429` keyboard focus ring (`3px` offset) |
+| **Input / Select** | Clean underline or crisp `1px solid #383838` `0px`-corner inputs on `#0c0c0c` / `#141414`, `Roboto` `16px`, placeholder `#828282`, focus border `#d90429` (`<option>` bg `#2c2c2c` / `#d8d8d8`) | default, focus, error, disabled | Inline validation message in `#ff4d63` (`role="alert"`) |
+| **Card / Panel (`.admin-card` / `.td-card`)** | Sharp `0px` corners, `#0c0c0c` Ink background (`border: 1px solid #383838`, `padding: 24px`) over `#141414` canvas | default, hover (`border-color: #d90429` interactive) | Used for KPI stats, analytics panels, Content Studio rows, and modals |
+| **BadgeTag / Tag** | `Akshar` uppercase `12px` (`0.14em`–`0.2em` tracking), `0px` corners; neutral `.tag` (`border: 1px solid #383838`, `#828282`), `.badge--on` (`rgba(217, 4, 41, 0.14)` + `#ff4d63`), `.badge--off` (`#2c2c2c` + `#949494`) | static, interactive | Status pills, filter tags, header shortcuts |
+| **CircularIconContainer** | `99999px` circle, `1px solid #383838`, `#141414` / `#2c2c2c` fill, hover `#d90429` border/icon | default, hover, active | KPI icons and Dock icons |
+| **TitleCard & MediaRail** | `0px` sharp poster (`2:3`), landscape (`16:9`), `1px solid #383838` border with crimson hover border & `scale(1.06)` image zoom | default, hover, focus, restricted, loading, empty, error | Clean architectural media hover treatment |
+| **FooterMetaStrip** | `Akshar` uppercase `11px`–`12px` in `#828282`, pipe-separated (`\|`) | static | Technical metadata, build/version strings |
 
 ### Do's and Don'ts (enforced in review)
-- **Do:** Use `#040506` (`void-black`) as the canonical page canvas and `#07080a` (`ink`) / `#111214` (`obsidian`) for surface depth.
-- **Do:** Reserve `#ff6363` (`coral-pulse`) strictly for the TongdonTV brand mark, active/live indicators, AI badges, hero atmospheric artwork, and active highlighted rows.
-- **Do:** Use the "keyboard key" inset shadow stack (`--shadow-subtle-3`) or `1px solid #363739` hairline edge (`--shadow-subtle-2`) instead of heavy outer drop shadows.
-- **Do:** Use Mist (`#e6e6e6`) + Iron (`#454647`) neutral filled buttons for primary CTAs and positive tracking (`+0.22px` at `56px/400`) on hero display headlines.
-- **Don't:** Use `#ff6363` for body links, general icon accents, or generic primary CTA fills; don't mix multiple saturated accent colors on a single surface.
-- **Don't:** Introduce alternating light-theme bands or copy third-party brand names/assets from `design-evidence/`.
-- **Don't:** Use `#6a6b6c` (`smoke`) for normal-sized readable body/label text (`< 18px`) — use `#9c9c9d` (`ash`) or `#8c8d8e` to guarantee `>= 4.5:1` WCAG 2.2 AA contrast.
+- **Do:** Pair `#141414` (`--color-surface`) workspace canvas with `#0c0c0c` (`--color-ink`) cards and `#383838` (`--color-line`) `1px` borders.
+- **Do:** Keep `0px` sharp corners across cards, buttons, inputs, tables, Sidebars, and Header; reserve `9999px` / `99999px` circular geometry for the centered bottom Dock and icon containers.
+- **Do:** Use `Akshar` uppercase tracked typography for display titles, KPI figures, table headers, eyebrows, buttons, tags, and Dock items, paired with `Roboto` for body copy.
+- **Don't:** Introduce bubbly `16px`–`20px` card radii or coral `#ff6363` / midnight `#040506` tokens once migrated to `CR-014`.
+- **Don't:** Copy any third-party branding (`agapeinfosys`, `Qreate Digital`) into TongdonTV source or UI (`DR-006`).
 
 ---
 
@@ -185,19 +136,19 @@ Elevation relies on **inset highlight strokes + 1px hairline rings** ("keyboard 
 
 | Platform / Breakpoint | Min width / distance | Layout rule |
 |---|---|---|
-| Mobile | `0px` (touch-first) | Single column, bottom navigation, touch player overlay |
+| Mobile | `0px` (touch-first) | Single column, bottom circular/capsule Dock, touch player overlay |
 | Tablet | `768px` | Adaptive 2–4 column grids, collapsible rail nav |
-| Web / Desktop | `1024px+` | Left/top navigation shell, keyboard shortcuts (`CTRL+K` search), multi-column grids (`max-width: 1200px` for consumer prose/catalog bands) |
-| Smart TV (10-foot) | `1280x720` / `1920x1080`+ | `48px` safe overscan margins, `3px` directional remote focus ring, zero hover-only controls |
+| Web / Desktop | `1024px+` | Twin flush Sidebars + Header navigation shell, keyboard shortcuts (`CTRL+K`), `max-width: 1300px` centered bands where applicable |
+| Smart TV (10-foot) | `1280x720` / `1920x1080`+ | `48px` safe overscan margins, `2px`–`3px` crimson directional remote focus ring, zero hover-only controls |
 
 ---
 
-## Admin Console Layout & Navigation Architecture (`CR-008`, `CR-009`, `CR-013`, `ADR-010`)
-- **Workspace 3-Level Shell (`CR-009` + `CR-013` unified Midnight Cockpit shell):**
-  - **Dock (Level 1 — Viewport-Centered Bottom):** Floating `9999px` pill dock anchored permanently at horizontal viewport center (`position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%)`) with `backdrop-filter: blur(48px)`, `1px solid #363739`, and translucent `#07080a` fill over `#040506`, remaining screen-centered regardless of Sidebar collapse or Sub-Sidebar open/close state. Inactive items display circular-hoverable (`99999px`) icons (`aria-label` + tooltip); the active Level 1 module expands smoothly to show icon + label. Holds all 15 Level 1 Admin domains (marking unbuilt backend modules as `[Planned]` -> `/roadmap?module=...`).
-  - **Unified Sidebar (Level 2) + Sub-Sidebar (Level 3 — Left Twin Container):** Full-height (`calc(100vh - 32px)`) collapsible Level 2 Sidebar and closable Level 3 Sub-Sidebar share `0px` adjoining gap (`column-gap: 0`) and flush inner border radius (`border-top-right-radius: 0` / `border-bottom-right-radius: 0` on Sidebar and zero left radius on Sub-Sidebar when open) so they appear as **one unified Midnight Cockpit container**, transitioning smoothly back to a fully rounded card when Sub-Sidebar closes (`×` button + header reopen control). Top **Logo acts as the Sidebar toggle button** (icon-only when collapsed; brand mark + `TongdonTV Admin` title when expanded).
-  - **State Transitions (`CR-013`):** Grid tracks, sidebar width/radius, sub-sidebar entry, dock pill expansion, popovers, quick-jump, cards, and active states animate smoothly (`cubic-bezier(0.22, 1, 0.36, 1)`), with `0ms` / `none` fallback under `@media (prefers-reduced-motion: reduce)`.
-  - **Header (Top Right-of-Sidebar):** Rounded (`16px` radius) `#07080a` header bar starting strictly **after the Sidebar / Sub-Sidebar container**, displaying breadcrumb path (`Level 1 › Level 2 › Level 3`), contextual Mist/Slate action buttons + quick switcher (`GeistMono` shortcut hint), notifications bell popover, and operator profile/role menu.
+## Admin Console Layout & Navigation Architecture (`CR-008`, `CR-009`, `CR-013`, `CR-014`, `ADR-010`)
+- **Workspace 3-Level Shell (`CR-009` + `CR-013` + `CR-014` Editorial Crimson Dark chrome):**
+  - **Dock (Level 1 — Viewport-Centered Bottom Pill):** Floating `9999px` pill dock anchored permanently at horizontal viewport center (`position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%)`) with `backdrop-filter: blur(12px)`, `1px solid #383838` (`hover: #d90429`), and `#0c0c0c` translucent fill, remaining centered regardless of Sidebar collapse or Sub-Sidebar open/close state. Active Level 1 module highlights in `#d90429` crimson with `#ffffff` icon and `Akshar` uppercase label. Holds all 15 Level 1 Admin domains (`/roadmap?module=...` for planned modules).
+  - **Unified Sidebar (Level 2) + Sub-Sidebar (Level 3 — Flush Sharp Twin Panels):** Edge-to-edge full-height (`100vh`) sharp-cornered (`0px` radius) `#0c0c0c` collapsible Level 2 Sidebar and `#141414` closable Level 3 Sub-Sidebar (`border-right: 1px solid #383838`, `gap: 0`, `border-left: 2px solid #d90429` active nav indicator). Top **Logo acts as the Sidebar toggle button**.
+  - **State Transitions (`CR-013`):** Smooth `cubic-bezier(0.22, 1, 0.36, 1)` transitions across grid tracks, sidebar collapse, sub-sidebar width/entry, dock expansion, popovers, and hover borders (`0ms` / `none` under `@media (prefers-reduced-motion: reduce)`).
+  - **Header (Top Right-of-Sidebar):** Full-width sticky `#141414` / 95% backdrop-blurred top bar (`border-bottom: 1px solid #383838`, `0px` corners) starting strictly **after the Sidebar / Sub-Sidebar container**, displaying breadcrumb path (`Level 1 › Level 2 › Level 3`), architectural bordered `.tag` triggers, `#d90429` CTA action, notifications popover, and operator profile menu.
 - **UI Authoring Guardrail:** Unimplemented backend modules remain cleanly marked `[Planned]` in navigation (`/roadmap`) until API/RBAC contracts exist; implemented operational modules use dense key-shadow KPI cards, visual summary/analytics charts, recessed `#111214` filter bars, slide-over/inset detail views, and accessible `0`-violation tables.
 - **SDUI Experience Primitives (`ExperiencePageSchema`, `ADR-010`):** Typed section contracts authored visually in Admin `/experience` and rendered natively across Web, Mobile, Desktop, and TV: `hero_banner`, `hero_carousel`, `collection_rail` (`portrait` | `landscape_16_9` | `top_10_ranked`), `continue_watching`, `promo_banner`, `category_filter_bar`, and `collection_grid`.
 

@@ -143,5 +143,7 @@ S-004B Exit (TASK-035..TASK-041 done)
         └── TASK-046 (StreamIt-Inspired Dashboard & Content Studio Layout with CR-010 Primitives) [needs 045]
             └── TASK-047 (Backend ADMIN_MFA_REQUIRED Flag / Temp MFA Disable CR-013) [needs 046]
                 └── TASK-048 (Admin Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Auth UI CR-013) [needs 046, 047]
-                    └── TASK-049 (Live Docker/API/Admin E2E Update CR-013) [needs 047, 048]
+                    └── TASK-049 (Live Docker/API/Admin E2E Update CR-013) [needs 043, 047, 048]
+    └── TASK-050 (Sync Shared Tokens, React & Flutter Design Systems to agapeinfosys Schema CR-014) [needs 044]
+        └── TASK-051 (Apply agapeinfosys Editorial Crimson Dark Schema to Admin Console CR-014) [needs 048, 050]
 ```

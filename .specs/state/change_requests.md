@@ -207,6 +207,25 @@ Recommended: A
 Decision: Human project owner (`2026-12-13`, `"remove space between the main sidebar and the sub sidebar... apply smooth animations to state changes; disable MFA for now; the Dock should always remain at the center of the screen even if the sidebar changes"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-047` -> `TASK-048` -> `TASK-049`.
 
+## CR-014: Adopt `agapeinfosys` Editorial Crimson Dark Design Schema Across Shared Tokens, UI Kits & Admin Console (`TASK-050`–`TASK-051`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261214-0115   Date: 2026-12-14   Raised from: human direction (`i change my mind, lets adopt the design schema from D:\PROJECTS\agapeinfosys`)
+Change:
+1. Update `contracts/design_system.md` to replace the `CR-010` Midnight Cockpit (`#040506` / `#ff6363` / `Inter` / `GeistMono` / `16px`–`20px` rounded cards) schema with the clean-room `D:\PROJECTS\agapeinfosys` Editorial Crimson Dark design schema (`#0c0c0c` Ink, `#141414` Surface, `#2c2c2c` Box, `#383838` Line `1px` borders, `#828282` Muted, `#d8d8d8` Body, `#ffffff` Headline, `#d90429` Crimson Accent, `rgba(217, 4, 41, 0.14)` Accent Soft, `#ffffff` On-Accent, `#ff4d63` AA-safe crimson text, plus `html.light` token overrides; `Akshar` display + `Roboto` body typography; `0px` sharp architectural geometry across cards/inputs/buttons/tags/sidebars/header; `9999px` pill reserved for the screen-centered bottom Dock and circular icon containers).
+2. Add `TASK-050` (`packages/shared/design_tokens/**`, `packages/react/design_system/**`, `packages/flutter/design_system/**`) and `TASK-051` (`applications/web/admin/**`) to `S-004C` while keeping all `CR-009`/`CR-012`/`CR-013` Admin interactions intact (zero-gap Sidebar+Sub-Sidebar seam, screen-centered bottom Dock, smooth `cubic-bezier(0.22, 1, 0.36, 1)` animations + reduced-motion fallback, password-only Admin login).
+Why: User explicitly pivoted the visual design schema to match `D:\PROJECTS\agapeinfosys`.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-006, NFR-A11Y-001, NFR-A11Y-002
+  Slices and tasks: Adds `TASK-050` (depends on `TASK-044`) -> `TASK-051` (depends on `TASK-048`, `TASK-050`) in `S-004C`
+  Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Failing-first design-tokens, React `axe-core`, Flutter `design_system_test`, Admin theme/layout/a11y tests (`admin-cr010-theme.test.tsx`, `admin-cr009-shell.*`), and full Playwright + `scan:cleanroom` checks
+  Effort / schedule / risk: ~2–3h across 2 sequential tasks, low risk (clean-room tokens only; zero third-party brand assets or strings)
+Options: A (update `contracts/design_system.md` cleanly and implement across shared packages `TASK-050` then Admin Console `TASK-051`) | B (override Admin CSS locally without updating shared packages)
+Recommended: A
+Decision: Human project owner (`2026-12-14`, `"i change my mind, lets adopt the design schema from D:\PROJECTS\agapeinfosys"`), Option A approved.
+Outcome: Approved on `main`; queued as `TASK-050` -> `TASK-051`.
+
 ---
 
 ## Closed change requests
