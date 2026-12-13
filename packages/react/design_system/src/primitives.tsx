@@ -15,22 +15,28 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   loading?: boolean;
+  hint?: string | undefined;
 }
 
 export function Button({
   variant = "primary",
   loading = false,
+  hint,
   disabled,
+  title,
   className,
   children,
   type = "button",
   ...rest
 }: ButtonProps): JSX.Element {
+  const resolvedHint = hint ?? title;
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      title={title ?? hint}
+      data-hint={resolvedHint}
       className={`td-btn td-btn--${variant}${className ? ` ${className}` : ""}`}
       {...rest}
     >
