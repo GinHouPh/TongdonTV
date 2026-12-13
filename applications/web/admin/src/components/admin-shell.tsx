@@ -10,6 +10,7 @@ import {
   BellIcon,
   PanelToggleIcon,
   SearchIcon,
+  type AdminIconName,
 } from "@/components/admin-icons";
 import {
   ADMIN_NAVIGATION_TREE,
@@ -26,6 +27,22 @@ export interface AdminShellProps {
   title: string;
   requiredRoles?: readonly string[];
   children: ReactNode;
+}
+
+function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
+  if (itemId.includes("business") || itemId.includes("invoices") || itemId.includes("fin")) return "finance";
+  if (itemId.includes("streaming") || itemId.includes("rep")) return "reports";
+  if (itemId.includes("collections")) return "discovery";
+  if (itemId.includes("assets") || itemId.includes("library")) return "content";
+  if (itemId.includes("jobs") || itemId.includes("health")) return "infra";
+  if (itemId.includes("providers") || itemId.includes("general") || itemId.includes("ops")) return "settings";
+  if (itemId.includes("users") || itemId.includes("admins")) return "admin";
+  if (itemId.includes("rbac") || itemId.includes("security") || itemId.includes("rgt")) return "rights";
+  if (itemId.includes("audit")) return "reports";
+  if (itemId.includes("exp")) return "experience";
+  if (itemId.includes("sub")) return "subscriptions";
+  if (itemId.includes("cus")) return "customers";
+  return fallback;
 }
 
 function getContextAction(
@@ -168,6 +185,7 @@ export function AdminShell({
     return list;
   }, [visibleDockModules, roles, quickJumpQuery]);
 
+  const showSubSidebar = subSidebarOpen && activeLevel2.level3.length > 0;
   const contextAction = getContextAction(activeDock.id);
   const operatorInitials = (user?.email ?? "OP").slice(0, 2).toUpperCase();
 
@@ -182,7 +200,11 @@ export function AdminShell({
   }
 
   return (
-    <div className="admin-workspace" data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}>
+    <div
+      className="admin-workspace"
+      data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
+      data-subsidebar-open={showSubSidebar ? "true" : "false"}
+    >
       <a href="#admin-main-content" className="admin-skip-link">
         Skip to main content
       </a>
@@ -224,6 +246,7 @@ export function AdminShell({
         <nav aria-label="Module sub-navigation" className="admin-sidebar-nav">
           {visibleLevel2Items.map((item) => {
             const isItemActive = item.id === activeLevel2.id;
+            const iconName = getLevel2Icon(item.id, activeDock.icon);
             return (
               <Link
                 key={item.id}
@@ -237,7 +260,9 @@ export function AdminShell({
                   setSubSidebarOpen(true);
                 }}
               >
-                <span className="admin-sidebar-dot" aria-hidden="true" />
+                <span className="admin-sidebar-link-icon" aria-hidden="true">
+                  <AdminIcon name={iconName} />
+                </span>
                 {!sidebarCollapsed ? (
                   <>
                     <span className="admin-sidebar-link-label">{item.label}</span>
@@ -265,7 +290,45 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Right Column: Header starts strictly AFTER Sidebar */}
+      {/* Level 3: Full-Height Twin Sub-Sidebar directly after Main Sidebar */}
+      {showSubSidebar ? (
+        <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
+          <div className="admin-subsidebar-head">
+            <div>
+              <span className="admin-subsidebar-kicker">Level 3 · Sections</span>
+              <p className="admin-subsidebar-title">{activeLevel2.label}</p>
+            </div>
+            <button
+              type="button"
+              className="admin-close-btn"
+              aria-label="Close sub-sidebar"
+              title="Close sub-sidebar"
+              onClick={() => setSubSidebarOpen(false)}
+            >
+              ×
+            </button>
+          </div>
+          <nav aria-label="Section sub-navigation" className="admin-subsidebar-nav">
+            {activeLevel2.level3.map((item) => {
+              const isL3Active = activeLevel3?.id === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="admin-subsidebar-item"
+                  data-active={isL3Active ? "true" : "false"}
+                  onClick={() => handleSelectLevel3(item)}
+                >
+                  <span className="admin-subsidebar-item-title">{item.label}</span>
+                  <span className="admin-subsidebar-item-desc">{item.description}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+      ) : null}
+
+      {/* Right Column: Header starts strictly AFTER Main Sidebar + Sub-Sidebar */}
       <div className="admin-right-pane">
         <header className="admin-header">
           <div className="admin-header-left">
@@ -418,102 +481,62 @@ export function AdminShell({
           </div>
         ) : null}
 
-        {/* Content Row: Level 3 Sub-Sidebar (rounded + close button) + Main Workspace */}
-        <div className="admin-content-row">
-          {subSidebarOpen && activeLevel2.level3.length > 0 ? (
-            <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
-              <div className="admin-subsidebar-head">
-                <div>
-                  <span className="admin-subsidebar-kicker">Level 3 · Sections</span>
-                  <p className="admin-subsidebar-title">{activeLevel2.label}</p>
-                </div>
-                <button
-                  type="button"
-                  className="admin-close-btn"
-                  aria-label="Close sub-sidebar"
-                  title="Close sub-sidebar"
-                  onClick={() => setSubSidebarOpen(false)}
-                >
-                  ×
-                </button>
-              </div>
-              <nav aria-label="Section sub-navigation" className="admin-subsidebar-nav">
-                {activeLevel2.level3.map((item) => {
-                  const isL3Active = activeLevel3?.id === item.id;
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className="admin-subsidebar-item"
-                      data-active={isL3Active ? "true" : "false"}
-                      onClick={() => handleSelectLevel3(item)}
-                    >
-                      <span className="admin-subsidebar-item-title">{item.label}</span>
-                      <span className="admin-subsidebar-item-desc">{item.description}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </aside>
-          ) : null}
-
-          <main id="admin-main-content" tabIndex={-1} className="admin-main">
-            <div className="admin-page-heading">
-              <div>
-                <p className="admin-page-eyebrow">{activeDock.capabilityRef}</p>
-                <h1>{title}</h1>
-              </div>
-              <span className={`admin-status-pill admin-status-pill--${activeDock.status}`}>
-                {activeDock.label} · {activeDock.status}
-              </span>
+        <main id="admin-main-content" tabIndex={-1} className="admin-main">
+          <div className="admin-page-heading">
+            <div>
+              <p className="admin-page-eyebrow">{activeDock.capabilityRef}</p>
+              <h1>{title}</h1>
             </div>
+            <span className={`admin-status-pill admin-status-pill--${activeDock.status}`}>
+              {activeDock.label} · {activeDock.status}
+            </span>
+          </div>
 
-            {!accessToken || !mfaVerified ? (
-              <div className="admin-auth-gate">
-                <Toast tone="warning" message="MFA-verified administrator session required." />
-                <div>
-                  <Link href="/login" className="admin-header-cta">
-                    Sign in with MFA
-                  </Link>
-                </div>
+          {!accessToken || !mfaVerified ? (
+            <div className="admin-auth-gate">
+              <Toast tone="warning" message="MFA-verified administrator session required." />
+              <div>
+                <Link href="/login" className="admin-header-cta">
+                  Sign in with MFA
+                </Link>
               </div>
-            ) : !hasPermission ? (
-              <Toast
-                tone="danger"
-                message={`403 Forbidden: role (${roles.join(", ") || "none"}) lacks permission. Requires ${requiredRoles?.join(" or ")}.`}
-              />
-            ) : (
-              children
-            )}
-          </main>
-        </div>
-      </div>
+            </div>
+          ) : !hasPermission ? (
+            <Toast
+              tone="danger"
+              message={`403 Forbidden: role (${roles.join(", ") || "none"}) lacks permission. Requires ${requiredRoles?.join(" or ")}.`}
+            />
+          ) : (
+            children
+          )}
+        </main>
 
-      {/* Level 1: Bottom Middle Floating Rounded Dock (Icons inactive, Circular Hover, Icon + Label active) */}
-      <nav aria-label="Level 1 modules dock" className="admin-dock">
-        {visibleDockModules.map((mod) => {
-          const isActive = mod.id === activeDock.id;
-          return (
-            <Link
-              key={mod.id}
-              href={mod.defaultHref}
-              role="button"
-              aria-label={mod.label}
-              aria-pressed={isActive}
-              data-active={isActive ? "true" : "false"}
-              data-show-label={isActive ? "true" : "false"}
-              data-tooltip={mod.label}
-              className="admin-dock-item"
-              onClick={() => handleSelectDock(mod)}
-            >
-              <span className="admin-dock-icon">
-                <AdminIcon name={mod.icon} />
-              </span>
-              {isActive ? <span className="admin-dock-label">{mod.label}</span> : null}
-            </Link>
-          );
-        })}
-      </nav>
+        {/* Level 1: Middle-Bottom Floating Rounded Dock centered cleanly inside right workspace pane */}
+        <nav aria-label="Level 1 modules dock" className="admin-dock">
+          {visibleDockModules.map((mod) => {
+            const isActive = mod.id === activeDock.id;
+            return (
+              <Link
+                key={mod.id}
+                href={mod.defaultHref}
+                role="button"
+                aria-label={mod.label}
+                aria-pressed={isActive}
+                data-active={isActive ? "true" : "false"}
+                data-show-label={isActive ? "true" : "false"}
+                data-tooltip={mod.label}
+                className="admin-dock-item"
+                onClick={() => handleSelectDock(mod)}
+              >
+                <span className="admin-dock-icon">
+                  <AdminIcon name={mod.icon} />
+                </span>
+                {isActive ? <span className="admin-dock-label">{mod.label}</span> : null}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }

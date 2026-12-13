@@ -69,14 +69,22 @@ test("CR-009 Admin 3-level Dock/Sidebar/Sub-Sidebar/Header geometry and navigati
   await expect(dock).toBeVisible();
   await expect(subSidebar).toBeVisible();
 
-  // Geometry checks: Header starts AFTER Sidebar; Dock positioned at bottom middle
+  // Geometry checks: Sub-Sidebar sits directly after Main Sidebar (same size, same height),
+  // Header starts after both Sidebars, and Dock sits inside the right pane with zero Sidebar overlap
   const sidebarBox = await sidebar.boundingBox();
+  const subSidebarBox = await subSidebar.boundingBox();
   const headerBox = await header.boundingBox();
   const dockBox = await dock.boundingBox();
   expect(sidebarBox).not.toBeNull();
+  expect(subSidebarBox).not.toBeNull();
   expect(headerBox).not.toBeNull();
   expect(dockBox).not.toBeNull();
-  expect(headerBox!.x).toBeGreaterThanOrEqual(sidebarBox!.x + sidebarBox!.width - 2);
+  expect(subSidebarBox!.x).toBeGreaterThanOrEqual(sidebarBox!.x + sidebarBox!.width - 2);
+  expect(Math.abs(subSidebarBox!.width - sidebarBox!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(subSidebarBox!.height - sidebarBox!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(subSidebarBox!.y - sidebarBox!.y)).toBeLessThanOrEqual(2);
+  expect(headerBox!.x).toBeGreaterThanOrEqual(subSidebarBox!.x + subSidebarBox!.width - 2);
+  expect(dockBox!.x).toBeGreaterThanOrEqual(subSidebarBox!.x + subSidebarBox!.width - 2);
   expect(dockBox!.y).toBeGreaterThan(600);
 
   // Logo collapses Sidebar

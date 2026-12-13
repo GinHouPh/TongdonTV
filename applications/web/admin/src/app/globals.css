@@ -73,8 +73,16 @@ body {
   align-items: start;
 }
 
+.admin-workspace[data-subsidebar-open="true"] {
+  grid-template-columns: 248px 248px minmax(0, 1fr);
+}
+
 .admin-workspace[data-sidebar-collapsed="true"] {
   grid-template-columns: 74px minmax(0, 1fr);
+}
+
+.admin-workspace[data-sidebar-collapsed="true"][data-subsidebar-open="true"] {
+  grid-template-columns: 74px 248px minmax(0, 1fr);
 }
 
 /* Level 2: Full-Height Full-Rounded Collapsible Sidebar */
@@ -209,12 +217,10 @@ body {
   font-weight: 600;
 }
 
-.admin-sidebar-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: currentColor;
-  opacity: 0.75;
+.admin-sidebar-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -266,25 +272,26 @@ body {
   background: var(--accent);
 }
 
-/* Right Workspace Column (Header starts strictly after Sidebar) */
+/* Right Workspace Column (Header starts strictly after Sidebars) */
 .admin-right-pane {
   min-width: 0;
+  min-height: calc(100vh - 28px);
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   gap: 14px;
 }
 
-/* Rounded Top Header starting after Sidebar */
+/* Rounded Top Header starting after Sidebar / Sub-Sidebar */
 .admin-header {
   border-radius: 20px;
   background: var(--surface-raised);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
-  padding: 10px 16px;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -533,26 +540,20 @@ body {
   font-size: 0.76rem;
 }
 
-/* Level 3 Sub-Sidebar + Main Content Split */
-.admin-content-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  min-width: 0;
-}
-
+/* Level 3 Twin Full-Height Sub-Sidebar right after Main Sidebar */
 .admin-subsidebar {
-  width: 244px;
-  flex-shrink: 0;
-  border-radius: 20px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  padding: 14px;
-  display: grid;
-  gap: 12px;
   position: sticky;
   top: 14px;
+  height: calc(100vh - 28px);
+  border-radius: 22px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
 }
 
 .admin-subsidebar-head {
@@ -598,8 +599,11 @@ body {
 }
 
 .admin-subsidebar-nav {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+  flex: 1;
+  overflow-y: auto;
 }
 
 .admin-subsidebar-item {
@@ -643,7 +647,7 @@ main,
   flex: 1;
   min-width: 0;
   width: 100%;
-  padding: 4px 4px 104px;
+  padding: 4px 4px 16px;
 }
 
 .admin-page-heading {
@@ -719,18 +723,18 @@ main,
   color: var(--warning);
 }
 
-/* Level 1: Middle-Bottom Floating Capsule Dock */
+/* Level 1: Middle-Bottom Floating Capsule Dock centered cleanly inside right workspace pane */
 .admin-dock {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
+  position: sticky;
+  bottom: 14px;
+  justify-self: center;
+  align-self: end;
   z-index: 70;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  max-width: calc(100vw - 24px);
+  gap: 4px;
+  padding: 6px 9px;
+  max-width: 100%;
   overflow-x: auto;
   border-radius: 9999px;
   background: var(--surface-glass);
@@ -741,8 +745,8 @@ main,
 
 .admin-dock-item {
   position: relative;
-  height: 40px;
-  min-width: 40px;
+  height: 36px;
+  min-width: 36px;
   padding: 0;
   border: none;
   border-radius: 9999px;
@@ -919,28 +923,22 @@ dd {
 }
 
 @media (max-width: 1080px) {
-  .admin-content-row {
-    flex-direction: column;
-  }
-
-  .admin-subsidebar {
-    width: 100%;
-    position: static;
-  }
-}
-
-@media (max-width: 900px) {
   .admin-workspace,
-  .admin-workspace[data-sidebar-collapsed="true"] {
+  .admin-workspace[data-subsidebar-open="true"],
+  .admin-workspace[data-sidebar-collapsed="true"],
+  .admin-workspace[data-sidebar-collapsed="true"][data-subsidebar-open="true"] {
     grid-template-columns: minmax(0, 1fr);
     padding: 10px;
   }
 
-  .admin-sidebar {
+  .admin-sidebar,
+  .admin-subsidebar {
     position: static;
     height: auto;
   }
+}
 
+@media (max-width: 900px) {
   .admin-grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }
