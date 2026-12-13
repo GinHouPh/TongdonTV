@@ -100,6 +100,7 @@ export interface TitleSummaryDto {
 export interface TitleDetailDto extends TitleSummaryDto {
   editorialStatus?: string;
   publishAt?: string | null;
+  version?: number;
   territoryAvailable?: boolean;
   assets?: Array<Record<string, unknown>>;
 }
@@ -220,4 +221,62 @@ export interface ProviderConfigDto {
   adapterKey: string;
   config: Record<string, unknown>;
   isActive: boolean;
+}
+
+export interface TitleSummaryCountsDto {
+  total: number;
+  byStatus: Record<string, number>;
+}
+
+export interface TerritoryRightDto {
+  id: string;
+  titleId: string;
+  countryCode: string;
+  accessType: string;
+  validFrom: string;
+  validUntil?: string | null;
+  isAllowed: boolean;
+}
+
+export interface MediaJobDto {
+  id: string;
+  assetId: string;
+  titleId: string;
+  titleName?: string | null;
+  kind: string;
+  storageKey: string;
+  status: string;
+  attempts: number;
+  errorSummary?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface AdminUserDetailDto {
+  user: AdminUserSummaryDto;
+  profiles: ProfileDto[];
+  devices: DeviceDto[];
+}
+
+export interface PaymentTransactionDto {
+  id: string;
+  subscriptionId?: string | null;
+  provider: string;
+  amountMinor: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminUserBillingDto {
+  subscriptions: SubscriptionDto[];
+  entitlements: EntitlementDto[];
+  transactions: PaymentTransactionDto[];
+  refunds: RefundDto[];
+}
+
+export interface CommerceSummaryDto {
+  activeSubscriptions: number;
+  totalTransactions: number;
+  totalRefunds: number;
 }
