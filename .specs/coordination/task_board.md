@@ -63,7 +63,7 @@ _Generated 2026-12-13T18:08:26Z by specs.sh status --write. Do not edit by hand.
 | TASK-049 | Update Live Stack Admin E2E for `CR-013` Password-Only Login & Centered Dock | done | TASK-043, TASK-047, TASK-048 |
 | TASK-050 | Sync Shared Design Tokens & React/Flutter Design Systems to `agapeinfosys` Editorial Crimson Dark Schema (`CR-014`) | done | TASK-044 |
 | TASK-051 | Apply `agapeinfosys` Editorial Crimson Dark Design Schema to Admin Console (`CR-014`) | done | TASK-048, TASK-050 |
-| TASK-052 | Compact Shared React UI Kit Non-Navigation Primitives (`CR-015`) | todo | TASK-050 |
-| TASK-053 | Implement Admin Direct Dashboard Route, 6-Box MFA OTP, Zoom Hover, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out (`CR-015`) | blocked | TASK-051, TASK-052 |
-| TASK-054 | Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`) | blocked | TASK-049, TASK-053 |
+| TASK-052 | Compact Shared React UI Kit Non-Navigation Primitives (`CR-015`) | done | TASK-050 |
+| TASK-053 | Implement Admin Direct Dashboard Route, 6-Box MFA OTP, Zoom Hover, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out (`CR-015`) | done | TASK-051, TASK-052 |
+| TASK-054 | Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`) | done | TASK-049, TASK-053 |
 <!-- END DERIVED -->
