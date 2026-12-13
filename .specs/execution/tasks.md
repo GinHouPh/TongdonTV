@@ -954,3 +954,39 @@ updated: 2026-12-13
 **Done when:** All Admin unit, `axe-core`, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-051.md` is merged.
 **Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: contrast or layout regression`
 **Review required:** yes   **Risk:** low
+
+### TASK-052: Implement Admin Direct Dashboard Route on Sign-In, 6-Digit Box MFA Input, Zoom Hover & Button Hints (`CR-015`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-006 · US-001 · US-003 · NFR-A11Y-001
+**Objective:** Update `applications/web/admin` (`src/app/login/page.tsx`, new `src/components/mfa-otp-input.tsx`, `src/components/admin-shell.tsx`, `src/app/globals.css`, page button controls, and tests) per `CR-015`: (1) navigate directly to `/dashboard` via `useRouter().push("/dashboard")` upon successful sign-in (password or MFA); (2) replace the single TOTP code field with `<MfaOtpInput>` rendering 6 separate 1-digit numeric boxes (`maxLength=1`, auto-advance, paste split, Backspace/Arrow navigation, `0` `axe-core` violations); (3) replace `translateY(-2px)` / `translateX(2px)` hover lifts with subtle zoom/enlarge hover transforms (`scale(1.015)`–`scale(1.1)`) respecting `prefers-reduced-motion: reduce`; (4) render accessible Editorial Crimson Dark CSS hover/focus hints (`[data-hint]` / `[data-tooltip]`) across Admin shell and action buttons without dock overflow clipping.
+**Depends on:** TASK-051
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `domain/nfr.md`
+**Context pack:** Preserve `DR-006` clean-room IP, `0` `axe-core` violations (`NFR-A11Y-001`), Zustand session preservation across client-side `router.push("/dashboard")`, and update Playwright suites to expect direct `/dashboard` arrival on login.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first checks in `applications/web/admin/tests/admin-auth-rbac.test.tsx`, `admin-cr009-shell.test.tsx`, and `admin-cr010-theme.test.tsx` verifying `router.push("/dashboard")` on sign-in, 6 distinct 1-digit MFA OTP inputs (entry + paste), zoom-on-hover CSS (`scale(...)` without `translateY(-2px)`), `[data-hint]` button hints across Admin shell, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright checks pass cleanly and `.specs/state/completed/TASK-052.md` is merged.
+**Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: session state loss on redirect or a11y regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-053: Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`)
+**Slice:** S-004C   **Lane:** testing (Antigravity)   **Complexity:** S
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to expect direct automatic arrival on `/dashboard` immediately after signing in on `/login` (`CR-015`) while continuing to verify unified sidebar seam, viewport-centered dock, zoom/hint readiness, and Modules 14 -> 1 -> 2 workflows against live Docker PG/Redis.
+**Depends on:** TASK-049, TASK-052
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `implementation/testing_strategy.md`
+**Context pack:** Keep `s003-mvp.spec.ts` passing unchanged alongside `admin-live.spec.ts`.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run `@tongdontv/e2e test` before/after updating `e2e/tests/admin-live.spec.ts` direct `/dashboard` assertion.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-053.md` is merged.
+**Budget:** Active effort `30–45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: live stack startup failure`
+**Review required:** yes   **Risk:** low

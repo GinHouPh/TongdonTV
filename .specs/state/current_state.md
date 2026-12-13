@@ -23,8 +23,8 @@ updated: 2026-12-13 11:50 UTC
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
 **Active milestone:** `M2 (Platform Completion)` — `S-004C` (`CR-009` 3-Level Admin Workspace Design & Layout) complete (`TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-049` complete; `CR-014` `TASK-050`–`TASK-051` queued to switch design schema to `agapeinfosys` Editorial Crimson Dark). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred until Admin UI refinement finishes.
-**Next recommended action:** Claim and implement `TASK-050` then `TASK-051` (`CR-014`), then rebuild and verify live Admin at `http://127.0.0.1:3101`.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-051` complete — `agapeinfosys` Editorial Crimson Dark design system active; `CR-015` `TASK-052`–`TASK-053` queued for direct Dashboard sign-in redirect, 6-box MFA OTP, zoom hover & button hints). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred until Admin UI refinement finishes.
+**Next recommended action:** Claim and implement `TASK-052` then `TASK-053` (`CR-015`), then rebuild and verify live Admin at `http://127.0.0.1:3101`.
 
 ---
 

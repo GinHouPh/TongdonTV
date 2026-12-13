@@ -61,6 +61,8 @@ _Generated 2026-12-13T18:08:26Z by specs.sh status --write. Do not edit by hand.
 | TASK-047 | Add Backend `ADMIN_MFA_REQUIRED` Flag & Temporarily Disable Mandatory Admin MFA (`CR-013`) | done | TASK-046 |
 | TASK-048 | Unify Admin Sidebar/Sub-Sidebar Seam, Add Smooth Animations, Center Dock & Disable Admin MFA UI (`CR-013`) | done | TASK-046, TASK-047 |
 | TASK-049 | Update Live Stack Admin E2E for `CR-013` Password-Only Login & Centered Dock | done | TASK-043, TASK-047, TASK-048 |
-| TASK-050 | Sync Shared Design Tokens & React/Flutter Design Systems to `agapeinfosys` Editorial Crimson Dark Schema (`CR-014`) | todo | TASK-044 |
-| TASK-051 | Apply `agapeinfosys` Editorial Crimson Dark Design Schema to Admin Console (`CR-014`) | blocked | TASK-048, TASK-050 |
+| TASK-050 | Sync Shared Design Tokens & React/Flutter Design Systems to `agapeinfosys` Editorial Crimson Dark Schema (`CR-014`) | done | TASK-044 |
+| TASK-051 | Apply `agapeinfosys` Editorial Crimson Dark Design Schema to Admin Console (`CR-014`) | done | TASK-048, TASK-050 |
+| TASK-052 | Implement Admin Direct Dashboard Route on Sign-In, 6-Digit Box MFA Input, Zoom Hover & Button Hints (`CR-015`) | todo | TASK-051 |
+| TASK-053 | Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`) | blocked | TASK-049, TASK-052 |
 <!-- END DERIVED -->

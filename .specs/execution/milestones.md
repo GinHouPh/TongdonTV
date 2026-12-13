@@ -84,12 +84,12 @@ Depends on slices: S-004A
 Tasks: `TASK-035`, `TASK-036`, `TASK-037`, `TASK-038`, `TASK-039`, `TASK-040`, `TASK-041`
 Risk level: low · Spikes: —
 
-### S-004C: Admin Panel 3-Level Workspace Layout & Design System Sync (`CR-009`–`CR-014`)
+### S-004C: Admin Panel 3-Level Workspace Layout & Design System Sync (`CR-009`–`CR-015`)
 Milestone: M2 · Capability: CAP-001, CAP-002, CAP-003, CAP-005, CAP-006 · Stories: US-001, US-003, US-004, US-005, US-007, US-008
-Acceptance tests: Admin Vitest/`axe-core`/Playwright specs (`TASK-042`, `TASK-045`, `TASK-046`, `TASK-048`, `TASK-051`), API auth flag unit tests (`TASK-047`), live Docker/API/Admin E2E (`TASK-043`, `TASK-049`), and shared token/UI kit sync + WCAG contrast checks (`TASK-044`, `TASK-050`)
-Demo: Admin Console features the unified zero-gap Level 2 Sidebar + Level 3 Sub-Sidebar twin container, viewport-centered Level 1 pill Dock, smooth reduced-motion-safe state transitions, right-of-sidebar Header, password-only operator sign-in (`CR-013`), `agapeinfosys`-inspired Editorial Crimson Dark schema (`#0c0c0c` / `#141414` / `#383838` / `#d90429` + `Akshar` & `Roboto`, `CR-014`) across shared packages & Admin routes, StreamIt-inspired KPI/chart `/dashboard` & structured `/content` Studio layout, and `/roadmap` preview for planned modules.
+Acceptance tests: Admin Vitest/`axe-core`/Playwright specs (`TASK-042`, `TASK-045`, `TASK-046`, `TASK-048`, `TASK-051`, `TASK-052`), API auth flag unit tests (`TASK-047`), live Docker/API/Admin E2E (`TASK-043`, `TASK-049`, `TASK-053`), and shared token/UI kit sync + WCAG contrast checks (`TASK-044`, `TASK-050`)
+Demo: Admin Console features the unified zero-gap Level 2 Sidebar + Level 3 Sub-Sidebar twin container, viewport-centered Level 1 pill Dock with zoom hover micro-interactions and button hints, direct `/dashboard` routing on sign-in, 6-box single-digit MFA OTP input, smooth reduced-motion-safe state transitions, right-of-sidebar Header, `agapeinfosys`-inspired Editorial Crimson Dark schema (`#0c0c0c` / `#141414` / `#383838` / `#d90429` + `Akshar` & `Roboto`, `CR-014`) across shared packages & Admin routes, StreamIt-inspired KPI/chart `/dashboard` & structured `/content` Studio layout, and `/roadmap` preview for planned modules.
 Depends on slices: S-004B
-Tasks: `TASK-042`, `TASK-043`, `TASK-044`, `TASK-045`, `TASK-046`, `TASK-047`, `TASK-048`, `TASK-049`, `TASK-050`, `TASK-051`
+Tasks: `TASK-042`, `TASK-043`, `TASK-044`, `TASK-045`, `TASK-046`, `TASK-047`, `TASK-048`, `TASK-049`, `TASK-050`, `TASK-051`, `TASK-052`, `TASK-053`
 Risk level: low · Spikes: —
 
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
