@@ -12,7 +12,12 @@ export type DevicePlatform =
   | "tvos"
   | "roku";
 
-export type TitleType = "movie" | "series" | "season" | "episode" | "short" | "trailer";
+export type TitleType = "movie" | "series" | "season" | "episode" | "short" | "trailer" | "audio";
+
+export interface CastCrewMemberDto {
+  name: string;
+  role: string;
+}
 
 export interface ErrorEnvelope {
   error: {
@@ -92,9 +97,13 @@ export interface TitleSummaryDto {
   id: string;
   slug: string;
   type: TitleType;
+  parentTitleId?: string | null;
   title: string;
   synopsis?: string | null;
   maturityRating: string;
+  genres?: string[];
+  castCrew?: CastCrewMemberDto[];
+  relatedTitleIds?: string[];
 }
 
 export interface TitleDetailDto extends TitleSummaryDto {
@@ -279,4 +288,78 @@ export interface CommerceSummaryDto {
   activeSubscriptions: number;
   totalTransactions: number;
   totalRefunds: number;
+}
+
+export interface AdminOperatorSummaryDto {
+  id: string;
+  email: string;
+  status: string;
+  mfaEnabled: boolean;
+  roles: string[];
+  createdAt: string;
+}
+
+export interface SecurityPolicyDto {
+  mfaRequiredForAdmins: boolean;
+  sessionIdleTimeoutMinutes: number;
+  maxFailedLoginAttempts: number;
+  lockoutDurationMinutes: number;
+  ipAllowlist: string[];
+  updatedAt?: string;
+}
+
+export interface SecurityPolicyStatusDto {
+  policy: SecurityPolicyDto;
+  summary: {
+    deniedEvents24h: number;
+    failedLogins24h: number;
+    activeAdminSessions: number;
+  };
+  recentEvents: AuditEventDto[];
+}
+
+export type AnalyticsRange = "7d" | "30d" | "90d";
+
+export interface BusinessAnalyticsDto {
+  range: AnalyticsRange;
+  revenueMinor: number;
+  refundedMinor: number;
+  refundCount: number;
+  transactionCount: number;
+  activeSubscriptions: number;
+  trialingSubscriptions: number;
+  canceledSubscriptions: number;
+  subscriptionsByPlan: Array<{ planCode: string; planName: string; count: number }>;
+  revenueTrend: Array<{ date: string; revenueMinor: number; transactions: number }>;
+}
+
+export interface StreamingAnalyticsDto {
+  range: AnalyticsRange;
+  activeSessions: number;
+  totalSessions: number;
+  completedWatches: number;
+  averagePositionSeconds: number;
+  sessionsByPlatform: Record<string, number>;
+  topTitles: Array<{ titleId: string; title: string; sessions: number }>;
+}
+
+export interface MediaAssetItemDto {
+  id: string;
+  titleId: string;
+  kind: string;
+  storageKey: string;
+  processingStatus: string;
+  checksum?: string | null;
+  durationSeconds?: number | null;
+  createdAt?: string;
+}
+
+export interface ContentCollectionDto {
+  id: string;
+  slug: string;
+  title: string;
+  kind: string;
+  sortOrder: number;
+  isActive: boolean;
+  titleIds: string[];
 }

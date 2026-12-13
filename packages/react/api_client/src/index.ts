@@ -1,11 +1,16 @@
 import type {
+  AdminOperatorSummaryDto,
   AdminUserBillingDto,
   AdminUserDetailDto,
   AdminUserSummaryDto,
+  AnalyticsRange,
   AuditEventDto,
   AuthTokensResponse,
+  BusinessAnalyticsDto,
+  CastCrewMemberDto,
   CheckoutResponseDto,
   CommerceSummaryDto,
+  ContentCollectionDto,
   ContinueWatchingItemDto,
   DeviceDto,
   DeviceRegistrationDto,
@@ -13,6 +18,7 @@ import type {
   ErrorEnvelope,
   HomeExperienceDto,
   LoginResponse,
+  MediaAssetItemDto,
   MediaJobDto,
   PaginatedResponse,
   PlanDto,
@@ -23,6 +29,9 @@ import type {
   RefundDto,
   RoleDto,
   RolePermissionDto,
+  SecurityPolicyDto,
+  SecurityPolicyStatusDto,
+  StreamingAnalyticsDto,
   SubscriptionDto,
   TerritoryRightDto,
   TitleDetailDto,
@@ -339,9 +348,13 @@ export class TongdonApiClient {
   adminCreateTitle(input: {
     slug: string;
     type: string;
+    parentTitleId?: string | null;
     title: string;
     synopsis?: string;
     maturityRating: string;
+    genres?: string[];
+    castCrew?: CastCrewMemberDto[];
+    relatedTitleIds?: string[];
   }): Promise<{ data: TitleDetailDto }> {
     return this.request("POST", "/api/v1/admin/titles", { body: input });
   }
@@ -351,9 +364,13 @@ export class TongdonApiClient {
     input: {
       slug: string;
       type: string;
+      parentTitleId?: string | null;
       title: string;
       synopsis?: string | null;
       maturityRating: string;
+      genres?: string[];
+      castCrew?: CastCrewMemberDto[];
+      relatedTitleIds?: string[];
       version: number;
     },
   ): Promise<{ data: TitleDetailDto }> {
@@ -453,5 +470,85 @@ export class TongdonApiClient {
     input: { adapterKey: string; config: Record<string, unknown>; isActive: boolean },
   ): Promise<ProviderConfigDto> {
     return this.request("PUT", `/api/v1/admin/providers/${id}`, { body: input });
+  }
+
+  adminListAdmins(): Promise<{ data: AdminOperatorSummaryDto[] }> {
+    return this.request("GET", "/api/v1/admin/admins");
+  }
+
+  adminCreateAdmin(input: {
+    email: string;
+    password: string;
+    roles: string[];
+  }): Promise<{ data: AdminOperatorSummaryDto; oneTimeMfaSecret: string }> {
+    return this.request("POST", "/api/v1/admin/admins", { body: input });
+  }
+
+  adminUpdateAdmin(
+    id: string,
+    input: { status?: "active" | "suspended"; roles?: string[] },
+  ): Promise<{ data: AdminOperatorSummaryDto }> {
+    return this.request("PATCH", `/api/v1/admin/admins/${id}`, { body: input });
+  }
+
+  adminResetAdminMfa(
+    id: string,
+  ): Promise<{ data: AdminOperatorSummaryDto; oneTimeMfaSecret: string }> {
+    return this.request("POST", `/api/v1/admin/admins/${id}/reset-mfa`);
+  }
+
+  adminGetSecurityPolicy(): Promise<SecurityPolicyStatusDto> {
+    return this.request("GET", "/api/v1/admin/security/policy");
+  }
+
+  adminUpdateSecurityPolicy(
+    input: Omit<SecurityPolicyDto, "updatedAt">,
+  ): Promise<SecurityPolicyStatusDto> {
+    return this.request("PUT", "/api/v1/admin/security/policy", { body: input });
+  }
+
+  adminGetBusinessAnalytics(range: AnalyticsRange = "30d"): Promise<BusinessAnalyticsDto> {
+    return this.request("GET", "/api/v1/admin/analytics/business", { query: { range } });
+  }
+
+  adminGetStreamingAnalytics(range: AnalyticsRange = "30d"): Promise<StreamingAnalyticsDto> {
+    return this.request("GET", "/api/v1/admin/analytics/streaming", { query: { range } });
+  }
+
+  adminListTitleAssets(titleId: string): Promise<{ data: MediaAssetItemDto[] }> {
+    return this.request("GET", `/api/v1/admin/titles/${titleId}/assets`);
+  }
+
+  adminListCollections(): Promise<{ data: ContentCollectionDto[] }> {
+    return this.request("GET", "/api/v1/admin/collections");
+  }
+
+  adminCreateCollection(input: {
+    slug: string;
+    title: string;
+    kind: string;
+    sortOrder?: number;
+    isActive?: boolean;
+    titleIds?: string[];
+  }): Promise<{ data: ContentCollectionDto }> {
+    return this.request("POST", "/api/v1/admin/collections", { body: input });
+  }
+
+  adminUpdateCollection(
+    id: string,
+    input: {
+      slug: string;
+      title: string;
+      kind: string;
+      sortOrder?: number;
+      isActive?: boolean;
+      titleIds?: string[];
+    },
+  ): Promise<{ data: ContentCollectionDto }> {
+    return this.request("PATCH", `/api/v1/admin/collections/${id}`, { body: input });
+  }
+
+  adminDeleteCollection(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/collections/${id}`);
   }
 }
