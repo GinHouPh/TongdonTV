@@ -774,3 +774,39 @@ updated: 2026-12-13
 **Done when:** Full live E2E suite passes with 0 errors and `.specs/state/completed/TASK-041.md` is merged.
 **Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: live DB/API assertion failure`
 **Review required:** yes   **Risk:** low
+
+### TASK-042: Build Admin Console 3-Level Workspace Shell (Dock, Sidebar, Sub-Sidebar, Header) & Visual Redesign (`CR-009`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Implement the 3-level Admin Console navigation model and visual redesign in `applications/web/admin/**`: (1) middle-bottom rounded **Dock** for Level 1 modules (icon-only inactive, circular hover highlight, icon + label active), (2) full-height full-rounded collapsible left **Sidebar** for Level 2 items whose **Logo acts as collapse/expand toggle** (icon when collapsed, logo + name when expanded), (3) rounded **Sub-Sidebar** for Level 3 items with a **close (`×`) button** (+ header reopen toggle) synced with route sub-sections/tabs, (4) rounded top **Header** starting strictly after the Sidebar (breadcrumbs, contextual action buttons, quick-jump modal, notifications bell popover, operator profile/MFA/sign-out menu), `/roadmap` view for planned modules, and polished dark workspace theme & responsive layout across existing Admin routes.
+**Depends on:** TASK-041
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `docs/TONGDONTV_MASTER_PLAN.md`, `domain/nfr.md`
+**Context pack:** Preserve all existing Admin functionality (`14 -> 1 -> 2` + `CR-006` + `M2` hardening), bookmarkable URL filters, RBAC checks, and 0 `axe-core` violations.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium specs covering Dock L1 switching (icon vs icon+label active), Sidebar L2 logo collapse toggle, Sub-Sidebar L3 close/reopen, Header breadcrumb/notifications/profile starting after Sidebar, and `/roadmap`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, accessibility, build, and Playwright tests pass cleanly and `.specs/state/completed/TASK-042.md` is merged.
+**Budget:** Active effort `5–7h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: accessibility or layout regression across routes`
+**Review required:** yes   **Risk:** low
+
+### TASK-043: Update Live Stack Admin E2E for 3-Level Dock/Sidebar/Sub-Sidebar Navigation (`CR-009`)
+**Slice:** S-004C   **Lane:** e2e-tests (Antigravity)   **Complexity:** S
+**Governs:** CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to verify navigating Modules **14 → 1 → 2** and core `CR-006` routes through the new 3-level **Dock (L1) → Sidebar (L2) → Sub-Sidebar (L3) + Header** workspace shell against live Docker PG16/Redis7, Fastify API, and Next.js Admin (`:3101`) with zero console/page errors.
+**Depends on:** TASK-042
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Keep `s003-mvp.spec.ts` passing unchanged alongside `admin-live.spec.ts`.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run live E2E before/after updating `e2e/tests/admin-live.spec.ts` selectors for Dock + Sidebar navigation.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Full live E2E suite passes with 0 errors and `.specs/state/completed/TASK-043.md` is merged.
+**Budget:** Active effort `1–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live E2E selector mismatch`
+**Review required:** yes   **Risk:** low

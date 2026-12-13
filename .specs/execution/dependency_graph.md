@@ -131,3 +131,11 @@ S-004A Exit (TASK-030..TASK-034 done)
                 └── TASK-040 (Admin UI Order #3: Module 2 Content Studio Depth) [needs 039]
                     └── TASK-041 (Live Docker/API/Admin E2E) [needs 034, 040]
 ```
+
+## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design, `CR-009`)
+
+```text
+S-004B Exit (TASK-035..TASK-041 done)
+└── TASK-042 (Admin 3-Level Dock/Sidebar/Sub-Sidebar/Header & Visual Redesign) [needs 041]
+    └── TASK-043 (Live Docker/API/Admin E2E Update) [needs 042]
+```

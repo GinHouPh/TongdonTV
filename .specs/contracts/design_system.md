@@ -50,9 +50,13 @@ updated: 2026-12-12
 | Web / Desktop | `1024px+` | Left/top navigation shell, keyboard shortcuts (`CTRL+K` search), multi-column grids |
 | Smart TV (10-foot) | `1280x720` / `1920x1080`+ | Safe overscan margins, directional remote focus ring, zero hover-only controls |
 
-## Admin Console Layout & Navigation Architecture (`CR-008`, `ADR-010`)
-- **App Shell:** Persistent collapsible left sidebar (`3-level` role-filtered navigation hierarchy mapped to `TONGDONTV_MASTER_PLAN.md` §6), top context bar (breadcrumbs, global quick-jump search `Ctrl+K`, operator badge & sign-out), and responsive tablet/mobile drawer.
-- **UI Authoring Guardrail:** Unimplemented backend modules remain marked planned/gated in navigation until API/RBAC contracts exist; implemented operational modules use dense KPI cards, filter bars, slide-over detail drawers, and accessible `0`-violation tables.
+## Admin Console Layout & Navigation Architecture (`CR-008`, `CR-009`, `ADR-010`)
+- **Workspace 3-Level Shell (`CR-009`):**
+  - **Dock (Level 1 — Bottom Center):** Floating rounded-pill dock anchored at middle-bottom. Inactive items display circular-hoverable icons (`aria-label` + tooltip); the active Level 1 module expands to show icon + label. Holds all 15 Level 1 Admin domains (marking unbuilt backend modules as `[Planned]` -> `/roadmap?module=...`).
+  - **Sidebar (Level 2 — Left Full-Height):** Full-height, full-rounded collapsible rail showing Level 2 items for the active Dock module. The top **Logo acts as the toggle button** (icon-only when collapsed; logo mark + `TongdonTV Admin` title when expanded).
+  - **Sub-Sidebar (Level 3 — Inset Rounded Panel):** Rounded panel adjacent to the main workspace displaying Level 3 sub-views/actions for the active Level 2 item, with an explicit **Close (`×`) button** and a header reopen control.
+  - **Header (Top Right-of-Sidebar):** Rounded header bar starting strictly **after the Sidebar** (never spanning above the left sidebar), displaying breadcrumb path (`Level 1 › Level 2 › Level 3`), contextual action buttons + quick switcher, notifications bell popover, and operator profile/role/MFA menu.
+- **UI Authoring Guardrail:** Unimplemented backend modules remain cleanly marked `[Planned]` in navigation (`/roadmap`) until API/RBAC contracts exist; implemented operational modules use dense KPI cards, visual summary/analytics charts, filter bars, slide-over/inset detail views, and accessible `0`-violation tables.
 - **SDUI Experience Primitives (`ExperiencePageSchema`, `ADR-010`):** Typed section contracts authored visually in Admin `/experience` and rendered natively across Web, Mobile, Desktop, and TV: `hero_banner`, `hero_carousel`, `collection_rail` (`portrait` | `landscape_16_9` | `top_10_ranked`), `continue_watching`, `promo_banner`, `category_filter_bar`, and `collection_grid`.
 
 ## Accessibility

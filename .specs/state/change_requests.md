@@ -118,6 +118,23 @@ Recommended: A
 Decision: Human project owner (`"Looks great, update the Recommended Path in our specs. we will deal with Client UI development later. lets focus on Admin UI design and layout for now."`, 2026-12-13), Option A approved.
 Outcome: Applied on `main`.
 
+## CR-009: Admin Panel 3-Level Workspace Navigation & Layout Redesign (`S-004C`: `TASK-042`–`TASK-043`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human Design Preference (Admin Panel Layout & Design)
+Change: Add `S-004C` (`TASK-042` Admin Console 3-level shell & visual redesign in `applications/web/admin/**`; `TASK-043` live Admin E2E update in `e2e/tests/admin-live.spec.ts`) and update `contracts/design_system.md` with the user-specified 3-level workspace shell: (1) middle-bottom rounded **Dock** for Level 1 modules (icon-only inactive, icon + label active, circular hover highlight), (2) full-height full-rounded collapsible left **Sidebar** for Level 2 items whose **Logo acts as collapse toggle** (icon-only collapsed, logo + name expanded), (3) rounded **Sub-Sidebar** for Level 3 items with a **close (`×`) button** (+ header reopen control), and (4) rounded top **Header** starting strictly **after the Sidebar** with breadcrumb path (`L1 › L2 › L3`), contextual action buttons, notifications, and operator profile menu.
+Why: User specified a dedicated 3-level Dock + Sidebar + Sub-Sidebar + floating Header layout and modern visual system for the Admin Console prior to downstream Consumer Client UI work.
+Impact analysis:
+  Requirements/stories: CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
+  Slices and tasks: Adds `S-004C` (`TASK-042` → `TASK-043`); updates Admin navigation specs & Playwright selectors without changing backend contracts
+  Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`
+  Tests: Admin Vitest + `axe-core` + Playwright suites + live-stack `e2e/tests/admin-live.spec.ts`
+  Effort / schedule / risk: ~6–10 active hrs across 2 sequential tasks (`TASK-042` → `TASK-043`), low risk
+Options: A (implement full 3-level Dock/Sidebar/Sub-Sidebar/Header shell + visual polish across all Admin routes + `/roadmap` view for planned modules) | B (keep flat top header bar)
+Recommended: A
+Decision: Human project owner (`"Lets work on the Admin Panel Layout and Design now"`, 2026-12-13), Option A approved.
+Outcome: Approved on `main`; ready to claim `TASK-042`.
+
 ---
 
 ## Closed change requests

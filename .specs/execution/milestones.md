@@ -84,6 +84,14 @@ Depends on slices: S-004A
 Tasks: `TASK-035`, `TASK-036`, `TASK-037`, `TASK-038`, `TASK-039`, `TASK-040`, `TASK-041`
 Risk level: low · Spikes: —
 
+### S-004C: Admin Panel 3-Level Workspace Layout & Visual Redesign (`CR-009`)
+Milestone: M2 · Capability: CAP-002, CAP-003, CAP-005, CAP-006 · Stories: US-003, US-004, US-005, US-007, US-008
+Acceptance tests: Admin Vitest/`axe-core`/Playwright specs (`TASK-042`) and live Docker/API/Admin E2E (`TASK-043`)
+Demo: Admin Console features the full 3-level Dock (Level 1) + Collapsible Logo-Toggle Sidebar (Level 2) + Closable Sub-Sidebar (Level 3) + Right-of-Sidebar Rounded Header (Breadcrumbs, Actions, Notifications, Profile), sleek dark operator styling across all routes, and `/roadmap` preview for planned modules.
+Depends on slices: S-004B
+Tasks: `TASK-042`, `TASK-043`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).
