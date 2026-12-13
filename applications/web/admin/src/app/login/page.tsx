@@ -135,6 +135,7 @@ export default function AdminLoginPage(): JSX.Element {
             <Link href="/experience">Experience Rails</Link> ·{" "}
             <Link href="/finance">Finance &amp; Support</Link> ·{" "}
             <Link href="/settings/rbac">RBAC Settings</Link> ·{" "}
+            <Link href="/settings/providers">Providers &amp; Secrets</Link> ·{" "}
             <Link href="/audit">Audit Logs</Link>
           </p>
         ) : null}
