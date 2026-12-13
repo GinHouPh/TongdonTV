@@ -135,6 +135,23 @@ Recommended: A
 Decision: Human project owner (`"Lets work on the Admin Panel Layout and Design now"`, 2026-12-13), Option A approved.
 Outcome: Approved on `main`; ready to claim `TASK-042`.
 
+## CR-010: Adopt `design-evidence/design-schema` Visual Token System in `contracts/design_system.md` & Queue Shared Package Sync (`TASK-044`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213-1712   Date: 2026-12-13   Raised from: human request (`read the design schema on D:\PROJECTS\TongdonTV\design-evidence\design-schema and update the specs design schema so we can use the desing system`)
+Change: Update `contracts/design_system.md` and `foundation/research.md` to adopt the clean-room `Midnight Command Center, Coral Pulse` visual token schema from `design-evidence/design-schema/` (`#040506` void-black canvas, `#07080a` ink card, `#111214` obsidian recessed, `#1b1c1e` graphite badge [correcting `#1b1c1` typo], `#452324` ember-hush accent tint, `#363739` edge border, `#e6e6e6`/`#454647` Mist/Iron neutral CTA, `#ff6363` coral-pulse rationed accent, `#56c2ff`/`#59d499` info/success, Inter + GeistMono type scale, 8px base spacing, keyboard-key inset shadow stack `--shadow-subtle-3`, edge-highlight `--shadow-subtle-2`, `blur(48px)` glass bar/dock, and `WCAG 2.2 AA` contrast guardrails restricting `#6a6b6c` to large/decorative metadata and using `#9c9c9d`/`#8c8d8e` for readable text) while preserving `CR-008`/`CR-009`/`ADR-010` Admin 3-level layout & SDUI contracts and `DR-006` clean-room IP isolation. Add `TASK-044` to `S-004C` (`execution/tasks.md`, `execution/milestones.md`, `execution/dependency_graph.md`, `state/traceability.md`) to synchronize `packages/shared/design_tokens`, `packages/react/design_system`, and `packages/flutter/design_system` without blocking the active `TASK-042` Admin Console redesign.
+Why: Aligns the TongdonTV design system specification with the user's updated `design-evidence/design-schema/` artifacts so `TASK-042` and downstream React/Flutter packages can implement the unified visual system cleanly without violating `DR-006` or `NFR-A11Y-001`.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-006, NFR-A11Y-001, NFR-A11Y-002
+  Slices and tasks: `TASK-042` (claimed; consumes updated `contracts/design_system.md` tokens inside `applications/web/admin/**`); adds `TASK-044` (independent in `S-004C`, depends on `TASK-007, TASK-009, TASK-011, TASK-041`) to sync shared packages prior to resuming paused consumer `M2` tasks `TASK-025`–`TASK-029`
+  Contracts and ADRs: `contracts/design_system.md`, `foundation/research.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB contract changes)
+  Tests: `specs.sh check --strict`; `TASK-044` will update `packages/shared/design_tokens/test/design-tokens.test.mjs`, `packages/react/design_system` (`axe-core`), and `packages/flutter/design_system` tests
+  Effort / schedule / risk: Spec update immediate; `TASK-044` ~3–5h (low risk; backward-compatible legacy `--td-*` aliases or coordinated package test updates prevent consumer breakage)
+Options: A (update `contracts/design_system.md` clean-room + queue `TASK-044` for shared packages without blocking `TASK-042`) | B (block `TASK-042` and force package edits directly into `TASK-042` scope)
+Recommended: A
+Decision: Human project owner (`2026-12-13`), Option A approved per explicit instruction to update the specs design schema so the design system can be used.
+Outcome: Applied to `.specs/` on `main`; `TASK-044` queued ready to claim alongside/after `TASK-042`.
+
 ---
 
 ## Closed change requests

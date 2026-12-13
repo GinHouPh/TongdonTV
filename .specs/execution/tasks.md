@@ -810,3 +810,21 @@ updated: 2026-12-13
 **Done when:** Full live E2E suite passes with 0 errors and `.specs/state/completed/TASK-043.md` is merged.
 **Budget:** Active effort `1–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live E2E selector mismatch`
 **Review required:** yes   **Risk:** low
+
+### TASK-044: Sync Shared Design Tokens & React/Flutter Design Systems to Updated `design_system.md` Schema (`CR-010`)
+**Slice:** S-004C   **Lane:** platform (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008 · DR-006
+**Objective:** Update `packages/shared/design_tokens` (`src/tokens.mjs`, `scripts/build.mjs`, `test/design-tokens.test.mjs`, generated `dist/*`), `packages/react/design_system` (`src/styles.css`, `src/primitives.tsx`, `src/design-system.test.tsx`), and `packages/flutter/design_system` (`lib/src/tokens.dart`, `lib/src/theme.dart`, `test/design_system_test.dart`) to expose the clean-room `CR-010` Midnight Cockpit / Coral Pulse palette (`#040506` canvas, `#07080a` ink card, `#111214` obsidian recessed, `#1b1c1e` graphite badge, `#452324` ember hush, `#363739` edge border, `#e6e6e6`/`#454647` Mist/Iron neutral CTA, `#ff6363` coral pulse, `#56c2ff` info blue, `#59d499` success green), Inter + GeistMono type scale, 8px spacing scale, named radii, and `--shadow-subtle-3` / `--shadow-subtle-2` / `blur(48px)` tokens while enforcing `DR-006` clean-room IP isolation and `NFR-A11Y-001` WCAG 2.2 AA (`>= 4.5:1`) contrast across all text/surface pairs.
+**Depends on:** TASK-007, TASK-009, TASK-011, TASK-041
+**Required capabilities:** frontend, flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `domain/nfr.md`, `domain/domain_rules.md`, `implementation/frontend_guide.md`
+**Context pack:** Enforce `DR-006` (zero third-party brand names, logos, or extraction metadata in `design-evidence/design-schema/`), retain backward-compatible legacy `--td-*` / `TongdonDesignTokens` aliases where needed by existing M1 apps until `TASK-025`–`TASK-029` resume, and keep `#6a6b6c` (`smoke`) restricted to large/decorative metadata while mapping AA-safe muted text to `#9c9c9d` (`ash`) or `#8c8d8e`.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`, `packages/react/design_system/**`, `packages/flutter/design_system/**`
+  - EXCLUDED: `applications/**`, `packages/shared/api_contracts/**`, `packages/react/api_client/**`, `packages/react/shared_models/**`, `packages/flutter/networking/**`, `packages/flutter/playback/**`, `e2e/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Failing-first assertions in `packages/shared/design_tokens/test/design-tokens.test.mjs`, `packages/react/design_system/src/design-system.test.tsx`, and `packages/flutter/design_system/test/design_system_test.dart` verifying the new canonical token values, WCAG 2.2 AA contrast (`>= 4.5:1`), zero `axe-core` violations, and `DR-006` clean-room checks.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && pnpm --filter @tongdontv/design-tokens typecheck && pnpm --filter @tongdontv/design-tokens lint && pnpm --filter @tongdontv/design-tokens test && pnpm --filter @tongdontv/react-design-system build && pnpm --filter @tongdontv/react-design-system typecheck && pnpm --filter @tongdontv/react-design-system lint && pnpm --filter @tongdontv/react-design-system test` (plus `flutter analyze && flutter test` in `packages/flutter/design_system`) exits 0.
+**Done when:** All token generation, WCAG contrast, React `axe-core`, and Flutter design system tests pass cleanly and `.specs/state/completed/TASK-044.md` is merged.
+**Budget:** Active effort `3–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: contrast or downstream M1 app compilation failure`
+**Review required:** yes   **Risk:** low

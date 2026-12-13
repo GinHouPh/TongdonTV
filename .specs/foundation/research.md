@@ -5,7 +5,7 @@ depends-on: foundation/brief.md
 feeds-into: domain/capabilities.md · architecture/system_design.md · foundation/risks.md
 owner: AI-generated in P1 · human-reviewed
 format: every fact carries a source and a date
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Research findings
@@ -20,8 +20,8 @@ updated: 2026-12-12
 |---|---|---|
 | Codebase state | Pre-implementation: no application source code, package manifests (`package.json`, `pubspec.yaml`, `Cargo.toml`), or infrastructure configs exist yet | `D:\PROJECTS\TongdonTV` directory tree |
 | Master & platform docs | 20-phase master plan (`OTT-01`–`OTT-20`) plus 7 platform execution plans (`project-setup`, `backend-platform`, `admin-panel`, `client-web`, `client-mobile`, `client-desktop`, `client-tv`) | `docs/TONGDONTV_MASTER_PLAN.md`, `docs/platform-plans/*/EXECUTION_PLAN.md` |
-| Design reference artifacts | Static HTML (`home.html`, `collections.html`, `movie.html`), CSS (`app.pretty.css`, `page.pretty.css`), and images (`logo512.*`, `MetaImage.jpg`) captured from `rivestream.live` (Next.js) | `design-evidence/` |
-| Observed theme tokens (reference only) | Dark/light theme CSS variables (`--ascent-color: gold`, `--bg-color: #1b1919` / `#f4f7fe`) and responsive sidebar + hero + horizontal rail structure; contains third-party analytics/ad scripts that must **never** be reused | `design-evidence/app.pretty.css`, `design-evidence/home.html` |
+| Design reference artifacts | Design schema specification (`DESIGN.md`, `theme.css`, `variables.css`, `tokens.json`) captured in `design-evidence/design-schema/` (replaces prior `rivestream.live` HTML/CSS snapshot) | `design-evidence/design-schema/` (`2026-12-13`) |
+| Observed theme tokens (reference only) | Dark-first cockpit schema (`#040506` void-black canvas, `#07080a` ink card, `#111214` obsidian recessed, `#1b1c1e` graphite badge, `#e6e6e6` mist neutral CTA, `#ff6363` coral-pulse brand accent, Inter + GeistMono, 8px grid, inset keyboard-key shadows, `blur(48px)` glass bar); third-party brand names, logos, and extraction metadata must **never** be reused (`DR-006`) | `design-evidence/design-schema/DESIGN.md`, `tokens.json`, `variables.css`, `theme.css` (`2026-12-13`) |
 
 ## Market and competitors
 

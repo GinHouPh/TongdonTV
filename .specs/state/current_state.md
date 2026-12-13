@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-13 11:30 UTC
+updated: 2026-12-13 11:50 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-13 11:30 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — **Admin UI Design & Layout** active (`CR-008` / `ADR-010` SDUI Recommended Path adopted; `TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004C` (`CR-009` 3-Level Admin Workspace Design & Layout) complete (`TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), and `S-004B` / `CR-007` (`TASK-035`–`TASK-041` for Admin Modules **14 → 1 → 2**), plus approved `CR-008` / `ADR-010` (Server-Driven Multi-Platform Experience Architecture). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) are deferred until Admin UI design & layout is settled.
-**Next recommended action:** Align on the Admin Panel 3-level Menu Hierarchy & UI layout design, then scope and execute the Admin Console UI redesign & SDUI Page Builder.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` / `CR-009` (`TASK-042`–`TASK-043` 3-level Dock/Sidebar/Sub-Sidebar/Header Admin Shell), plus `CR-008` / `ADR-010` SDUI contract. Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred until Admin UI refinement finishes.
+**Next recommended action:** Review the live 3-level Admin Panel layout (`http://127.0.0.1:3101`) and proceed with page-level Admin UI polish / SDUI Experience Builder (`ADR-010`) or resume Consumer M2 (`TASK-025`) when ready.
 
 ---
 
@@ -40,7 +40,7 @@ updated: 2026-12-13 11:30 UTC
 ### What's working (confirmed)
 - Master OTT architecture plan (`docs/TONGDONTV_MASTER_PLAN.md`), 7 platform execution plans, and `system2specs` specs (`specs.sh check --strict`: 0 failures, 0 warnings) are aligned.
 - `M0` (`S-000`) & `M1` (`S-001`–`S-003`): all 23 tasks (`TASK-001`–`TASK-023`) completed and verified in `.specs/state/completed/TASK-001.md`..`TASK-023.md` (monorepo, Fastify API, Admin & Consumer Web Next.js, Flutter Mobile & Desktop, Drizzle PG migrations, FFmpeg workers, Stripe webhook reconciliation, backup/restore rehearsal, live `S-003` Playwright E2E, and isolated Smart TV PoC).
-- `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`) & `S-004B` (`CR-007`: `TASK-035`–`TASK-041`): Admin Console (`applications/web/admin`), OpenAPI & React SDK, backend Admin endpoints, operational workflows, Admin Modules **14 (Administration)** → **1 (Dashboard Business & Streaming Analytics)** → **2 (Content Studio Hierarchy, Taxonomy/Collections, Cast & Crew, Related Titles & Assets Manager)**, and zero-mock live Docker PG16/Redis7/Fastify/Next.js E2E (`TASK-034`, `TASK-041`) completed and merged to `main`.
+- `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`), `S-004B` (`CR-007`: `TASK-035`–`TASK-041`), and `S-004C` (`CR-009`: `TASK-042`–`TASK-043`): Admin Console (`applications/web/admin`) with 3-level Dock (L1) + Logo-toggle Collapsible Sidebar (L2) + Closable Sub-Sidebar (L3) + Right-of-Sidebar Header, Modules 14 → 1 → 2, `/roadmap` planned modules view, and live Docker PG16/Redis7/Fastify/Admin E2E verified on `main`.
 
 ### What's broken or incomplete
 - Consumer `M2` tasks (`TASK-025`–`TASK-029`), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built (`TASK-025`–`TASK-029` paused while focusing on Admin Panel).

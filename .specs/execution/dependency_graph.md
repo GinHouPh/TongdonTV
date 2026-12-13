@@ -132,10 +132,11 @@ S-004A Exit (TASK-030..TASK-034 done)
                     └── TASK-041 (Live Docker/API/Admin E2E) [needs 034, 040]
 ```
 
-## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design, `CR-009`)
+## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design System Sync, `CR-009`, `CR-010`)
 
 ```text
 S-004B Exit (TASK-035..TASK-041 done)
-└── TASK-042 (Admin 3-Level Dock/Sidebar/Sub-Sidebar/Header & Visual Redesign) [needs 041]
-    └── TASK-043 (Live Docker/API/Admin E2E Update) [needs 042]
+├── TASK-042 (Admin 3-Level Dock/Sidebar/Sub-Sidebar/Header & Visual Redesign) [needs 041]
+│   └── TASK-043 (Live Docker/API/Admin E2E Update) [needs 042]
+└── TASK-044 (Sync @tongdontv/design-tokens, React & Flutter Design Systems to CR-010) [needs 007, 009, 011, 041]
 ```

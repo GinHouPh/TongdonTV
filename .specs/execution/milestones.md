@@ -84,12 +84,12 @@ Depends on slices: S-004A
 Tasks: `TASK-035`, `TASK-036`, `TASK-037`, `TASK-038`, `TASK-039`, `TASK-040`, `TASK-041`
 Risk level: low · Spikes: —
 
-### S-004C: Admin Panel 3-Level Workspace Layout & Visual Redesign (`CR-009`)
-Milestone: M2 · Capability: CAP-002, CAP-003, CAP-005, CAP-006 · Stories: US-003, US-004, US-005, US-007, US-008
-Acceptance tests: Admin Vitest/`axe-core`/Playwright specs (`TASK-042`) and live Docker/API/Admin E2E (`TASK-043`)
-Demo: Admin Console features the full 3-level Dock (Level 1) + Collapsible Logo-Toggle Sidebar (Level 2) + Closable Sub-Sidebar (Level 3) + Right-of-Sidebar Rounded Header (Breadcrumbs, Actions, Notifications, Profile), sleek dark operator styling across all routes, and `/roadmap` preview for planned modules.
+### S-004C: Admin Panel 3-Level Workspace Layout & Design System Sync (`CR-009`, `CR-010`)
+Milestone: M2 · Capability: CAP-001, CAP-002, CAP-003, CAP-005, CAP-006 · Stories: US-001, US-003, US-004, US-005, US-007, US-008
+Acceptance tests: Admin Vitest/`axe-core`/Playwright specs (`TASK-042`), live Docker/API/Admin E2E (`TASK-043`), and shared token/UI kit sync + WCAG contrast checks (`TASK-044`)
+Demo: Admin Console features the full 3-level Dock (Level 1) + Collapsible Logo-Toggle Sidebar (Level 2) + Closable Sub-Sidebar (Level 3) + Right-of-Sidebar Rounded Header (Breadcrumbs, Actions, Notifications, Profile), Midnight Cockpit / Coral Pulse dark theme across all routes, `/roadmap` preview for planned modules, and synchronized `@tongdontv/design-tokens`, React, and Flutter design system packages.
 Depends on slices: S-004B
-Tasks: `TASK-042`, `TASK-043`
+Tasks: `TASK-042`, `TASK-043`, `TASK-044`
 Risk level: low · Spikes: —
 
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
