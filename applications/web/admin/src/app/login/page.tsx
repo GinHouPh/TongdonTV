@@ -6,6 +6,7 @@ import { ApiClientError } from "@tongdontv/react-api-client";
 import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
 import { AdminBrandMark } from "@/components/admin-icons";
 import { createAdminApiClient } from "@/lib/api";
+import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
 import { decodeRolesFromJwt, useAdminSessionStore } from "@/stores/admin-session-store";
 
 export default function AdminLoginPage(): JSX.Element {
@@ -35,14 +36,37 @@ export default function AdminLoginPage(): JSX.Element {
     try {
       const client = createAdminApiClient();
       const res = await client.login({ email: email.trim(), password });
-      if (!res.mfaRequired || !res.mfaChallengeToken) {
-        setErrorMessage("Admin Console requires MFA-enabled operator accounts.");
+      if (res.mfaRequired) {
+        if (!res.mfaChallengeToken) {
+          setErrorMessage("MFA challenge token missing from server response.");
+          return;
+        }
+        setChallenge({
+          user: res.user ?? null,
+          challengeToken: res.mfaChallengeToken,
+        });
         return;
       }
-      setChallenge({
-        user: res.user ?? null,
-        challengeToken: res.mfaChallengeToken,
+
+      if (!res.tokens?.accessToken || !res.tokens?.refreshToken) {
+        setErrorMessage("Login response did not include session tokens.");
+        return;
+      }
+
+      const roles = decodeRolesFromJwt(res.tokens.accessToken);
+      const resolvedUser = res.user ?? {
+        id: "operator",
+        email: email.trim(),
+        status: "active",
+      };
+      setSession({
+        user: resolvedUser,
+        accessToken: res.tokens.accessToken,
+        refreshToken: res.tokens.refreshToken,
+        roles,
+        mfaVerified: false,
       });
+      setStatusMessage(`Signed in as ${resolvedUser.email}`);
     } catch (err) {
       setErrorMessage(
         err instanceof ApiClientError ? err.message : "Invalid operator credentials.",
@@ -115,7 +139,7 @@ export default function AdminLoginPage(): JSX.Element {
             />
             {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
             <Button type="submit" loading={submitting}>
-              Continue to MFA
+              {ADMIN_MFA_REQUIRED ? "Continue to MFA" : "Sign in"}
             </Button>
           </form>
         ) : (

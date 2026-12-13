@@ -14,8 +14,43 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Admin Console MFA Login, RBAC Guards & Audit Viewer", () => {
-  it("enforces MFA challenge -> TOTP verification on /login and passes axe-core", async () => {
+describe("Admin Console CR-013 Auth, RBAC Guards & Audit Viewer", () => {
+  it("signs in directly with email and password when MFA is disabled (CR-013) and passes axe-core", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          user: { id: "a-1", email: "super@tongdontv.local", status: "active" },
+          mfaRequired: false,
+          tokens: { accessToken: "admin-jwt-direct", refreshToken: "rt-direct", expiresIn: 900 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const { container } = render(
+      <AdminProviders>
+        <AdminLoginPage />
+      </AdminProviders>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Operator email"), {
+      target: { value: "super@tongdontv.local" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "SuperPassword!12345" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(useAdminSessionStore.getState().accessToken).toBe("admin-jwt-direct");
+    });
+    expect(screen.getByText(/Signed in as super@tongdontv\.local/i)).toBeInTheDocument();
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
+  it("still completes an explicit server MFA challenge on /login if mfaRequired=true is returned", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
         new Response(
@@ -49,7 +84,7 @@ describe("Admin Console MFA Login, RBAC Guards & Audit Viewer", () => {
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "SuperPassword!12345" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to MFA" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     const mfaInput = await screen.findByLabelText("Authenticator code");
     fireEvent.change(mfaInput, { target: { value: "123456" } });

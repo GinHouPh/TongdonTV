@@ -17,17 +17,7 @@ test("CR-007 Module 14 E2E: /settings/admins operator invite/reset and /settings
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-m14",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: { accessToken: makeFakeJwt(["super_admin"]), refreshToken: "rt-m14", expiresIn: 900 },
       }),
     }),
@@ -89,9 +79,7 @@ test("CR-007 Module 14 E2E: /settings/admins operator invite/reset and /settings
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("link", { name: "Admin Users" }).click();
   await expect(page.getByRole("heading", { name: "Admin Users & MFA Provisioning" })).toBeVisible();

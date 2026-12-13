@@ -17,17 +17,7 @@ test("CR-007 Module 1 E2E: /dashboard renders Business & Streaming Analytics wit
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-m1",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: { accessToken: makeFakeJwt(["super_admin"]), refreshToken: "rt-m1", expiresIn: 900 },
       }),
     }),
@@ -69,9 +59,7 @@ test("CR-007 Module 1 E2E: /dashboard renders Business & Streaming Analytics wit
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("link", { name: "Open Dashboard" }).click();
   await expect(page.getByText("Business Analytics", { exact: true })).toBeVisible({ timeout: 10_000 });

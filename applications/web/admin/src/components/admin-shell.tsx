@@ -21,6 +21,7 @@ import {
   type Level2NavItem,
   type Level3NavItem,
 } from "@/lib/admin-navigation";
+import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 export interface AdminShellProps {
@@ -422,7 +423,8 @@ export function AdminShell({
                 <div className="admin-profile-meta">
                   <span className="admin-profile-email">{user?.email ?? "operator"}</span>
                   <span className="admin-profile-role">
-                    {roles[0] ?? "operator"} · {mfaVerified ? "MFA Verified" : "MFA Pending"}
+                    {roles[0] ?? "operator"} ·{" "}
+                    {ADMIN_MFA_REQUIRED ? (mfaVerified ? "MFA Verified" : "MFA Pending") : "Password Auth"}
                   </span>
                 </div>
                 <Button variant="ghost" onClick={clearSession}>
@@ -492,12 +494,19 @@ export function AdminShell({
             </span>
           </div>
 
-          {!accessToken || !mfaVerified ? (
+          {!accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified) ? (
             <div className="admin-auth-gate">
-              <Toast tone="warning" message="MFA-verified administrator session required." />
+              <Toast
+                tone="warning"
+                message={
+                  ADMIN_MFA_REQUIRED
+                    ? "MFA-verified administrator session required."
+                    : "Administrator sign-in required."
+                }
+              />
               <div>
                 <Link href="/login" className="admin-header-cta">
-                  Sign in with MFA
+                  {ADMIN_MFA_REQUIRED ? "Sign in with MFA" : "Operator Sign in"}
                 </Link>
               </div>
             </div>

@@ -20,17 +20,7 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "editor@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-m2",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "editor@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: {
           accessToken: makeFakeJwt(["content_editor", "reviewer_publisher"]),
           refreshToken: "rt-m2",
@@ -106,9 +96,7 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("editor@tongdontv.local");
   await page.getByLabel("Password").fill("EditorPass!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("link", { name: "Content Studio" }).click();
   await expect(page.getByText("Solar Saga", { exact: true })).toBeVisible();

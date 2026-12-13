@@ -36,6 +36,64 @@
     rgba(0, 0, 0, 0.03) 0px 7px 3px 0px,
     rgba(0, 0, 0, 0.25) 0px 4px 4px 0px
   );
+  --ease-cockpit: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 170ms;
+  --duration-smooth: 260ms;
+}
+
+@keyframes adminSubSidebarIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes adminFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes adminDockLabelIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes adminPopoverEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes adminContentEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 * {
@@ -92,14 +150,16 @@ body {
   top: 1rem;
 }
 
-/* 3-Level Workspace Layout (CR-009 geometry preserved) */
+/* 3-Level Workspace Layout (CR-009 + CR-013 unified sidebar/sub-sidebar & smooth transitions) */
 .admin-workspace {
   min-height: 100vh;
   padding: 16px;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
-  gap: 16px;
+  column-gap: 0;
+  row-gap: 16px;
   align-items: start;
+  transition: grid-template-columns var(--duration-smooth) var(--ease-cockpit);
 }
 
 .admin-workspace[data-subsidebar-open="true"] {
@@ -114,10 +174,11 @@ body {
   grid-template-columns: 74px 248px minmax(0, 1fr);
 }
 
-/* Level 2: Full-Height Rounded Collapsible Sidebar */
+/* Level 2: Full-Height Rounded Collapsible Sidebar (fused with Sub-Sidebar when open) */
 .admin-sidebar {
   position: sticky;
   top: 16px;
+  z-index: 30;
   height: calc(100vh - 32px);
   border-radius: var(--radius-largecards, 20px);
   background: var(--surface-raised);
@@ -128,7 +189,21 @@ body {
   flex-direction: column;
   gap: 12px;
   overflow: hidden;
-  transition: width 180ms ease;
+  transition:
+    width var(--duration-smooth) var(--ease-cockpit),
+    padding var(--duration-smooth) var(--ease-cockpit),
+    border-radius var(--duration-smooth) var(--ease-cockpit),
+    border-color var(--duration-smooth) var(--ease-cockpit),
+    box-shadow var(--duration-smooth) var(--ease-cockpit);
+}
+
+.admin-workspace[data-subsidebar-open="true"] .admin-sidebar {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset,
+    rgba(0, 0, 0, 0.2) 0px -1px 0px 0px inset;
 }
 
 .admin-sidebar[data-collapsed="true"] {
@@ -176,6 +251,7 @@ body {
 .admin-logo-text {
   display: grid;
   line-height: 1.15;
+  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-logo-name {
@@ -219,6 +295,7 @@ body {
   flex: 1;
   overflow-y: auto;
   width: 100%;
+  padding-bottom: 64px;
 }
 
 .admin-sidebar-link {
@@ -232,7 +309,12 @@ body {
   font-size: 0.875rem;
   font-weight: 500;
   border: 1px solid transparent;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition:
+    background var(--duration-fast) var(--ease-cockpit),
+    color var(--duration-fast) var(--ease-cockpit),
+    border-color var(--duration-fast) var(--ease-cockpit),
+    box-shadow var(--duration-fast) var(--ease-cockpit),
+    transform var(--duration-fast) var(--ease-cockpit);
 }
 
 .admin-sidebar[data-collapsed="true"] .admin-sidebar-link {
@@ -269,6 +351,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-mini-badge {
@@ -314,13 +397,16 @@ body {
   background: var(--success);
 }
 
-/* Right Workspace Column (Header starts strictly after Sidebars) */
+/* Right Workspace Column (Header starts strictly after unified Sidebar container) */
 .admin-right-pane {
   min-width: 0;
   min-height: calc(100vh - 32px);
+  margin-left: 16px;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: 16px;
+  padding-bottom: 92px;
+  transition: margin var(--duration-smooth) var(--ease-cockpit);
 }
 
 /* Rounded Top Header starting after Sidebar / Sub-Sidebar */
@@ -476,6 +562,7 @@ body {
   padding: 16px;
   display: grid;
   gap: 10px;
+  animation: adminPopoverEnter 190ms var(--ease-cockpit);
 }
 
 .admin-popover-head {
@@ -550,6 +637,7 @@ body {
   padding: 16px;
   display: grid;
   gap: 10px;
+  animation: adminPopoverEnter 190ms var(--ease-cockpit);
 }
 
 .admin-quickjump-input {
@@ -594,10 +682,11 @@ body {
   font-size: 0.74rem;
 }
 
-/* Level 3 Twin Full-Height Sub-Sidebar right after Main Sidebar */
+/* Level 3 Twin Full-Height Sub-Sidebar merged seamlessly after Main Sidebar */
 .admin-subsidebar {
   position: sticky;
   top: 16px;
+  z-index: 30;
   height: calc(100vh - 32px);
   border-radius: var(--radius-largecards, 20px);
   background: var(--surface-raised);
@@ -608,6 +697,20 @@ body {
   flex-direction: column;
   gap: 12px;
   overflow: hidden;
+  animation: adminSubSidebarIn var(--duration-smooth) var(--ease-cockpit);
+  transition:
+    border-radius var(--duration-smooth) var(--ease-cockpit),
+    border-color var(--duration-smooth) var(--ease-cockpit),
+    box-shadow var(--duration-smooth) var(--ease-cockpit);
+}
+
+.admin-workspace[data-subsidebar-open="true"] .admin-subsidebar {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: none;
+  box-shadow:
+    rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset,
+    rgba(0, 0, 0, 0.2) 0px -1px 0px 0px inset;
 }
 
 .admin-subsidebar-head {
@@ -659,6 +762,7 @@ body {
   gap: 6px;
   flex: 1;
   overflow-y: auto;
+  padding-bottom: 64px;
 }
 
 .admin-subsidebar-item {
@@ -673,12 +777,17 @@ body {
   cursor: pointer;
   display: grid;
   gap: 2px;
-  transition: background 150ms ease, border-color 150ms ease;
+  transition:
+    background var(--duration-fast) var(--ease-cockpit),
+    border-color var(--duration-fast) var(--ease-cockpit),
+    transform var(--duration-fast) var(--ease-cockpit),
+    box-shadow var(--duration-fast) var(--ease-cockpit);
 }
 
 .admin-subsidebar-item:hover {
   border-color: var(--border);
   background: var(--surface-badge);
+  transform: translateX(2px);
 }
 
 .admin-subsidebar-item[data-active="true"] {
@@ -788,17 +897,18 @@ main,
 }
 
 /* Level 1: Middle-Bottom Floating Glass Capsule Dock (blur(48px), #363739 hairline) */
+/* Level 1: Screen-Centered Floating Glass Capsule Dock (always centered regardless of sidebars) */
 .admin-dock {
-  position: sticky;
+  position: fixed;
   bottom: 16px;
-  justify-self: center;
-  align-self: end;
-  z-index: 70;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  max-width: 100%;
+  max-width: calc(100vw - 32px);
   overflow-x: auto;
   border-radius: var(--radius-pills, 9999px);
   background: var(--surface-glass);
@@ -806,6 +916,9 @@ main,
   -webkit-backdrop-filter: blur(48px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-xl, 0 4px 40px 8px rgba(0, 0, 0, 0.65));
+  transition:
+    width var(--duration-smooth) var(--ease-cockpit),
+    box-shadow var(--duration-fast) var(--ease-cockpit);
 }
 
 .admin-dock-item {
@@ -824,7 +937,12 @@ main,
   gap: 7px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 160ms ease, color 160ms ease, transform 160ms ease, padding 160ms ease;
+  transition:
+    background var(--duration-fast) var(--ease-cockpit),
+    color var(--duration-fast) var(--ease-cockpit),
+    transform var(--duration-fast) var(--ease-cockpit),
+    padding 220ms var(--ease-cockpit),
+    box-shadow var(--duration-fast) var(--ease-cockpit);
 }
 
 .admin-dock-item:hover {
@@ -852,6 +970,7 @@ main,
 .admin-dock-label {
   font-size: 0.82rem;
   white-space: nowrap;
+  animation: adminDockLabelIn 200ms var(--ease-cockpit);
 }
 
 /* Shared Cards, Grids, Tables & Controls */
@@ -1040,6 +1159,10 @@ section:not(.td-card) {
   align-items: stretch;
 }
 
+.admin-main > * {
+  animation: adminContentEnter 220ms var(--ease-cockpit);
+}
+
 .admin-kpi-card {
   height: 100%;
   display: flex;
@@ -1047,6 +1170,14 @@ section:not(.td-card) {
   justify-content: space-between;
   gap: 12px;
   padding: 20px;
+  transition:
+    border-color var(--duration-fast) var(--ease-cockpit),
+    transform var(--duration-fast) var(--ease-cockpit),
+    box-shadow var(--duration-fast) var(--ease-cockpit);
+}
+
+.admin-kpi-card:hover {
+  transform: translateY(-2px);
 }
 
 .admin-kpi-head {
@@ -1449,17 +1580,32 @@ dd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .admin-workspace,
+  .admin-workspace *,
   .admin-sidebar,
+  .admin-subsidebar,
+  .admin-right-pane,
   .admin-logo-toggle,
+  .admin-logo-text,
   .admin-sidebar-link,
+  .admin-sidebar-link-label,
   .admin-header-chip-btn,
   .admin-header-cta,
   .admin-subsidebar-item,
-  .admin-dock-item {
+  .admin-dock,
+  .admin-dock-item,
+  .admin-dock-label,
+  .admin-popover,
+  .admin-quickjump-panel,
+  .admin-main > *,
+  .admin-kpi-card {
     transition: none;
+    animation: none;
   }
 
-  .admin-dock-item:hover {
+  .admin-dock-item:hover,
+  .admin-subsidebar-item:hover,
+  .admin-kpi-card:hover {
     transform: none;
   }
 }
@@ -1470,7 +1616,19 @@ dd {
   .admin-workspace[data-sidebar-collapsed="true"],
   .admin-workspace[data-sidebar-collapsed="true"][data-subsidebar-open="true"] {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     padding: 8px;
+  }
+
+  .admin-workspace[data-subsidebar-open="true"] .admin-sidebar,
+  .admin-workspace[data-subsidebar-open="true"] .admin-subsidebar {
+    border-radius: var(--radius-largecards, 20px);
+    border: 1px solid var(--border);
+    box-shadow: var(--key-shadow);
+  }
+
+  .admin-right-pane {
+    margin-left: 0;
   }
 
   .admin-sidebar,
