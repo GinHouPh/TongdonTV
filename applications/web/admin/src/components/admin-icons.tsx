@@ -27,15 +27,9 @@ export function AdminBrandMark(): JSX.Element {
       aria-hidden="true"
       className="admin-brand-svg"
     >
-      <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#tdBrandGrad)" />
-      <path d="M8 8.5H16M12 8.5V16.5" stroke="#0B0F17" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="16.5" cy="15.5" r="1.5" fill="#0B0F17" />
-      <defs>
-        <linearGradient id="tdBrandGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#63D3C1" />
-          <stop offset="1" stopColor="#F5C518" />
-        </linearGradient>
-      </defs>
+      <rect x="2" y="2" width="20" height="20" rx="6" fill="#ff6363" />
+      <path d="M8 8.5H16M12 8.5V16.5" stroke="#040506" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="16.5" cy="15.5" r="1.5" fill="#040506" />
     </svg>
   );
 }
