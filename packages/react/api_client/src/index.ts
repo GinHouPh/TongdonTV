@@ -1,8 +1,11 @@
 import type {
+  AdminUserBillingDto,
+  AdminUserDetailDto,
   AdminUserSummaryDto,
   AuditEventDto,
   AuthTokensResponse,
   CheckoutResponseDto,
+  CommerceSummaryDto,
   ContinueWatchingItemDto,
   DeviceDto,
   DeviceRegistrationDto,
@@ -10,6 +13,7 @@ import type {
   ErrorEnvelope,
   HomeExperienceDto,
   LoginResponse,
+  MediaJobDto,
   PaginatedResponse,
   PlanDto,
   PlaybackAuthorizationDto,
@@ -20,7 +24,9 @@ import type {
   RoleDto,
   RolePermissionDto,
   SubscriptionDto,
+  TerritoryRightDto,
   TitleDetailDto,
+  TitleSummaryCountsDto,
   TitleSummaryDto,
 } from "@tongdontv/react-shared-models";
 
@@ -318,8 +324,16 @@ export class TongdonApiClient {
     return this.request("GET", "/api/v1/admin/audit-logs", params ? { query: params } : undefined);
   }
 
-  adminListTitles(params?: { page?: number; limit?: number }): Promise<PaginatedResponse<TitleSummaryDto>> {
+  adminListTitles(params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<TitleDetailDto>> {
     return this.request("GET", "/api/v1/admin/titles", params ? { query: params } : undefined);
+  }
+
+  adminGetTitleSummary(): Promise<TitleSummaryCountsDto> {
+    return this.request("GET", "/api/v1/admin/titles/summary");
   }
 
   adminCreateTitle(input: {
@@ -332,6 +346,33 @@ export class TongdonApiClient {
     return this.request("POST", "/api/v1/admin/titles", { body: input });
   }
 
+  adminUpdateTitle(
+    id: string,
+    input: {
+      slug: string;
+      type: string;
+      title: string;
+      synopsis?: string | null;
+      maturityRating: string;
+      version: number;
+    },
+  ): Promise<{ data: TitleDetailDto }> {
+    return this.request("PATCH", `/api/v1/admin/titles/${id}`, { body: input });
+  }
+
+  adminUpsertTerritoryRight(
+    id: string,
+    input: {
+      countryCode: string;
+      accessType: "svod" | "tvod" | "avod" | "free";
+      validFrom?: string;
+      validUntil?: string | null;
+      isAllowed: boolean;
+    },
+  ): Promise<{ data: TerritoryRightDto }> {
+    return this.request("POST", `/api/v1/admin/titles/${id}/territories`, { body: input });
+  }
+
   adminCreateAssetUploadUrl(input: {
     titleId: string;
     kind: string;
@@ -341,6 +382,18 @@ export class TongdonApiClient {
     checksum: string;
   }): Promise<{ assetId: string; uploadUrl: string; storageKey: string }> {
     return this.request("POST", "/api/v1/admin/assets/upload-url", { body: input });
+  }
+
+  adminListMediaJobs(params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<MediaJobDto>> {
+    return this.request("GET", "/api/v1/admin/jobs", params ? { query: params } : undefined);
+  }
+
+  adminRetryMediaJob(id: string): Promise<{ data: MediaJobDto }> {
+    return this.request("POST", `/api/v1/admin/jobs/${id}/retry`);
   }
 
   adminTransitionTitle(
@@ -371,12 +424,28 @@ export class TongdonApiClient {
     return this.request("PUT", "/api/v1/admin/experience", { body: input });
   }
 
+  adminGetUserDetail(id: string): Promise<AdminUserDetailDto> {
+    return this.request("GET", `/api/v1/admin/users/${id}`);
+  }
+
+  adminGetUserBilling(id: string): Promise<AdminUserBillingDto> {
+    return this.request("GET", `/api/v1/admin/users/${id}/billing`);
+  }
+
+  adminGetCommerceSummary(): Promise<CommerceSummaryDto> {
+    return this.request("GET", "/api/v1/admin/commerce/summary");
+  }
+
   adminCreateRefund(input: {
     paymentTransactionId: string;
     amountMinor: number;
     reason: string;
   }): Promise<{ data: RefundDto }> {
     return this.request("POST", "/api/v1/admin/refunds", { body: input });
+  }
+
+  adminListProviders(): Promise<{ data: ProviderConfigDto[] }> {
+    return this.request("GET", "/api/v1/admin/providers");
   }
 
   adminUpdateProvider(
