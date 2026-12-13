@@ -44,21 +44,85 @@ test("package.json and build artifacts exist", () => {
   }
 });
 
-test("canonical design tokens match design_system.md contract", async () => {
+test("canonical CR-010 Midnight Cockpit design tokens match design_system.md contract", async () => {
   const mod = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
   const { tokens } = mod;
 
-  assert.equal(tokens.color.accent.primary, "#f5c518");
-  assert.equal(tokens.color.surface.dark.canvas, "#1b1919");
-  assert.equal(tokens.color.surface.light.canvas, "#f4f7fe");
+  // Core palette from design-schema (clean-room, with #1b1c1 -> #1b1c1e typo fixed)
+  assert.equal(tokens.color.palette.voidBlack, "#040506");
+  assert.equal(tokens.color.palette.ink, "#07080a");
+  assert.equal(tokens.color.palette.obsidian, "#111214");
+  assert.equal(tokens.color.palette.graphite, "#1b1c1e");
+  assert.equal(tokens.color.palette.edgeBorder, "#363739");
+  assert.equal(tokens.color.palette.slate, "#2f3031");
+  assert.equal(tokens.color.palette.iron, "#454647");
+  assert.equal(tokens.color.palette.smoke, "#6a6b6c");
+  assert.equal(tokens.color.palette.ash, "#9c9c9d");
+  assert.equal(tokens.color.palette.mutedAa, "#8c8d8e");
+  assert.equal(tokens.color.palette.mist, "#e6e6e6");
+  assert.equal(tokens.color.palette.pureWhite, "#ffffff");
+  assert.equal(tokens.color.palette.coralPulse, "#ff6363");
+  assert.equal(tokens.color.palette.emberHush, "#452324");
+  assert.equal(tokens.color.palette.electricSky, "#63a1ff");
+  assert.equal(tokens.color.palette.cobaltEdge, "#143ca3");
+  assert.equal(tokens.color.palette.deepSpace, "#02193b");
+  assert.equal(tokens.color.palette.infoBlue, "#56c2ff");
+  assert.equal(tokens.color.palette.successGreen, "#59d499");
+
+  // Dark-first surfaces & semantic action tokens
+  assert.equal(tokens.color.surface.dark.canvas, "#040506");
+  assert.equal(tokens.color.surface.dark.elevated, "#07080a");
+  assert.equal(tokens.color.surface.dark.recessed, "#111214");
+  assert.equal(tokens.color.surface.dark.badge, "#1b1c1e");
+  assert.equal(tokens.color.surface.dark.accentTint, "#452324");
+  assert.equal(tokens.color.surface.dark.border, "#363739");
+  assert.equal(tokens.color.action.primary.bg, "#e6e6e6");
+  assert.equal(tokens.color.action.primary.fg, "#454647");
+  assert.equal(tokens.color.accent.primary, "#ff6363");
   assert.equal(tokens.color.text.dark.primary, "#ffffff");
+  assert.equal(tokens.color.text.dark.secondary, "#9c9c9d");
+  assert.equal(tokens.color.text.dark.muted, "#8c8d8e");
+
+  // Legacy light-mode aliases preserved for M1 package compatibility
+  assert.equal(tokens.color.surface.light.canvas, "#f4f7fe");
   assert.equal(tokens.color.text.light.primary, "#0b0f19");
 
+  // Typography
+  assert.match(tokens.font.family.inter, /^'Inter'/);
+  assert.match(tokens.font.family.geistmono, /^'GeistMono'/);
+  assert.equal(tokens.font.scale.eyebrow.sizePx, 11);
+  assert.equal(tokens.font.scale.body.sizePx, 16);
+  assert.equal(tokens.font.scale.headingLg.sizePx, 56);
+  assert.equal(tokens.font.scale.headingLg.weight, 400);
+  assert.equal(tokens.font.scale.headingLg.letterSpacing, "0.22px");
+  assert.equal(tokens.font.scale.display.sizePx, 64);
+
+  // 8px base spacing + legacy 4-pt aliases
+  assert.equal(tokens.space.unit, 8);
   assert.equal(tokens.space[1], 4);
-  assert.equal(tokens.space[8], 64);
+  assert.equal(tokens.space[8], 8);
+  assert.equal(tokens.space[16], 16);
+  assert.equal(tokens.space[24], 24);
+  assert.equal(tokens.space[120], 120);
+  assert.equal(tokens.space[224], 224);
+
+  // Radii & Shadows & Glass
   assert.equal(tokens.radius.sm, 4);
   assert.equal(tokens.radius.md, 8);
   assert.equal(tokens.radius.lg, 16);
+  assert.equal(tokens.radius.badges, 6);
+  assert.equal(tokens.radius.inputs, 8);
+  assert.equal(tokens.radius.buttons, 8);
+  assert.equal(tokens.radius.cards, 16);
+  assert.equal(tokens.radius.largeCards, 20);
+  assert.equal(tokens.radius.pills, 9999);
+  assert.equal(tokens.radius.iconContainers, 99999);
+
+  assert.match(tokens.shadow.subtle3, /rgba\(255,\s*255,\s*255,\s*0\.05\).*inset/);
+  assert.match(tokens.shadow.subtle2, /rgb\(27,\s*28,\s*30\)/);
+  assert.equal(tokens.layout.pageMaxWidthPx, 1200);
+  assert.equal(tokens.layout.cardPaddingPx, 24);
+  assert.equal(tokens.layout.glassBlurPx, 48);
   assert.equal(tokens.breakpoint.mobile, 0);
   assert.equal(tokens.breakpoint.tablet, 768);
   assert.equal(tokens.breakpoint.desktop, 1024);
@@ -66,12 +130,13 @@ test("canonical design tokens match design_system.md contract", async () => {
   assert.equal(tokens.breakpoint.tvFhd, 1920);
 });
 
-test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio across canvas, elevated, and subtle surfaces", async () => {
+test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio across dark Levels 0-4 and legacy light surfaces", async () => {
   const { tokens } = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
   const darkSurfaces = [
     ["dark.canvas", tokens.color.surface.dark.canvas],
     ["dark.elevated", tokens.color.surface.dark.elevated],
-    ["dark.subtle", tokens.color.surface.dark.subtle],
+    ["dark.recessed", tokens.color.surface.dark.recessed],
+    ["dark.badge", tokens.color.surface.dark.badge],
   ];
   const darkForegrounds = [
     ["text.dark.primary", tokens.color.text.dark.primary],
@@ -106,12 +171,23 @@ test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio
       pairs.push([`${fName} on ${sName}`, fg, bg]);
     }
   }
+  // Level 4 accentTint (#452324) uses primary, secondary, coral, info, success, warning
+  for (const [fName, fg] of [
+    ["text.dark.primary", tokens.color.text.dark.primary],
+    ["text.dark.secondary", tokens.color.text.dark.secondary],
+    ["accent.primary", tokens.color.accent.primary],
+    ["semantic.dark.info", tokens.color.semantic.dark.info],
+    ["semantic.dark.success", tokens.color.semantic.dark.success],
+  ]) {
+    pairs.push([`${fName} on dark.accentTint`, fg, tokens.color.surface.dark.accentTint]);
+  }
   for (const [sName, bg] of lightSurfaces) {
     for (const [fName, fg] of lightForegrounds) {
       pairs.push([`${fName} on ${sName}`, fg, bg]);
     }
   }
-  pairs.push(["text.light.primary on accent.primary CTA", tokens.color.text.light.primary, tokens.color.accent.primary]);
+  pairs.push(["action.primary.fg on action.primary.bg", tokens.color.action.primary.fg, tokens.color.action.primary.bg]);
+  pairs.push(["text.dark.primary on semantic.dark.dangerSolid", tokens.color.text.dark.primary, tokens.color.semantic.dark.dangerSolid]);
 
   for (const [label, fg, bg] of pairs) {
     const ratio = contrastRatio(fg, bg);
@@ -119,22 +195,28 @@ test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio
   }
 });
 
-test("generated CSS and Dart snapshots match canonical tokens and contain no design-evidence references", () => {
+test("generated CSS and Dart snapshots match canonical CR-010 tokens and contain no DR-006 violations or hex typos", () => {
   const css = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.css"), "utf8");
   const dart = fs.readFileSync(path.join(PKG_DIR, "dist/design_tokens.dart"), "utf8");
+  const json = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.json"), "utf8");
 
-  assert.match(css, /--td-color-accent-primary:\s*#f5c518;/);
-  assert.match(css, /--td-color-surface-dark-canvas:\s*#1b1919;/);
-  assert.match(css, /--td-space-1:\s*4px;/);
-  assert.match(css, /--td-radius-lg:\s*16px;/);
+  assert.match(css, /--td-color-surface-dark-canvas:\s*#040506;/);
+  assert.match(css, /--td-color-action-primary-bg:\s*#e6e6e6;/);
+  assert.match(css, /--td-color-accent-primary:\s*#ff6363;/);
+  assert.match(css, /--color-void-black:\s*#040506;/);
+  assert.match(css, /--surface-badge:\s*#1b1c1e;/);
+  assert.match(css, /--shadow-subtle-3:/);
 
   assert.match(dart, /class TongdonDesignTokens/);
-  assert.match(dart, /static const Color accentPrimary = Color\(0xFFF5C518\);/);
-  assert.match(dart, /static const Color surfaceDarkCanvas = Color\(0xFF1B1919\);/);
+  assert.match(dart, /static const Color voidBlack = Color\(0xFF040506\);/);
+  assert.match(dart, /static const Color surfaceDarkCanvas = Color\(0xFF040506\);/);
+  assert.match(dart, /static const Color actionPrimaryBg = Color\(0xFFE6E6E6\);/);
+  assert.match(dart, /static const Color accentPrimary = Color\(0xFFFF6363\);/);
   assert.match(dart, /static const double space1 = 4\.0;/);
+  assert.match(dart, /static const double space8 = 8\.0;/);
   assert.match(dart, /static const double radiusLg = 16\.0;/);
 
-  for (const content of [css, dart]) {
-    assert.doesNotMatch(content, /design-evidence|acscdn|bancadeltempoidea|googletagmanager/i);
+  for (const content of [css, dart, json]) {
+    assert.doesNotMatch(content, /design-evidence|raycast|refero|acscdn|bancadeltempoidea|googletagmanager|#1b1c1(?![0-9a-f])/i);
   }
 });

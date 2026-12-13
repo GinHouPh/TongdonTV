@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type JSX, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type JSX,
+  type ReactNode,
+} from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -68,18 +76,79 @@ export function Input({
   );
 }
 
+export type CardVariant = "key" | "edge";
+
 export interface CardProps {
   title?: string;
+  variant?: CardVariant;
   children: ReactNode;
   className?: string;
 }
 
-export function Card({ title, children, className }: CardProps): JSX.Element {
+export function Card({ title, variant = "key", children, className }: CardProps): JSX.Element {
+  const variantClass = variant === "edge" ? " td-card--edge" : "";
   return (
-    <section className={`td-card${className ? ` ${className}` : ""}`}>
+    <section className={`td-card${variantClass}${className ? ` ${className}` : ""}`}>
       {title ? <h2>{title}</h2> : null}
       {children}
     </section>
+  );
+}
+
+export type BadgeTone = "neutral" | "coral" | "info" | "success";
+
+export interface BadgeTagProps {
+  tone?: BadgeTone;
+  children: ReactNode;
+  className?: string;
+}
+
+export function BadgeTag({ tone = "neutral", children, className }: BadgeTagProps): JSX.Element {
+  const toneClass = tone === "neutral" ? "" : ` td-badge--${tone}`;
+  return <span className={`td-badge${toneClass}${className ? ` ${className}` : ""}`}>{children}</span>;
+}
+
+export interface CircularIconContainerProps {
+  label?: string;
+  children: ReactNode;
+  className?: string;
+}
+
+export function CircularIconContainer({
+  label,
+  children,
+  className,
+}: CircularIconContainerProps): JSX.Element {
+  return (
+    <span
+      className={`td-icon-circle${className ? ` ${className}` : ""}`}
+      role={label ? "img" : undefined}
+      aria-label={label}
+    >
+      {children}
+    </span>
+  );
+}
+
+export interface FooterMetaStripProps {
+  items: string[];
+  className?: string;
+}
+
+export function FooterMetaStrip({ items, className }: FooterMetaStripProps): JSX.Element {
+  return (
+    <div className={`td-meta-strip${className ? ` ${className}` : ""}`}>
+      {items.map((item, idx) => (
+        <Fragment key={`${item}-${idx}`}>
+          {idx > 0 ? (
+            <span className="td-meta-strip__sep" aria-hidden="true">
+              |
+            </span>
+          ) : null}
+          <span>{item}</span>
+        </Fragment>
+      ))}
+    </div>
   );
 }
 

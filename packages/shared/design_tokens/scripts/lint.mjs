@@ -22,7 +22,7 @@ for (const file of walk(PKG_DIR)) {
   if (
     !file.endsWith("design-tokens.test.mjs") &&
     !file.endsWith("lint.mjs") &&
-    /design-evidence|acscdn|bancadeltempoidea|googletagmanager/i.test(content)
+    /design-evidence|raycast|refero|acscdn|bancadeltempoidea|googletagmanager|#1b1c1(?![0-9a-f])/i.test(content)
   ) {
     console.error(`DR-006 clean-room violation in ${file}`);
     process.exit(1);
