@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
 import { signAccessToken } from "@tongdontv/services/identity";
 import { buildApp } from "../../app.js";
@@ -14,7 +14,7 @@ const targetDb = `admin_ops_it_${Date.now()}`;
 let pgClient: PostgresClient | null = null;
 let integrationDbUrl = "";
 
-describe("TASK-031 CR-006 Admin Operational Endpoints (PostgreSQL integration)", () => {
+describe("TASK-031 & TASK-036 Admin Operational Endpoints (PostgreSQL integration)", () => {
   beforeAll(async () => {
     const adminUrl = new URL(BASE_PG_URL);
     adminUrl.pathname = "/postgres";
@@ -29,11 +29,9 @@ describe("TASK-031 CR-006 Admin Operational Endpoints (PostgreSQL integration)",
     integrationDbUrl = dbUrl.toString();
 
     pgClient = createPostgresClient({ connectionString: integrationDbUrl });
-    const migrationSql = await readFile(
-      path.resolve(process.cwd(), "migrations/20261212040000_baseline.sql"),
-      "utf8",
-    );
-    await pgClient.pool.query(migrationSql);
+    await migrate(pgClient.db, {
+      migrationsFolder: path.resolve(process.cwd(), "migrations"),
+    });
   });
 
   afterAll(async () => {
@@ -194,6 +192,71 @@ describe("TASK-031 CR-006 Admin Operational Endpoints (PostgreSQL integration)",
         headers: { authorization: `Bearer ${token}` },
       });
       expect(commerceSum.statusCode).toBe(200);
+
+      // CR-007 PG Integration: Module 14 (Admins & Security Policy), Module 1 (Business & Streaming Analytics), Module 2 (Collections, Assets & Extended Titles)
+      const createdAdmin = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/admins",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          email: "pg-op@tongdontv.local",
+          password: "OperatorPass!12345",
+          roles: ["support_operator"],
+        },
+      });
+      expect(createdAdmin.statusCode).toBe(201);
+
+      const secPolicy = await app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/security/policy",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          mfaRequiredForAdmins: true,
+          sessionIdleTimeoutMinutes: 45,
+          maxFailedLoginAttempts: 6,
+          lockoutDurationMinutes: 15,
+          ipAllowlist: ["127.0.0.1/32"],
+        },
+      });
+      expect(secPolicy.statusCode).toBe(200);
+      expect((secPolicy.json() as { policy: { sessionIdleTimeoutMinutes: number } }).policy.sessionIdleTimeoutMinutes).toBe(45);
+
+      const bizAnalytics = await app.inject({
+        method: "GET",
+        url: "/api/v1/admin/analytics/business?range=30d",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(bizAnalytics.statusCode).toBe(200);
+
+      const streamAnalytics = await app.inject({
+        method: "GET",
+        url: "/api/v1/admin/analytics/streaming?range=30d",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(streamAnalytics.statusCode).toBe(200);
+
+      const colCreate = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/collections",
+        headers: { authorization: `Bearer ${token}` },
+        payload: {
+          slug: "pg-featured",
+          title: "PG Featured",
+          kind: "editorial",
+          sortOrder: 1,
+          isActive: true,
+          titleIds: [titleId],
+        },
+      });
+      expect(colCreate.statusCode).toBe(201);
+
+      const assetsList = await app.inject({
+        method: "GET",
+        url: `/api/v1/admin/titles/${titleId}/assets`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(assetsList.statusCode).toBe(200);
+      expect((assetsList.json() as { data: unknown[] }).data).toHaveLength(1);
     } finally {
       await app.close();
     }
