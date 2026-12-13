@@ -26,5 +26,5 @@ updated: 2026-12-13
 | OBJ-003 | CAP-006, CAP-007 | US-008 | S-004 | TASK-024..TASK-029 | Platform hardening, packaging, TV targets & M2 E2E | ☐ |
 | OBJ-001..004 | CAP-002, CAP-003, CAP-005, CAP-006 | US-003..005, US-007, US-008 | S-004A | TASK-030..TASK-034 | Admin operational endpoints, UI workflows & live E2E | ☑ |
 | OBJ-001..004 | CAP-002..006 | US-003..005, US-007, US-008 | S-004B | TASK-035..TASK-041 | Admin Modules 14 (Admins/Security) -> 1 (Analytics) -> 2 (Content Studio) | ☑ |
-| OBJ-001..004 | CAP-001..006 | US-001, US-003..005, US-007, US-008, DR-006 | S-004C | TASK-042..TASK-046 | Admin 3-level Dock/Sidebar/Sub-Sidebar/Header layout, Midnight Cockpit design system, token sync & StreamIt-inspired Dashboard/Content Studio | ☐ |
+| OBJ-001..004 | CAP-001..006 | US-001, US-003..005, US-007, US-008, DR-006 | S-004C | TASK-042..TASK-049 | Admin 3-level unified Sidebar/Sub-Sidebar, centered Dock, smooth motion, Midnight Cockpit theme, token sync, StreamIt layouts & CR-013 auth flow | ☐ |
 | OBJ-003..005 | CAP-007..011 | US-005..008 | S-005..S-007 | Rolling wave (M3–M4) | Live/AVOD/Discovery/BI/Load/DR verification | ☐ |

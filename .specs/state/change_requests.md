@@ -184,7 +184,28 @@ Impact analysis:
 Options: A (add `TASK-046` in `applications/web/admin/**` adopting StreamIt OTT layout takeaways + `CR-010` primitives while preserving `CR-009` shell and existing selectors) | B (keep plain `<dl>`/`<ul>` dashboard & content layouts)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved (`Leave the Navigation shell but adopt the best parts of the layout` + `approved the take aways and streamit UI`).
-Outcome: Approved on `main`; ready to claim `TASK-046`.
+Outcome: Approved on `main`; `TASK-046` completed and merged (`c61d474`).
+
+## CR-013: Admin Shell Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Temporary MFA Disable (`TASK-047`–`TASK-049`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213-2340   Date: 2026-12-13   Raised from: human review (`- remove space between the main sidebar and the sub sidebar. they are being separated by they should be like one; - apply smooth animations to state changes; - disable MFA for now; - the Dock should always remain at the center of the screen even if the sidebar changes`)
+Change:
+1. Temporarily disable mandatory Admin TOTP MFA enforcement by default (`ADMIN_MFA_REQUIRED=false` in Fastify Identity service + `NEXT_PUBLIC_ADMIN_MFA_REQUIRED=false` in Admin Console, re-enableable via environment flags before `G4 Release`) so Admin operators sign in directly with email + password (`TASK-047` backend `applications/backend/api/**`, `TASK-048` Admin login/shell/dashboard, `TASK-049` live E2E). Existing TOTP challenge/verify endpoints and `ADMIN_MFA_REQUIRED=true` unit coverage remain intact.
+2. Merge the visual gap between the Level 2 Main Sidebar (`.admin-sidebar`) and Level 3 Sub-Sidebar (`.admin-subsidebar`) in `applications/web/admin` (`column-gap: 0`, flush adjoining seam & shared surface radius when open) so both rails appear as one unified Midnight Cockpit split container while preserving DOM hierarchy.
+3. Anchor `.admin-dock` permanently to viewport horizontal center (`position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px;`) regardless of Main Sidebar collapse or Sub-Sidebar open/close state, with bottom scroll clearance on workspace views.
+4. Apply smooth `cubic-bezier(0.22, 1, 0.36, 1)` CSS transitions and entrance animations across Sidebar collapse/expand, Sub-Sidebar open/close, Dock pill/label expansion, popovers, quick-jump, cards, and active selection states, while respecting `@media (prefers-reduced-motion: reduce)` (`0ms`).
+Why: Directly addresses user UX feedback from reviewing the live Admin Console (`http://127.0.0.1:3101`) regarding sidebar cohesion, floating dock centering, smooth motion, and frictionless local operator sign-in during Admin UI iteration.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-006, US-001, US-003 (temporarily suspended per CR-013 until re-enabled), NFR-SEC-003 (temporarily relaxed behind `ADMIN_MFA_REQUIRED=false` until G4), NFR-A11Y-001
+  Slices and tasks: Adds `TASK-047` (`applications/backend/api/**`), `TASK-048` (`applications/web/admin/**`), and `TASK-049` (`e2e/tests/admin-live.spec.ts`) to `S-004C`
+  Contracts and ADRs: `architecture/security_model.md`, `domain/nfr.md`, `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `state/current_state.md` (no OpenAPI wire schema changes; `LoginResponse` already supports `mfaRequired: false` + `tokens`)
+  Tests: Failing-first API unit/RBAC tests (`identity.test.ts` testing default MFA-off + explicit `mfaRequired: true` mode), failing-first Admin shell/theme/motion/centering Vitest (`0` `axe-core` violations) & Playwright geometry tests (`admin-cr009-shell.spec.ts`), updated Admin & live E2E specs
+  Effort / schedule / risk: ~3–4h across 3 sequential tasks, low risk (MFA toggleable back on cleanly via env flags)
+Options: A (add `TASK-047`–`TASK-049` with env-flagged MFA disablement + unified twin sidebar + viewport-centered dock + reduced-motion-safe animations) | B (delete MFA backend code permanently)
+Recommended: A
+Decision: Human project owner (`2026-12-13`, `"remove space between the main sidebar and the sub sidebar... apply smooth animations to state changes; disable MFA for now; the Dock should always remain at the center of the screen even if the sidebar changes"`), Option A approved.
+Outcome: Approved on `main`; queued as `TASK-047` -> `TASK-048` -> `TASK-049`.
 
 ---
 

@@ -37,7 +37,7 @@ updated: 2026-12-12
 
 - **NFR-SEC-001:** `100%` of protected endpoints reject unauthenticated, expired, or insufficient-role requests with `401`/`403` (verified by automated RBAC & auth test suite).
 - **NFR-SEC-002:** `0` plaintext secrets, payment tokens, PII, or raw signed playback URLs emitted to logs or client telemetry (`DR-005`, verified by log-redaction tests and secret scanning in CI).
-- **NFR-SEC-003:** Admin Console accounts require MFA (`US-003`, verified by auth policy tests).
+- **NFR-SEC-003:** Admin Console accounts require MFA (`US-003`, verified by auth policy tests). *(Temporarily suspended during `S-004C` Admin UI iteration per `CR-013` behind `ADMIN_MFA_REQUIRED=false`; restore to `true` prior to `G4 Release`.)*
 
 ## Accessibility
 

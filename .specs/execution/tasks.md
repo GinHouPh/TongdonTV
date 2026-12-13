@@ -864,3 +864,57 @@ updated: 2026-12-13
 **Done when:** All Admin unit, accessibility, build, and Playwright specs pass cleanly and `.specs/state/completed/TASK-046.md` is merged.
 **Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: accessibility or E2E selector regression`
 **Review required:** yes   **Risk:** low
+
+### TASK-047: Add Backend `ADMIN_MFA_REQUIRED` Flag & Temporarily Disable Mandatory Admin MFA (`CR-013`)
+**Slice:** S-004C   **Lane:** backend-domain (Antigravity)   **Complexity:** S
+**Governs:** CAP-002 · US-003 · NFR-SEC-003 · DR-004
+**Objective:** Update `applications/backend/api/src/modules/identity/identity.service.ts`, `identity.router.ts`, and `identity.repository.ts` so mandatory TOTP MFA enforcement is controlled by `IdentityServiceOptions.mfaRequired` (wired from `process.env.ADMIN_MFA_REQUIRED === "true"`, defaulting to `false` per `CR-013` `"disable MFA for now"`). When `mfaRequired` is `false`, `login()` returns `{ user, mfaRequired: false, tokens }` directly on valid credentials and `assertAdminAuthorized()` allows authenticated admin-role sessions without `claims.mfaVerified === true` while continuing to enforce RBAC role checks (`ERR_FORBIDDEN`) and audit logging; when `mfaRequired` is `true`, full TOTP challenge + verification enforcement operates unchanged.
+**Depends on:** TASK-046
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `architecture/security_model.md`, `domain/nfr.md`, `contracts/api_contracts.md`, `implementation/backend_guide.md`
+**Context pack:** Preserve `POST /api/v1/auth/mfa/verify` and `enforceAdminMfa=true` unit test coverage so MFA can be re-enabled anytime via `ADMIN_MFA_REQUIRED=true` without code rewrites; never disable RBAC role authorization or audit logging (`DR-004`).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/**`
+  - EXCLUDED: `applications/web/**`, `applications/mobile/**`, `applications/desktop/**`, `applications/tv/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first unit test in `applications/backend/api/src/modules/identity/identity.test.ts` verifying default (`mfaRequired=false`) password-only Admin login returns tokens immediately and accesses admin endpoints while RBAC denies non-admin/insufficient roles, plus explicit `mfaRequired: true` option test verifying TOTP challenge/verify enforcement remains functional.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test` exits 0.
+**Done when:** All `@tongdontv/api` checks pass with 0 failures and `.specs/state/completed/TASK-047.md` is merged.
+**Budget:** Active effort `1–1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: RBAC denial regression or integration mismatch`
+**Review required:** yes   **Risk:** low
+
+### TASK-048: Unify Admin Sidebar/Sub-Sidebar Seam, Add Smooth Animations, Center Dock & Disable Admin MFA UI (`CR-013`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-006 · US-001 · US-003 · NFR-A11Y-001 · DR-006
+**Objective:** Update `applications/web/admin` (`src/app/globals.css`, `src/components/admin-shell.tsx`, `src/app/login/page.tsx`, `src/app/dashboard/page.tsx`, and test suites) per `CR-013`: (1) remove separation gap between Main Sidebar (`.admin-sidebar`) and Sub-Sidebar (`.admin-subsidebar`) (`column-gap: 0`, flush inner border radius & shared surface seam when open) so both rails appear as one unified panel; (2) anchor `.admin-dock` permanently to viewport horizontal center (`position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px;`) regardless of sidebar collapse or sub-sidebar open/close state; (3) apply smooth `cubic-bezier(0.22, 1, 0.36, 1)` animations/transitions across layout/sidebar/sub-sidebar/dock/popover/card state changes with full `@media (prefers-reduced-motion: reduce)` disablement; (4) disable mandatory Admin MFA UI gates by default (`NEXT_PUBLIC_ADMIN_MFA_REQUIRED=false`), allowing password-only Admin `/login` and unlocking `AdminShell` / `/dashboard` with `accessToken`.
+**Depends on:** TASK-046, TASK-047
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `architecture/security_model.md`, `domain/nfr.md`
+**Context pack:** Preserve `admin-cr009-shell.test.tsx` DOM parent/unmount semantics for Sub-Sidebar, enforce `DR-006` clean-room IP and `0` `axe-core` violations (`NFR-A11Y-001`), and keep mocked & unit test suites aligned with `CR-013`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/backend/**`, `applications/web/frontend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first checks in `applications/web/admin/tests/admin-cr009-shell.test.tsx`, `admin-cr009-shell.spec.ts`, and `admin-auth-rbac.test.tsx` verifying 0px gap between `.admin-sidebar` and `.admin-subsidebar`, viewport-centered `.admin-dock` across collapsed/open states, smooth motion rules + reduced-motion media query, password-only `/login` + `AdminShell` access, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All `@tongdontv/admin` build, unit, `axe-core`, and Playwright checks pass cleanly and `.specs/state/completed/TASK-048.md` is merged.
+**Budget:** Active effort `1.5–2.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: accessibility or layout geometry failure`
+**Review required:** yes   **Risk:** low
+
+### TASK-049: Update Live Stack Admin E2E for `CR-013` Password-Only Login & Centered Dock
+**Slice:** S-004C   **Lane:** testing (Antigravity)   **Complexity:** S
+**Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to sign into the Admin Console using the `CR-013` password-only flow (when MFA is disabled by default) and assert zero gap between Sidebar & Sub-Sidebar and viewport-centered Dock geometry across sidebar states against the live Fastify/PG/Redis/Admin stack.
+**Depends on:** TASK-043, TASK-047, TASK-048
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `architecture/security_model.md`, `implementation/testing_strategy.md`
+**Context pack:** Keep `s003-mvp.spec.ts` passing unchanged alongside `admin-live.spec.ts`.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run live E2E before/after updating `e2e/tests/admin-live.spec.ts` for `CR-013` password-only login + unified sidebar/centered dock checks.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin & MVP E2E pass with 0 errors and `.specs/state/completed/TASK-049.md` is merged.
+**Budget:** Active effort `1h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live stack startup or API error`
+**Review required:** yes   **Risk:** low

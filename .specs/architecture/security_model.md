@@ -18,7 +18,7 @@ updated: 2026-12-12
 **Method:** Short-lived JWT access tokens + rotating opaque refresh tokens (consumers and admins); HttpOnly `Secure` `SameSite=Lax` cookies for browser apps (with double-submit/header CSRF protection where cookies carry session auth) and OS secure storage (Keychain/Keystore/Credential Locker) for Flutter/TV apps.
 **Provider:** Built-in centralized Identity Engine (optional approved OAuth2/social adapters in later stages).
 **Token lifetime:** Access: `15 min` · Refresh: `7–30 days` (rotating with reuse-detection family revocation per `US-002`).
-**Admin MFA:** Mandatory TOTP/WebAuthn MFA for all Admin Console operator roles (`US-003`).
+**Admin MFA:** Mandatory TOTP/WebAuthn MFA for all Admin Console operator roles (`US-003`). *(Temporary `CR-013` override, 2026-12-13: MFA enforcement at login and admin route guards is disabled by default during UI iteration when `ADMIN_MFA_REQUIRED=false` / `NEXT_PUBLIC_ADMIN_MFA_REQUIRED=false`, and must be re-enabled before `G4 Release`.)*
 
 ---
 

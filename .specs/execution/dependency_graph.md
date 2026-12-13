@@ -132,7 +132,7 @@ S-004A Exit (TASK-030..TASK-034 done)
                     └── TASK-041 (Live Docker/API/Admin E2E) [needs 034, 040]
 ```
 
-## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design System Sync, `CR-009`, `CR-010`, `CR-011`, `CR-012`)
+## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design System Sync, `CR-009`, `CR-010`, `CR-011`, `CR-012`, `CR-013`)
 
 ```text
 S-004B Exit (TASK-035..TASK-041 done)
@@ -141,4 +141,7 @@ S-004B Exit (TASK-035..TASK-041 done)
 └── TASK-044 (Sync @tongdontv/design-tokens, React & Flutter Design Systems to CR-010) [needs 007, 009, 011, 041]
     └── TASK-045 (Apply CR-010 Midnight Cockpit Design Schema to Admin Console) [needs 042, 044]
         └── TASK-046 (StreamIt-Inspired Dashboard & Content Studio Layout with CR-010 Primitives) [needs 045]
+            └── TASK-047 (Backend ADMIN_MFA_REQUIRED Flag / Temp MFA Disable CR-013) [needs 046]
+                └── TASK-048 (Admin Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Auth UI CR-013) [needs 046, 047]
+                    └── TASK-049 (Live Docker/API/Admin E2E Update CR-013) [needs 047, 048]
 ```
