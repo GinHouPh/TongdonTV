@@ -33,12 +33,14 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByLabel("Operator email").fill(s.adminOperator.email);
   await page.getByLabel("Password").fill(s.adminOperator.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-
-  await expect(page.getByText(`Signed in as ${s.adminOperator.email}`)).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
   // 2. Module 14 (Administration): Dock -> Administration -> Sidebar -> /settings/admins & /settings/security
-  await page.getByRole("link", { name: "Open Dashboard" }).click();
-  await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+  await expect(page.locator(".admin-page-heading")).toHaveCount(0);
+  await expect(header.getByRole("button", { name: /Sub-Menu|Show sub-sidebar/i })).toHaveCount(0);
+  await expect(header.getByRole("button", { name: "Sign out" })).toHaveAttribute("data-hint", "Sign out");
 
   const dock = page.getByRole("navigation", { name: "Level 1 modules dock" });
   const sidebar = page.getByRole("complementary", { name: "Level 2 module sidebar" });
@@ -50,17 +52,23 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   // CR-013 geometry: unified Sidebar/Sub-Sidebar (0px separation) + screen-centered Dock across collapse states
   const sidebarBox = await sidebar.boundingBox();
   const subSidebarBox = await subSidebar.boundingBox();
+  const headerBox = await header.boundingBox();
   const dockBox = await dock.boundingBox();
   expect(sidebarBox).not.toBeNull();
   expect(subSidebarBox).not.toBeNull();
+  expect(headerBox).not.toBeNull();
   expect(dockBox).not.toBeNull();
+  expect(headerBox!.height).toBeLessThanOrEqual(66);
   expect(Math.abs(subSidebarBox!.x - (sidebarBox!.x + sidebarBox!.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(dockBox!.x + dockBox!.width / 2 - 1366 / 2)).toBeLessThanOrEqual(4);
+
+  await expect(sidebar).toHaveCSS("border-top-left-radius", "20px");
 
   await sidebar.getByRole("button", { name: /Collapse sidebar/i }).click();
   await expect
     .poll(async () => (await sidebar.boundingBox())!.width, { timeout: 3_000 })
-    .toBeLessThan(sidebarBox!.width);
+    .toBeLessThanOrEqual(68);
+  expect((await sidebar.boundingBox())!.width).toBeLessThan(sidebarBox!.width);
   const dockAfterCollapse = await dock.boundingBox();
   expect(Math.abs(dockAfterCollapse!.x + dockAfterCollapse!.width / 2 - 1366 / 2)).toBeLessThanOrEqual(4);
   await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
