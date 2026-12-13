@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
@@ -82,6 +84,7 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
     expect(screen.getByRole("dialog", { name: "Confirm Action" })).toBeInTheDocument();
     expect(screen.getByText("Beta")).toHaveClass("td-badge");
     expect(screen.getByText("Dark Cockpit")).toBeInTheDocument();
+    expect(fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8")).toContain("#d90429");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
 
