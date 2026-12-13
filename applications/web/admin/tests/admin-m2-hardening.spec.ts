@@ -17,17 +17,7 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-m2",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: {
           accessToken: makeFakeJwt(["super_admin", "content_editor", "reviewer_publisher", "finance_operator"]),
           refreshToken: "rt-m2",
@@ -84,9 +74,7 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("link", { name: "Content Studio" }).click();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeAttached();

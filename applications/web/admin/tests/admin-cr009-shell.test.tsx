@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
@@ -97,5 +99,40 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
 
     const a11y = await axe.run(container);
     expect(a11y.violations).toEqual([]);
+  });
+
+  it("CR-013: unlocks AdminShell without MFA, merges Sidebar/Sub-Sidebar seam, centers Dock on screen, and defines smooth reduced-motion-safe animations", () => {
+    useAdminSessionStore.getState().setSession({
+      user: { id: "admin-nomfa", email: "admin@tongdontv.local", status: "active" },
+      accessToken: "jwt-password-only",
+      refreshToken: "rt-password-only",
+      roles: ["super_admin"],
+      mfaVerified: false,
+    });
+
+    render(
+      <AdminProviders>
+        <AdminShell title="Content Studio" requiredRoles={["content_editor", "super_admin"]}>
+          <div data-testid="unlocked-content">Content body</div>
+        </AdminShell>
+      </AdminProviders>,
+    );
+
+    expect(screen.getByTestId("unlocked-content")).toBeInTheDocument();
+    expect(screen.queryByText(/MFA-verified administrator session required/i)).not.toBeInTheDocument();
+
+    const css = readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8");
+    // 1. Unified Sidebar + Sub-Sidebar (zero separation gap & flush adjoining corners)
+    expect(css).toContain("column-gap: 0");
+    expect(css).toMatch(/\[data-subsidebar-open="true"\]\s+\.admin-sidebar/);
+    expect(css).toMatch(/border-top-right-radius:\s*0/);
+    expect(css).toMatch(/border-top-left-radius:\s*0/);
+    // 2. Always viewport-centered Dock regardless of sidebar state
+    expect(css).toMatch(/\.admin-dock\s*\{[\s\S]*?position:\s*fixed[\s\S]*?left:\s*50%[\s\S]*?transform:\s*translateX\(-50%\)/);
+    // 3. Smooth state-change animations + prefers-reduced-motion compliance
+    expect(css).toContain("--ease-cockpit:");
+    expect(css).toContain("@keyframes adminSubSidebarIn");
+    expect(css).toContain("@keyframes adminDockLabelIn");
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none/);
   });
 });

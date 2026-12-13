@@ -17,17 +17,7 @@ test("CR-006 Admin Panel workflows: Dashboard summary, Content Edit/Territories,
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-cr006",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: {
           accessToken: makeFakeJwt(["super_admin", "content_editor", "reviewer_publisher", "finance_operator"]),
           refreshToken: "rt-cr006",
@@ -102,9 +92,7 @@ test("CR-006 Admin Panel workflows: Dashboard summary, Content Edit/Territories,
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("link", { name: "Open Dashboard" }).click();
   await expect(page.getByText("15", { exact: true })).toBeVisible({ timeout: 10_000 });

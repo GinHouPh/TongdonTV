@@ -15,17 +15,7 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-s002",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: {
           accessToken: makeFakeJwt(["super_admin", "content_editor", "reviewer_publisher", "finance_operator"]),
           refreshToken: "rt-s002",
@@ -101,10 +91,8 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
-  await expect(page.getByRole("status")).toContainText("MFA verified");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("status")).toContainText("Signed in");
 
   await page.getByRole("link", { name: "Content Studio" }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();

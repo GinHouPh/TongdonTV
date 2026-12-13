@@ -13,17 +13,7 @@ test("admin MFA login unlocks RBAC and Audit Logs in Chromium", async ({ page })
       contentType: "application/json",
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
-        mfaRequired: true,
-        mfaChallengeToken: "chal-1",
-      }),
-    }),
-  );
-  await page.route("**/api/v1/auth/mfa/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
         tokens: { accessToken: makeFakeJwt(["super_admin"]), refreshToken: "rt-1", expiresIn: 900 },
       }),
     }),
@@ -68,11 +58,8 @@ test("admin MFA login unlocks RBAC and Audit Logs in Chromium", async ({ page })
   await page.goto("/login");
   await page.getByLabel("Operator email").fill("super@tongdontv.local");
   await page.getByLabel("Password").fill("SuperPassword!12345");
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
-
-  await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
-  await expect(page.getByRole("status")).toContainText("MFA verified");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("status")).toContainText("Signed in");
 
   await page.getByRole("link", { name: "RBAC Settings" }).click();
   await expect(page.getByRole("heading", { name: "RBAC Roles & Permissions" })).toBeVisible();
