@@ -67,6 +67,23 @@ Recommended: A
 Decision: Human project owner (`proceed`, 2026-12-13), Option A approved; sync M1 completion ledgers and detail `S-004` rolling-wave tasks (`TASK-024`–`TASK-027` ready to claim; `TASK-028` gated on `M2-TV-TARGETS`).
 Outcome: Applied on `main`; `specs.sh check --strict` and `specs.sh status --write` refreshed (`baseline/v3` tag optional at human discretion).
 
+## CR-006: Complete Admin Panel operational contracts, backend endpoints, and live verification (`TASK-030`–`TASK-034`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human `/goal` Admin Panel focus
+Change: Document existing `POST /api/v1/admin/titles/:id/territories` and add module-isolated Admin operational endpoints (`GET /api/v1/admin/providers`, `GET /api/v1/admin/users/:id`, `GET /api/v1/admin/users/:id/billing`, `GET /api/v1/admin/commerce/summary`, `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry`, `GET /api/v1/admin/titles/summary`) to `contracts/api_contracts.md`, `contracts/ui_contracts.md` (`/jobs`), `packages/shared/api_contracts/openapi.json`, and add `TASK-030`–`TASK-034` to `execution/tasks.md` and `execution/dependency_graph.md`.
+Why: User directed via `/goal` to focus exclusively on completing Admin Panel workflows (`PLAT-ADMIN` depth: metadata edit, territory rights, multi-kind asset uploads, media processing queue/retry, customer billing/profile/device detail, RBAC role permission edit, live provider listing, dashboard summaries, and live Docker/Fastify/Next.js browser verification).
+Impact analysis:
+  Requirements/stories: CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
+  Slices and tasks: Adds `S-004A` Admin Panel Completion (`TASK-030`–`TASK-034`) alongside paused `TASK-025`–`TASK-028`
+  Contracts and ADRs: `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json` (zero database DDL changes; respects `module_map.md` & `ADR-001`–`009`)
+  Tests: Contract validation, backend unit + PG/Redis integration tests, React API client unit tests, Admin unit/Playwright/`axe-core` tests, and live-stack Playwright E2E
+  Effort / schedule / risk: ~16–22 active hrs across 5 sequential tasks (`TASK-030`→`TASK-034`), low risk
+Options: A (add module-scoped admin operational endpoints + React client + full Admin Panel UI + live-stack verification) | B (keep Admin Panel on M1/M2 stub endpoints only)
+Recommended: A
+Decision: Human project owner (`/goal` Admin Panel focus, 2026-12-13), Option A approved.
+Outcome: Applied on `main`; tasks `TASK-030`–`TASK-034` scheduled for sequential execution and merge (`Merge always`).
+
 ---
 
 ## Closed change requests

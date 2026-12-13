@@ -105,3 +105,16 @@ M1 Exit (TASK-022 & TASK-023 complete)
 | Group | Tasks | Unblocked after |
 |---|---|---|
 | F | `TASK-024` (Antigravity), `TASK-025` (pi), `TASK-026` (opencode), `TASK-027` (Claude), `TASK-028` (opencode, gated on `M2-TV-TARGETS`) | `TASK-022` (+ `TASK-023` for `TASK-028`) |
+
+---
+
+## Dependency tree (`S-004A` — Admin Panel Operational Completion, `CR-006`)
+
+```text
+TASK-024 (PLAT-ADMIN done)
+└── TASK-030 (OpenAPI contracts) [needs 006, 024]
+    ├── TASK-031 (Backend Admin endpoints) [needs 030, 008, 014, 015, 016]
+    └── TASK-032 (React shared models & API client) [needs 030, 009]
+        └── TASK-033 (Admin Panel full workflows) [needs 024, 031, 032]
+            └── TASK-034 (Live Docker/API/Admin browser E2E) [needs 022, 033]
+```

@@ -552,3 +552,97 @@ updated: 2026-12-13
 **Done when:** `S-004` M2 demo passes on `main` and `.specs/state/completed/TASK-029.md` is merged.
 **Budget:** Active effort `5–7h` (confidence: medium) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: cross-platform E2E flakiness`
 **Review required:** yes   **Risk:** medium
+
+---
+
+## Slice S-004A — Admin Panel Operational Completion (`CR-006`)
+
+### TASK-030: Update OpenAPI contracts for Admin Operational Endpoints (`CR-006`)
+**Slice:** S-004A   **Lane:** backend-core (Antigravity)   **Complexity:** S
+**Governs:** CAP-002 · CAP-003 · CAP-005 · US-003 · US-004 · US-005 · US-007
+**Objective:** Update `packages/shared/api_contracts/openapi.json` to document existing `POST /api/v1/admin/titles/{id}/territories` and add schemas + path contracts for `GET /api/v1/admin/titles/summary`, `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/{id}/retry`, `GET /api/v1/admin/users/{id}`, `GET /api/v1/admin/users/{id}/billing`, `GET /api/v1/admin/commerce/summary`, and `GET /api/v1/admin/providers` matching `contracts/api_contracts.md` (`CR-006`).
+**Depends on:** TASK-006, TASK-024
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/database_schema.md`, `architecture/security_model.md`, `state/change_requests.md`
+**Context pack:** Zero SQL schema changes (`CR-006`); preserve all existing OpenAPI operation IDs and response schemas.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/**`
+  - EXCLUDED: `applications/**`, `packages/react/**`, `packages/flutter/**`, `.specs/**`
+**Tests first:** Validate OpenAPI JSON schema structure and presence of all 8 Admin paths (`territories`, `titles/summary`, `jobs`, `jobs/{id}/retry`, `users/{id}`, `users/{id}/billing`, `commerce/summary`, `providers`).
+**Verification target:** OpenAPI JSON parses cleanly with valid path/schema refs and `pnpm --filter @tongdontv/api-contracts` (or node contract check) exits 0.
+**Done when:** OpenAPI contract updated cleanly and `.specs/state/completed/TASK-030.md` is merged.
+**Budget:** Active effort `1–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: OpenAPI schema conflict`
+**Review required:** yes   **Risk:** low
+
+### TASK-031: Implement Backend Admin Operational Endpoints across Identity, Content, Media, and Commerce (`CR-006`)
+**Slice:** S-004A   **Lane:** backend-domain (Antigravity)   **Complexity:** L
+**Governs:** CAP-002 · CAP-003 · CAP-005 · US-003 · US-004 · US-005 · US-007 · DR-004 · DR-005
+**Objective:** Implement module-isolated backend Admin operational endpoints in `applications/backend/api/src/modules/**`: `GET /api/v1/admin/providers` (masked secrets `DR-005`), `GET /api/v1/admin/users/:id` (user + profiles + devices), `GET /api/v1/admin/users/:id/billing` & `GET /api/v1/admin/commerce/summary`, `GET /api/v1/admin/jobs` & `POST /api/v1/admin/jobs/:id/retry` (safe retry with `DR-004` audit), and `GET /api/v1/admin/titles/summary`.
+**Depends on:** TASK-030, TASK-008, TASK-014, TASK-015, TASK-016
+**Required capabilities:** backend, database, security, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/database_schema.md`, `architecture/module_map.md`, `architecture/security_model.md`, `implementation/backend_guide.md`, `implementation/testing_strategy.md`
+**Context pack:** Honor `module_map.md` zero cross-module repository imports; enforce MFA + role RBAC (`401`/`403`) + audit logging (`DR-004`) + secret masking (`DR-005`).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first module unit tests and live PostgreSQL/Redis integration tests covering allow/deny (`403`), `404`, job retry idempotency/audit, and `DR-005` secret masking on `GET /admin/providers`.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test && pnpm --filter @tongdontv/api test:integration` exits 0.
+**Done when:** All backend Admin endpoints pass unit + PG/Redis integration suites and `.specs/state/completed/TASK-031.md` is merged.
+**Budget:** Active effort `5–7h` (confidence: high) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: module boundary conflict`
+**Review required:** yes   **Risk:** medium
+
+### TASK-032: Extend React Shared Models and Typed API Client for Admin Operations (`CR-006`)
+**Slice:** S-004A   **Lane:** web-consumer (Antigravity)   **Complexity:** S
+**Governs:** CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007
+**Objective:** Update `packages/react/shared_models/**` and `packages/react/api_client/**` with DTOs and `TongdonApiClient` methods for `adminListTitles` (`TitleDetailDto`), `adminUpdateTitle`, `adminUpsertTerritoryRight`, `adminGetTitleSummary`, `adminListMediaJobs`, `adminRetryMediaJob`, `adminGetUserDetail`, `adminGetUserBilling`, `adminGetCommerceSummary`, and `adminListProviders`.
+**Depends on:** TASK-030, TASK-009
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `implementation/frontend_guide.md`, `architecture/module_map.md`
+**Context pack:** Preserve backward compatibility for all existing Consumer Web & Admin Console client calls.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`
+  - EXCLUDED: `applications/**`, `packages/flutter/**`, `.specs/**`
+**Tests first:** Vitest unit tests in `packages/react/api_client/src/client.test.ts` verifying request paths, payloads, and `409`/`403` error propagation for the new Admin methods.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && pnpm --filter @tongdontv/react-api-client typecheck && pnpm --filter @tongdontv/react-api-client lint && pnpm --filter @tongdontv/react-api-client build && pnpm --filter @tongdontv/react-api-client test` exits 0.
+**Done when:** Shared React models/client pass all checks and `.specs/state/completed/TASK-032.md` is merged.
+**Budget:** Active effort `2–3h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: DTO mismatch with OpenAPI`
+**Review required:** yes   **Risk:** low
+
+### TASK-033: Wire Full Admin Panel Workflows (Content Edit, Territories, Multi-Kind Assets, Media Queue, Customer Detail, RBAC Edit, Live Providers & Summary) (`CR-006`)
+**Slice:** S-004A   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Complete operational Admin Panel UX in `applications/web/admin/**`: live Dashboard summary cards (`/dashboard`), Title metadata editing with optimistic lock `409` handling, multi-kind asset upload selector, per-title Territory Rights editor, and Approve/Schedule/Archive transitions (`/content`), Media Processing Queue & safe Retry page (`/jobs`), live Customer Profiles/Devices/Subscriptions/Entitlements/Transactions inspection + refund prefill (`/finance`), RBAC role permission editor (`/settings/rbac`), and live database-backed Provider list/secret rotation (`/settings/providers`).
+**Depends on:** TASK-024, TASK-031, TASK-032
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `domain/nfr.md`
+**Context pack:** Maintain 0 `axe-core` violations (`NFR-A11Y-001`), responsive desktop/tablet layout, `DR-005` secret masking, and full compatibility with existing `S-002`/`M2` Admin tests.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Failing-first Vitest + `axe-core` and Playwright specs covering Title edit/`409` conflict, territory rights upsert, multi-kind asset upload, `/jobs` retry, customer detail + refund prefill, RBAC `PATCH` edit, `/settings/providers` live fetch, and `/dashboard` summary metrics.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin Panel workflows pass unit, `axe-core`, and Playwright E2E checks and `.specs/state/completed/TASK-033.md` is merged.
+**Budget:** Active effort `6–8h` (confidence: high) · Elapsed `1d` · `max_iterations: 3` · `escalate_if: Next.js build or a11y failure`
+**Review required:** yes   **Risk:** medium
+
+### TASK-034: Run Live Stack Admin Panel E2E Verification against Docker PostgreSQL, Redis, and Fastify API (`CR-006`)
+**Slice:** S-004A   **Lane:** e2e-tests (Antigravity)   **Complexity:** M
+**Governs:** CAP-002 · CAP-003 · CAP-005 · CAP-006 · US-003 · US-004 · US-005 · US-007 · US-008
+**Objective:** Build and run a zero-mock Playwright browser E2E suite (`e2e/tests/admin-live.spec.ts` + helper updates in `e2e/tests/helpers/live-stack.ts`) booting real PostgreSQL + Redis + Fastify API + Next.js Admin Console (`:3101`) to verify MFA sign-in, Dashboard summaries, Content Title create/edit/territory/asset/publish, `/jobs` retry, Experience rails, Finance customer detail & audited refund, RBAC role edit, Providers masked list/update, and Audit Logs with zero console/page errors.
+**Depends on:** TASK-022, TASK-033
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `implementation/testing_strategy.md`, `docs/platform-plans/admin-panel/EXECUTION_PLAN.md`, `domain/nfr.md`
+**Context pack:** Reuses `e2e/tests/helpers/live-stack.ts` PostgreSQL/Redis ephemeral DB harness without modifying `applications/**`.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`, `e2e/tests/helpers/live-stack.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Failing-first `e2e/tests/admin-live.spec.ts` targeting live `:3101` Admin Console + `:4000` Fastify API.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin E2E passes 100% with 0 console/runtime errors and `.specs/state/completed/TASK-034.md` is merged.
+**Budget:** Active effort `3–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: live API/DB startup or auth flow failure`
+**Review required:** yes   **Risk:** low

@@ -98,7 +98,10 @@ updated: 2026-12-12
 | Method & Path | Auth | Request Body | Response |
 |---|---|---|---|
 | `GET/POST /api/v1/admin/titles`, `PATCH /api/v1/admin/titles/:id` | `content_editor` / `reviewer_publisher` / `super_admin` | Title DTO (+ `version` optimistic lock on PATCH) | `200` / `201` (`409 ERR_CONFLICT` on stale version) |
+| `GET /api/v1/admin/titles/summary` | `content_editor` / `reviewer_publisher` / `super_admin` | — | `200`: `{ total, byStatus: Record<EditorialStatus, number> }` |
+| `POST /api/v1/admin/titles/:id/territories` | `content_editor` / `reviewer_publisher` / `super_admin` | `{ countryCode, accessType, validFrom?, validUntil?, isAllowed }` | `200`: `{ data: TerritoryRight }` (`DR-001`, audited `DR-004`) |
 | `POST /api/v1/admin/assets/upload-url` | `content_editor` / `super_admin` | `{ titleId, kind, filename, contentType, byteSize, checksum }` | `201`: `{ assetId, uploadUrl, storageKey }` |
+| `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry` | `content_editor` / `reviewer_publisher` / `super_admin` | `?status=&page=1&limit=20` | `200`: paginated `{ data: MediaJob[], pagination }` / `{ data: MediaJob }` (`DR-004`) |
 | `POST /api/v1/admin/titles/:id/preview-playback` | `content_editor` / `reviewer_publisher` / `super_admin` (`DR-001` preview) | `{ preferredProtocol?: "hls" \| "dash" }` | `200`: `{ streamUrl, expiresAt }` (`<= 5 min` TTL, audited via `DR-004`) |
 | `POST /api/v1/admin/titles/:id/transition` | `content_editor` (submit) / `reviewer_publisher` (approve/publish) | `{ targetStatus, publishAt? }` | `200`: `{ data: Title }` (`400 ERR_CONTENT_NOT_PUBLISHABLE` if blockers open) |
 | `GET/PUT /api/v1/admin/experience` | `content_editor` / `super_admin` | `{ platform, layoutJson, publish? }` | `200` |
@@ -107,7 +110,11 @@ updated: 2026-12-12
 | Method & Path | Auth | Request / Query | Response |
 |---|---|---|---|
 | `GET /api/v1/admin/users` | `support_operator` / `finance_operator` / `super_admin` | `?email=&page=1&limit=20` | `200`: paginated `{ data: AdminUserSummary[], pagination }` |
+| `GET /api/v1/admin/users/:id` | `support_operator` / `finance_operator` / `super_admin` | — | `200`: `{ user, profiles, devices }` (`404` if missing; redacted `DR-005`) |
+| `GET /api/v1/admin/users/:id/billing` | `support_operator` / `finance_operator` / `super_admin` | — | `200`: `{ subscriptions, entitlements, transactions, refunds }` (`404` if user missing) |
+| `GET /api/v1/admin/commerce/summary` | `support_operator` / `finance_operator` / `super_admin` | — | `200`: `{ activeSubscriptions, totalTransactions, totalRefunds }` |
 | `POST /api/v1/admin/refunds` | `finance_operator` / `super_admin` (`DR-004`) | `{ paymentTransactionId, amountMinor, reason }` | `201`: `{ data: Refund }` |
 | `GET/POST/PATCH /api/v1/admin/rbac/roles` | `super_admin` (`DR-004`) | Role & permission assignment DTO | `200` / `201` |
 | `GET /api/v1/admin/audit-logs` | `super_admin` | `?actorId=&action=&from=&to=&page=1&limit=50` | `200`: paginated redacted `AuditEvent[]` |
+| `GET /api/v1/admin/providers` | `super_admin` (`DR-005`) | — | `200`: `{ data: ProviderConfig[] }` (secrets masked `••••`) |
 | `PUT /api/v1/admin/providers/:id` | `super_admin` (`DR-004`, `DR-005`) | `{ adapterKey, config, isActive }` | `200`: masked provider config (secrets never echoed) |

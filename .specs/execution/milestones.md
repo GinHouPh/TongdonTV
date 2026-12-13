@@ -68,6 +68,14 @@ Depends on slices: S-003
 Tasks: `TASK-024`, `TASK-025`, `TASK-026`, `TASK-027`, `TASK-028`, `TASK-029`
 Risk level: medium · Spikes: SPK-001, SPK-002
 
+### S-004A: Admin Panel Operational Completion (`M2` Admin Focus, `CR-006`)
+Milestone: M2 · Capability: CAP-002, CAP-003, CAP-005, CAP-006 · Stories: US-003, US-004, US-005, US-007, US-008
+Acceptance tests: OpenAPI contract validation, backend PG/Redis integration tests, Admin unit/`axe-core`/Playwright tests, and live Docker/API/Admin E2E (`TASK-034`)
+Demo: Live Admin Console (`http://localhost:3101`) operates end-to-end against real PostgreSQL + Redis + Fastify API (`:4000`) for Dashboard summaries, Title create/edit/territories/multi-kind upload/publish, Media Queue retry, Customer Profile/Device/Billing detail + Refund, RBAC role permission edit, Providers masked list/update, and Audit Logs.
+Depends on slices: S-003
+Tasks: `TASK-030`, `TASK-031`, `TASK-032`, `TASK-033`, `TASK-034`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).

@@ -21,10 +21,10 @@ updated: 2026-12-13 03:45 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `M0` & `M1` (`TASK-001`–`TASK-023`) complete  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion — Admin Panel Focus S-004A)` — `M0`, `M1`, and `TASK-024` complete  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`) and `M1` (`S-001`–`S-003`) deliverables plus `TASK-023` Smart TV PoC (`baseline/v2` + `CR-003`/`CR-004` + `TASK-001`–`TASK-023`); Build-mode agents work in isolated worktrees via `claim/TASK-NNN` branches.
-**Next recommended action:** Claim and execute unblocked `S-004` tasks in parallel (`TASK-024` `web-admin`, `TASK-025` `web-consumer`, `TASK-026` `flutter-mobile`, `TASK-027` `flutter-desktop`, `TASK-028` `tv-clients` for Android TV/Google TV + LG webOS per `ADR-009`).
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024` (`PLAT-ADMIN` hardening), and `CR-006` (`S-004A` Admin Panel focus; Consumer Web/Mobile/Desktop/TV `TASK-025`–`TASK-028` paused per owner directive).
+**Next recommended action:** Claim and execute `S-004A` sequentially (`TASK-030` → `TASK-031` → `TASK-032` → `TASK-033` → `TASK-034`), merging each completed task to `main`.
 
 ---
 
