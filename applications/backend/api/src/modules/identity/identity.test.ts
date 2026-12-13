@@ -18,7 +18,7 @@ function createTestKeys() {
   };
 }
 
-async function setupTestApp() {
+async function setupTestApp(options: { mfaRequired?: boolean } = {}) {
   const keys = createTestKeys();
   const repo = createInMemoryIdentityRepository();
   const config = loadConfig({
@@ -35,6 +35,7 @@ async function setupTestApp() {
     jwtPublicKeyPem: keys.publicKeyPem,
     appEncryptionKey: keys.encryptionKey,
     maxDevicesDefault: 2,
+    ...(options.mfaRequired !== undefined ? { mfaRequired: options.mfaRequired } : {}),
   });
 
   const app = await buildApp({
@@ -160,8 +161,8 @@ describe("Identity, MFA, Devices, RBAC & Audit API (unit)", () => {
     }
   });
 
-  it("enforces mandatory admin TOTP MFA, RBAC 403, secret masking, and audit events", async () => {
-    const { app, repo } = await setupTestApp();
+  it("enforces mandatory admin TOTP MFA when mfaRequired=true, RBAC 403, secret masking, and audit events", async () => {
+    const { app, repo } = await setupTestApp({ mfaRequired: true });
     try {
       const mfaSecret = "JBSWY3DPEHPK3PXP";
       await repo.seedAdminUser({
@@ -260,6 +261,75 @@ describe("Identity, MFA, Devices, RBAC & Audit API (unit)", () => {
       const logBody = logs.json() as { data: Array<{ action: string; outcome: string }> };
       expect(logBody.data.some((ev) => ev.outcome === "denied")).toBe(true);
       expect(logBody.data.some((ev) => ev.action === "admin.rbac.role.create")).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("CR-013: issues Admin access tokens directly with mfaRequired=false by default while preserving RBAC 403", async () => {
+    const { app, repo } = await setupTestApp();
+    try {
+      await repo.seedAdminUser({
+        email: "editor-nomfa@tongdontv.local",
+        password: "AdminPassword!12345",
+        roles: ["content_editor"],
+        totpSecret: "JBSWY3DPEHPK3PXP",
+      });
+      await repo.seedAdminUser({
+        email: "super-nomfa@tongdontv.local",
+        password: "SuperPassword!12345",
+        roles: ["super_admin"],
+        totpSecret: "JBSWY3DPEHPK3PXP",
+      });
+
+      const editorLogin = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        payload: { email: "editor-nomfa@tongdontv.local", password: "AdminPassword!12345" },
+      });
+      expect(editorLogin.statusCode).toBe(200);
+      const editorBody = editorLogin.json() as {
+        mfaRequired: boolean;
+        mfaChallengeToken?: string;
+        tokens?: { accessToken: string };
+      };
+      expect(editorBody.mfaRequired).toBe(false);
+      expect(editorBody.mfaChallengeToken).toBeUndefined();
+      expect(editorBody.tokens?.accessToken).toEqual(expect.any(String));
+
+      // RBAC still rejects non-super_admin roles even when MFA is disabled
+      const denied = await app.inject({
+        method: "GET",
+        url: "/api/v1/admin/audit-logs",
+        headers: { authorization: `Bearer ${editorBody.tokens!.accessToken}` },
+      });
+      expect(denied.statusCode).toBe(403);
+      expect((denied.json() as { error: { code: string } }).error.code).toBe("ERR_FORBIDDEN");
+
+      const superLogin = await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login",
+        payload: { email: "super-nomfa@tongdontv.local", password: "SuperPassword!12345" },
+      });
+      expect(superLogin.statusCode).toBe(200);
+      const superBody = superLogin.json() as {
+        mfaRequired: boolean;
+        tokens?: { accessToken: string };
+      };
+      expect(superBody.mfaRequired).toBe(false);
+      expect(superBody.tokens?.accessToken).toEqual(expect.any(String));
+
+      const roleRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/rbac/roles",
+        headers: { authorization: `Bearer ${superBody.tokens!.accessToken}` },
+        payload: {
+          slug: "cr013_auditor",
+          description: "Read audit logs during MFA bypass",
+          permissions: [{ resource: "audit_events", action: "read", scope: "all" }],
+        },
+      });
+      expect(roleRes.statusCode).toBe(201);
     } finally {
       await app.close();
     }
