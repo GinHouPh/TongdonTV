@@ -81,6 +81,7 @@ describe("Integration: Identity, MFA, Devices, RBAC & Audit on PostgreSQL", () =
           jwtPublicKeyPem: keys.publicKey,
           appEncryptionKey,
           maxDevicesDefault: 2,
+          mfaRequired: true,
         }),
       ],
     });
