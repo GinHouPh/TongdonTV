@@ -59,6 +59,11 @@ export function AdminShell({
               Content Studio
             </Link>
           ) : null}
+          {isContentRole ? (
+            <Link href="/jobs" aria-current={navAriaCurrent("/jobs")}>
+              Media Queue
+            </Link>
+          ) : null}
           {isExperienceRole ? (
             <Link href="/experience" aria-current={navAriaCurrent("/experience")}>
               Experience Rails

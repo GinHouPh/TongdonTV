@@ -50,7 +50,7 @@ test("CR-006 Admin Panel workflows: Dashboard summary, Content Edit/Territories,
       body: JSON.stringify({ activeSubscriptions: 15, totalTransactions: 22, totalRefunds: 1 }),
     }),
   );
-  await page.route("**/api/v1/admin/jobs*", (route) => {
+  await page.route("**/api/v1/admin/jobs**", (route) => {
     if (route.request().method() === "POST") {
       return route.fulfill({
         status: 200,

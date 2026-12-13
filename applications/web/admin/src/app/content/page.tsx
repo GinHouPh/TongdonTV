@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type { TitleSummaryDto } from "@tongdontv/react-shared-models";
+import type { TitleDetailDto } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
@@ -15,19 +15,42 @@ const DEFAULT_CONTENT_FILTERS = {
   maturity: "all",
 };
 
+const ASSET_KINDS = [
+  "video_source",
+  "audio",
+  "subtitle",
+  "poster",
+  "backdrop",
+  "tv_artwork",
+] as const;
+
 export default function ContentStudioPage(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const { filters, setFilter, resetFilters } = useBookmarkableFilters(DEFAULT_CONTENT_FILTERS);
 
-  const [titles, setTitles] = useState<TitleSummaryDto[]>([]);
+  const [titles, setTitles] = useState<TitleDetailDto[]>([]);
   const [loadingTitles, setLoadingTitles] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [assetKind, setAssetKind] = useState<(typeof ASSET_KINDS)[number]>("video_source");
 
   const [slug, setSlug] = useState("");
   const [titleText, setTitleText] = useState("");
   const [maturityRating, setMaturityRating] = useState("pg13");
   const [synopsis, setSynopsis] = useState("");
+
+  const [editingTitle, setEditingTitle] = useState<TitleDetailDto | null>(null);
+  const [editTitleText, setEditTitleText] = useState("");
+  const [editSlug, setEditSlug] = useState("");
+  const [editMaturity, setEditMaturity] = useState("pg13");
+  const [editSynopsis, setEditSynopsis] = useState("");
+
+  const [territoryTarget, setTerritoryTarget] = useState<TitleDetailDto | null>(null);
+  const [countryCode, setCountryCode] = useState("US");
+  const [accessType, setAccessType] = useState<"svod" | "tvod" | "avod" | "free">("svod");
+  const [isTerritoryAllowed, setIsTerritoryAllowed] = useState(true);
+  const [schedulePublishAt, setSchedulePublishAt] = useState("");
+
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -95,6 +118,25 @@ export default function ContentStudioPage(): JSX.Element {
     );
   }
 
+  function openEditForm(item: TitleDetailDto) {
+    setEditingTitle(item);
+    setEditTitleText(item.title);
+    setEditSlug(item.slug);
+    setEditMaturity(item.maturityRating);
+    setEditSynopsis(item.synopsis ?? "");
+    setErrorMessage(null);
+    setStatusMessage(null);
+  }
+
+  function openTerritoryForm(item: TitleDetailDto) {
+    setTerritoryTarget(item);
+    setCountryCode("US");
+    setAccessType("svod");
+    setIsTerritoryAllowed(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+  }
+
   async function handleCreateTitle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -124,11 +166,82 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
+  async function handleUpdateTitle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingTitle) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    if (!editSlug.trim() || !editTitleText.trim()) {
+      setErrorMessage("Edit slug and title are required.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await createAdminApiClient().adminUpdateTitle(editingTitle.id, {
+        slug: editSlug.trim(),
+        type: editingTitle.type,
+        title: editTitleText.trim(),
+        synopsis: editSynopsis.trim() || null,
+        maturityRating: editMaturity.trim() || "pg13",
+        version: editingTitle.version ?? 1,
+      });
+      setTitles((prev) => prev.map((t) => (t.id === res.data.id ? res.data : t)));
+      setStatusMessage(`Updated title ${res.data.title} (v${res.data.version ?? 1}).`);
+      setEditingTitle(null);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 409) {
+        setErrorMessage("Version conflict: refresh titles to load latest version before saving.");
+      } else {
+        setErrorMessage(err instanceof ApiClientError ? err.message : "Update title failed.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveTerritory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!territoryTarget) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const code = countryCode.trim().toUpperCase();
+    if (code.length !== 2) {
+      setErrorMessage("Territory country code must be 2 letters (e.g., US).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await createAdminApiClient().adminUpsertTerritoryRight(territoryTarget.id, {
+        countryCode: code,
+        accessType,
+        isAllowed: isTerritoryAllowed,
+      });
+      setStatusMessage(
+        `Territory ${res.data.countryCode} (${res.data.accessType}) saved for ${territoryTarget.title}.`,
+      );
+      setTerritoryTarget(null);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Saving territory right failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleTransition(id: string, title: string, targetStatus: string) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      await createAdminApiClient().adminTransitionTitle(id, { targetStatus });
+      const publishAt =
+        targetStatus === "scheduled" && schedulePublishAt.trim()
+          ? schedulePublishAt.trim()
+          : undefined;
+      const res = await createAdminApiClient().adminTransitionTitle(id, {
+        targetStatus,
+        ...(publishAt ? { publishAt } : {}),
+      });
+      setTitles((prev) => prev.map((t) => (t.id === id ? { ...t, ...res.data } : t)));
       setStatusMessage(`Title ${title} moved to ${targetStatus}.`);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -174,16 +287,24 @@ export default function ContentStudioPage(): JSX.Element {
   async function handleUploadSource(id: string, title: string) {
     setErrorMessage(null);
     setStatusMessage(null);
+    const ext =
+      assetKind === "poster" || assetKind === "backdrop" || assetKind === "tv_artwork"
+        ? "jpg"
+        : assetKind === "subtitle"
+          ? "vtt"
+          : "mp4";
+    const contentType =
+      ext === "jpg" ? "image/jpeg" : ext === "vtt" ? "text/vtt" : "video/mp4";
     try {
       const res = await createAdminApiClient().adminCreateAssetUploadUrl({
         titleId: id,
-        kind: "video_source",
-        filename: `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.mp4`,
-        contentType: "video/mp4",
+        kind: assetKind,
+        filename: `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${assetKind}.${ext}`,
+        contentType,
         byteSize: 1024000,
-        checksum: `sha256:${id.slice(0, 8)}`,
+        checksum: `sha256:${id.slice(0, 8)}:${assetKind}`,
       });
-      setStatusMessage(`Upload queued for ${title}: ${res.storageKey}`);
+      setStatusMessage(`Upload queued (${assetKind}) for ${title}: ${res.storageKey}`);
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Asset upload init failed.");
     }
@@ -242,6 +363,90 @@ export default function ContentStudioPage(): JSX.Element {
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
 
+        {editingTitle ? (
+          <Card title={`Edit Metadata: ${editingTitle.title} (v${editingTitle.version ?? 1})`}>
+            <form onSubmit={(e) => void handleUpdateTitle(e)} style={{ display: "grid", gap: "12px" }}>
+              <Input
+                label="Edit title name"
+                name="editTitleName"
+                value={editTitleText}
+                onChange={(e) => setEditTitleText(e.target.value)}
+              />
+              <Input
+                label="Edit slug"
+                name="editSlug"
+                value={editSlug}
+                onChange={(e) => setEditSlug(e.target.value)}
+              />
+              <Input
+                label="Edit maturity rating"
+                name="editMaturityRating"
+                value={editMaturity}
+                onChange={(e) => setEditMaturity(e.target.value)}
+              />
+              <Input
+                label="Edit synopsis"
+                name="editSynopsis"
+                value={editSynopsis}
+                onChange={(e) => setEditSynopsis(e.target.value)}
+              />
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <Button type="submit" loading={busy}>
+                  Save Title Changes
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setEditingTitle(null)}>
+                  Cancel Edit
+                </Button>
+              </div>
+            </form>
+          </Card>
+        ) : null}
+
+        {territoryTarget ? (
+          <Card title={`Territory Rights: ${territoryTarget.title}`}>
+            <form onSubmit={(e) => void handleSaveTerritory(e)} style={{ display: "grid", gap: "12px" }}>
+              <Input
+                label="Territory country code"
+                name="countryCode"
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+              />
+              <label htmlFor="territory-access-type" style={{ display: "grid", gap: "6px" }}>
+                <span>Access type</span>
+                <select
+                  id="territory-access-type"
+                  value={accessType}
+                  onChange={(e) =>
+                    setAccessType(e.target.value as "svod" | "tvod" | "avod" | "free")
+                  }
+                  style={{ padding: "8px", borderRadius: "6px" }}
+                >
+                  <option value="svod">SVOD</option>
+                  <option value="tvod">TVOD</option>
+                  <option value="avod">AVOD</option>
+                  <option value="free">Free</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={isTerritoryAllowed}
+                  onChange={(e) => setIsTerritoryAllowed(e.target.checked)}
+                />
+                <span>Allow territory</span>
+              </label>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <Button type="submit" loading={busy}>
+                  Save Territory Right
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setTerritoryTarget(null)}>
+                  Cancel Rights
+                </Button>
+              </div>
+            </form>
+          </Card>
+        ) : null}
+
         {previewUrl ? (
           <Card title="Audited Editorial Preview (<= 5 min TTL)">
             <video
@@ -253,7 +458,7 @@ export default function ContentStudioPage(): JSX.Element {
           </Card>
         ) : null}
 
-        <Card title="Filter & Bulk Actions">
+        <Card title="Filter, Asset Kind & Bulk Actions">
           <div className="admin-filter-row">
             <Input
               label="Search titles"
@@ -290,6 +495,27 @@ export default function ContentStudioPage(): JSX.Element {
                 <option value="r">R</option>
               </select>
             </label>
+            <label htmlFor="upload-asset-kind" style={{ display: "grid", gap: "6px" }}>
+              <span>Upload asset kind</span>
+              <select
+                id="upload-asset-kind"
+                value={assetKind}
+                onChange={(e) => setAssetKind(e.target.value as (typeof ASSET_KINDS)[number])}
+                style={{ padding: "8px", borderRadius: "6px" }}
+              >
+                {ASSET_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kind}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Input
+              label="Schedule publish at (ISO UTC)"
+              name="schedulePublishAt"
+              value={schedulePublishAt}
+              onChange={(e) => setSchedulePublishAt(e.target.value)}
+            />
             {hasActiveFilters ? (
               <Button variant="ghost" onClick={resetFilters}>
                 Reset filters
@@ -355,13 +581,20 @@ export default function ContentStudioPage(): JSX.Element {
                     </label>
                     <strong>{item.title}</strong>
                     <span>
-                      ({item.slug} · {item.type} · {item.maturityRating})
+                      ({item.slug} · {item.type} · {item.maturityRating} · v{item.version ?? 1} ·{" "}
+                      {item.editorialStatus ?? "draft"})
                     </span>
                     <span style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>
                       WF-001 gate: metadata + packaged asset + territory rights required
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <Button variant="ghost" onClick={() => openEditForm(item)}>
+                      Edit {item.title}
+                    </Button>
+                    <Button variant="ghost" onClick={() => openTerritoryForm(item)}>
+                      Territory Rights {item.title}
+                    </Button>
                     <Button
                       variant="secondary"
                       onClick={() => void handleUploadSource(item.id, item.title)}
@@ -374,8 +607,26 @@ export default function ContentStudioPage(): JSX.Element {
                     >
                       Submit Review {item.title}
                     </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void handleTransition(item.id, item.title, "approved")}
+                    >
+                      Approve {item.title}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void handleTransition(item.id, item.title, "scheduled")}
+                    >
+                      Schedule {item.title}
+                    </Button>
                     <Button onClick={() => void handleTransition(item.id, item.title, "published")}>
                       Publish {item.title}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => void handleTransition(item.id, item.title, "archived")}
+                    >
+                      Archive {item.title}
                     </Button>
                     <Button
                       variant="ghost"
