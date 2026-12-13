@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
+import { AdminBrandMark } from "@/components/admin-icons";
 import { createAdminApiClient } from "@/lib/api";
 import { decodeRolesFromJwt, useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -86,9 +87,16 @@ export default function AdminLoginPage(): JSX.Element {
   }
 
   return (
-    <main>
-      <h1>Admin Console Sign in</h1>
-      <Card>
+    <main className="admin-auth-main">
+      <div className="admin-auth-card-wrap">
+        <div className="admin-auth-brand">
+          <AdminBrandMark />
+          <div>
+            <p className="admin-page-eyebrow">TongdonTV Operator Access</p>
+            <h1>Admin Console Sign in</h1>
+          </div>
+        </div>
+        <Card>
         {!mfaChallengeToken ? (
           <form onSubmit={(e) => void handleCredentialsSubmit(e)} noValidate style={{ display: "grid", gap: "16px" }}>
             <Input
@@ -142,7 +150,8 @@ export default function AdminLoginPage(): JSX.Element {
             <Link href="/audit">Audit Logs</Link>
           </p>
         ) : null}
-      </Card>
+        </Card>
+      </div>
     </main>
   );
 }

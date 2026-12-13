@@ -2,14 +2,53 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { JSX, ReactNode } from "react";
+import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
 import { Button, Toast } from "@tongdontv/react-design-system";
+import {
+  AdminBrandMark,
+  AdminIcon,
+  BellIcon,
+  PanelToggleIcon,
+  SearchIcon,
+} from "@/components/admin-icons";
+import {
+  ADMIN_NAVIGATION_TREE,
+  hasRoleAccess,
+  resolveActiveLevel2,
+  resolveDockModuleByRoute,
+  type Level1DockModule,
+  type Level2NavItem,
+  type Level3NavItem,
+} from "@/lib/admin-navigation";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 export interface AdminShellProps {
   title: string;
   requiredRoles?: readonly string[];
   children: ReactNode;
+}
+
+function getContextAction(
+  dockId: string,
+): { label: string; href: string } {
+  switch (dockId) {
+    case "content":
+      return { label: "+ New Title", href: "/content?section=create" };
+    case "experience":
+      return { label: "10-Foot Preview", href: "/experience?platform=tv" };
+    case "infra":
+      return { label: "Inspect Jobs", href: "/jobs" };
+    case "finance":
+    case "customers":
+    case "subscriptions":
+      return { label: "Lookup Customer", href: "/finance" };
+    case "administration":
+      return { label: "Invite Operator", href: "/settings/admins" };
+    case "dashboard":
+      return { label: "Analytics (7d)", href: "/dashboard?range=7d" };
+    default:
+      return { label: "System Health", href: "/" };
+  }
 }
 
 export function AdminShell({
@@ -24,111 +63,457 @@ export function AdminShell({
   const user = useAdminSessionStore((s) => s.user);
   const clearSession = useAdminSessionStore((s) => s.clearSession);
 
-  const isSuperAdmin = roles.includes("super_admin");
-  const isContentRole =
-    isSuperAdmin || roles.includes("content_editor") || roles.includes("reviewer_publisher");
-  const isExperienceRole = isSuperAdmin || roles.includes("content_editor");
-  const isFinanceOrSupport =
-    isSuperAdmin || roles.includes("finance_operator") || roles.includes("support_operator");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [subSidebarOpen, setSubSidebarOpen] = useState(true);
+  const [dockOverrideId, setDockOverrideId] = useState<string | null>(null);
+  const [selectedLevel3Id, setSelectedLevel3Id] = useState<string | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [quickJumpQuery, setQuickJumpQuery] = useState("");
+  const [queryParamsSnapshot, setQueryParamsSnapshot] = useState<{
+    module: string | null;
+    section: string | null;
+  }>({ module: null, section: null });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    setQueryParamsSnapshot({
+      module: params.get("module"),
+      section: params.get("section"),
+    });
+    setDockOverrideId(null);
+    setSelectedLevel3Id(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setQuickJumpOpen((prev) => !prev);
+      }
+      if (event.key === "Escape") {
+        setQuickJumpOpen(false);
+        setNotificationsOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const visibleDockModules = useMemo<readonly Level1DockModule[]>(() => {
+    const filtered = ADMIN_NAVIGATION_TREE.filter((mod) =>
+      hasRoleAccess(roles, mod.requiredRoles),
+    );
+    return filtered.length > 0 ? filtered : [ADMIN_NAVIGATION_TREE[0]!];
+  }, [roles]);
+
+  const routeResolvedDock = useMemo(
+    () => resolveDockModuleByRoute(pathname, queryParamsSnapshot.module),
+    [pathname, queryParamsSnapshot.module],
+  );
+
+  const activeDock: Level1DockModule = useMemo(() => {
+    if (dockOverrideId) {
+      const override = visibleDockModules.find((m) => m.id === dockOverrideId);
+      if (override) return override;
+    }
+    const found = visibleDockModules.find((m) => m.id === routeResolvedDock.id);
+    return found ?? visibleDockModules[0]!;
+  }, [dockOverrideId, visibleDockModules, routeResolvedDock]);
+
+  const visibleLevel2Items = useMemo<readonly Level2NavItem[]>(() => {
+    return activeDock.level2.filter((item) => hasRoleAccess(roles, item.requiredRoles));
+  }, [activeDock, roles]);
+
+  const activeLevel2: Level2NavItem = useMemo(() => {
+    const matched = resolveActiveLevel2(activeDock, pathname, queryParamsSnapshot.section);
+    if (visibleLevel2Items.some((item) => item.id === matched.id)) {
+      return matched;
+    }
+    return visibleLevel2Items[0] ?? activeDock.level2[0]!;
+  }, [activeDock, pathname, queryParamsSnapshot.section, visibleLevel2Items]);
+
+  const activeLevel3: Level3NavItem | null = useMemo(() => {
+    if (activeLevel2.level3.length === 0) return null;
+    if (selectedLevel3Id) {
+      const byId = activeLevel2.level3.find((item) => item.id === selectedLevel3Id);
+      if (byId) return byId;
+    }
+    return activeLevel2.level3[0] ?? null;
+  }, [activeLevel2, selectedLevel3Id]);
+
   const hasPermission =
     !requiredRoles ||
     requiredRoles.length === 0 ||
+    roles.includes("super_admin") ||
     roles.some((r) => requiredRoles.includes(r));
 
-  function navAriaCurrent(href: string): "page" | undefined {
-    if (!pathname) return undefined;
-    return pathname === href ? "page" : undefined;
+  const quickJumpItems = useMemo(() => {
+    const q = quickJumpQuery.trim().toLowerCase();
+    const list: Array<{ l1: string; l2: string; href: string; status: string }> = [];
+    for (const mod of visibleDockModules) {
+      for (const l2 of mod.level2) {
+        if (!hasRoleAccess(roles, l2.requiredRoles)) continue;
+        if (!q || mod.label.toLowerCase().includes(q) || l2.label.toLowerCase().includes(q)) {
+          list.push({
+            l1: mod.label,
+            l2: l2.label,
+            href: l2.href,
+            status: l2.status,
+          });
+        }
+      }
+    }
+    return list;
+  }, [visibleDockModules, roles, quickJumpQuery]);
+
+  const contextAction = getContextAction(activeDock.id);
+  const operatorInitials = (user?.email ?? "OP").slice(0, 2).toUpperCase();
+
+  function handleSelectDock(mod: Level1DockModule) {
+    setDockOverrideId(mod.id);
+    setSelectedLevel3Id(null);
+    setSubSidebarOpen(true);
+  }
+
+  function handleSelectLevel3(item: Level3NavItem) {
+    setSelectedLevel3Id(item.id);
   }
 
   return (
-    <div className="admin-shell">
+    <div className="admin-workspace" data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}>
       <a href="#admin-main-content" className="admin-skip-link">
         Skip to main content
       </a>
-      <header className="admin-header">
-        <nav aria-label="Admin navigation" className="admin-nav">
-          <strong>TongdonTV Admin</strong>
-          <Link href="/" aria-current={navAriaCurrent("/")}>
-            Health
-          </Link>
-          <Link href="/dashboard" aria-current={navAriaCurrent("/dashboard")}>
-            Dashboard
-          </Link>
-          {isContentRole ? (
-            <Link href="/content" aria-current={navAriaCurrent("/content")}>
-              Content Studio
-            </Link>
-          ) : null}
-          {isContentRole ? (
-            <Link href="/jobs" aria-current={navAriaCurrent("/jobs")}>
-              Media Queue
-            </Link>
-          ) : null}
-          {isExperienceRole ? (
-            <Link href="/experience" aria-current={navAriaCurrent("/experience")}>
-              Experience Rails
-            </Link>
-          ) : null}
-          {isFinanceOrSupport ? (
-            <Link href="/finance" aria-current={navAriaCurrent("/finance")}>
-              Finance &amp; Support
-            </Link>
-          ) : null}
-          {isSuperAdmin ? (
-            <Link href="/settings/admins" aria-current={navAriaCurrent("/settings/admins")}>
-              Admin Users
-            </Link>
-          ) : null}
-          {isSuperAdmin ? (
-            <Link href="/settings/security" aria-current={navAriaCurrent("/settings/security")}>
-              Security Policies
-            </Link>
-          ) : null}
-          {isSuperAdmin ? (
-            <Link href="/settings/rbac" aria-current={navAriaCurrent("/settings/rbac")}>
-              RBAC &amp; Roles
-            </Link>
-          ) : null}
-          {isSuperAdmin ? (
-            <Link href="/settings/providers" aria-current={navAriaCurrent("/settings/providers")}>
-              Providers &amp; Secrets
-            </Link>
-          ) : null}
-          {isSuperAdmin ? (
-            <Link href="/audit" aria-current={navAriaCurrent("/audit")}>
-              Audit Logs
-            </Link>
-          ) : null}
-          {accessToken ? (
-            <Button variant="ghost" onClick={clearSession}>
-              Sign out ({user?.email ?? "operator"})
-            </Button>
-          ) : (
-            <Link href="/login" aria-current={navAriaCurrent("/login")}>
-              Operator Sign in
-            </Link>
-          )}
-        </nav>
-      </header>
-      <main id="admin-main-content" tabIndex={-1} className="admin-main">
-        <h1>{title}</h1>
-        {!accessToken || !mfaVerified ? (
-          <div style={{ display: "grid", gap: "12px" }}>
-            <Toast
-              tone="warning"
-              message="MFA-verified administrator session required."
-            />
-            <Link href="/login">Sign in with MFA</Link>
+
+      {/* Level 2: Full-Height, Full-Rounded Collapsible Sidebar (Logo acts as toggle) */}
+      <aside
+        aria-label="Level 2 module sidebar"
+        className="admin-sidebar"
+        data-collapsed={sidebarCollapsed ? "true" : "false"}
+      >
+        <div className="admin-sidebar-top">
+          <button
+            type="button"
+            className="admin-logo-toggle"
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setSidebarCollapsed((prev) => !prev)}
+          >
+            <AdminBrandMark />
+            {!sidebarCollapsed ? (
+              <span className="admin-logo-text">
+                <span className="admin-logo-name">TongdonTV</span>
+                <span className="admin-logo-sub">Admin Studio</span>
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        {!sidebarCollapsed ? (
+          <div className="admin-sidebar-module-meta">
+            <span className="admin-sidebar-module-label">{activeDock.label}</span>
+            <span className={`admin-status-pill admin-status-pill--${activeDock.status}`}>
+              {activeDock.status}
+            </span>
           </div>
-        ) : !hasPermission ? (
-          <Toast
-            tone="danger"
-            message={`403 Forbidden: role (${roles.join(", ") || "none"}) lacks permission. Requires ${requiredRoles?.join(" or ")}.`}
-          />
-        ) : (
-          children
-        )}
-      </main>
+        ) : null}
+
+        <nav aria-label="Module sub-navigation" className="admin-sidebar-nav">
+          {visibleLevel2Items.map((item) => {
+            const isItemActive = item.id === activeLevel2.id;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-current={isItemActive ? "page" : undefined}
+                className="admin-sidebar-link"
+                data-active={isItemActive ? "true" : "false"}
+                title={sidebarCollapsed ? item.label : undefined}
+                onClick={() => {
+                  setSelectedLevel3Id(null);
+                  setSubSidebarOpen(true);
+                }}
+              >
+                <span className="admin-sidebar-dot" aria-hidden="true" />
+                {!sidebarCollapsed ? (
+                  <>
+                    <span className="admin-sidebar-link-label">{item.label}</span>
+                    {item.status === "planned" ? (
+                      <span className="admin-mini-badge">Planned</span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="sr-only">{item.label}</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="admin-sidebar-footer">
+          <Link
+            href="/"
+            className="admin-sidebar-health-link"
+            title="Operational Health Check"
+          >
+            <span className="admin-health-dot" aria-hidden="true" />
+            {!sidebarCollapsed ? <span>System Health</span> : <span className="sr-only">System Health</span>}
+          </Link>
+        </div>
+      </aside>
+
+      {/* Right Column: Header starts strictly AFTER Sidebar */}
+      <div className="admin-right-pane">
+        <header className="admin-header">
+          <div className="admin-header-left">
+            {!subSidebarOpen && activeLevel2.level3.length > 0 ? (
+              <button
+                type="button"
+                className="admin-header-chip-btn"
+                aria-label="Show sub-sidebar"
+                onClick={() => setSubSidebarOpen(true)}
+              >
+                <PanelToggleIcon />
+                <span>Sub-Menu</span>
+              </button>
+            ) : null}
+            <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
+              <span className="admin-crumb">{activeDock.label}</span>
+              <span className="admin-crumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="admin-crumb admin-crumb--l2">{activeLevel2.label}</span>
+              {activeLevel3 ? (
+                <>
+                  <span className="admin-crumb-sep" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="admin-crumb admin-crumb--active">{activeLevel3.label}</span>
+                </>
+              ) : null}
+            </nav>
+          </div>
+
+          <div className="admin-header-actions">
+            <button
+              type="button"
+              className="admin-header-chip-btn"
+              aria-label="Quick module jump"
+              onClick={() => setQuickJumpOpen((prev) => !prev)}
+            >
+              <SearchIcon />
+              <span>Quick Jump</span>
+              <kbd className="admin-kbd">Ctrl+K</kbd>
+            </button>
+
+            <Link href={contextAction.href} className="admin-header-cta">
+              {contextAction.label}
+            </Link>
+
+            <div className="admin-popover-anchor">
+              <button
+                type="button"
+                className="admin-icon-btn"
+                aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((prev) => !prev)}
+              >
+                <BellIcon />
+                <span className="admin-notif-dot" aria-hidden="true" />
+              </button>
+              {notificationsOpen ? (
+                <div role="region" aria-label="Operator notifications" className="admin-popover">
+                  <div className="admin-popover-head">
+                    <strong>Notifications</strong>
+                    <button
+                      type="button"
+                      className="admin-close-btn"
+                      aria-label="Close notifications"
+                      onClick={() => setNotificationsOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <ul className="admin-notif-list">
+                    <li>
+                      <span className="admin-status-pill admin-status-pill--live">Ready</span>
+                      <span>API, PostgreSQL &amp; Redis operational</span>
+                    </li>
+                    <li>
+                      <span className="admin-status-pill admin-status-pill--partial">SDUI</span>
+                      <span>ADR-010 workspace active for {activeDock.label}</span>
+                    </li>
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+
+            {accessToken ? (
+              <div className="admin-profile-pill">
+                <span className="admin-avatar" aria-hidden="true">
+                  {operatorInitials}
+                </span>
+                <div className="admin-profile-meta">
+                  <span className="admin-profile-email">{user?.email ?? "operator"}</span>
+                  <span className="admin-profile-role">
+                    {roles[0] ?? "operator"} · {mfaVerified ? "MFA Verified" : "MFA Pending"}
+                  </span>
+                </div>
+                <Button variant="ghost" onClick={clearSession}>
+                  Sign out
+                </Button>
+              </div>
+            ) : (
+              <Link href="/login" className="admin-header-cta">
+                Operator Sign in
+              </Link>
+            )}
+          </div>
+        </header>
+
+        {quickJumpOpen ? (
+          <div role="dialog" aria-label="Quick module jump" className="admin-quickjump-panel">
+            <div className="admin-popover-head">
+              <label htmlFor="admin-quickjump-input" className="sr-only">
+                Search admin modules
+              </label>
+              <input
+                id="admin-quickjump-input"
+                type="search"
+                value={quickJumpQuery}
+                onChange={(e) => setQuickJumpQuery(e.target.value)}
+                placeholder="Jump to any module or section..."
+                className="admin-quickjump-input"
+              />
+              <button
+                type="button"
+                className="admin-close-btn"
+                aria-label="Close quick jump"
+                onClick={() => setQuickJumpOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="admin-quickjump-list">
+              {quickJumpItems.map((entry) => (
+                <Link
+                  key={`${entry.l1}-${entry.l2}`}
+                  href={entry.href}
+                  className="admin-quickjump-link"
+                  onClick={() => setQuickJumpOpen(false)}
+                >
+                  <span>
+                    <strong>{entry.l2}</strong>
+                    <span className="admin-quickjump-parent"> · {entry.l1}</span>
+                  </span>
+                  <span className={`admin-status-pill admin-status-pill--${entry.status}`}>
+                    {entry.status}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Content Row: Level 3 Sub-Sidebar (rounded + close button) + Main Workspace */}
+        <div className="admin-content-row">
+          {subSidebarOpen && activeLevel2.level3.length > 0 ? (
+            <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
+              <div className="admin-subsidebar-head">
+                <div>
+                  <span className="admin-subsidebar-kicker">Level 3 · Sections</span>
+                  <p className="admin-subsidebar-title">{activeLevel2.label}</p>
+                </div>
+                <button
+                  type="button"
+                  className="admin-close-btn"
+                  aria-label="Close sub-sidebar"
+                  title="Close sub-sidebar"
+                  onClick={() => setSubSidebarOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <nav aria-label="Section sub-navigation" className="admin-subsidebar-nav">
+                {activeLevel2.level3.map((item) => {
+                  const isL3Active = activeLevel3?.id === item.id;
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="admin-subsidebar-item"
+                      data-active={isL3Active ? "true" : "false"}
+                      onClick={() => handleSelectLevel3(item)}
+                    >
+                      <span className="admin-subsidebar-item-title">{item.label}</span>
+                      <span className="admin-subsidebar-item-desc">{item.description}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </aside>
+          ) : null}
+
+          <main id="admin-main-content" tabIndex={-1} className="admin-main">
+            <div className="admin-page-heading">
+              <div>
+                <p className="admin-page-eyebrow">{activeDock.capabilityRef}</p>
+                <h1>{title}</h1>
+              </div>
+              <span className={`admin-status-pill admin-status-pill--${activeDock.status}`}>
+                {activeDock.label} · {activeDock.status}
+              </span>
+            </div>
+
+            {!accessToken || !mfaVerified ? (
+              <div className="admin-auth-gate">
+                <Toast tone="warning" message="MFA-verified administrator session required." />
+                <div>
+                  <Link href="/login" className="admin-header-cta">
+                    Sign in with MFA
+                  </Link>
+                </div>
+              </div>
+            ) : !hasPermission ? (
+              <Toast
+                tone="danger"
+                message={`403 Forbidden: role (${roles.join(", ") || "none"}) lacks permission. Requires ${requiredRoles?.join(" or ")}.`}
+              />
+            ) : (
+              children
+            )}
+          </main>
+        </div>
+      </div>
+
+      {/* Level 1: Bottom Middle Floating Rounded Dock (Icons inactive, Circular Hover, Icon + Label active) */}
+      <nav aria-label="Level 1 modules dock" className="admin-dock">
+        {visibleDockModules.map((mod) => {
+          const isActive = mod.id === activeDock.id;
+          return (
+            <Link
+              key={mod.id}
+              href={mod.defaultHref}
+              role="button"
+              aria-label={mod.label}
+              aria-pressed={isActive}
+              data-active={isActive ? "true" : "false"}
+              data-show-label={isActive ? "true" : "false"}
+              data-tooltip={mod.label}
+              className="admin-dock-item"
+              onClick={() => handleSelectDock(mod)}
+            >
+              <span className="admin-dock-icon">
+                <AdminIcon name={mod.icon} />
+              </span>
+              {isActive ? <span className="admin-dock-label">{mod.label}</span> : null}
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

@@ -101,11 +101,13 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
   expect(overflowTablet).toBe(false);
 
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
   await page.getByRole("link", { name: "Experience Rails" }).click();
   await page.getByLabel("Target platform").selectOption("tv");
   await expect(page).toHaveURL(/platform=tv/);
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
 
+  await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Streaming Infra" }).click();
   await page.getByRole("link", { name: "Providers & Secrets" }).click();
   await expect(page.getByRole("heading", { name: "Providers & Secrets" })).toBeVisible();
   await expect(page.getByText("••••").first()).toBeVisible();
