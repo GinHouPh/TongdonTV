@@ -3,9 +3,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  BadgeTag,
   Button,
   Card,
+  CircularIconContainer,
   DataTable,
+  FooterMetaStrip,
   Input,
   MediaRail,
   Modal,
@@ -19,19 +22,29 @@ afterEach(() => {
 });
 
 describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
-  it("renders primitives, handles Escape on Modal, and passes axe-core with zero violations", async () => {
+  it("renders CR-010 primitives, handles Escape on Modal, and passes axe-core with zero violations", async () => {
     const onClose = vi.fn();
     const onSelect = vi.fn();
     const { container } = render(
       <main>
         <h1>UI Primitives</h1>
-        <Card title="Sample Card">
+        <Card title="Sample Key Card" variant="key">
+          <CircularIconContainer label="Command">
+            <span aria-hidden="true">K</span>
+          </CircularIconContainer>
+          <BadgeTag>v1.0.0</BadgeTag>
           <Input label="Email" name="email" error="Invalid email" defaultValue="bad" />
           <Button variant="primary" onClick={onSelect}>
             Continue
           </Button>
+          <Button variant="secondary" onClick={onSelect}>
+            Secondary
+          </Button>
           <Skeleton height={24} label="Loading row" />
           <Toast tone="success" message="Saved profile" />
+        </Card>
+        <Card title="Sample Edge Card" variant="edge">
+          <FooterMetaStrip items={["v1.0.0", "Dark Cockpit", "MIT"]} />
         </Card>
         <DataTable
           caption="Devices"
@@ -67,6 +80,8 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Invalid email");
     expect(screen.getByRole("dialog", { name: "Confirm Action" })).toBeInTheDocument();
+    expect(screen.getByText("v1.0.0")).toHaveClass("td-badge");
+    expect(screen.getByText("Dark Cockpit")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
 
