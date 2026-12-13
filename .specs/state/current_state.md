@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-13 03:45 UTC
+updated: 2026-12-13 05:06 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-13 03:45 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion — Admin Panel Focus S-004A)` — `M0`, `M1`, and `TASK-024` complete  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion — S-004A Admin Panel Complete)` — `M0`, `M1`, `TASK-024`, and `S-004A` (`TASK-030`..`TASK-034`) complete  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024` (`PLAT-ADMIN` hardening), and `CR-006` (`S-004A` Admin Panel focus; Consumer Web/Mobile/Desktop/TV `TASK-025`–`TASK-028` paused per owner directive).
-**Next recommended action:** Claim and execute `S-004A` sequentially (`TASK-030` → `TASK-031` → `TASK-032` → `TASK-033` → `TASK-034`), merging each completed task to `main`.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024` (`PLAT-ADMIN` hardening), and `S-004A` (`TASK-030`–`TASK-034`, `CR-006` Admin Panel workflows & live E2E verified). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029`) remain paused per owner directive.
+**Next recommended action:** Await owner instruction to resume Consumer Platform Completion (`TASK-025`–`TASK-029`) or start next Admin milestone (`M3`).
 
 ---
 
@@ -40,9 +40,10 @@ updated: 2026-12-13 03:45 UTC
 ### What's working (confirmed)
 - Master OTT architecture plan (`docs/TONGDONTV_MASTER_PLAN.md`), 7 platform execution plans, and `system2specs` specs (`specs.sh check --strict`: 0 failures, 0 warnings) are aligned.
 - `M0` (`S-000`) & `M1` (`S-001`–`S-003`): all 23 tasks (`TASK-001`–`TASK-023`) completed and verified in `.specs/state/completed/TASK-001.md`..`TASK-023.md` (monorepo, Fastify API, Admin & Consumer Web Next.js, Flutter Mobile & Desktop, Drizzle PG migrations, FFmpeg workers, Stripe webhook reconciliation, backup/restore rehearsal, live `S-003` Playwright E2E, and isolated Smart TV PoC).
+- `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`): Admin Console (`applications/web/admin`), OpenAPI & React SDK (`TASK-030`, `TASK-032`), backend Admin endpoints (`TASK-031`), operational workflows (`TASK-033`), and zero-mock live Docker PG16/Redis7/Fastify/Next.js E2E (`TASK-034`) completed and merged to `main`.
 
 ### What's broken or incomplete
-- `M2` (`S-004` Platform Completion), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built.
+- Consumer `M2` tasks (`TASK-025`–`TASK-029`), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built (`TASK-025`–`TASK-029` paused while focusing on Admin Panel).
 - Hardware Smart TV DRM (`Widevine L1`, `PlayReady`, `FairPlay`) and vendor store packaging await `M2` target selection (`M2-TV-TARGETS`) and vendor SDK/signing credentials (`M2-PROVIDERS`). See `state/known_issues.md`.
 
 ### Active constraints
