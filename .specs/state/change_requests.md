@@ -101,6 +101,23 @@ Recommended: A
 Decision: Human project owner (`/goal From Admin Panel Features. Complete the features in order - 14, 1, 2`, 2026-12-13), Option A approved.
 Outcome: Approved on `main`; executing `TASK-035`–`TASK-041` sequentially with `"Merge always"`.
 
+## CR-008: Adopt Unified SDUI Architecture (`ADR-010`) and Focus on Admin UI Design & Layout
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human architecture direction (`SDUI Option 1 + Option 2`, Admin UI focus)
+Change: Record `ADR-010` (`state/decisions_log.md`) and update `architecture/system_design.md`, `contracts/ui_contracts.md`, `contracts/design_system.md`, and `state/current_state.md` so all Admin-built content pages and layouts use a unified typed Server-Driven UI schema (`ExperiencePageSchema` — typed Hero, Section Rails, Promo Blocks, Page Slugs, and Navigation Menu items rendered natively by React Web and Flutter Mobile/Desktop/TV). Explicitly prioritize **Admin UI design and layout** now while deferring Consumer Client UI development (`TASK-025`–`TASK-029` and client SDUI renderers) until Admin UI design is finalized.
+Why: Prevents client-vs-Admin layout drift and avoids unrenderable freeform HTML inside Flutter Desktop/Mobile while keeping Admin `/experience` the authoritative visual page & navigation designer across all client surfaces.
+Impact analysis:
+  Requirements/stories: CAP-003, CAP-006, US-004, US-005, US-008
+  Slices and tasks: `S-004` (`TASK-025`–`TASK-029` remain paused); sets architectural contract for upcoming Admin UI Design & Layout tasks
+  Contracts and ADRs: `state/decisions_log.md` (`ADR-010`), `architecture/system_design.md`, `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/current_state.md`
+  Tests: `specs.sh check --strict`
+  Effort / schedule / risk: Spec update immediate; separates Admin Console UX/SDUI authoring from downstream Client UI rollout (`low risk`)
+Options: A (Unified typed SDUI Sections + Multi-Page/Nav Builder `ADR-010`, Admin UI design first) | B (Freeform HTML/CSS WYSIWYG builder with WebViews in Flutter)
+Recommended: A
+Decision: Human project owner (`"Looks great, update the Recommended Path in our specs. we will deal with Client UI development later. lets focus on Admin UI design and layout for now."`, 2026-12-13), Option A approved.
+Outcome: Applied on `main`.
+
 ---
 
 ## Closed change requests

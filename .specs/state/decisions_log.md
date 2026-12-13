@@ -205,3 +205,24 @@ owner: AI appends · human reviews
 **Reversibility:** reversible (additional TV targets and cloud CDN/DRM adapters plug in via `applications/tv/**` and `StreamingProviderAdapter` without breaking contracts)  
 **Consequences:** Unblocks `TASK-028` (`PLAT-TV`) scoped to Android TV/Google TV and LG webOS (`applications/tv/**`) and allows `TASK-024`–`TASK-027` to proceed immediately on local/sandbox adapters.  
 **Affects:** `state/current_state.md` · `execution/tasks.md` (`TASK-028`) · `applications/tv/SPK-001_FEASIBILITY_MATRIX.md`
+
+---
+
+## ADR-010: Server-Driven Multi-Platform Experience Architecture (Unified SDUI v1 + v2)
+**Date:** 2026-12-13  
+**Status:** accepted  
+**Decided by:** Human Project Owner  
+**Proposed in:** Admin-to-Client Layout Architecture Review (`CR-008`)  
+**Reviewers:** Human Project Owner  
+
+**Context:** Content pages, hero banners, rails, promo strips, and top-level navigation must be designed and published inside the Admin Console (`applications/web/admin`) and accurately reflected across Consumer Web (`Next.js`), Mobile (`Flutter`), Desktop (`Flutter`), and Smart TVs (`ADR-004`). Saving raw HTML/CSS does not render natively on Flutter Desktop/Mobile and breaks 10-foot D-pad focus and accessibility guarantees.
+
+**Options considered:**
+- A. **Unified Typed Server-Driven UI (`ExperiencePageSchema` — SDUI Option 1 + Option 2):** Admin Console assembles multi-page layouts (`pageSlug`: `home`, `movies`, `series`, `kids`, custom slugs) and navigation items out of typed OTT section primitives (`hero_banner`, `hero_carousel`, `collection_rail`, `continue_watching`, `promo_banner`, `category_filter_bar`, `collection_grid`) with platform targeting (`all`, `web`, `desktop`, `mobile`, `tv`) and live previews; each client maps those typed section blocks to native React or Flutter widgets using shared `design_tokens`.
+- B. Arbitrary freeform HTML/CSS drag-and-drop rendered via WebViews inside Flutter clients.
+
+**Decision:** Option A (`ExperiencePageSchema` typed SDUI Sections + Multi-Page & Navigation Builder). Keeps backend-authoritative `DR-001`/`DR-002` enforcement while ensuring native rendering, WCAG 2.2 AA compliance, and keyboard/D-pad operability on every client without app store redeploys for layout changes. Admin UI design and layout proceeds first; Consumer Client UI renderers follow later.
+
+**Reversibility:** reversible (additive JSON schema inside `experience_configs.layout_json` and OpenAPI)  
+**Consequences:** Admin `/experience` becomes a structured visual Section & Navigation Builder with multi-device preview; Consumer Web (`/` and `/p/[slug]`), Flutter Desktop, and Flutter Mobile will later consume the unified typed schema.  
+**Affects:** `architecture/system_design.md` · `contracts/ui_contracts.md` · `contracts/design_system.md` · `state/current_state.md`

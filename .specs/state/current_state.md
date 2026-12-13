@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-13 05:51 UTC
+updated: 2026-12-13 11:30 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-13 05:51 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004B` (`CR-007` Admin Expansion: Modules 14 → 1 → 2) complete (`TASK-025`–`TASK-029` Consumer targets paused)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — **Admin UI Design & Layout** active (`CR-008` / `ADR-010` SDUI Recommended Path adopted; `TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), and `S-004B` / `CR-007` (`TASK-035`–`TASK-041` for Admin Modules **14 → 1 → 2**). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029`) remain paused.
-**Next recommended action:** Resume Consumer `M2` (`TASK-025` PLAT-WEB first, followed by `TASK-026`–`TASK-029`) when ready, or specify the next Admin Panel module batch.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), and `S-004B` / `CR-007` (`TASK-035`–`TASK-041` for Admin Modules **14 → 1 → 2**), plus approved `CR-008` / `ADR-010` (Server-Driven Multi-Platform Experience Architecture). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) are deferred until Admin UI design & layout is settled.
+**Next recommended action:** Align on the Admin Panel 3-level Menu Hierarchy & UI layout design, then scope and execute the Admin Console UI redesign & SDUI Page Builder.
 
 ---
 

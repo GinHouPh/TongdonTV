@@ -50,5 +50,10 @@ updated: 2026-12-12
 | Web / Desktop | `1024px+` | Left/top navigation shell, keyboard shortcuts (`CTRL+K` search), multi-column grids |
 | Smart TV (10-foot) | `1280x720` / `1920x1080`+ | Safe overscan margins, directional remote focus ring, zero hover-only controls |
 
+## Admin Console Layout & Navigation Architecture (`CR-008`, `ADR-010`)
+- **App Shell:** Persistent collapsible left sidebar (`3-level` role-filtered navigation hierarchy mapped to `TONGDONTV_MASTER_PLAN.md` §6), top context bar (breadcrumbs, global quick-jump search `Ctrl+K`, operator badge & sign-out), and responsive tablet/mobile drawer.
+- **UI Authoring Guardrail:** Unimplemented backend modules remain marked planned/gated in navigation until API/RBAC contracts exist; implemented operational modules use dense KPI cards, filter bars, slide-over detail drawers, and accessible `0`-violation tables.
+- **SDUI Experience Primitives (`ExperiencePageSchema`, `ADR-010`):** Typed section contracts authored visually in Admin `/experience` and rendered natively across Web, Mobile, Desktop, and TV: `hero_banner`, `hero_carousel`, `collection_rail` (`portrait` | `landscape_16_9` | `top_10_ranked`), `continue_watching`, `promo_banner`, `category_filter_bar`, and `collection_grid`.
+
 ## Accessibility
 Target: WCAG 2.2 AA (`NFR-A11Y-001`, `NFR-A11Y-002`). Color contrast >= 4.5:1 for normal text, visible focus rings, 100% keyboard/remote operability, captions/subtitles support, `prefers-reduced-motion` honored.

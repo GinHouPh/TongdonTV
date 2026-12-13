@@ -60,7 +60,7 @@ TongdonTV is a centralized, API-driven OTT streaming platform serving independen
 
 **Pattern:** Modular monolith API (`applications/backend/api` + `services`) paired with isolated asynchronous media/job workers (`applications/backend/workers`) and optional scoped native Rust utilities (`native/rust`).
 **Communication:** Synchronous REST JSON over HTTPS (versioned OpenAPI contracts) for client-backend calls; asynchronous Redis-backed job queues and verified provider webhooks for transcoding, billing reconciliation, and notifications.
-**Rendering:** SSR/hybrid Next.js for public SEO catalog and Admin Console; native/Flutter rendering on mobile and desktop; OS-appropriate native/hybrid rendering on Smart TVs.
+**Rendering:** SSR/hybrid Next.js for public SEO catalog and Admin Console; native/Flutter rendering on mobile and desktop; OS-appropriate native/hybrid rendering on Smart TVs — all driven for layout/navigation by a unified typed Server-Driven UI (`SDUI`) contract authored in the Admin Console (`ADR-010`).
 **Why this style:** Keeps transactional integrity across identity, rights, billing, and entitlements in one database while avoiding premature microservice overhead (`ADR-001`, `NFR-SEC-001`).
 **Rejected:** Distributed microservices per OTT domain (excess operational complexity before domain boundaries stabilize).
 **Change if:** Transcoding, live ingest telemetry, or multi-region playback auth requires independent horizontal scaling or release cadence. ADR: ADR-001 · Reversibility: costly-to-reverse.
@@ -248,3 +248,4 @@ Confirmed Gate G1/G2 capacity targets (`domain/nfr.md`): **1,000–10,000 concur
 |---|---|---|---|---|
 | Streaming / CDN / DRM adapters | `StreamingProviderAdapter v1` | Config secrets masked in Admin (`DR-005`) | Registered in backend provider registry | Semver adapter contract |
 | Payment gateway adapters | `PaymentProviderAdapter v1` | Signature verification mandatory (`DR-003`) | Registered per currency/region | Semver adapter contract |
+| Server-Driven UI (SDUI) Experience Schema | `ExperiencePageSchema v1` (`ADR-010`) | Authored & previewed in Admin Console (`content_editor` / `super_admin`); filtered by `DR-001`/`DR-002` server-side | Served via `/api/v1/experience/*` per `platform` and `pageSlug` | Additive typed section primitives mapped natively by React & Flutter |
