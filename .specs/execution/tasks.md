@@ -955,29 +955,47 @@ updated: 2026-12-13
 **Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: contrast or layout regression`
 **Review required:** yes   **Risk:** low
 
-### TASK-052: Implement Admin Direct Dashboard Route on Sign-In, 6-Digit Box MFA Input, Zoom Hover & Button Hints (`CR-015`)
+### TASK-052: Compact Shared React UI Kit Non-Navigation Primitives (`CR-015`)
+**Slice:** S-004C   **Lane:** platform (Antigravity)   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · US-001 · NFR-A11Y-001
+**Objective:** Update `packages/react/design_system/src/styles.css` and `src/design-system.test.tsx` to slightly scale down shared React UI component footprints (`td-btn` `min-height: 36px; padding: 6px 12px; font-size: 13px;`, `td-input` `min-height: 36px; padding: 6px 10px; font-size: 14px;`, `td-card` `padding: 16px;`, `td-badge` `padding: 2px 6px; font-size: 11px;`, `td-icon-circle` `padding: 10px;`) across consumer and admin React surfaces while preserving zoom hover transitions, WCAG AA contrast, and `0` `axe-core` violations.
+**Depends on:** TASK-050
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `domain/nfr.md`
+**Context pack:** Do not shrink navigation item dimensions; keep all existing M1/M2 consumer and admin tests green.
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`
+  - EXCLUDED: `packages/shared/**`, `packages/flutter/**`, `applications/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first checks in `packages/react/design_system/src/design-system.test.tsx` verifying compact `.td-btn`, `.td-input`, and `.td-card` rules (`min-height: 36px`, `padding: 16px`, zoom hover `scale(1.03)`) and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system build && pnpm --filter @tongdontv/react-design-system typecheck && pnpm --filter @tongdontv/react-design-system lint && pnpm --filter @tongdontv/react-design-system test` exits 0.
+**Done when:** All `@tongdontv/react-design-system` checks pass cleanly and `.specs/state/completed/TASK-052.md` is merged.
+**Budget:** Active effort `45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: contrast or downstream build regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-053: Implement Admin Direct Dashboard Route, 6-Box MFA OTP, Zoom Hover, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out (`CR-015`)
 **Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
 **Governs:** CAP-001 · CAP-002 · CAP-006 · US-001 · US-003 · NFR-A11Y-001
-**Objective:** Update `applications/web/admin` (`src/app/login/page.tsx`, new `src/components/mfa-otp-input.tsx`, `src/components/admin-shell.tsx`, `src/app/globals.css`, page button controls, and tests) per `CR-015`: (1) navigate directly to `/dashboard` via `useRouter().push("/dashboard")` upon successful sign-in (password or MFA); (2) replace the single TOTP code field with `<MfaOtpInput>` rendering 6 separate 1-digit numeric boxes (`maxLength=1`, auto-advance, paste split, Backspace/Arrow navigation, `0` `axe-core` violations); (3) replace `translateY(-2px)` / `translateX(2px)` hover lifts with subtle zoom/enlarge hover transforms (`scale(1.015)`–`scale(1.1)`) respecting `prefers-reduced-motion: reduce`; (4) render accessible Editorial Crimson Dark CSS hover/focus hints (`[data-hint]` / `[data-tooltip]`) across Admin shell and action buttons without dock overflow clipping.
-**Depends on:** TASK-051
+**Objective:** Update `applications/web/admin` (`src/app/login/page.tsx`, new `src/components/mfa-otp-input.tsx`, `src/components/admin-icons.tsx`, `src/components/admin-shell.tsx`, `src/app/globals.css`, page controls, and tests) per `CR-015`: (1) navigate directly to `/dashboard` via `useRouter().push("/dashboard")` upon sign-in; (2) replace the single TOTP field with `<MfaOtpInput>` rendering 6 individual 1-digit numeric boxes (`maxLength=1`, auto-advance, paste split, Backspace/Arrow navigation); (3) replace vertical/horizontal hover translations with subtle scale zoom transforms (`scale(1.015)`–`scale(1.1)`) honoring `prefers-reduced-motion`; (4) add `[data-hint]` / `[data-tooltip]` hover/focus hint tooltips across shell & action buttons (`overflow: visible` on Dock); (5) restore rounded `20px` outer corners on `.admin-sidebar` & `.admin-subsidebar` (flush `0px` seam between them) and rounded `.admin-header` while keeping `CR-014` Editorial Crimson Dark palette & `Akshar`/`Roboto` typography; (6) compact collapsed Sidebar width by 20% (`80px` -> `64px`) and Header height by 20% (`76px` -> `60px`); (7) remove the `"Sub-Menu"` button from Header; (8) replace `"Sign out"` button with an icon button (`SignOutIcon`, `aria-label="Sign out"`); (9) remove `.admin-page-heading` top row inside `<main>` on all screens and place `<h1 className="admin-header-title">{title}</h1>` inline inside the compact Header; (10) scale down non-navigation Admin UI components while leaving navigation items full size.
+**Depends on:** TASK-051, TASK-052
 **Required capabilities:** frontend, testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `domain/nfr.md`
-**Context pack:** Preserve `DR-006` clean-room IP, `0` `axe-core` violations (`NFR-A11Y-001`), Zustand session preservation across client-side `router.push("/dashboard")`, and update Playwright suites to expect direct `/dashboard` arrival on login.
+**Context pack:** Enforce `DR-006` clean-room IP, `0` `axe-core` violations (`NFR-A11Y-001`), Zustand session preservation across client-side `router.push("/dashboard")`, and update Playwright suites for direct `/dashboard` arrival and header Sub-Menu removal.
 **Scope boundary:**
   - INCLUDED: `applications/web/admin/**`
   - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
-**Tests first:** Failing-first checks in `applications/web/admin/tests/admin-auth-rbac.test.tsx`, `admin-cr009-shell.test.tsx`, and `admin-cr010-theme.test.tsx` verifying `router.push("/dashboard")` on sign-in, 6 distinct 1-digit MFA OTP inputs (entry + paste), zoom-on-hover CSS (`scale(...)` without `translateY(-2px)`), `[data-hint]` button hints across Admin shell, and `0` `axe-core` violations.
+**Tests first:** Failing-first checks in `applications/web/admin/tests/admin-auth-rbac.test.tsx`, `admin-cr009-shell.test.tsx`, and `admin-cr010-theme.test.tsx` verifying `router.push("/dashboard")` on sign-in, 6 distinct 1-digit MFA OTP inputs (entry + paste), zoom-on-hover CSS (`scale(...)`), `[data-hint]` hints, `64px` collapsed sidebar & `60px` header, rounded `20px` sidebar corners, removed header `"Sub-Menu"` button & `.admin-page-heading`, icon `"Sign out"` button, and `0` `axe-core` violations.
 **Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
-**Done when:** All Admin unit, `axe-core`, build, and Playwright checks pass cleanly and `.specs/state/completed/TASK-052.md` is merged.
-**Budget:** Active effort `1.5–2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: session state loss on redirect or a11y regression`
+**Done when:** All Admin unit, `axe-core`, build, and Playwright checks pass cleanly and `.specs/state/completed/TASK-053.md` is merged.
+**Budget:** Active effort `2–2.5h` (confidence: high) · Elapsed `0.3d` · `max_iterations: 3` · `escalate_if: session state loss on redirect or a11y regression`
 **Review required:** yes   **Risk:** low
 
-### TASK-053: Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`)
+### TASK-054: Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`)
 **Slice:** S-004C   **Lane:** testing (Antigravity)   **Complexity:** S
 **Governs:** CAP-001 · CAP-002 · CAP-003 · CAP-005 · CAP-006
-**Objective:** Update `e2e/tests/admin-live.spec.ts` to expect direct automatic arrival on `/dashboard` immediately after signing in on `/login` (`CR-015`) while continuing to verify unified sidebar seam, viewport-centered dock, zoom/hint readiness, and Modules 14 -> 1 -> 2 workflows against live Docker PG/Redis.
-**Depends on:** TASK-049, TASK-052
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to expect direct automatic arrival on `/dashboard` immediately after signing in on `/login` (`CR-015`) while verifying unified rounded sidebar seam, viewport-centered dock, compact collapsed width (`64px`), and Modules 14 -> 1 -> 2 workflows against live Docker PG/Redis.
+**Depends on:** TASK-049, TASK-053
 **Required capabilities:** testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/design_system.md`, `implementation/testing_strategy.md`
@@ -987,6 +1005,6 @@ updated: 2026-12-13
   - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
 **Tests first:** Run `@tongdontv/e2e test` before/after updating `e2e/tests/admin-live.spec.ts` direct `/dashboard` assertion.
 **Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
-**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-053.md` is merged.
+**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-054.md` is merged.
 **Budget:** Active effort `30–45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: live stack startup failure`
 **Review required:** yes   **Risk:** low

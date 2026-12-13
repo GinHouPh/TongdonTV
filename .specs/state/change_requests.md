@@ -226,26 +226,35 @@ Recommended: A
 Decision: Human project owner (`2026-12-14`, `"i change my mind, lets adopt the design schema from D:\PROJECTS\agapeinfosys"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-050` -> `TASK-051`.
 
-## CR-015: Admin Direct Dashboard Redirect on Sign-In, 6-Box MFA Input, Hover Zoom Micro-Interactions & Button Hints (`TASK-052`–`TASK-053`)
+## CR-015: Admin UX Polish — Direct Dashboard Redirect, 6-Box MFA OTP, Hover Zoom, Button Hints, Compact Components, Rounded Sidebars & Compact Header (`TASK-052`–`TASK-054`)
 Status: approved
 Class: technical
-Proposed by: orchestrator/ag-20261214-0150   Date: 2026-12-14   Raised from: human review (`- When signing in it must route directly to the Dashboard; - MFA authentication input needs to be design in a way that 1 digit for 1 box each of 6 digits; - When hovering items/button, it elevates to the top, instead make it zoom abit or enlarge.; - implement Hints while hovering on a button items.`)
+Proposed by: orchestrator/ag-20261214-0205   Date: 2026-12-14   Raised from: human review (`- When signing in it must route directly to the Dashboard; - MFA authentication input needs to be design in a way that 1 digit for 1 box each of 6 digits; - When hovering items/button, it elevates to the top, instead make it zoom abit or enlarge.; - implement Hints while hovering on a button items.; - compact the collapsed sidebar by decreasing the width 20%; - compact the header by decreating the height 20%; - remove "Sub menu" buttton from headder; - minimize size of UI components throught out the project a little bit, they are too large. ignore the navigation items; - use icon buttons for "sign out"; - remove first row for all screens that has the Titile of the Page; - keep the previous sidebar layout desing about the rounded corner`)
 Change:
-1. Update `applications/web/admin/src/app/login/page.tsx` so completing operator sign-in (via password under `CR-013` or via 6-digit MFA when enabled) navigates directly to `/dashboard` using client-side `useRouter().push("/dashboard")`.
-2. Replace the single MFA text field with `<MfaOtpInput>` (`role="group"` with 6 single-digit numeric boxes, 1 digit per box, paste distribution, auto-advance, Backspace/Arrow keyboard support, and full ARIA labels passing `0` `axe-core` violations).
-3. Replace vertical/horizontal translation lifts (`translateY(-2px)` / `translateX(2px)`) across Admin interactive items, buttons, cards, and Dock icons in `globals.css` with subtle zoom/enlarge hover micro-interactions (`scale(1.015)`–`scale(1.1)`) honoring `prefers-reduced-motion: reduce`.
-4. Add visual CSS `[data-hint]` / `[data-tooltip]` hover/focus hint tooltips (`background: #0c0c0c`, `1px solid #383838`, `Akshar` uppercase) on Admin shell buttons, Dock icons (`overflow: visible`), and action controls across Admin views (`NFR-A11Y-001` compliant).
-Why: Directly aligns Admin sign-in navigation, TOTP digit entry UX, micro-interaction physics, and button discoverability with human UX review feedback.
+1. Shared React UI Kit (`TASK-052`, `packages/react/design_system/**`): slightly minimize non-navigation UI component sizing (`.td-btn` `min-height: 36px; padding: 6px 12px; font-size: 13px;`, `.td-input` `min-height: 36px; padding: 6px 10px; font-size: 14px;`, `.td-card` `padding: 16px;`, `.td-icon-circle` `padding: 10px;`, `.td-badge` `padding: 2px 6px; font-size: 11px;`) while preserving WCAG AA contrast and `0` `axe-core` violations.
+2. Admin Console (`TASK-053`, `applications/web/admin/**`):
+   - Direct `router.push("/dashboard")` navigation immediately after sign-in (password or MFA).
+   - 6-box single-digit MFA OTP input (`MfaOtpInput`, 1 digit per box, paste/backspace/arrows) when MFA is shown.
+   - Zoom/enlarge hover micro-interactions (`scale(1.015)`–`scale(1.1)`) instead of upward translation (`translateY(-2px)`), respecting `prefers-reduced-motion`.
+   - Crisp CSS hover/focus hints (`[data-hint]` / `[data-tooltip]`) on shell buttons, Dock items (`overflow: visible`), and action controls.
+   - Restore rounded outer corner geometry (`20px`) on `.admin-sidebar` & `.admin-subsidebar` (`top: 16px; height: calc(100vh - 32px);` with flush `0px` seam between them) and rounded `.admin-header` while retaining `CR-014` `#0c0c0c`/`#141414`/`#383838`/`#d90429` palette & `Akshar`/`Roboto` typography.
+   - Decrease collapsed Sidebar width by 20% (`80px` -> `64px`) and Header height by 20% (`76px` -> `60px`).
+   - Remove the `"Sub-Menu"` reopen button from Header (Level 2 sidebar / Dock clicks still reopen Sub-Sidebar).
+   - Replace `"Sign out"` text button with an icon button (`SignOutIcon`, `aria-label="Sign out"`, hover hint `"Sign out"`).
+   - Remove `.admin-page-heading` top row inside `<main>` on all screens and place `<h1 className="admin-header-title">{title}</h1>` inline in the compact Header alongside breadcrumbs.
+   - Compact non-navigation Admin UI components (sections, KPI cards, hero banner, media rows, tables, inputs) while keeping navigation item sizing unchanged.
+3. Live Stack E2E (`TASK-054`, `e2e/tests/admin-live.spec.ts`): verify direct `/dashboard` arrival on sign-in against live Fastify/PG/Redis.
+Why: Aligns Admin shell ergonomics, density, rounded sidebar silhouette, sign-in routing, and OTP input UX with direct human review.
 Impact analysis:
   Requirements/stories: CAP-001, CAP-002, CAP-006, US-001, US-003, NFR-A11Y-001
-  Slices and tasks: Adds `TASK-052` (`applications/web/admin/**`) and `TASK-053` (`e2e/tests/admin-live.spec.ts`) to `S-004C`
+  Slices and tasks: `TASK-052` (Shared React UI Kit), `TASK-053` (Admin Console), `TASK-054` (Live E2E) in `S-004C`
   Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `coordination/task_board.md`, `state/current_state.md`
-  Tests: Failing-first Vitest (`admin-auth-rbac.test.tsx`, `admin-cr009-shell.test.tsx`, `admin-cr010-theme.test.tsx`) + Playwright (`admin-cr009-shell.spec.ts` + updated `/dashboard` redirect across Admin specs) + live Docker E2E (`admin-live.spec.ts`)
-  Effort / schedule / risk: ~1.5–2h across 2 sequential tasks, low risk
-Options: A (implement all 4 UX refinements across Admin `TASK-052` and live E2E `TASK-053`) | B (keep `/login` link screen & `translateY` hover lifts)
+  Tests: Failing-first design system, auth/OTP, shell/zoom/hint/sidebar/header unit + `axe-core` tests and updated Playwright + live E2E specs
+  Effort / schedule / risk: ~2–3h across 3 sequential tasks, low risk
+Options: A (update shared React UI kit sizing `TASK-052`, Admin Console `TASK-053`, and live E2E `TASK-054`) | B (patch only Admin locally)
 Recommended: A
-Decision: Human project owner (`2026-12-14`, `"When signing in it must route directly to the Dashboard; MFA authentication input needs to be design in a way that 1 digit for 1 box each of 6 digits; When hovering items/button, it elevates to the top, instead make it zoom abit or enlarge.; implement Hints while hovering on a button items."`), Option A approved.
-Outcome: Approved on `main`; queued as `TASK-052` -> `TASK-053`.
+Decision: Human project owner (`2026-12-14`), Option A approved.
+Outcome: Approved on `main`; queued as `TASK-052` -> `TASK-053` -> `TASK-054`.
 
 ---
 

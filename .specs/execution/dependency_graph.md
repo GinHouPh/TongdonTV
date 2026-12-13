@@ -145,7 +145,8 @@ S-004B Exit (TASK-035..TASK-041 done)
                 └── TASK-048 (Admin Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Auth UI CR-013) [needs 046, 047]
                     └── TASK-049 (Live Docker/API/Admin E2E Update CR-013) [needs 043, 047, 048]
     └── TASK-050 (Sync Shared Tokens, React & Flutter Design Systems to agapeinfosys Schema CR-014) [needs 044]
+        ├── TASK-052 (Compact Shared React UI Kit Components CR-015) [needs 050]
         └── TASK-051 (Apply agapeinfosys Editorial Crimson Dark Schema to Admin Console CR-014) [needs 048, 050]
-            └── TASK-052 (Admin Direct Dashboard Route, 6-Box MFA OTP, Hover Zoom & Button Hints CR-015) [needs 051]
-                └── TASK-053 (Live Stack Admin E2E Update CR-015) [needs 049, 052]
+            └── TASK-053 (Admin UX Polish: Direct Dashboard, 6-Box OTP, Zoom, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out CR-015) [needs 051, 052]
+                └── TASK-054 (Live Stack Admin E2E Update CR-015) [needs 049, 053]
 ```
