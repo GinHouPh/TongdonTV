@@ -111,14 +111,14 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
   await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
 
   await page.getByRole("link", { name: "Content Studio" }).click();
-  await expect(page.getByText("Solar Saga")).toBeVisible();
+  await expect(page.getByText("Solar Saga", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Assets Solar Saga" }).click();
   await expect(page.getByText(/uploads\/solar\/master\.mp4/)).toBeVisible();
 
   await page.getByRole("button", { name: "Load Categories & Collections" }).click();
-  await page.getByLabel("Collection title").fill("Featured Sci-Fi");
+  await page.getByLabel("Collection title", { exact: true }).fill("Featured Sci-Fi");
   await page.getByLabel("Collection slug").fill("featured-sci-fi");
   await page.getByRole("button", { name: "Save Collection" }).click();
-  await expect(page.getByText("Featured Sci-Fi")).toBeVisible();
+  await expect(page.getByText("Featured Sci-Fi", { exact: true })).toBeVisible();
 });
