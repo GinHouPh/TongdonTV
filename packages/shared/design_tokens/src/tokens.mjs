@@ -1,21 +1,64 @@
 /**
- * Canonical clean-room design tokens for TongdonTV (DR-006).
+ * Canonical clean-room design tokens for TongdonTV (CR-010, DR-006).
  * Synchronized to TypeScript/ESM, CSS Custom Properties, JSON, and Flutter Dart.
  */
+const palette = Object.freeze({
+  voidBlack: "#040506",
+  ink: "#07080a",
+  obsidian: "#111214",
+  graphite: "#1b1c1e",
+  edgeBorder: "#363739",
+  slate: "#2f3031",
+  iron: "#454647",
+  smoke: "#6a6b6c",
+  ash: "#9c9c9d",
+  mutedAa: "#8c8d8e",
+  mist: "#e6e6e6",
+  pureWhite: "#ffffff",
+  coralPulse: "#ff6363",
+  emberHush: "#452324",
+  electricSky: "#63a1ff",
+  cobaltEdge: "#143ca3",
+  deepSpace: "#02193b",
+  infoBlue: "#56c2ff",
+  successGreen: "#59d499",
+});
+
 export const tokens = Object.freeze({
   color: Object.freeze({
+    palette,
+    action: Object.freeze({
+      primary: Object.freeze({
+        bg: palette.mist,
+        fg: palette.iron,
+        hoverBg: palette.pureWhite,
+        hoverFg: palette.voidBlack,
+      }),
+      secondary: Object.freeze({
+        bg: "transparent",
+        fg: palette.pureWhite,
+        border: palette.slate,
+      }),
+    }),
     accent: Object.freeze({
-      primary: "#f5c518",
-      hover: "#e0b312",
+      primary: palette.coralPulse,
+      hover: "#ff7a7a",
+      tint: palette.emberHush,
       textOnLight: "#785b00",
     }),
     surface: Object.freeze({
       dark: Object.freeze({
-        canvas: "#1b1919",
-        elevated: "#262323",
-        subtle: "#322e2e",
-        border: "#443f3f",
+        canvas: palette.voidBlack,
+        elevated: palette.ink,
+        recessed: palette.obsidian,
+        subtle: palette.obsidian,
+        badge: palette.graphite,
+        accentTint: palette.emberHush,
+        border: palette.edgeBorder,
+        inputWell: "rgba(255, 255, 255, 0.05)",
+        glassBg: "rgba(7, 8, 10, 0.72)",
       }),
+      // Deprecated M1 light-mode aliases retained until Consumer/Flutter light surfaces migrate
       light: Object.freeze({
         canvas: "#f4f7fe",
         elevated: "#ffffff",
@@ -25,9 +68,10 @@ export const tokens = Object.freeze({
     }),
     text: Object.freeze({
       dark: Object.freeze({
-        primary: "#ffffff",
-        secondary: "#cbd5e1",
-        muted: "#b8c0cc",
+        primary: palette.pureWhite,
+        secondary: palette.ash,
+        muted: palette.mutedAa,
+        metaLarge: palette.smoke,
       }),
       light: Object.freeze({
         primary: "#0b0f19",
@@ -37,10 +81,11 @@ export const tokens = Object.freeze({
     }),
     semantic: Object.freeze({
       dark: Object.freeze({
-        danger: "#f87171",
+        danger: palette.coralPulse,
+        dangerSolid: "#991b1b",
         warning: "#fbbf24",
-        success: "#4ade80",
-        info: "#60a5fa",
+        success: palette.successGreen,
+        info: palette.infoBlue,
       }),
       light: Object.freeze({
         danger: "#b91c1c",
@@ -50,38 +95,72 @@ export const tokens = Object.freeze({
       }),
     }),
     focus: Object.freeze({
-      ring: "#f5c518",
+      ring: palette.pureWhite,
+      ringAccent: palette.infoBlue,
       ringLight: "#1d4ed8",
     }),
   }),
   font: Object.freeze({
     family: Object.freeze({
-      sans: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-      mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      inter:
+        "'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+      geistmono:
+        "'GeistMono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      sans:
+        "'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+      mono:
+        "'GeistMono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     }),
     size: Object.freeze({
+      monoMicro: 10,
+      eyebrow: 11,
       xs: 12,
+      uiCompact: 13,
       sm: 14,
       base: 16,
       lg: 18,
+      subheading: 20,
       xl: 22,
+      headingSm: 24,
       "2xl": 28,
+      heading: 32,
       "3xl": 36,
       tvDisplay: 48,
+      headingLg: 56,
+      display: 64,
     }),
     weight: Object.freeze({
+      light: 300,
       regular: 400,
       medium: 500,
       semibold: 600,
       bold: 700,
     }),
     lineHeight: Object.freeze({
+      eyebrow: 0.91,
+      display: 1.1,
+      body: 1.15,
+      headingLg: 1.17,
       tight: 1.2,
       normal: 1.5,
+      meta: 1.6,
       relaxed: 1.65,
+    }),
+    scale: Object.freeze({
+      monoMicro: Object.freeze({ sizePx: 10, weight: 300, lineHeight: 1.2, letterSpacing: "0.05em" }),
+      eyebrow: Object.freeze({ sizePx: 11, weight: 600, lineHeight: 0.91, letterSpacing: "0.8px" }),
+      monoMeta: Object.freeze({ sizePx: 12, weight: 400, lineHeight: 1.6, letterSpacing: "0.017em" }),
+      body: Object.freeze({ sizePx: 16, weight: 400, lineHeight: 1.15, letterSpacing: "0px" }),
+      bodyLg: Object.freeze({ sizePx: 18, weight: 400, lineHeight: 1.15, letterSpacing: "0px" }),
+      subheading: Object.freeze({ sizePx: 20, weight: 500, lineHeight: 1.2, letterSpacing: "0.2px" }),
+      headingSm: Object.freeze({ sizePx: 24, weight: 600, lineHeight: 1.15, letterSpacing: "0px" }),
+      heading: Object.freeze({ sizePx: 32, weight: 400, lineHeight: 1.15, letterSpacing: "0px" }),
+      headingLg: Object.freeze({ sizePx: 56, weight: 400, lineHeight: 1.17, letterSpacing: "0.22px" }),
+      display: Object.freeze({ sizePx: 64, weight: 600, lineHeight: 1.1, letterSpacing: "0px" }),
     }),
   }),
   space: Object.freeze({
+    unit: 8,
     1: 4,
     2: 8,
     3: 12,
@@ -89,13 +168,60 @@ export const tokens = Object.freeze({
     5: 24,
     6: 32,
     7: 48,
-    8: 64,
+    8: 8,
+    16: 16,
+    24: 24,
+    32: 32,
+    40: 40,
+    48: 48,
+    56: 56,
+    64: 64,
+    80: 80,
+    96: 96,
+    120: 120,
+    224: 224,
   }),
   radius: Object.freeze({
     sm: 4,
+    badges: 6,
     md: 8,
+    inputs: 8,
+    buttons: 8,
+    lg2: 11,
     lg: 16,
+    cards: 16,
+    largeCards: 20,
+    xl3: 31,
+    xl3_2: 36,
+    xl3_3: 43,
+    fullPill: 86,
+    full1000: 1000,
     full: 9999,
+    pills: 9999,
+    iconContainers: 99999,
+  }),
+  shadow: Object.freeze({
+    subtle:
+      "rgba(0, 0, 0, 0.4) 0px 1.5px 0.5px 2.5px, rgb(0, 0, 0) 0px 0px 0.5px 1px, rgba(0, 0, 0, 0.25) 0px 2px 1px 1px inset, rgba(255, 255, 255, 0.2) 0px 1px 1px 1px inset",
+    subtle2: "rgb(27, 28, 30) 0px 0px 0px 1px, rgb(7, 8, 10) 0px 0px 0px 1px inset",
+    lg: "rgba(215, 201, 175, 0.05) 0px 0px 20px 5px, rgba(215, 201, 175, 0.05) 0px 0px 16px -7px",
+    subtle3:
+      "rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.25) 0px 0px 0px 1px, rgba(0, 0, 0, 0.2) 0px -1px 0px 0px inset",
+    subtle4: "rgba(0, 0, 0, 0.03) 0px 7px 3px 0px, rgba(0, 0, 0, 0.25) 0px 4px 4px 0px",
+    subtle5: "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset",
+    xl: "rgba(0, 0, 0, 0.4) 0px 4px 40px 8px, rgba(0, 0, 0, 0.8) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.3) 0px 0.5px 0px 0px inset",
+    subtle6: "rgba(255, 255, 255, 0.15) 0px 1px 1px 0px inset",
+    sm: "rgba(0, 0, 0, 0.25) 0px 4px 4px 0px",
+    subtle7:
+      "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.4) 0px 30px 50px 0px, rgba(3, 15, 129, 0.09) 0px 4px 24px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px inset",
+    xl2: "rgba(255, 255, 255, 0.03) 0px 0px 40px 20px, rgba(255, 255, 255, 0.3) 0px 0.5px 0px 0px inset",
+    subtle8: "rgba(255, 255, 255, 0.19) 0px 0px 2px 0px, rgba(255, 255, 255, 0.1) 0px 0.5px 0px 0px inset",
+    subtle9:
+      "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset, rgba(7, 13, 79, 0.1) 0px 0px 20px 3px, rgba(85, 0, 98, 0.1) 0px 0px 40px 20px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px inset",
+    subtle10:
+      "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.4) 0px 30px 50px 0px, rgba(51, 3, 129, 0.09) 0px 4px 24px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px inset",
+    subtle11:
+      "rgba(255, 255, 255, 0.1) 0px 1px 0px 0px inset, rgba(7, 13, 79, 0.1) 0px 0px 20px 3px, rgba(7, 40, 79, 0.1) 0px 0px 40px 20px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px inset",
   }),
   breakpoint: Object.freeze({
     mobile: 0,
@@ -111,6 +237,13 @@ export const tokens = Object.freeze({
     reducedMotionMs: 0,
   }),
   layout: Object.freeze({
+    pageMaxWidthPx: 1200,
+    sectionGapMinPx: 80,
+    sectionGapMaxPx: 120,
+    cardPaddingPx: 24,
+    elementGapMinPx: 8,
+    elementGapMaxPx: 16,
+    glassBlurPx: 48,
     tvOverscanPx: 48,
     focusRingWidthPx: 3,
     minTapTargetPx: 44,

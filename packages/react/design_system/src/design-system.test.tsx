@@ -32,7 +32,7 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
           <CircularIconContainer label="Command">
             <span aria-hidden="true">K</span>
           </CircularIconContainer>
-          <BadgeTag>v1.0.0</BadgeTag>
+          <BadgeTag>Beta</BadgeTag>
           <Input label="Email" name="email" error="Invalid email" defaultValue="bad" />
           <Button variant="primary" onClick={onSelect}>
             Continue
@@ -80,7 +80,7 @@ describe("@tongdontv/react-design-system primitives and WCAG 2.2 AA", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Invalid email");
     expect(screen.getByRole("dialog", { name: "Confirm Action" })).toBeInTheDocument();
-    expect(screen.getByText("v1.0.0")).toHaveClass("td-badge");
+    expect(screen.getByText("Beta")).toHaveClass("td-badge");
     expect(screen.getByText("Dark Cockpit")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);

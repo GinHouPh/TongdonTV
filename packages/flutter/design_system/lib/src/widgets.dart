@@ -27,6 +27,70 @@ class TongdonButton extends StatelessWidget {
   }
 }
 
+/// Key-shadow elevated surface container matching CR-010 card geometry.
+class TongdonKeyCard extends StatelessWidget {
+  const TongdonKeyCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(TongdonDesignTokens.cardPaddingPx),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: TongdonDesignTokens.ink,
+        borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusCards),
+        border: Border.all(color: TongdonDesignTokens.edgeBorder),
+        boxShadow: [
+          BoxShadow(
+            color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.05),
+            offset: const Offset(0, 1),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Compact inline metadata badge pill (`#1b1c1e` Graphite fill, `6px` radius).
+class TongdonBadgeTag extends StatelessWidget {
+  const TongdonBadgeTag({
+    super.key,
+    required this.label,
+    this.isAccent = false,
+  });
+
+  final String label;
+  final bool isAccent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: isAccent ? TongdonDesignTokens.emberHush : TongdonDesignTokens.graphite,
+        borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusBadges),
+        border: Border.all(color: TongdonDesignTokens.edgeBorder),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: isAccent ? TongdonDesignTokens.coralPulse : TongdonDesignTokens.pureWhite,
+        ),
+      ),
+    );
+  }
+}
+
 class TongdonTitleCard extends StatelessWidget {
   const TongdonTitleCard({
     super.key,
@@ -61,7 +125,7 @@ class TongdonTitleCard extends StatelessWidget {
                 Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
                 if (availabilityLabel != null) ...[
                   const SizedBox(height: TongdonDesignTokens.space1),
-                  Text(availabilityLabel!),
+                  TongdonBadgeTag(label: availabilityLabel!),
                 ],
               ],
             ),
@@ -143,8 +207,11 @@ class TongdonStateBanner extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusSm),
           color: isError
-              ? TongdonDesignTokens.semanticDarkDanger.withValues(alpha: 0.16)
-              : TongdonDesignTokens.surfaceDarkSubtle,
+              ? TongdonDesignTokens.emberHush
+              : TongdonDesignTokens.obsidian,
+          border: Border.all(
+            color: isError ? TongdonDesignTokens.coralPulse : TongdonDesignTokens.edgeBorder,
+          ),
         ),
         child: Text(message),
       ),

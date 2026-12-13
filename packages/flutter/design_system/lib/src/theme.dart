@@ -8,13 +8,34 @@ class TongdonTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: TongdonDesignTokens.surfaceDarkCanvas,
+      scaffoldBackgroundColor: TongdonDesignTokens.voidBlack,
       colorScheme: const ColorScheme.dark(
-        primary: TongdonDesignTokens.accentPrimary,
-        onPrimary: TongdonDesignTokens.textLightPrimary,
-        surface: TongdonDesignTokens.surfaceDarkElevated,
-        onSurface: TongdonDesignTokens.textDarkPrimary,
-        error: TongdonDesignTokens.semanticDarkDanger,
+        primary: TongdonDesignTokens.mist,
+        onPrimary: TongdonDesignTokens.iron,
+        secondary: TongdonDesignTokens.coralPulse,
+        onSecondary: TongdonDesignTokens.pureWhite,
+        surface: TongdonDesignTokens.ink,
+        onSurface: TongdonDesignTokens.pureWhite,
+        error: TongdonDesignTokens.coralPulse,
+        outline: TongdonDesignTokens.edgeBorder,
+      ),
+      cardTheme: CardThemeData(
+        color: TongdonDesignTokens.ink,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusCards),
+          side: const BorderSide(color: TongdonDesignTokens.edgeBorder),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: TongdonDesignTokens.mist,
+          foregroundColor: TongdonDesignTokens.iron,
+          minimumSize: const Size(0, TongdonDesignTokens.minTapTargetPx),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusButtons),
+          ),
+        ),
       ),
       focusColor: TongdonDesignTokens.focusRing,
     );
