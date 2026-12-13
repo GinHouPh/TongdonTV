@@ -72,16 +72,18 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     );
     expect(within(sidebar).getByRole("link", { name: "Content Studio" })).toBeInTheDocument();
 
-    // 3. Sub-Sidebar (Level 3) with close button and reopen control in Header
+    // 3. Sub-Sidebar (Level 3) sits directly alongside Main Sidebar (same outer grid, before Header's right pane)
+    const header = screen.getByRole("banner");
     const subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
+    expect(subSidebar.parentElement).toBe(sidebar.parentElement);
+    expect(header.parentElement?.contains(subSidebar)).toBe(false);
     expect(within(subSidebar).getByText(/Content Library/i)).toBeInTheDocument();
     fireEvent.click(within(subSidebar).getByRole("button", { name: "Close sub-sidebar" }));
     expect(
       screen.queryByRole("complementary", { name: "Level 3 sub-sidebar" }),
     ).not.toBeInTheDocument();
 
-    // Header starts strictly after Sidebar inside right workspace column
-    const header = screen.getByRole("banner");
+    // Header starts strictly after Sidebar + Sub-Sidebar inside right workspace column
     expect(sidebar.contains(header)).toBe(false);
     expect(within(header).getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
     expect(within(header).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
