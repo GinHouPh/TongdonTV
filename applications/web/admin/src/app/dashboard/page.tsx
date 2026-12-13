@@ -111,6 +111,16 @@ export default function AdminDashboardPage(): JSX.Element {
               ) : null}
               {isSuperAdmin ? (
                 <li>
+                  <Link href="/settings/admins">Admin Users &amp; MFA Provisioning</Link>
+                </li>
+              ) : null}
+              {isSuperAdmin ? (
+                <li>
+                  <Link href="/settings/security">Security &amp; Access Policies</Link>
+                </li>
+              ) : null}
+              {isSuperAdmin ? (
+                <li>
                   <Link href="/settings/providers">Providers, Masked Secrets &amp; Governance</Link>
                 </li>
               ) : null}

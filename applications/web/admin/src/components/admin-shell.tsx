@@ -75,6 +75,16 @@ export function AdminShell({
             </Link>
           ) : null}
           {isSuperAdmin ? (
+            <Link href="/settings/admins" aria-current={navAriaCurrent("/settings/admins")}>
+              Admin Users
+            </Link>
+          ) : null}
+          {isSuperAdmin ? (
+            <Link href="/settings/security" aria-current={navAriaCurrent("/settings/security")}>
+              Security Policies
+            </Link>
+          ) : null}
+          {isSuperAdmin ? (
             <Link href="/settings/rbac" aria-current={navAriaCurrent("/settings/rbac")}>
               RBAC &amp; Roles
             </Link>
