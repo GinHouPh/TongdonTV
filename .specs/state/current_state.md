@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-13 05:25 UTC
+updated: 2026-12-13 05:51 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-13 05:25 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion — S-004B Admin Expansion: Modules 14 → 1 → 2)` — `CR-007` approved  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004B` (`CR-007` Admin Expansion: Modules 14 → 1 → 2) complete (`TASK-025`–`TASK-029` Consumer targets paused)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, and `S-004A` (`TASK-030`–`TASK-034`), plus approved `CR-007` (`S-004B`: `TASK-035`–`TASK-041` for Admin Modules 14, 1, and 2). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029`) remain paused.
-**Next recommended action:** Claim and implement `S-004B` sequentially (`TASK-035` → `TASK-041`) strictly implementing UI Modules in order **14 → 1 → 2**, merging each task to `main`.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), and `S-004B` / `CR-007` (`TASK-035`–`TASK-041` for Admin Modules **14 → 1 → 2**). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029`) remain paused.
+**Next recommended action:** Resume Consumer `M2` (`TASK-025` PLAT-WEB first, followed by `TASK-026`–`TASK-029`) when ready, or specify the next Admin Panel module batch.
 
 ---
 
@@ -40,7 +40,7 @@ updated: 2026-12-13 05:25 UTC
 ### What's working (confirmed)
 - Master OTT architecture plan (`docs/TONGDONTV_MASTER_PLAN.md`), 7 platform execution plans, and `system2specs` specs (`specs.sh check --strict`: 0 failures, 0 warnings) are aligned.
 - `M0` (`S-000`) & `M1` (`S-001`–`S-003`): all 23 tasks (`TASK-001`–`TASK-023`) completed and verified in `.specs/state/completed/TASK-001.md`..`TASK-023.md` (monorepo, Fastify API, Admin & Consumer Web Next.js, Flutter Mobile & Desktop, Drizzle PG migrations, FFmpeg workers, Stripe webhook reconciliation, backup/restore rehearsal, live `S-003` Playwright E2E, and isolated Smart TV PoC).
-- `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`): Admin Console (`applications/web/admin`), OpenAPI & React SDK (`TASK-030`, `TASK-032`), backend Admin endpoints (`TASK-031`), operational workflows (`TASK-033`), and zero-mock live Docker PG16/Redis7/Fastify/Next.js E2E (`TASK-034`) completed and merged to `main`.
+- `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`) & `S-004B` (`CR-007`: `TASK-035`–`TASK-041`): Admin Console (`applications/web/admin`), OpenAPI & React SDK, backend Admin endpoints, operational workflows, Admin Modules **14 (Administration)** → **1 (Dashboard Business & Streaming Analytics)** → **2 (Content Studio Hierarchy, Taxonomy/Collections, Cast & Crew, Related Titles & Assets Manager)**, and zero-mock live Docker PG16/Redis7/Fastify/Next.js E2E (`TASK-034`, `TASK-041`) completed and merged to `main`.
 
 ### What's broken or incomplete
 - Consumer `M2` tasks (`TASK-025`–`TASK-029`), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built (`TASK-025`–`TASK-029` paused while focusing on Admin Panel).
