@@ -2,6 +2,13 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const routerPushMock = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: routerPushMock, replace: vi.fn() }),
+  usePathname: () => "/login",
+}));
+
 import { AdminProviders } from "@/components/admin-providers";
 import AdminLoginPage from "@/app/login/page";
 import RbacSettingsPage from "@/app/settings/rbac/page";
@@ -11,11 +18,12 @@ import { useAdminSessionStore } from "@/stores/admin-session-store";
 afterEach(() => {
   cleanup();
   useAdminSessionStore.getState().clearSession();
+  routerPushMock.mockReset();
   vi.restoreAllMocks();
 });
 
-describe("Admin Console CR-013 Auth, RBAC Guards & Audit Viewer", () => {
-  it("signs in directly with email and password when MFA is disabled (CR-013) and passes axe-core", async () => {
+describe("Admin Console CR-013 & CR-015 Auth, 6-Box OTP, RBAC Guards & Audit Viewer", () => {
+  it("signs in directly with email and password, routes to /dashboard, and passes axe-core", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -44,13 +52,13 @@ describe("Admin Console CR-013 Auth, RBAC Guards & Audit Viewer", () => {
     await waitFor(() => {
       expect(useAdminSessionStore.getState().accessToken).toBe("admin-jwt-direct");
     });
-    expect(screen.getByText(/Signed in as super@tongdontv\.local/i)).toBeInTheDocument();
+    expect(routerPushMock).toHaveBeenCalledWith("/dashboard");
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
   });
 
-  it("still completes an explicit server MFA challenge on /login if mfaRequired=true is returned", async () => {
+  it("renders a 6-digit single-box MFA OTP input on challenge, supports paste, routes to /dashboard, and passes axe-core", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
         new Response(
@@ -86,13 +94,24 @@ describe("Admin Console CR-013 Auth, RBAC Guards & Audit Viewer", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    const mfaInput = await screen.findByLabelText("Authenticator code");
-    fireEvent.change(mfaInput, { target: { value: "123456" } });
+    const digit1 = await screen.findByLabelText("Authenticator code digit 1 of 6");
+    const digits = [1, 2, 3, 4, 5, 6].map((n) =>
+      screen.getByLabelText(`Authenticator code digit ${n} of 6`),
+    );
+    for (const d of digits) {
+      expect(d).toHaveAttribute("maxlength", "1");
+    }
+    fireEvent.paste(digit1, {
+      clipboardData: { getData: () => "123456" },
+    });
+    expect((digits[0] as HTMLInputElement).value).toBe("1");
+    expect((digits[5] as HTMLInputElement).value).toBe("6");
     fireEvent.click(screen.getByRole("button", { name: "Verify MFA & Sign in" }));
 
     await waitFor(() => {
       expect(useAdminSessionStore.getState().accessToken).toBe("admin-jwt-1");
     });
+    expect(routerPushMock).toHaveBeenCalledWith("/dashboard");
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
