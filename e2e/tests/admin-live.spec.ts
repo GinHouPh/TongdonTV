@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { generateTotpCode } from "@tongdontv/services/identity";
 import { startLiveStack, type LiveStackHandle } from "./helpers/live-stack.js";
 
 let stack: LiveStackHandle | undefined;
@@ -12,7 +11,7 @@ test.afterAll(async () => {
   await stack?.stop();
 });
 
-test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login -> Admins/Security -> Dashboard Analytics -> Content Studio Depth -> Media Queue -> Experience -> Finance -> RBAC -> Providers -> Audit Logs", async ({
+test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): Password login -> Unified Shell -> Admins/Security -> Dashboard Analytics -> Content Studio Depth -> Media Queue -> Experience -> Finance -> RBAC -> Providers -> Audit Logs", async ({
   page,
 }) => {
   const s = stack!;
@@ -28,18 +27,14 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
     pageErrors.push(err.message);
   });
 
-  // 1. Real MFA Login on Admin Console (:3101 -> Fastify :4000 -> PG/Redis)
+  // 1. Real CR-013 Password Login on Admin Console (:3101 -> Fastify :4000 -> PG/Redis)
+  await page.setViewportSize({ width: 1366, height: 820 });
   await page.goto(`${s.adminBaseUrl}/login`);
   await page.getByLabel("Operator email").fill(s.adminOperator.email);
   await page.getByLabel("Password").fill(s.adminOperator.password);
-  await page.getByRole("button", { name: "Continue to MFA" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByLabel("Authenticator code")).toBeVisible();
-  const totpCode = generateTotpCode(s.adminOperator.totpSecret);
-  await page.getByLabel("Authenticator code").fill(totpCode);
-  await page.getByRole("button", { name: "Verify MFA & Sign in" }).click();
-
-  await expect(page.getByText(`MFA verified for ${s.adminOperator.email}`)).toBeVisible();
+  await expect(page.getByText(`Signed in as ${s.adminOperator.email}`)).toBeVisible();
 
   // 2. Module 14 (Administration): Dock -> Administration -> Sidebar -> /settings/admins & /settings/security
   await page.getByRole("link", { name: "Open Dashboard" }).click();
@@ -51,6 +46,24 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await expect(dock).toBeVisible();
   await expect(sidebar).toBeVisible();
   await expect(subSidebar).toBeVisible();
+
+  // CR-013 geometry: unified Sidebar/Sub-Sidebar (0px separation) + screen-centered Dock across collapse states
+  const sidebarBox = await sidebar.boundingBox();
+  const subSidebarBox = await subSidebar.boundingBox();
+  const dockBox = await dock.boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  expect(subSidebarBox).not.toBeNull();
+  expect(dockBox).not.toBeNull();
+  expect(Math.abs(subSidebarBox!.x - (sidebarBox!.x + sidebarBox!.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(dockBox!.x + dockBox!.width / 2 - 1366 / 2)).toBeLessThanOrEqual(4);
+
+  await sidebar.getByRole("button", { name: /Collapse sidebar/i }).click();
+  await expect
+    .poll(async () => (await sidebar.boundingBox())!.width, { timeout: 3_000 })
+    .toBeLessThan(sidebarBox!.width);
+  const dockAfterCollapse = await dock.boundingBox();
+  expect(Math.abs(dockAfterCollapse!.x + dockAfterCollapse!.width / 2 - 1366 / 2)).toBeLessThanOrEqual(4);
+  await sidebar.getByRole("button", { name: /Expand sidebar/i }).click();
 
   await dock.getByRole("button", { name: "Administration" }).click();
   await sidebar.getByRole("link", { name: "Admin Users", exact: true }).click();
