@@ -232,7 +232,7 @@ export default function AdminDashboardPage(): JSX.Element {
         <section className="td-card admin-hero-banner" aria-label="Dashboard overview controls">
           <div className="admin-hero-copy">
             <div className="admin-hero-badges">
-              <BadgeTag tone="coral">Midnight Cockpit</BadgeTag>
+              <BadgeTag tone="coral">Editorial Crimson</BadgeTag>
               <BadgeTag tone="info">{analyticsRange}</BadgeTag>
             </div>
             <h2 className="admin-hero-title">Platform Operations &amp; Revenue Telemetry</h2>

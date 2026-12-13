@@ -7,34 +7,38 @@ import { AdminBrandMark } from "@/components/admin-icons";
 
 const ADMIN_DIR = path.resolve(import.meta.dirname, "..");
 
-describe("TASK-045 CR-011 Admin Console CR-010 Midnight Cockpit Design Schema", () => {
-  it("binds globals.css to @tongdontv/design-tokens CR-010 Midnight Cockpit / Coral Pulse tokens without legacy navy/teal/gold overrides", () => {
+describe("TASK-051 CR-014 Admin Console agapeinfosys Editorial Crimson Dark Design Schema", () => {
+  it("binds globals.css to @tongdontv/design-tokens CR-014 Editorial Crimson Dark tokens with sharp 0px architecture and fixed pill dock", () => {
     const css = fs.readFileSync(path.join(ADMIN_DIR, "src/app/globals.css"), "utf8");
 
-    expect(css).toContain("--color-void-black");
     expect(css).toContain("--color-ink");
-    expect(css).toContain("--color-obsidian");
-    expect(css).toContain("--color-graphite");
-    expect(css).toContain("--color-edge-border");
-    expect(css).toContain("--color-mist");
-    expect(css).toContain("--color-iron");
-    expect(css).toContain("--color-coral-pulse");
-    expect(css).toContain("--color-ash");
-    expect(css).toContain("--shadow-subtle-3");
-    expect(css).toContain("--shadow-subtle-2");
-    expect(css).toContain("blur(48px)");
-    expect(css).toContain("--font-inter");
-    expect(css).toContain("--font-geistmono");
+    expect(css).toContain("--color-surface");
+    expect(css).toContain("--color-box");
+    expect(css).toContain("--color-line");
+    expect(css).toContain("--color-muted");
+    expect(css).toContain("--color-body");
+    expect(css).toContain("--color-headline");
+    expect(css).toContain("--color-accent");
+    expect(css).toContain("#d90429");
+    expect(css).toContain("--font-display");
+    expect(css).toContain("'Akshar'");
+    expect(css).toContain("--font-body");
+    expect(css).toContain("'Roboto'");
     expect(css).toContain("prefers-reduced-motion");
 
-    expect(css).not.toMatch(/#0a0e16|#131a26|#192233|#63d3c1|#f5c518|99,\s*211,\s*193/i);
+    // Ensures sharp 0px architectural cards/sidebars while keeping 9999px pill Dock
+    expect(css).toMatch(/--radius-sharp,\s*0px|--radius-cards,\s*0px/);
+    expect(css).toMatch(/\.admin-dock\s*\{[\s\S]*?border-radius:\s*var\(--radius-pills,\s*9999px\)/);
+
+    // Removes old Midnight Cockpit (#040506 / #ff6363) and pre-CR-010 navy/teal overrides
+    expect(css).not.toMatch(/#040506|#ff6363|--color-void-black|--color-coral-pulse|#0a0e16|#63d3c1|#f5c518/i);
   });
 
-  it("renders AdminBrandMark with rationed Coral Pulse (#ff6363) accent instead of legacy teal/gold gradient", () => {
+  it("renders AdminBrandMark with sharp Editorial Crimson (#d90429) accent", () => {
     const { container } = render(<AdminBrandMark />);
     const html = container.innerHTML;
-    expect(html.toLowerCase()).toContain("#ff6363");
+    expect(html.toLowerCase()).toContain("#d90429");
+    expect(html.toLowerCase()).not.toContain("#ff6363");
     expect(html.toLowerCase()).not.toContain("#63d3c1");
-    expect(html.toLowerCase()).not.toContain("#f5c518");
   });
 });
