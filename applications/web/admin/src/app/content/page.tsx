@@ -862,7 +862,7 @@ export default function ContentStudioPage(): JSX.Element {
                 <div
                   key={item.id}
                   style={{
-                    border: "1px solid rgba(255,255,255,0.14)",
+                    border: "1px solid var(--border)",
                     borderRadius: "8px",
                     padding: "12px",
                     display: "grid",
