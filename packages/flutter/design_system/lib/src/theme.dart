@@ -8,29 +8,29 @@ class TongdonTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: TongdonDesignTokens.voidBlack,
+      scaffoldBackgroundColor: TongdonDesignTokens.surface,
       colorScheme: const ColorScheme.dark(
-        primary: TongdonDesignTokens.mist,
-        onPrimary: TongdonDesignTokens.iron,
-        secondary: TongdonDesignTokens.coralPulse,
-        onSecondary: TongdonDesignTokens.pureWhite,
+        primary: TongdonDesignTokens.accent,
+        onPrimary: TongdonDesignTokens.onAccent,
+        secondary: TongdonDesignTokens.box,
+        onSecondary: TongdonDesignTokens.headline,
         surface: TongdonDesignTokens.ink,
-        onSurface: TongdonDesignTokens.pureWhite,
-        error: TongdonDesignTokens.coralPulse,
-        outline: TongdonDesignTokens.edgeBorder,
+        onSurface: TongdonDesignTokens.headline,
+        error: TongdonDesignTokens.accentText,
+        outline: TongdonDesignTokens.line,
       ),
       cardTheme: CardThemeData(
         color: TongdonDesignTokens.ink,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusCards),
-          side: const BorderSide(color: TongdonDesignTokens.edgeBorder),
+          side: const BorderSide(color: TongdonDesignTokens.line),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: TongdonDesignTokens.mist,
-          foregroundColor: TongdonDesignTokens.iron,
+          backgroundColor: TongdonDesignTokens.accent,
+          foregroundColor: TongdonDesignTokens.onAccent,
           minimumSize: const Size(0, TongdonDesignTokens.minTapTargetPx),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusButtons),
@@ -47,11 +47,12 @@ class TongdonTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: TongdonDesignTokens.surfaceLightCanvas,
       colorScheme: const ColorScheme.light(
-        primary: TongdonDesignTokens.accentTextOnLight,
-        onPrimary: TongdonDesignTokens.textDarkPrimary,
+        primary: TongdonDesignTokens.accent,
+        onPrimary: TongdonDesignTokens.onAccent,
         surface: TongdonDesignTokens.surfaceLightElevated,
         onSurface: TongdonDesignTokens.textLightPrimary,
         error: TongdonDesignTokens.semanticLightDanger,
+        outline: TongdonDesignTokens.surfaceLightBorder,
       ),
     );
   }

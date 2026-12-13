@@ -45,14 +45,7 @@ class TongdonKeyCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: TongdonDesignTokens.ink,
         borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusCards),
-        border: Border.all(color: TongdonDesignTokens.edgeBorder),
-        boxShadow: [
-          BoxShadow(
-            color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.05),
-            offset: const Offset(0, 1),
-            blurRadius: 0,
-          ),
-        ],
+        border: Border.all(color: TongdonDesignTokens.line),
       ),
       child: child,
     );
@@ -75,16 +68,16 @@ class TongdonBadgeTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isAccent ? TongdonDesignTokens.emberHush : TongdonDesignTokens.graphite,
+        color: isAccent ? TongdonDesignTokens.accentTint : TongdonDesignTokens.box,
         borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusBadges),
-        border: Border.all(color: TongdonDesignTokens.edgeBorder),
+        border: Border.all(color: TongdonDesignTokens.line),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: isAccent ? TongdonDesignTokens.coralPulse : TongdonDesignTokens.pureWhite,
+          color: isAccent ? TongdonDesignTokens.accentText : TongdonDesignTokens.pureWhite,
         ),
       ),
     );
@@ -207,10 +200,10 @@ class TongdonStateBanner extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusSm),
           color: isError
-              ? TongdonDesignTokens.emberHush
-              : TongdonDesignTokens.obsidian,
+              ? TongdonDesignTokens.accentTint
+              : TongdonDesignTokens.ink,
           border: Border.all(
-            color: isError ? TongdonDesignTokens.coralPulse : TongdonDesignTokens.edgeBorder,
+            color: isError ? TongdonDesignTokens.accent : TongdonDesignTokens.line,
           ),
         ),
         child: Text(message),
