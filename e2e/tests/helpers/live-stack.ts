@@ -9,20 +9,39 @@ import {
   type PostgresClient,
   type RedisClient,
 } from "@tongdontv/services/core";
-import { signAccessToken } from "@tongdontv/services/identity";
+import { encryptSecret, hashPassword, signAccessToken } from "@tongdontv/services/identity";
 
 const BASE_PG_URL =
   process.env.DATABASE_URL ?? "postgresql://tongdontv:tongdontv_dev@127.0.0.1:15432/postgres";
 const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:16379";
 
+export interface LiveStackOptions {
+  enableAdmin?: boolean;
+}
+
 export interface LiveStackHandle {
   apiBaseUrl: string;
   webBaseUrl: string;
+  adminBaseUrl: string;
   adminAccessToken: string;
   financeAccessToken: string;
   webhookSecret: string;
   defaultPlanId: string;
+  adminOperator: {
+    email: string;
+    password: string;
+    totpSecret: string;
+  };
+  seededAdminData: {
+    failedJobId: string;
+    failedJobError: string;
+    customerId: string;
+    customerEmail: string;
+    transactionId: string;
+    providerId: string;
+  };
   markAssetReady: (assetId: string) => Promise<void>;
+  markTitleAssetsReady: (slug: string) => Promise<string>;
   findUserIdByEmail: (email: string) => Promise<string>;
   findTransactionIdByEvent: (providerEventId: string) => Promise<string>;
   loginConsumer: (email: string, password: string) => Promise<{ accessToken: string }>;
@@ -43,7 +62,7 @@ async function waitForHttpReady(url: string, timeoutMs = 30_000): Promise<void> 
   throw new Error(`Timed out waiting for ${url}`);
 }
 
-export async function startLiveStack(): Promise<LiveStackHandle> {
+export async function startLiveStack(options: LiveStackOptions = {}): Promise<LiveStackHandle> {
   const repoRoot = path.resolve(import.meta.dirname, "../../..");
   const targetDb = `s003_e2e_${Date.now()}`;
   const adminUrl = new URL(BASE_PG_URL);
@@ -121,6 +140,106 @@ export async function startLiveStack(): Promise<LiveStackHandle> {
   });
   await apiApp.listen({ host: "127.0.0.1", port: 4000 });
 
+  const liveAdminEmail = "live-admin@tongdontv.local";
+  const liveAdminPassword = "LiveAdminPass!123456";
+  const liveAdminTotpSecret = "JBSWY3DPEHPK3PXP";
+  const failedJobId = crypto.randomUUID();
+  const failedJobError = "FFmpeg live pipeline error exit 1";
+  const customerId = crypto.randomUUID();
+  const customerEmail = "live-customer@tongdontv.local";
+  const transactionId = crypto.randomUUID();
+  const providerId = crypto.randomUUID();
+
+  if (options.enableAdmin) {
+    const adminPasswordHash = await hashPassword(liveAdminPassword);
+    const adminEncryptedTotp = encryptSecret(liveAdminTotpSecret, appEncryptionKey);
+    const liveAdminId = crypto.randomUUID();
+
+    await pgClient.pool.query(
+      `INSERT INTO users (id, email, password_hash, status, mfa_enabled) VALUES ($1, $2, $3, 'active', true)`,
+      [liveAdminId, liveAdminEmail, adminPasswordHash],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO mfa_factors (user_id, type, secret_encrypted, recovery_codes_hash, verified_at)
+       VALUES ($1, 'totp', $2, '[]'::jsonb, now())`,
+      [liveAdminId, adminEncryptedTotp],
+    );
+    const superRoleRes = await pgClient.pool.query<{ id: string }>(
+      `INSERT INTO roles (slug, description) VALUES ('super_admin', 'Super administrators')
+       ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id`,
+    );
+    await pgClient.pool.query(
+      `INSERT INTO roles (slug, description) VALUES ('support_operator', 'Customer and device support operators')
+       ON CONFLICT (slug) DO NOTHING`,
+    );
+    await pgClient.pool.query(
+      `INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [liveAdminId, superRoleRes.rows[0]!.id],
+    );
+
+    const failedTitleId = crypto.randomUUID();
+    const failedAssetId = crypto.randomUUID();
+    await pgClient.pool.query(
+      `INSERT INTO titles (id, slug, type, title, synopsis, maturity_rating, editorial_status)
+       VALUES ($1, 'seed-failed-media-title', 'movie', 'Seeded Media Pipeline Sample', 'Pre-seeded failed transcode sample', 'pg', 'draft')`,
+      [failedTitleId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO media_assets (id, title_id, kind, storage_key, processing_status)
+       VALUES ($1, $2, 'video_source', 'uploads/seed-failed/source.mp4', 'failed')`,
+      [failedAssetId, failedTitleId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO transcode_jobs (id, asset_id, idempotency_key, status, attempts, error_summary)
+       VALUES ($1, $2, $3, 'failed', 1, $4)`,
+      [failedJobId, failedAssetId, `seed-failed-${failedJobId}`, failedJobError],
+    );
+
+    const subscriptionId = crypto.randomUUID();
+    const profileId = crypto.randomUUID();
+    const deviceId = crypto.randomUUID();
+    const entitlementId = crypto.randomUUID();
+    const customerHash = await hashPassword("CustomerPass!123456");
+
+    await pgClient.pool.query(
+      `INSERT INTO users (id, email, password_hash, status, mfa_enabled) VALUES ($1, $2, $3, 'active', false)`,
+      [customerId, customerEmail, customerHash],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO profiles (id, user_id, display_name, maturity_rating) VALUES ($1, $2, 'Main Viewer', 'adult')`,
+      [profileId, customerId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO devices (id, user_id, device_fingerprint, platform, display_name) VALUES ($1, $2, 'live-fp-1', 'web', 'Chrome Desktop')`,
+      [deviceId, customerId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO subscriptions (id, user_id, plan_id, status, current_period_start, current_period_end, provider, provider_subscription_id)
+       VALUES ($1, $2, $3, 'active', now(), now() + interval '30 days', 'stripe', 'sub_live_seed_1')`,
+      [subscriptionId, customerId, planId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO entitlements (id, user_id, scope_type, scope_id, source_type, status, valid_from)
+       VALUES ($1, $2, 'subscription', $3, 'subscription', 'active', now())`,
+      [entitlementId, customerId, subscriptionId],
+    );
+    await pgClient.pool.query(
+      `INSERT INTO payment_transactions (id, user_id, subscription_id, provider, provider_event_id, amount_minor, currency, status)
+       VALUES ($1, $2, $3, 'stripe', $4, 1299, 'USD', 'succeeded')`,
+      [transactionId, customerId, subscriptionId, `evt_live_seed_${transactionId}`],
+    );
+
+    const sealedProviderCfg = encryptSecret(
+      JSON.stringify({ baseUrl: "http://127.0.0.1:8888", signingSecret: "initial-seed-secret-999" }),
+      appEncryptionKey,
+    );
+    await pgClient.pool.query(
+      `INSERT INTO streaming_providers (id, adapter_key, display_name, config_encrypted, is_active, priority)
+       VALUES ($1, 'mediamtx', 'MediaMTX Live Edge', $2, true, 1)`,
+      [providerId, sealedProviderCfg],
+    );
+  }
+
   const nextBin = path.join(
     repoRoot,
     "applications/web/frontend/node_modules/next/dist/bin/next",
@@ -136,6 +255,28 @@ export async function startLiveStack(): Promise<LiveStackHandle> {
   );
 
   await waitForHttpReady("http://127.0.0.1:3100/api/readiness");
+
+  let adminProc: ChildProcess | null = null;
+  if (options.enableAdmin) {
+    const adminNextBin = path.join(
+      repoRoot,
+      "applications/web/admin/node_modules/next/dist/bin/next",
+    );
+    adminProc = spawn(
+      process.execPath,
+      [adminNextBin, "start", "-H", "127.0.0.1", "-p", "3101"],
+      {
+        cwd: path.join(repoRoot, "applications/web/admin"),
+        env: {
+          ...process.env,
+          PORT: "3101",
+          ADMIN_API_BASE_URL: "http://127.0.0.1:4000",
+        },
+        stdio: "ignore",
+      },
+    );
+    await waitForHttpReady("http://127.0.0.1:3101/api/admin/health");
+  }
 
   const adminAccessToken = signAccessToken(
     {
@@ -160,10 +301,24 @@ export async function startLiveStack(): Promise<LiveStackHandle> {
   return {
     apiBaseUrl: "http://127.0.0.1:4000",
     webBaseUrl: "http://127.0.0.1:3100",
+    adminBaseUrl: "http://127.0.0.1:3101",
     adminAccessToken,
     financeAccessToken,
     webhookSecret,
     defaultPlanId: planId,
+    adminOperator: {
+      email: liveAdminEmail,
+      password: liveAdminPassword,
+      totpSecret: liveAdminTotpSecret,
+    },
+    seededAdminData: {
+      failedJobId,
+      failedJobError,
+      customerId,
+      customerEmail,
+      transactionId,
+      providerId,
+    },
     async markAssetReady(assetId: string) {
       await pgClient.pool.query(
         `UPDATE transcode_jobs SET status = 'completed', attempts = 1, finished_at = now() WHERE asset_id = $1`,
@@ -173,6 +328,24 @@ export async function startLiveStack(): Promise<LiveStackHandle> {
         `UPDATE media_assets SET processing_status = 'ready', duration_seconds = 600 WHERE id = $1`,
         [assetId],
       );
+    },
+    async markTitleAssetsReady(slug: string) {
+      const titleRes = await pgClient.pool.query<{ id: string }>(
+        `SELECT id FROM titles WHERE slug = $1 LIMIT 1`,
+        [slug],
+      );
+      const titleId = titleRes.rows[0]!.id;
+      await pgClient.pool.query(
+        `UPDATE transcode_jobs
+         SET status = 'completed', attempts = 1, finished_at = now()
+         WHERE asset_id IN (SELECT id FROM media_assets WHERE title_id = $1)`,
+        [titleId],
+      );
+      await pgClient.pool.query(
+        `UPDATE media_assets SET processing_status = 'ready', duration_seconds = 600 WHERE title_id = $1`,
+        [titleId],
+      );
+      return titleId;
     },
     async findUserIdByEmail(email: string) {
       const res = await pgClient.pool.query<{ id: string }>(
@@ -198,6 +371,7 @@ export async function startLiveStack(): Promise<LiveStackHandle> {
       return { accessToken: data.tokens.accessToken };
     },
     async stop() {
+      adminProc?.kill("SIGTERM");
       webProc.kill("SIGTERM");
       await apiApp.close();
       await redisClient.close();

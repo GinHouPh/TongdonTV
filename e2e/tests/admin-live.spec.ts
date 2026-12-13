@@ -45,7 +45,8 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
   await page.getByRole("link", { name: "Open Dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   await expect(page.getByText(`Operator: ${s.adminOperator.email}`)).toBeVisible();
-  await expect(page.getByText("Operational Summary Metrics")).toBeVisible();
+  await expect(page.getByText("Operational Summary", { exact: true })).toBeVisible();
+  await expect(page.getByText("Total Titles")).toBeVisible();
 
   // 3. Content Studio (/content): Create draft -> Edit metadata -> Territory US -> Upload assets -> Publish
   await page.getByRole("link", { name: "Content Studio", exact: true }).click();
@@ -111,9 +112,9 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
 
   // 6. Finance & Support (/finance): inspect seeded customer detail + prefill & issue audited refund
   await page.getByRole("link", { name: "Finance & Support", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Finance & Customer Support" })).toBeVisible();
-  await page.getByLabel("Search by email").fill(s.seededAdminData.customerEmail);
-  await page.getByRole("button", { name: "Search customers" }).click();
+  await expect(page.getByRole("heading", { name: "Finance & Support" })).toBeVisible();
+  await page.getByLabel("Filter by customer email").fill(s.seededAdminData.customerEmail);
+  await page.getByRole("button", { name: "Search Customers" }).click();
 
   await page.getByRole("button", { name: `Inspect customer ${s.seededAdminData.customerId}` }).click();
   await expect(page.getByText(`Support Context: ${s.seededAdminData.customerEmail}`)).toBeVisible();
@@ -123,7 +124,7 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
   await page.getByRole("button", { name: `Prefill refund ${s.seededAdminData.transactionId}` }).click();
   await page.getByLabel("Refund reason").fill("Live E2E audited customer refund");
   await page.getByRole("button", { name: "Issue Audited Refund" }).click();
-  await expect(page.getByText(/Refund issued/i)).toBeVisible();
+  await expect(page.getByText(/Refund .+ issued/i)).toBeVisible();
 
   // 7. RBAC & Roles (/settings/rbac): edit existing role via PATCH
   await page.getByRole("link", { name: "RBAC & Roles", exact: true }).click();
@@ -131,7 +132,7 @@ test("CR-006 Live Stack Admin Panel E2E: MFA login -> Dashboard -> Content Studi
   await page.getByRole("button", { name: "Edit role support_operator" }).click();
   await page.getByLabel("Description").fill("Customer and device support operators (CR-006 verified)");
   await page.getByRole("button", { name: "Update role" }).click();
-  await expect(page.getByText(/Updated role support_operator/i)).toBeVisible();
+  await expect(page.getByText(/Role support_operator updated/i)).toBeVisible();
 
   // 8. Providers & Secrets (/settings/providers): load live DB provider, rotate secret, verify DR-005 masking
   await page.getByRole("link", { name: "Providers & Secrets", exact: true }).click();
