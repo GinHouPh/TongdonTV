@@ -41,11 +41,19 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
 
   await expect(page.getByText(`MFA verified for ${s.adminOperator.email}`)).toBeVisible();
 
-  // 2. Module 14 (Administration): /settings/admins & /settings/security live against PG/Redis
+  // 2. Module 14 (Administration): Dock -> Administration -> Sidebar -> /settings/admins & /settings/security
   await page.getByRole("link", { name: "Open Dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Admin Users", exact: true }).click();
+  const dock = page.getByRole("navigation", { name: "Level 1 modules dock" });
+  const sidebar = page.getByRole("complementary", { name: "Level 2 module sidebar" });
+  const subSidebar = page.getByRole("complementary", { name: "Level 3 sub-sidebar" });
+  await expect(dock).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  await expect(subSidebar).toBeVisible();
+
+  await dock.getByRole("button", { name: "Administration" }).click();
+  await sidebar.getByRole("link", { name: "Admin Users", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Admin Users & MFA Provisioning" })).toBeVisible();
   await page.getByLabel("New operator email").fill("live-op2@tongdontv.local");
   await page.getByLabel("Initial password (min 12 chars)").fill("LiveOperatorPass!123");
@@ -66,8 +74,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await page.getByRole("button", { name: "Save Security Policy" }).click();
   await expect(page.getByText("Security policy saved.")).toBeVisible();
 
-  // 3. Module 1 (Dashboard): live Postgres Operational Summary + Business & Streaming Analytics
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  // 3. Module 1 (Dashboard): Dock -> Dashboard -> Sidebar -> Business & Streaming Analytics
+  await dock.getByRole("button", { name: "Dashboard" }).click();
+  await sidebar.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   await expect(page.getByText(`Operator: ${s.adminOperator.email}`)).toBeVisible();
   await expect(page.getByText("Operational Summary", { exact: true })).toBeVisible();
@@ -81,8 +90,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await page.getByRole("button", { name: "Export Business Analytics CSV" }).click();
   await expect(page.getByText(/metric,value/i)).toBeVisible();
 
-  // 4. Module 2 (Content Studio): Series/Episode hierarchy, Genres/Cast/Related, Assets Manager, Collections CRUD & Publish
-  await page.getByRole("link", { name: "Content Studio", exact: true }).click();
+  // 4. Module 2 (Content Studio): Dock -> Content Studio -> Sidebar -> Content Studio
+  await dock.getByRole("button", { name: "Content Studio" }).click();
+  await sidebar.getByRole("link", { name: "Content Studio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
 
   await page.getByLabel("New title type").selectOption("series");
@@ -147,8 +157,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await page.getByRole("button", { name: "Publish Live Admin Premiere Cut" }).click();
   await expect(page.getByText(/moved to published/i)).toBeVisible();
 
-  // 4. Media Queue (/jobs): see seeded failed job and trigger safe retry
-  await page.getByRole("link", { name: "Media Queue", exact: true }).click();
+  // 4b. Media Queue (/jobs): Dock -> Streaming Infra -> Sidebar -> Media Queue
+  await dock.getByRole("button", { name: "Streaming Infra" }).click();
+  await sidebar.getByRole("link", { name: "Media Queue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Media Processing Queue" })).toBeVisible();
   await expect(page.getByText(s.seededAdminData.failedJobError)).toBeVisible();
   await page.getByRole("button", { name: `Retry job ${s.seededAdminData.failedJobId}` }).click();
@@ -156,8 +167,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
     page.getByText(new RegExp(`Job ${s.seededAdminData.failedJobId} queued for retry`, "i")),
   ).toBeVisible();
 
-  // 5. Experience Rails (/experience): place published title and inspect 10-foot TV safe area
-  await page.getByRole("link", { name: "Experience Rails", exact: true }).click();
+  // 5. Experience Rails (/experience): Dock -> App Experience -> Sidebar -> Experience Rails
+  await dock.getByRole("button", { name: "App Experience" }).click();
+  await sidebar.getByRole("link", { name: "Experience Rails", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Experience Rail Builder" })).toBeVisible();
   await page.getByLabel("Featured rail title").fill("Live Editorial Spotlights");
   await page.getByLabel("Placed Title IDs (comma-separated UUIDs)").fill(publishedTitleId);
@@ -168,8 +180,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
   await expect(page.getByText("Live Editorial Spotlights")).toBeVisible();
 
-  // 6. Finance & Support (/finance): inspect seeded customer detail + prefill & issue audited refund
-  await page.getByRole("link", { name: "Finance & Support", exact: true }).click();
+  // 6. Finance & Support (/finance): Dock -> Finance -> Sidebar -> Finance & Support
+  await dock.getByRole("button", { name: "Finance" }).click();
+  await sidebar.getByRole("link", { name: "Finance & Support", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Finance & Support" })).toBeVisible();
   await page.getByLabel("Filter by customer email").fill(s.seededAdminData.customerEmail);
   await page.getByRole("button", { name: "Search Customers" }).click();
@@ -184,16 +197,18 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await page.getByRole("button", { name: "Issue Audited Refund" }).click();
   await expect(page.getByText(/Refund .+ issued/i)).toBeVisible();
 
-  // 7. RBAC & Roles (/settings/rbac): edit existing role via PATCH
-  await page.getByRole("link", { name: "RBAC & Roles", exact: true }).click();
+  // 7. RBAC & Roles (/settings/rbac): Dock -> Administration -> Sidebar -> RBAC & Roles
+  await dock.getByRole("button", { name: "Administration" }).click();
+  await sidebar.getByRole("link", { name: "RBAC & Roles", exact: true }).click();
   await expect(page.getByRole("heading", { name: "RBAC Roles & Permissions" })).toBeVisible();
   await page.getByRole("button", { name: "Edit role support_operator" }).click();
   await page.getByLabel("Description").fill("Customer and device support operators (CR-006 verified)");
   await page.getByRole("button", { name: "Update role" }).click();
   await expect(page.getByText(/Role support_operator updated/i)).toBeVisible();
 
-  // 8. Providers & Secrets (/settings/providers): load live DB provider, rotate secret, verify DR-005 masking
-  await page.getByRole("link", { name: "Providers & Secrets", exact: true }).click();
+  // 8. Providers & Secrets (/settings/providers): Dock -> Streaming Infra -> Sidebar -> Providers & Secrets
+  await dock.getByRole("button", { name: "Streaming Infra" }).click();
+  await sidebar.getByRole("link", { name: "Providers & Secrets", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Providers & Secrets" })).toBeVisible();
   await page.getByRole("button", { name: "Load Live Providers" }).click();
   await expect(page.getByText(/Loaded 1 live provider configuration/i)).toBeVisible();
@@ -207,8 +222,9 @@ test("CR-006 & CR-007 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): MFA login
   await expect(page.getByText("••••").first()).toBeVisible();
   await expect(page.getByText(rotatedSecret)).toHaveCount(0);
 
-  // 9. Audit Logs (/audit): verify immutable DB audit records were recorded
-  await page.getByRole("link", { name: "Audit Logs", exact: true }).click();
+  // 9. Audit Logs (/audit): Dock -> Administration -> Sidebar -> Audit Logs
+  await dock.getByRole("button", { name: "Administration" }).click();
+  await sidebar.getByRole("link", { name: "Audit Logs", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Immutable Audit Logs" })).toBeVisible();
   await expect(
     page.getByText(/admin\.provider\.update|finance\.refund\.create|cms\.title\.create/i).first(),
