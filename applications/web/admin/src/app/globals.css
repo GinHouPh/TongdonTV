@@ -93,6 +93,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: clip;
   background: var(--surface);
   color: var(--text-body);
   font-family: var(--font-body-stack);
@@ -143,6 +144,7 @@ body {
 
 [data-hint]::after {
   content: attr(data-hint);
+  display: none;
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -179,20 +181,33 @@ body {
   transform: translateY(-50%) scale(0.96);
 }
 
+[data-hint][data-hint-pos="left"]::after {
+  right: calc(100% + 8px);
+  left: auto;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%) scale(0.96);
+}
+
 [data-hint]:hover::after,
 [data-hint]:focus-visible::after {
+  display: block;
   opacity: 1;
   transform: translateX(-50%) scale(1);
 }
 
 [data-hint][data-hint-pos="right"]:hover::after,
-[data-hint][data-hint-pos="right"]:focus-visible::after {
+[data-hint][data-hint-pos="right"]:focus-visible::after,
+[data-hint][data-hint-pos="left"]:hover::after,
+[data-hint][data-hint-pos="left"]:focus-visible::after {
+  display: block;
   opacity: 1;
   transform: translateY(-50%) scale(1);
 }
 
 [data-tooltip]:not([data-active="true"])::after {
   content: attr(data-tooltip);
+  display: none;
   position: absolute;
   bottom: calc(100% + 10px);
   left: 50%;
@@ -219,6 +234,7 @@ body {
 
 [data-tooltip]:not([data-active="true"]):hover::after,
 [data-tooltip]:not([data-active="true"]):focus-visible::after {
+  display: block;
   opacity: 1;
   transform: translateX(-50%) scale(1);
 }
@@ -1280,6 +1296,7 @@ section:not(.td-card) {
 
 .td-card {
   margin-top: 0;
+  min-width: 0;
 }
 
 .td-card h2 {
@@ -1289,16 +1306,24 @@ section:not(.td-card) {
 .admin-stack-lg {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 
 .admin-stack-md {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 
 .admin-stack-sm {
   display: grid;
   gap: 6px;
+  min-width: 0;
+}
+
+.admin-stack-lg > *,
+.admin-stack-md > * {
+  min-width: 0;
 }
 
 .admin-section-header {
@@ -1638,13 +1663,31 @@ section:not(.td-card) {
   overflow-x: auto;
 }
 
-/* Content Studio Toolbar & Media Rows */
+/* Content Studio StreamIt-Inspired Opposed Toolbar, Filter Drawer, DataTable & /content/[id] Editor */
 .admin-studio-toolbar {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.admin-toolbar-cluster {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-toolbar-cluster--left {
+  align-items: center;
+}
+
+.admin-toolbar-cluster--right {
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 .admin-toolbar-group {
@@ -1652,6 +1695,155 @@ section:not(.td-card) {
   align-items: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+@keyframes adminDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.admin-filter-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-filter-drawer {
+  width: min(360px, 100vw);
+  height: 100vh;
+  background: var(--surface-raised);
+  border-left: 1px solid var(--border);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  box-shadow: var(--shadow-modal, 0 16px 40px rgba(0, 0, 0, 0.7));
+  animation: adminDrawerIn 210ms var(--ease-cockpit);
+}
+
+.admin-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.admin-media-table th,
+.admin-media-table td {
+  vertical-align: middle;
+}
+
+.admin-table-check-col {
+  width: 36px;
+}
+
+.admin-media-title-link {
+  font-family: var(--font-display-stack);
+  font-size: 0.96rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--text);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-cockpit);
+}
+
+.admin-media-title-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.admin-action-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-edit-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-edit-hero-left {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-family: var(--font-display-stack);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease-cockpit);
+}
+
+.admin-back-link:hover {
+  transform: scale(1.03);
+}
+
+.admin-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-tab {
+  padding: 7px 14px;
+  border-radius: var(--radius-buttons, 0px);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-body);
+  font-family: var(--font-display-stack);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-cockpit),
+    border-color var(--duration-fast) var(--ease-cockpit),
+    color var(--duration-fast) var(--ease-cockpit),
+    transform var(--duration-fast) var(--ease-cockpit);
+}
+
+.admin-tab:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  transform: scale(1.02);
+}
+
+.admin-tab[data-active="true"] {
+  background: var(--action-bg);
+  border-color: var(--action-bg);
+  color: var(--action-fg);
+}
+
+.admin-edit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .admin-catalog-list {
@@ -1872,6 +2064,9 @@ dd {
   .admin-kpi-card,
   .admin-media-row,
   .admin-otp-digit,
+  .admin-filter-drawer,
+  .admin-tab,
+  .admin-back-link,
   [data-hint]::after,
   [data-tooltip]::after {
     transition: none;
@@ -1891,6 +2086,8 @@ dd {
   .admin-subsidebar-item:hover,
   .admin-kpi-card:hover,
   .admin-media-row:hover,
+  .admin-tab:hover,
+  .admin-back-link:hover,
   .admin-otp-digit:focus {
     transform: none;
   }
