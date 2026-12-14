@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "identityName": "com.tongdontv.desktop",
+  "displayName": "TongdonTV Desktop",
+  "publisherDisplayName": "TongdonTV",
+  "version": "0.1.0.0",
+  "minOsVersion": "10.0.19041.0",
+  "architectures": ["x64", "arm64"],
+  "installMode": "perUserOrMachine",
+  "signing": {
+    "certificateThumbprintEnv": "TONGDON_WINDOWS_CERT_THUMBPRINT",
+    "timestampUrl": "http://timestamp.digicert.com"
+  },
+  "uriProtocols": ["tongdontv"],
+  "capabilities": ["internetClient"]
+}
