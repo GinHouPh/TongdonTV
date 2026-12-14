@@ -21,7 +21,7 @@ describe("PostgreSQL migrations (baseline + forward CR-007)", () => {
       entries?: Array<{ tag?: string }>;
     };
     expect(journal.dialect).toBe("postgresql");
-    expect(journal.entries).toHaveLength(2);
+    expect(journal.entries).toHaveLength(3);
 
     const files = await readdir(migrationDirectory);
     for (const entry of journal.entries ?? []) {
@@ -59,7 +59,16 @@ describe("PostgreSQL migrations (baseline + forward CR-007)", () => {
         "entitlements",
         "audit_events",
         "security_policies",
+        "experience_navigation",
+        "experience_appearance",
       ]),
+    );
+
+    const expCols = await client!.pool.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'experience_configs'",
+    );
+    expect(expCols.rows.map(({ column_name }) => column_name)).toEqual(
+      expect.arrayContaining(["page_slug", "version"]),
     );
 
     const titleCols = await client!.pool.query<{ column_name: string }>(
