@@ -36,7 +36,7 @@ _Generated 2026-12-13T18:08:26Z by specs.sh status --write. Do not edit by hand.
 | TASK-022 | Run Cross-Client Consumer MVP E2E Verification Suite & S-003 Demo | done | TASK-017, TASK-018, TASK-019, TASK-020, TASK-021 |
 | TASK-023 | Validate Smart TV PoC Scaffolds (`applications/tv`, isolated non-blocking R2 prep) | done | TASK-006, TASK-007 |
 | TASK-024 | Harden Admin Console operational workflows, governance views, and accessibility (`PLAT-ADMIN`) | done | TASK-017, TASK-022 |
-| TASK-025 | Harden Consumer Web SEO, CSP/security headers, cross-tab sign-out, and playback recovery (`PLAT-WEB`) | todo | TASK-018, TASK-022 |
+| TASK-025 | Harden Consumer Web SEO, CSP/security headers, cross-tab sign-out, and playback recovery (`PLAT-WEB`) | done | TASK-018, TASK-022 |
 | TASK-026 | Harden Consumer Mobile lifecycle, accessibility scaling, store receipt hooks, and release builds (`PLAT-MOBILE`) | todo | TASK-019, TASK-022 |
 | TASK-027 | Harden Consumer Desktop windowing, keyboard matrix, codec fallback, and installer packaging (`PLAT-DESKTOP`) | todo | TASK-020, TASK-022 |
 | TASK-028 | Implement Smart TV launch targets, 10-foot playback/DRM, and store packaging (`PLAT-TV`) | todo | TASK-022, TASK-023 |

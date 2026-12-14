@@ -21,10 +21,10 @@ updated: 2026-12-13 11:50 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004C` (`CR-009`..`CR-016` Admin Workspace & Content Studio Redesign complete) (`TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004C` complete; `S-004` `TASK-025` (`PLAT-WEB`) complete; `TASK-026`–`TASK-028` (`PLAT-MOBILE`, `PLAT-DESKTOP`, `PLAT-TV`) queued next ahead of `TASK-029`  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-056` complete — `CR-014` Editorial Crimson Dark, `CR-015` Admin UX polish, and `CR-016` StreamIt Content Studio DataTable + `Advanced Filter` drawer + `/content/[id]` 4-tab edit workspace verified on live stack). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred while focusing on Admin UI.
-**Next recommended action:** Inspect updated Admin Console Content Studio at `http://127.0.0.1:3101/content` -> `/content/[id]` or resume Consumer `M2` tasks (`TASK-025`–`TASK-029`) when ready.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `TASK-025` (`PLAT-WEB` CSP/security/`no-store` headers, SEO/`noindex`, cross-tab sign-out invalidation, and playback codec/EME detection + retry recovery), `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-056`). Remaining `M2` tasks (`TASK-026` Mobile, `TASK-027` Desktop, `TASK-028` Smart TV) unblock `TASK-029` (`S-004` demo).
+**Next recommended action:** Check Flutter/Android/TV SDK availability or proceed with `TASK-028` (`PLAT-TV` WebOS/Android TV), `TASK-026` (`PLAT-MOBILE`), and `TASK-027` (`PLAT-DESKTOP`).
 
 ---
 
@@ -43,7 +43,7 @@ updated: 2026-12-13 11:50 UTC
 - `S-004A` (`TASK-024`, `TASK-030`–`TASK-034`), `S-004B` (`CR-007`: `TASK-035`–`TASK-041`), and `S-004C` (`CR-009`..`CR-016`: `TASK-042`–`TASK-056`): Admin Console (`applications/web/admin`) with Editorial Crimson Dark (`agapeinfosys` schema), rounded `20px` unified Dock (L1) + `64px` collapsed Sidebar (L2) + closable Sub-Sidebar (L3) + `60px` single-row Header with inline `<h1>` and icon Sign Out, direct `/dashboard` routing on sign-in, 6-box MFA OTP, zoom/hint hover interactions, compacted UI primitives, StreamIt-inspired Content Studio toolbar/`Advanced Filter` drawer/DataTable (`/content`) + dedicated 4-tab `/content/[id]` edit workspace, Modules 14 → 1 → 2, `/roadmap` view, and live Docker PG16/Redis7/Fastify/Admin E2E verified on `main`.
 
 ### What's broken or incomplete
-- Consumer `M2` tasks (`TASK-025`–`TASK-029`), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built (`TASK-025`–`TASK-029` paused while focusing on Admin Panel).
+- Remaining `M2` client hardening tasks (`TASK-026` Mobile, `TASK-027` Desktop, `TASK-028` Smart TV) -> `TASK-029` (`S-004` demo), `M3` (`S-005`/`S-006`), and `M4` (`S-007`) remain to be built (`TASK-026`/`TASK-027` require Flutter/Dart SDK for `dart analyze && flutter test`).
 - Hardware Smart TV DRM (`Widevine L1`, `PlayReady`, `FairPlay`) and vendor store packaging await `M2` target selection (`M2-TV-TARGETS`) and vendor SDK/signing credentials (`M2-PROVIDERS`). See `state/known_issues.md`.
 
 ### Active constraints
