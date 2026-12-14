@@ -244,6 +244,125 @@ describe("Integration: CMS Title, Media Upload Queue, WF-001 Publish & Experienc
       });
       expect(jpHome.statusCode).toBe(200);
       expect(jpHome.json().rails[0].items).toEqual([]);
+
+      // 6. CR-017 SDUI Postgres integration: multi-page slug, collection binding, rollback, navigation & appearance
+      const colRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/collections",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          slug: "pg-curated-movies",
+          title: "Curated Movies",
+          kind: "curated",
+          sortOrder: 0,
+          isActive: true,
+          titleIds: [titleId],
+        },
+      });
+      expect(colRes.statusCode).toBe(201);
+      const collectionId = colRes.json().data.id as string;
+
+      const sduiV1 = await app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/experience",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          platform: "web",
+          pageSlug: "movies",
+          publish: true,
+          layoutJson: {
+            hero: { titleId },
+            sections: [
+              {
+                id: "pg-rail-1",
+                type: "collection_rail",
+                title: "Trending in PG",
+                cardStyle: "top_10_ranked",
+                collectionId,
+              },
+            ],
+          },
+        },
+      });
+      expect(sduiV1.statusCode).toBe(200);
+      expect(sduiV1.json().pageSlug).toBe("movies");
+      expect(sduiV1.json().version).toBe(1);
+      const v1Id = sduiV1.json().id as string;
+
+      const pgMoviesUs = await app.inject({
+        method: "GET",
+        url: "/api/v1/experience/pages/movies?platform=web",
+        headers: { "x-country-code": "US" },
+      });
+      expect(pgMoviesUs.statusCode).toBe(200);
+      expect(pgMoviesUs.json().sections[0].items.map((i: { slug: string }) => i.slug)).toEqual([
+        "horizon-zero-dawn",
+      ]);
+
+      await app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/experience",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          platform: "web",
+          pageSlug: "movies",
+          publish: true,
+          layoutJson: { hero: null, sections: [] },
+        },
+      });
+
+      const rollbackRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/experience/rollback",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: { versionId: v1Id },
+      });
+      expect(rollbackRes.statusCode).toBe(200);
+      expect(rollbackRes.json().version).toBe(3);
+
+      const navRes = await app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/experience/navigation",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          platform: "web",
+          publish: true,
+          items: [
+            {
+              id: "pg-nav-movies",
+              label: "Movies",
+              targetPageSlug: "movies",
+              sortOrder: 1,
+              isActive: true,
+              platforms: ["web"],
+            },
+          ],
+        },
+      });
+      expect(navRes.statusCode).toBe(200);
+
+      const appRes = await app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/experience/appearance",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          platform: "web",
+          publish: true,
+          theme: {
+            presetName: "Crimson Dark",
+            accentColor: "#D90429",
+            surfaceMode: "dark",
+            bannerText: "Festivals live",
+          },
+          popups: [],
+        },
+      });
+      expect(appRes.statusCode).toBe(200);
+
+      const auditRows = await pgClient!.pool.query<{ action: string }>(
+        `SELECT action FROM audit_events WHERE action LIKE 'cms.experience.%'`,
+      );
+      expect(auditRows.rows.map((r) => r.action)).toContain("cms.experience.rollback");
     } finally {
       await redis.client.del(streamKey);
       await redis.close();

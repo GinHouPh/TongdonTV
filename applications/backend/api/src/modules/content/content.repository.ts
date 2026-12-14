@@ -51,10 +51,62 @@ export interface TerritoryRightRecord {
 
 export interface ExperienceConfigRecord {
   id: string;
+  pageSlug: string;
   platform: string;
   layoutJson: Record<string, unknown>;
   status: "draft" | "published";
+  version: number;
   publishedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ExperienceNavItemRecord {
+  id: string;
+  label: string;
+  targetPageSlug: string;
+  sortOrder: number;
+  isActive: boolean;
+  platforms: string[];
+}
+
+export interface ExperienceNavigationRecord {
+  id: string;
+  platform: string;
+  items: ExperienceNavItemRecord[];
+  status: "draft" | "published";
+  version: number;
+  publishedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ExperienceThemePresetRecord {
+  presetName: string;
+  accentColor: string;
+  surfaceMode: "dark" | "light";
+  bannerText: string;
+  bannerHref?: string | undefined;
+}
+
+export interface ExperiencePopupRecord {
+  id: string;
+  title: string;
+  message: string;
+  ctaLabel: string;
+  ctaHref: string;
+  validFrom?: string | null | undefined;
+  validUntil?: string | null | undefined;
+  isActive: boolean;
+}
+
+export interface ExperienceAppearanceRecord {
+  id: string;
+  platform: string;
+  theme: ExperienceThemePresetRecord;
+  popups: ExperiencePopupRecord[];
+  status: "draft" | "published";
+  version: number;
+  publishedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface ContentAuditInput {
@@ -144,14 +196,41 @@ export interface ContentRepository {
   getExperienceConfig(
     platform: string,
     includeDrafts: boolean,
+    pageSlug?: string,
   ): Promise<ExperienceConfigRecord | null>;
+  getExperienceConfigById(id: string): Promise<ExperienceConfigRecord | null>;
   saveExperienceConfig(input: {
     platform: string;
+    pageSlug?: string;
     layoutJson: Record<string, unknown>;
     publish: boolean;
   }): Promise<ExperienceConfigRecord>;
+  listExperiencePages(platform?: string): Promise<ExperienceConfigRecord[]>;
+  listExperienceHistory(platform: string, pageSlug: string): Promise<ExperienceConfigRecord[]>;
+
+  getExperienceNavigation(
+    platform: string,
+    includeDrafts: boolean,
+  ): Promise<ExperienceNavigationRecord | null>;
+  saveExperienceNavigation(input: {
+    platform: string;
+    items: ExperienceNavItemRecord[];
+    publish: boolean;
+  }): Promise<ExperienceNavigationRecord>;
+
+  getExperienceAppearance(
+    platform: string,
+    includeDrafts: boolean,
+  ): Promise<ExperienceAppearanceRecord | null>;
+  saveExperienceAppearance(input: {
+    platform: string;
+    theme: ExperienceThemePresetRecord;
+    popups: ExperiencePopupRecord[];
+    publish: boolean;
+  }): Promise<ExperienceAppearanceRecord>;
 
   getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>>;
+  getCollectionsByIds(ids: readonly string[]): Promise<Map<string, ContentCollectionRecord>>;
 
   listCollections(): Promise<ContentCollectionRecord[]>;
   createCollection(input: {
@@ -183,6 +262,8 @@ export class InMemoryContentRepository implements ContentRepository {
   private readonly assets = new Map<string, PublishBlockerAsset[]>();
   private readonly rights = new Map<string, TerritoryRightRecord[]>();
   private readonly experiences: ExperienceConfigRecord[] = [];
+  private readonly experienceNavigations: ExperienceNavigationRecord[] = [];
+  private readonly experienceAppearances: ExperienceAppearanceRecord[] = [];
   private readonly collections = new Map<string, ContentCollectionRecord>();
   private readonly rolesByUserId: Map<string, string[]>;
   private readonly profiles = new Map<
@@ -424,29 +505,162 @@ export class InMemoryContentRepository implements ContentRepository {
     return updated;
   }
 
-  async getExperienceConfig(platform: string, includeDrafts: boolean) {
+  async getExperienceConfig(platform: string, includeDrafts: boolean, pageSlug = "home") {
     const candidates = this.experiences.filter((e) => {
+      const pageMatch = e.pageSlug === pageSlug;
       const platformMatch = e.platform === platform || e.platform === "all";
       const statusMatch = includeDrafts ? true : e.status === "published";
-      return platformMatch && statusMatch;
+      return pageMatch && platformMatch && statusMatch;
     });
-    return candidates.length > 0 ? candidates[candidates.length - 1]! : null;
+    candidates.sort((a, b) => {
+      const aExact = a.platform === platform ? 0 : 1;
+      const bExact = b.platform === platform ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      if (a.version !== b.version) return b.version - a.version;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+    return candidates[0] ?? null;
+  }
+
+  async getExperienceConfigById(id: string) {
+    return this.experiences.find((e) => e.id === id) ?? null;
   }
 
   async saveExperienceConfig(input: {
     platform: string;
+    pageSlug?: string;
     layoutJson: Record<string, unknown>;
     publish: boolean;
   }): Promise<ExperienceConfigRecord> {
+    const pageSlug = input.pageSlug ?? "home";
+    const maxVersion = this.experiences
+      .filter((e) => e.platform === input.platform && e.pageSlug === pageSlug)
+      .reduce((acc, e) => Math.max(acc, e.version), 0);
+    const now = new Date();
     const rec: ExperienceConfigRecord = {
       id: crypto.randomUUID(),
+      pageSlug,
       platform: input.platform,
       layoutJson: input.layoutJson,
       status: input.publish ? "published" : "draft",
-      publishedAt: input.publish ? new Date() : null,
+      version: maxVersion + 1,
+      publishedAt: input.publish ? now : null,
+      createdAt: now,
     };
     this.experiences.push(rec);
     return rec;
+  }
+
+  async listExperiencePages(platform?: string): Promise<ExperienceConfigRecord[]> {
+    const latest = new Map<string, ExperienceConfigRecord>();
+    for (const e of this.experiences) {
+      if (platform && e.platform !== platform && e.platform !== "all") continue;
+      const key = `${e.pageSlug}::${e.platform}`;
+      const prev = latest.get(key);
+      if (
+        !prev ||
+        e.version > prev.version ||
+        (e.version === prev.version && e.createdAt.getTime() > prev.createdAt.getTime())
+      ) {
+        latest.set(key, e);
+      }
+    }
+    return Array.from(latest.values()).sort((a, b) => a.pageSlug.localeCompare(b.pageSlug));
+  }
+
+  async listExperienceHistory(platform: string, pageSlug: string): Promise<ExperienceConfigRecord[]> {
+    return this.experiences
+      .filter((e) => e.pageSlug === pageSlug && (e.platform === platform || e.platform === "all"))
+      .sort((a, b) => {
+        const aExact = a.platform === platform ? 0 : 1;
+        const bExact = b.platform === platform ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        if (a.version !== b.version) return b.version - a.version;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      });
+  }
+
+  async getExperienceNavigation(platform: string, includeDrafts: boolean) {
+    const candidates = this.experienceNavigations.filter(
+      (n) => (n.platform === platform || n.platform === "all") && (includeDrafts || n.status === "published"),
+    );
+    candidates.sort((a, b) => {
+      const aExact = a.platform === platform ? 0 : 1;
+      const bExact = b.platform === platform ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      if (a.version !== b.version) return b.version - a.version;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+    return candidates[0] ?? null;
+  }
+
+  async saveExperienceNavigation(input: {
+    platform: string;
+    items: ExperienceNavItemRecord[];
+    publish: boolean;
+  }): Promise<ExperienceNavigationRecord> {
+    const maxVersion = this.experienceNavigations
+      .filter((n) => n.platform === input.platform)
+      .reduce((acc, n) => Math.max(acc, n.version), 0);
+    const now = new Date();
+    const rec: ExperienceNavigationRecord = {
+      id: crypto.randomUUID(),
+      platform: input.platform,
+      items: input.items,
+      status: input.publish ? "published" : "draft",
+      version: maxVersion + 1,
+      publishedAt: input.publish ? now : null,
+      createdAt: now,
+    };
+    this.experienceNavigations.push(rec);
+    return rec;
+  }
+
+  async getExperienceAppearance(platform: string, includeDrafts: boolean) {
+    const candidates = this.experienceAppearances.filter(
+      (a) => (a.platform === platform || a.platform === "all") && (includeDrafts || a.status === "published"),
+    );
+    candidates.sort((a, b) => {
+      const aExact = a.platform === platform ? 0 : 1;
+      const bExact = b.platform === platform ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      if (a.version !== b.version) return b.version - a.version;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+    return candidates[0] ?? null;
+  }
+
+  async saveExperienceAppearance(input: {
+    platform: string;
+    theme: ExperienceThemePresetRecord;
+    popups: ExperiencePopupRecord[];
+    publish: boolean;
+  }): Promise<ExperienceAppearanceRecord> {
+    const maxVersion = this.experienceAppearances
+      .filter((a) => a.platform === input.platform)
+      .reduce((acc, a) => Math.max(acc, a.version), 0);
+    const now = new Date();
+    const rec: ExperienceAppearanceRecord = {
+      id: crypto.randomUUID(),
+      platform: input.platform,
+      theme: input.theme,
+      popups: input.popups,
+      status: input.publish ? "published" : "draft",
+      version: maxVersion + 1,
+      publishedAt: input.publish ? now : null,
+      createdAt: now,
+    };
+    this.experienceAppearances.push(rec);
+    return rec;
+  }
+
+  async getCollectionsByIds(ids: readonly string[]): Promise<Map<string, ContentCollectionRecord>> {
+    const map = new Map<string, ContentCollectionRecord>();
+    for (const id of ids) {
+      const col = this.collections.get(id);
+      if (col) map.set(id, col);
+    }
+    return map;
   }
 
   async getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>> {
@@ -862,20 +1076,207 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
     },
 
-    async getExperienceConfig(platform, includeDrafts) {
+    async getExperienceConfig(platform, includeDrafts, pageSlug = "home") {
+      const statusClause = includeDrafts ? "" : "AND status = 'published'";
+      const res = await pool.query<{
+        id: string;
+        page_slug: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `
+        SELECT id, page_slug, platform, layout_json, status, version, published_at, created_at
+        FROM experience_configs
+        WHERE page_slug = $2
+          AND (platform = $1 OR platform = 'all') ${statusClause}
+        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, published_at DESC NULLS LAST, created_at DESC
+        LIMIT 1
+        `,
+        [platform, pageSlug],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        pageSlug: row.page_slug,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      };
+    },
+
+    async getExperienceConfigById(id) {
+      const res = await pool.query<{
+        id: string;
+        page_slug: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `SELECT id, page_slug, platform, layout_json, status, version, published_at, created_at FROM experience_configs WHERE id = $1 LIMIT 1`,
+        [id],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        pageSlug: row.page_slug,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      };
+    },
+
+    async saveExperienceConfig(input) {
+      const pageSlug = input.pageSlug ?? "home";
+      const status = input.publish ? "published" : "draft";
+      const publishedAt = input.publish ? new Date() : null;
+      const verRes = await pool.query<{ max_ver: number }>(
+        `SELECT COALESCE(MAX(version), 0) AS max_ver FROM experience_configs WHERE platform = $1 AND page_slug = $2`,
+        [input.platform, pageSlug],
+      );
+      const nextVersion = Number(verRes.rows[0]?.max_ver ?? 0) + 1;
+      const res = await pool.query<{
+        id: string;
+        page_slug: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `
+        INSERT INTO experience_configs (platform, page_slug, layout_json, status, version, published_at)
+        VALUES ($1, $2, $3::jsonb, $4, $5, $6)
+        RETURNING id, page_slug, platform, layout_json, status, version, published_at, created_at
+        `,
+        [input.platform, pageSlug, JSON.stringify(input.layoutJson), status, nextVersion, publishedAt],
+      );
+      const row = res.rows[0]!;
+      return {
+        id: row.id,
+        pageSlug: row.page_slug,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      };
+    },
+
+    async listExperiencePages(platform) {
+      const res = platform
+        ? await pool.query<{
+            id: string;
+            page_slug: string;
+            platform: string;
+            layout_json: Record<string, unknown>;
+            status: "draft" | "published";
+            version: number;
+            published_at: Date | null;
+            created_at: Date;
+          }>(
+            `
+            SELECT DISTINCT ON (page_slug, platform)
+              id, page_slug, platform, layout_json, status, version, published_at, created_at
+            FROM experience_configs
+            WHERE platform = $1 OR platform = 'all'
+            ORDER BY page_slug ASC, platform ASC, version DESC, created_at DESC
+            `,
+            [platform],
+          )
+        : await pool.query<{
+            id: string;
+            page_slug: string;
+            platform: string;
+            layout_json: Record<string, unknown>;
+            status: "draft" | "published";
+            version: number;
+            published_at: Date | null;
+            created_at: Date;
+          }>(
+            `
+            SELECT DISTINCT ON (page_slug, platform)
+              id, page_slug, platform, layout_json, status, version, published_at, created_at
+            FROM experience_configs
+            ORDER BY page_slug ASC, platform ASC, version DESC, created_at DESC
+            `,
+          );
+      return res.rows.map((row) => ({
+        id: row.id,
+        pageSlug: row.page_slug,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      }));
+    },
+
+    async listExperienceHistory(platform, pageSlug) {
+      const res = await pool.query<{
+        id: string;
+        page_slug: string;
+        platform: string;
+        layout_json: Record<string, unknown>;
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `
+        SELECT id, page_slug, platform, layout_json, status, version, published_at, created_at
+        FROM experience_configs
+        WHERE page_slug = $2 AND (platform = $1 OR platform = 'all')
+        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, created_at DESC
+        LIMIT 50
+        `,
+        [platform, pageSlug],
+      );
+      return res.rows.map((row) => ({
+        id: row.id,
+        pageSlug: row.page_slug,
+        platform: row.platform,
+        layoutJson: row.layout_json,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      }));
+    },
+
+    async getExperienceNavigation(platform, includeDrafts) {
       const statusClause = includeDrafts ? "" : "AND status = 'published'";
       const res = await pool.query<{
         id: string;
         platform: string;
-        layout_json: Record<string, unknown>;
+        items_json: ExperienceNavItemRecord[];
         status: "draft" | "published";
+        version: number;
         published_at: Date | null;
+        created_at: Date;
       }>(
         `
-        SELECT id, platform, layout_json, status, published_at
-        FROM experience_configs
+        SELECT id, platform, items_json, status, version, published_at, created_at
+        FROM experience_navigation
         WHERE (platform = $1 OR platform = 'all') ${statusClause}
-        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, published_at DESC NULLS LAST, created_at DESC
+        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, created_at DESC
         LIMIT 1
         `,
         [platform],
@@ -885,37 +1286,161 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       return {
         id: row.id,
         platform: row.platform,
-        layoutJson: row.layout_json,
+        items: Array.isArray(row.items_json) ? row.items_json : [],
         status: row.status,
+        version: row.version,
         publishedAt: row.published_at,
+        createdAt: row.created_at,
       };
     },
 
-    async saveExperienceConfig(input) {
+    async saveExperienceNavigation(input) {
       const status = input.publish ? "published" : "draft";
       const publishedAt = input.publish ? new Date() : null;
+      const verRes = await pool.query<{ max_ver: number }>(
+        `SELECT COALESCE(MAX(version), 0) AS max_ver FROM experience_navigation WHERE platform = $1`,
+        [input.platform],
+      );
+      const nextVersion = Number(verRes.rows[0]?.max_ver ?? 0) + 1;
       const res = await pool.query<{
         id: string;
         platform: string;
-        layout_json: Record<string, unknown>;
+        items_json: ExperienceNavItemRecord[];
         status: "draft" | "published";
+        version: number;
         published_at: Date | null;
+        created_at: Date;
       }>(
         `
-        INSERT INTO experience_configs (platform, layout_json, status, published_at)
-        VALUES ($1, $2::jsonb, $3, $4)
-        RETURNING id, platform, layout_json, status, published_at
+        INSERT INTO experience_navigation (platform, items_json, status, version, published_at)
+        VALUES ($1, $2::jsonb, $3, $4, $5)
+        RETURNING id, platform, items_json, status, version, published_at, created_at
         `,
-        [input.platform, JSON.stringify(input.layoutJson), status, publishedAt],
+        [input.platform, JSON.stringify(input.items), status, nextVersion, publishedAt],
       );
       const row = res.rows[0]!;
       return {
         id: row.id,
         platform: row.platform,
-        layoutJson: row.layout_json,
+        items: Array.isArray(row.items_json) ? row.items_json : [],
         status: row.status,
+        version: row.version,
         publishedAt: row.published_at,
+        createdAt: row.created_at,
       };
+    },
+
+    async getExperienceAppearance(platform, includeDrafts) {
+      const statusClause = includeDrafts ? "" : "AND status = 'published'";
+      const res = await pool.query<{
+        id: string;
+        platform: string;
+        theme_json: ExperienceThemePresetRecord;
+        popups_json: ExperiencePopupRecord[];
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `
+        SELECT id, platform, theme_json, popups_json, status, version, published_at, created_at
+        FROM experience_appearance
+        WHERE (platform = $1 OR platform = 'all') ${statusClause}
+        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, created_at DESC
+        LIMIT 1
+        `,
+        [platform],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        platform: row.platform,
+        theme: row.theme_json,
+        popups: Array.isArray(row.popups_json) ? row.popups_json : [],
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      };
+    },
+
+    async saveExperienceAppearance(input) {
+      const status = input.publish ? "published" : "draft";
+      const publishedAt = input.publish ? new Date() : null;
+      const verRes = await pool.query<{ max_ver: number }>(
+        `SELECT COALESCE(MAX(version), 0) AS max_ver FROM experience_appearance WHERE platform = $1`,
+        [input.platform],
+      );
+      const nextVersion = Number(verRes.rows[0]?.max_ver ?? 0) + 1;
+      const res = await pool.query<{
+        id: string;
+        platform: string;
+        theme_json: ExperienceThemePresetRecord;
+        popups_json: ExperiencePopupRecord[];
+        status: "draft" | "published";
+        version: number;
+        published_at: Date | null;
+        created_at: Date;
+      }>(
+        `
+        INSERT INTO experience_appearance (platform, theme_json, popups_json, status, version, published_at)
+        VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
+        RETURNING id, platform, theme_json, popups_json, status, version, published_at, created_at
+        `,
+        [input.platform, JSON.stringify(input.theme), JSON.stringify(input.popups), status, nextVersion, publishedAt],
+      );
+      const row = res.rows[0]!;
+      return {
+        id: row.id,
+        platform: row.platform,
+        theme: row.theme_json,
+        popups: Array.isArray(row.popups_json) ? row.popups_json : [],
+        status: row.status,
+        version: row.version,
+        publishedAt: row.published_at,
+        createdAt: row.created_at,
+      };
+    },
+
+    async getCollectionsByIds(ids) {
+      const map = new Map<string, ContentCollectionRecord>();
+      if (ids.length === 0) return map;
+      const [colRes, itemRes] = await Promise.all([
+        pool.query<{
+          id: string;
+          slug: string;
+          title: string;
+          kind: string;
+          sort_order: number;
+          is_active: boolean;
+        }>(
+          `SELECT id, slug, title, kind, sort_order, is_active FROM collections WHERE id = ANY($1::uuid[])`,
+          [ids],
+        ),
+        pool.query<{ collection_id: string; title_id: string }>(
+          `SELECT collection_id, title_id FROM collection_items WHERE collection_id = ANY($1::uuid[]) ORDER BY position ASC`,
+          [ids],
+        ),
+      ]);
+      const itemsByCol = new Map<string, string[]>();
+      for (const row of itemRes.rows) {
+        const list = itemsByCol.get(row.collection_id) ?? [];
+        list.push(row.title_id);
+        itemsByCol.set(row.collection_id, list);
+      }
+      for (const c of colRes.rows) {
+        map.set(c.id, {
+          id: c.id,
+          slug: c.slug,
+          title: c.title,
+          kind: c.kind,
+          sortOrder: c.sort_order,
+          isActive: c.is_active,
+          titleIds: itemsByCol.get(c.id) ?? [],
+        });
+      }
+      return map;
     },
 
     async getTitlesWithCountriesByIds(ids) {

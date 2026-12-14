@@ -169,4 +169,364 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
 
     await app.close();
   });
+
+  it("supports CR-017 SDUI multi-page layouts, collection-bound sections, DR-002 filtering, version history/rollback, navigation, and appearance", async () => {
+    const keys = generateEphemeralEd25519Keys();
+    const editorUserId = "11111111-1111-4111-8111-111111111111";
+    const viewerUserId = "99999999-9999-4999-8999-999999999999";
+    const repo = createInMemoryContentRepository({
+      rolesByUserId: new Map([
+        [editorUserId, ["content_editor", "reviewer_publisher"]],
+        [viewerUserId, ["viewer"]],
+      ]),
+    });
+    const mediaRepo = createInMemoryMediaRepository({
+      rolesByUserId: new Map([[editorUserId, ["content_editor"]]]),
+    });
+
+    const app = await buildApp({
+      config: loadConfig({
+        NODE_ENV: "test",
+        PORT: "4000",
+        DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+        REDIS_URL: "redis://localhost:16379",
+        LOG_LEVEL: "silent",
+      }),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [
+        createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem }),
+        createMediaModule({ repository: mediaRepo, jwtPublicKeyPem: keys.publicKeyPem }),
+      ],
+    });
+
+    const editorToken = signAccessToken(
+      {
+        sub: editorUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["content_editor", "reviewer_publisher"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+    const viewerToken = signAccessToken(
+      {
+        sub: viewerUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["viewer"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+
+    // Seed two titles: one published + US-allowed, one still draft (DR-002)
+    const pubTitle = await repo.createTitle({
+      slug: "crimson-horizon",
+      type: "movie",
+      parentTitleId: null,
+      title: "Crimson Horizon",
+      synopsis: "Published thriller",
+      maturityRating: "pg13",
+      genres: ["Thriller"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+    repo.seedAsset(pubTitle.id, {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      kind: "video_source",
+      processingStatus: "ready",
+    });
+    await repo.upsertTerritoryRight({
+      titleId: pubTitle.id,
+      countryCode: "US",
+      accessType: "svod",
+      validFrom: new Date(Date.now() - 60_000),
+      validUntil: null,
+      isAllowed: true,
+    });
+    await repo.updateTitleStatus({ id: pubTitle.id, targetStatus: "published", publishAt: null });
+
+    const draftTitle = await repo.createTitle({
+      slug: "secret-draft",
+      type: "movie",
+      parentTitleId: null,
+      title: "Secret Draft",
+      synopsis: "Should stay hidden",
+      maturityRating: "pg",
+      genres: ["Drama"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+
+    // Create a collection containing both titles
+    const colRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/collections",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        slug: "featured-movies",
+        title: "Featured Movies",
+        kind: "curated",
+        sortOrder: 1,
+        isActive: true,
+        titleIds: [pubTitle.id, draftTitle.id],
+      },
+    });
+    expect(colRes.statusCode).toBe(201);
+    const collectionId = colRes.json().data.id as string;
+
+    // 1. Save DRAFT for pageSlug="movies" -> public page endpoint must return 404
+    const draftPageRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "movies",
+        publish: false,
+        layoutJson: {
+          hero: { titleId: pubTitle.id },
+          sections: [
+            {
+              id: "sec-hero",
+              type: "hero_banner",
+              title: "Movies Hero",
+              titleIds: [pubTitle.id],
+            },
+            {
+              id: "sec-col",
+              type: "collection_rail",
+              title: "Curated Rail",
+              cardStyle: "landscape_16_9",
+              collectionId,
+            },
+          ],
+        },
+      },
+    });
+    expect(draftPageRes.statusCode).toBe(200);
+    expect(draftPageRes.json().pageSlug).toBe("movies");
+    expect(draftPageRes.json().status).toBe("draft");
+    expect(draftPageRes.json().version).toBe(1);
+
+    const hiddenPageRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/pages/movies?platform=web",
+      headers: { "x-country-code": "US" },
+    });
+    expect(hiddenPageRes.statusCode).toBe(404);
+
+    // 2. Publish pageSlug="movies" and publish a v2 update, then rollback to v1
+    const pubV1Res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "movies",
+        publish: true,
+        layoutJson: {
+          hero: { titleId: pubTitle.id },
+          sections: [
+            {
+              id: "sec-col",
+              type: "collection_rail",
+              title: "Curated Rail",
+              cardStyle: "landscape_16_9",
+              collectionId,
+            },
+            {
+              id: "sec-promo",
+              type: "promo_banner",
+              title: "Weekend Promo",
+              headline: "Stream in 4K",
+              subheadline: "Included in Pro",
+              ctaLabel: "Explore",
+              ctaHref: "/plans",
+            },
+          ],
+        },
+      },
+    });
+    expect(pubV1Res.statusCode).toBe(200);
+    expect(pubV1Res.json().status).toBe("published");
+    expect(pubV1Res.json().version).toBe(2);
+    const v2Id = pubV1Res.json().id as string;
+
+    // Consumer endpoint resolves collection items + enforces DR-002 (draft title filtered out)
+    const usPageRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/pages/movies?platform=web",
+      headers: { "x-country-code": "US" },
+    });
+    expect(usPageRes.statusCode).toBe(200);
+    const usBody = usPageRes.json();
+    expect(usBody.pageSlug).toBe("movies");
+    expect(usBody.sections).toHaveLength(2);
+    expect(usBody.sections[0].items.map((i: { slug: string }) => i.slug)).toEqual(["crimson-horizon"]);
+    expect(usBody.rails[0].items.map((i: { slug: string }) => i.slug)).toEqual(["crimson-horizon"]);
+
+    // Non-US country sees empty section items
+    const jpPageRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/pages/movies?platform=web",
+      headers: { "x-country-code": "JP" },
+    });
+    expect(jpPageRes.statusCode).toBe(200);
+    expect(jpPageRes.json().sections[0].items).toEqual([]);
+
+    // Publish v3 with different title, verify pages list, history & rollback to v2
+    const pubV3Res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "movies",
+        publish: true,
+        layoutJson: {
+          hero: null,
+          sections: [
+            {
+              id: "sec-only-promo",
+              type: "promo_banner",
+              title: "V3 Only Promo",
+              headline: "V3 Headline",
+            },
+          ],
+        },
+      },
+    });
+    expect(pubV3Res.statusCode).toBe(200);
+    expect(pubV3Res.json().version).toBe(3);
+
+    const pagesRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/pages?platform=web",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(pagesRes.statusCode).toBe(200);
+    expect(pagesRes.json().data.some((p: { pageSlug: string }) => p.pageSlug === "movies")).toBe(true);
+
+    const historyRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/history?platform=web&pageSlug=movies",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(historyRes.statusCode).toBe(200);
+    expect(historyRes.json().data.map((v: { version: number }) => v.version)).toEqual([3, 2, 1]);
+
+    const rollbackRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/experience/rollback",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { versionId: v2Id },
+    });
+    expect(rollbackRes.statusCode).toBe(200);
+    expect(rollbackRes.json().version).toBe(4);
+    expect(rollbackRes.json().status).toBe("published");
+    expect(rollbackRes.json().sections).toHaveLength(2);
+
+    // 3. Navigation CRUD + RBAC check
+    const forbiddenNav = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/navigation",
+      headers: { authorization: `Bearer ${viewerToken}` },
+      payload: { platform: "web", items: [], publish: true },
+    });
+    expect(forbiddenNav.statusCode).toBe(403);
+
+    const navPut = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/navigation",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        publish: true,
+        items: [
+          {
+            id: "nav-home",
+            label: "Home",
+            targetPageSlug: "home",
+            sortOrder: 0,
+            isActive: true,
+            platforms: ["web", "tv"],
+          },
+          {
+            id: "nav-movies",
+            label: "Movies",
+            targetPageSlug: "movies",
+            sortOrder: 1,
+            isActive: true,
+            platforms: ["web", "mobile"],
+          },
+        ],
+      },
+    });
+    expect(navPut.statusCode).toBe(200);
+    expect(navPut.json().status).toBe("published");
+    expect(navPut.json().version).toBe(1);
+    expect(navPut.json().items).toHaveLength(2);
+
+    const navGet = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/navigation?platform=web",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(navGet.statusCode).toBe(200);
+    expect(navGet.json().items.map((i: { targetPageSlug: string }) => i.targetPageSlug)).toEqual([
+      "home",
+      "movies",
+    ]);
+
+    // 4. Appearance CRUD
+    const appPut = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/appearance",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "all",
+        publish: true,
+        theme: {
+          presetName: "Editorial Crimson Dark",
+          accentColor: "#D90429",
+          surfaceMode: "dark",
+          bannerText: "Winter Film Festival Now Live",
+          bannerHref: "/pages/movies",
+        },
+        popups: [
+          {
+            id: "pop-1",
+            title: "Festival Pass",
+            message: "Unlock 4K premieres.",
+            ctaLabel: "Upgrade",
+            ctaHref: "/plans",
+            validFrom: null,
+            validUntil: null,
+            isActive: true,
+          },
+        ],
+      },
+    });
+    expect(appPut.statusCode).toBe(200);
+    expect(appPut.json().status).toBe("published");
+    expect(appPut.json().theme.presetName).toBe("Editorial Crimson Dark");
+
+    const appGet = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/appearance?platform=all",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(appGet.statusCode).toBe(200);
+    expect(appGet.json().popups).toHaveLength(1);
+
+    // DR-004 audit log check
+    const actions = repo.auditEvents.map((e) => e.action);
+    expect(actions).toContain("cms.experience.rollback");
+    expect(actions).toContain("cms.experience.navigation.update");
+    expect(actions).toContain("cms.experience.appearance.update");
+
+    await app.close();
+  });
 });

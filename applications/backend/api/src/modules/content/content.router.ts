@@ -71,6 +71,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     });
 
     app.get("/experience/home", controller.getHomeExperience);
+    app.get("/experience/pages/:slug", controller.getExperiencePage);
     app.get("/catalog/titles", controller.listCatalogTitles);
     app.get("/catalog/search", controller.searchCatalog);
     app.get("/catalog/titles/:slug", controller.getCatalogTitle);
@@ -83,6 +84,13 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.post("/admin/titles/:id/territories", controller.upsertTerritoryRight);
     app.get("/admin/experience", controller.adminGetExperience);
     app.put("/admin/experience", controller.adminUpdateExperience);
+    app.get("/admin/experience/pages", controller.adminListExperiencePages);
+    app.get("/admin/experience/history", controller.adminGetExperienceHistory);
+    app.post("/admin/experience/rollback", controller.adminRollbackExperience);
+    app.get("/admin/experience/navigation", controller.adminGetExperienceNavigation);
+    app.put("/admin/experience/navigation", controller.adminUpdateExperienceNavigation);
+    app.get("/admin/experience/appearance", controller.adminGetExperienceAppearance);
+    app.put("/admin/experience/appearance", controller.adminUpdateExperienceAppearance);
     app.get("/admin/collections", controller.adminListCollections);
     app.post("/admin/collections", controller.adminCreateCollection);
     app.patch("/admin/collections/:id", controller.adminUpdateCollection);
