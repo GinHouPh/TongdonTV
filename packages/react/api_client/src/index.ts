@@ -16,6 +16,14 @@ import type {
   DeviceRegistrationDto,
   EntitlementDto,
   ErrorEnvelope,
+  ExperienceAppearanceEnvelopeDto,
+  ExperienceNavItemDto,
+  ExperienceNavigationEnvelopeDto,
+  ExperiencePageSummaryDto,
+  ExperiencePlatform,
+  ExperiencePopupDto,
+  ExperienceThemePresetDto,
+  ExperienceVersionSummaryDto,
   HomeExperienceDto,
   LoginResponse,
   MediaAssetItemDto,
@@ -213,6 +221,19 @@ export class TongdonApiClient {
     profileId?: string;
   }): Promise<HomeExperienceDto> {
     return this.request("GET", "/api/v1/experience/home", {
+      ...(params ? { query: params } : {}),
+      auth: true,
+    });
+  }
+
+  getExperiencePage(
+    slug: string,
+    params?: {
+      platform?: "web" | "mobile" | "desktop" | "tv";
+      profileId?: string;
+    },
+  ): Promise<HomeExperienceDto> {
+    return this.request("GET", `/api/v1/experience/pages/${encodeURIComponent(slug)}`, {
       ...(params ? { query: params } : {}),
       auth: true,
     });
@@ -429,16 +450,82 @@ export class TongdonApiClient {
     });
   }
 
-  adminGetExperience(): Promise<HomeExperienceDto> {
-    return this.request("GET", "/api/v1/admin/experience");
+  adminGetExperience(params?: {
+    platform?: ExperiencePlatform;
+    pageSlug?: string;
+  }): Promise<HomeExperienceDto> {
+    return this.request("GET", "/api/v1/admin/experience", params ? { query: params } : undefined);
   }
 
   adminUpdateExperience(input: {
-    platform: "all" | "web" | "mobile" | "desktop" | "tv";
+    platform: ExperiencePlatform;
+    pageSlug?: string;
     layoutJson: Record<string, unknown>;
     publish?: boolean;
   }): Promise<HomeExperienceDto> {
     return this.request("PUT", "/api/v1/admin/experience", { body: input });
+  }
+
+  adminListExperiencePages(
+    platform?: ExperiencePlatform,
+  ): Promise<{ data: ExperiencePageSummaryDto[] }> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/experience/pages",
+      platform ? { query: { platform } } : undefined,
+    );
+  }
+
+  adminGetExperienceHistory(params?: {
+    platform?: ExperiencePlatform;
+    pageSlug?: string;
+  }): Promise<{ data: ExperienceVersionSummaryDto[] }> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/experience/history",
+      params ? { query: params } : undefined,
+    );
+  }
+
+  adminRollbackExperience(versionId: string): Promise<HomeExperienceDto> {
+    return this.request("POST", "/api/v1/admin/experience/rollback", { body: { versionId } });
+  }
+
+  adminGetExperienceNavigation(
+    platform?: ExperiencePlatform,
+  ): Promise<ExperienceNavigationEnvelopeDto> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/experience/navigation",
+      platform ? { query: { platform } } : undefined,
+    );
+  }
+
+  adminUpdateExperienceNavigation(input: {
+    platform: ExperiencePlatform;
+    items: ExperienceNavItemDto[];
+    publish?: boolean;
+  }): Promise<ExperienceNavigationEnvelopeDto> {
+    return this.request("PUT", "/api/v1/admin/experience/navigation", { body: input });
+  }
+
+  adminGetExperienceAppearance(
+    platform?: ExperiencePlatform,
+  ): Promise<ExperienceAppearanceEnvelopeDto> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/experience/appearance",
+      platform ? { query: { platform } } : undefined,
+    );
+  }
+
+  adminUpdateExperienceAppearance(input: {
+    platform: ExperiencePlatform;
+    theme: ExperienceThemePresetDto;
+    popups: ExperiencePopupDto[];
+    publish?: boolean;
+  }): Promise<ExperienceAppearanceEnvelopeDto> {
+    return this.request("PUT", "/api/v1/admin/experience/appearance", { body: input });
   }
 
   adminGetUserDetail(id: string): Promise<AdminUserDetailDto> {
