@@ -21,10 +21,10 @@ updated: 2026-12-13 11:50 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004C` (`CR-009`..`CR-015` Admin Workspace Design, Schema & UX Polish) complete (`TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004C` (`CR-009`..`CR-016` Admin Workspace & Content Studio Redesign; `TASK-055`–`TASK-056` queued) (`TASK-025`–`TASK-029` Consumer Client UI deferred)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-054` complete — `agapeinfosys` Editorial Crimson Dark design system + `CR-015` direct `/dashboard` login route, 6-box MFA OTP, zoom hover & `[data-hint]` tooltips, rounded `20px` sidebar shell, 20% compacted collapsed sidebar `64px` & header `60px`, icon Sign Out, inline Header `<h1>` title without `<main>` title row, and compacted UI primitives verified on live stack). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred while focusing on Admin UI.
-**Next recommended action:** Inspect updated Admin Console live at `http://127.0.0.1:3101/login` -> `/dashboard` or resume Consumer `M2` tasks (`TASK-025`–`TASK-029`) when ready.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `TASK-042`–`TASK-054` (`CR-014`/`CR-015` Admin UX complete; `CR-016` `TASK-055`–`TASK-056` approved for Content Studio filter drawer, StreamIt DataTable, and dedicated `/content/[id]` edit page). Consumer Web/Mobile/Desktop/TV (`TASK-025`–`TASK-029` & Client UI development) remain deferred while focusing on Admin UI.
+**Next recommended action:** Claim and implement `TASK-055` (`/content` StreamIt toolbar/`Advanced Filter` drawer/DataTable + `/content/[id]` dedicated edit page) then `TASK-056` (live PG/Redis E2E) and rebuild `http://127.0.0.1:3101`.
 
 ---
 

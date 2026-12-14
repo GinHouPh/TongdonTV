@@ -132,7 +132,7 @@ S-004A Exit (TASK-030..TASK-034 done)
                     └── TASK-041 (Live Docker/API/Admin E2E) [needs 034, 040]
 ```
 
-## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design System Sync, `CR-009`, `CR-010`, `CR-011`, `CR-012`, `CR-013`)
+## Dependency tree (`S-004C` — Admin 3-Level Workspace Layout & Design System Sync, `CR-009`–`CR-016`)
 
 ```text
 S-004B Exit (TASK-035..TASK-041 done)
@@ -148,5 +148,7 @@ S-004B Exit (TASK-035..TASK-041 done)
         ├── TASK-052 (Compact Shared React UI Kit Components CR-015) [needs 050]
         └── TASK-051 (Apply agapeinfosys Editorial Crimson Dark Schema to Admin Console CR-014) [needs 048, 050]
             └── TASK-053 (Admin UX Polish: Direct Dashboard, 6-Box OTP, Zoom, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out CR-015) [needs 051, 052]
-                └── TASK-054 (Live Stack Admin E2E Update CR-015) [needs 049, 053]
+                ├── TASK-054 (Live Stack Admin E2E Update CR-015) [needs 049, 053]
+                └── TASK-055 (StreamIt-Inspired Content Filter Drawer, DataTable & Dedicated /content/[id] Edit Page CR-016) [needs 053]
+                    └── TASK-056 (Live Stack Admin E2E Update for /content -> /content/[id] CR-016) [needs 054, 055]
 ```

@@ -254,7 +254,28 @@ Impact analysis:
 Options: A (update shared React UI kit sizing `TASK-052`, Admin Console `TASK-053`, and live E2E `TASK-054`) | B (patch only Admin locally)
 Recommended: A
 Decision: Human project owner (`2026-12-14`), Option A approved.
-Outcome: Approved on `main`; queued as `TASK-052` -> `TASK-053` -> `TASK-054`.
+Outcome: Applied on `main`; completed as `TASK-052` -> `TASK-053` -> `TASK-054`.
+
+## CR-016: StreamIt-Inspired Content Library Filter Toolbar, Media DataTable & Dedicated `/content/[id]` Edit Page (`TASK-055`–`TASK-056`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261214-0625   Date: 2026-12-14   Raised from: human review (`The Content Studio > Content Library Filter is so messed up, adopt the streamit layout of how medias are listed and a new page for each media editing is proposed.`)
+Change:
+1. Content Studio Toolbar & `Advanced Filter` Drawer (`applications/web/admin/src/app/content/page.tsx`): restructure `.admin-studio-toolbar` into two opposed, non-colliding clusters inspired by StreamIt (`/app/movies`) — left cluster (bulk selection counter + `Submit Selected for Review`) and right cluster (`Editorial Status` quick filter, compact `Search titles`, `Advanced Filter` toggle button, `+ New Draft` CTA). Move secondary filters (`Filter by type`, `Filter by maturity`, `Upload asset kind`, `Schedule publishAt`, and `Clear filters`) into a slide-over `Advanced Filter` drawer so the top filter bar never wraps unevenly.
+2. Media Listing DataTable (`/content`): replace the tall 10-button-per-row card list with a clean horizontally scrollable DataTable (`<table className="admin-media-table">`) featuring Checkbox, composite **Media** cell (thumbnail/initials + clickable link `<Link href="/content/${item.id}">` + genres + slug/version metadata), **Type**, **Maturity**, **Version**, **Status** badge, and compact icon **Action** buttons (`Edit` link to `/content/${item.id}`, `Preview`, `Publish`, `Archive`) with `[data-hint]` tooltips & accessible `aria-label`s. Preserve `Create Editorial Draft` and `Categories & Collections` panels below `/content`.
+3. Dedicated Media Edit Page (`applications/web/admin/src/app/content/[id]/page.tsx`): implement `/content/:id` (already reserved in `contracts/ui_contracts.md`) inside `AdminShell` with breadcrumb + `<< Back to Content Studio` navigation and 4 clean tabs (`Metadata & Cast`, `Media Assets & Quality`, `Territory Rights`, `Publishing & WF-001`) strictly styled in `CR-014`/`CR-015` Editorial Crimson Dark tokens (`DR-006` clean-room compliance, `0` `axe-core` violations).
+4. Live E2E Update (`TASK-056`, `e2e/tests/admin-live.spec.ts`): update Content Studio assertions to use the DataTable, `Advanced Filter` drawer, and `/content/[id]` tabs against live PostgreSQL + Redis.
+Why: Eliminates overlapping filter inputs and verbose per-card buttons on `/content` by adopting StreamIt's clean filter-drawer + DataTable listing and dedicated per-media tabbed edit page.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-003, CAP-006, US-004, US-005, DR-006, NFR-A11Y-001
+  Slices and tasks: `TASK-055` (Admin `/content` + `/content/[id]` UI & tests), `TASK-056` (Live Stack E2E) in `S-004C`
+  Contracts and ADRs: `contracts/ui_contracts.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `coordination/task_board.md`, `state/current_state.md` (zero backend/OpenAPI DDL changes)
+  Tests: Admin unit + `axe-core` tests, Playwright `/content` + `/content/[id]` specs, and live PG/Redis E2E
+  Effort / schedule / risk: ~2–3h across 2 sequential tasks, low risk (backend APIs unchanged; existing Content Studio tests updated in lockstep)
+Options: A (StreamIt-inspired opposed toolbar + `Advanced Filter` drawer + DataTable on `/content` paired with dedicated 4-tab `/content/[id]` edit page) | B (keep all editing/assets/territories inline below `/content`)
+Recommended: A
+Decision: Human project owner (`2026-12-14`, `"continue"`), Option A approved.
+Outcome: Approved on `main`; queued as `TASK-055` -> `TASK-056`.
 
 ---
 

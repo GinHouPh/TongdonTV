@@ -66,4 +66,6 @@ _Generated 2026-12-13T18:08:26Z by specs.sh status --write. Do not edit by hand.
 | TASK-052 | Compact Shared React UI Kit Non-Navigation Primitives (`CR-015`) | done | TASK-050 |
 | TASK-053 | Implement Admin Direct Dashboard Route, 6-Box MFA OTP, Zoom Hover, Hints, Rounded Sidebars, Compact Header/UI & Icon Sign Out (`CR-015`) | done | TASK-051, TASK-052 |
 | TASK-054 | Update Live Stack Admin E2E for Direct Dashboard Routing on Sign-In (`CR-015`) | done | TASK-049, TASK-053 |
+| TASK-055 | StreamIt-Inspired Content Library Filter Toolbar, Media DataTable & Dedicated `/content/[id]` Edit Page (`CR-016`) | todo | TASK-053 |
+| TASK-056 | Update Live Stack Admin E2E for Content Studio DataTable & `/content/[id]` Edit Flow (`CR-016`) | blocked | TASK-054, TASK-055 |
 <!-- END DERIVED -->

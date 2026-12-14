@@ -1008,3 +1008,39 @@ updated: 2026-12-13
 **Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-054.md` is merged.
 **Budget:** Active effort `30–45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: live stack startup failure`
 **Review required:** yes   **Risk:** low
+
+### TASK-055: StreamIt-Inspired Content Library Filter Toolbar, Media DataTable & Dedicated `/content/[id]` Edit Page (`CR-016`)
+**Slice:** S-004C   **Lane:** web-admin (Antigravity)   **Complexity:** M
+**Governs:** CAP-001 · CAP-003 · CAP-006 · US-004 · US-005 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/admin` (`src/app/content/page.tsx`, new `src/app/content/[id]/page.tsx`, `src/app/globals.css`, and Admin unit/Playwright tests) per `CR-016`: (1) restructure `/content` toolbar into StreamIt's clean opposed 2-cluster bar (left bulk actions + selection count; right `Editorial Status` quick filter + `Search titles` + `Advanced Filter` drawer button + `+ New Draft` button) with secondary filters (`Filter by type`, `Filter by maturity`, `Upload asset kind`, `Schedule publishAt`, `Clear filters`) neatly housed inside a right-hand slide-over `Advanced Filter` drawer; (2) replace stacked 10-button rows with a horizontally scrollable StreamIt-style media DataTable (`admin-media-table`) with Checkbox, composite **Media** cell (thumbnail/initials + clickable `<Link href="/content/${item.id}">` title + genres + slug/version metadata), **Type**, **Maturity**, **Version**, **Status** badge, and compact **Action** icon buttons (`Edit` linking to `/content/[id]`, `Preview`, `Publish`, `Archive`) with `[data-hint]` tooltips; (3) build `/content/[id]` inside `AdminShell` with `<< Back to Content Studio` navigation and 4 clean tabs (`Metadata & Cast`, `Media Assets & Quality`, `Territory Rights`, `Publishing & WF-001`) strictly using `CR-014`/`CR-015` Editorial Crimson Dark tokens (`0` `axe-core` violations); (4) update affected Admin Vitest & Playwright specs (`admin-cr006-workflows.*`, `admin-cr007-module2.*`, `admin-s002-e2e.spec.ts`, `admin-m2-hardening.spec.ts`) and add failing-first coverage for `/content/[id]` & the `Advanced Filter` drawer.
+**Depends on:** TASK-053
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `domain/nfr.md`
+**Context pack:** Strictly clean-room (`DR-006`), `0` `axe-core` violations (`NFR-A11Y-001`), preserve `Create Editorial Draft` & `Categories & Collections` flows on `/content`, and maintain `?section=create`/`collections`/`metadata`/`assets`/`territories` navigation clarity.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first unit + `axe-core` checks in `applications/web/admin/tests/admin-cr016-content-edit.test.tsx`, `admin-cr006-workflows.test.tsx`, and `admin-cr007-module2.test.tsx` verifying the opposed toolbar, `Advanced Filter` slide-over drawer, DataTable columns/icon actions, and `/content/[id]` 4-tab editing/assets/territory/WF-001 flows.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright checks pass cleanly and `.specs/state/completed/TASK-055.md` is merged.
+**Budget:** Active effort `2–2.5h` (confidence: high) · Elapsed `0.3d` · `max_iterations: 3` · `escalate_if: API contract mismatch or a11y regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-056: Update Live Stack Admin E2E for Content Studio DataTable & `/content/[id]` Edit Flow (`CR-016`)
+**Slice:** S-004C   **Lane:** testing (Antigravity)   **Complexity:** S
+**Governs:** CAP-001 · CAP-003 · CAP-006
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to exercise the StreamIt-inspired Content Studio DataTable, `Advanced Filter` drawer, and navigation into `/content/[id]` for title metadata edit, asset upload & inspection, territory rights, and `WF-001` publish transitions against live Docker PostgreSQL/Redis (`s003-mvp.spec.ts` remains green).
+**Depends on:** TASK-054, TASK-055
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Keep `s003-mvp.spec.ts` passing unchanged alongside `admin-live.spec.ts`.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run `@tongdontv/e2e test` before/after updating `e2e/tests/admin-live.spec.ts` for `/content` -> `/content/[id]` flow.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-056.md` is merged.
+**Budget:** Active effort `30–45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: live stack startup failure`
+**Review required:** yes   **Risk:** low
