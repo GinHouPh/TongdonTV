@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-14 04:45 UTC
+updated: 2026-12-14 05:15 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-14 04:45 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004D` (`CR-017` App Experience SDUI Module: `TASK-057`–`TASK-061`) approved & active; `TASK-026`–`TASK-029` paused  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004D` (`CR-017` App Experience SDUI Module: `TASK-057`–`TASK-061`) completed on `main`; remaining Admin modules (Streaming Infra `/roadmap`, Customers/Subscriptions/Live/VOD/AVOD/Rights/Partners/Reports) or paused Consumer `M2` tasks (`TASK-026`–`TASK-029`) await selection  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `TASK-025`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-056`), plus approved `CR-017` (`S-004D`: `TASK-057`–`TASK-061` for App Experience SDUI). Remaining consumer `M2` tasks (`TASK-026`–`TASK-029`) stay paused.
-**Next recommended action:** Claim and execute `S-004D` sequentially (`TASK-057` -> `TASK-058` & `TASK-059` -> `TASK-060` -> `TASK-061`), merging each task to `main`.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `TASK-025`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), `S-004C` (`TASK-042`–`TASK-056`), and `S-004D` (`CR-017`: `TASK-057`–`TASK-061` App Experience SDUI Studio, Multi-Page/Nav, Themes/Popups, Rollback & Live E2E). Remaining consumer `M2` tasks (`TASK-026`–`TASK-029`) stay paused while focusing on Admin Panel modules.
+**Next recommended action:** Select the next Admin Panel module (`Admin Module 4: Customers & Devices` / `Module 5: Plans & Subscriptions` / `Module 3: Streaming Infra`) for CR planning, or resume `TASK-026`–`TASK-029`.
 
 ---
 
