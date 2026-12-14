@@ -8,7 +8,7 @@ import { useSessionStore } from "@/stores/session-store";
 export function ConsumerNav(): JSX.Element {
   const user = useSessionStore((s) => s.user);
   const accessToken = useSessionStore((s) => s.accessToken);
-  const clearSession = useSessionStore((s) => s.clearSession);
+  const signOutEverywhere = useSessionStore((s) => s.signOutEverywhere);
 
   return (
     <nav
@@ -24,7 +24,7 @@ export function ConsumerNav(): JSX.Element {
       <Link href="/profiles">Profiles</Link>
       <Link href="/account">Account &amp; Devices</Link>
       {accessToken ? (
-        <Button variant="ghost" onClick={clearSession}>
+        <Button variant="ghost" onClick={signOutEverywhere}>
           Sign out ({user?.email ?? "viewer"})
         </Button>
       ) : (

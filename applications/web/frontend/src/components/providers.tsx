@@ -1,7 +1,9 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type JSX, type ReactNode } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
+import { subscribeCrossTabSignOut } from "@/lib/cross-tab-auth";
+import { useSessionStore } from "@/stores/session-store";
 
 export function Providers({ children }: { children: ReactNode }): JSX.Element {
   const [queryClient] = useState(
@@ -15,6 +17,13 @@ export function Providers({ children }: { children: ReactNode }): JSX.Element {
         },
       }),
   );
+
+  useEffect(() => {
+    return subscribeCrossTabSignOut(() => {
+      useSessionStore.getState().clearSession();
+      queryClient.clear();
+    });
+  }, [queryClient]);
 
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

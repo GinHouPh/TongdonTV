@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { UserDto } from "@tongdontv/react-shared-models";
+import { broadcastSignOut } from "@/lib/cross-tab-auth";
 
 export interface SessionState {
   user: UserDto | null;
@@ -13,6 +14,7 @@ export interface SessionState {
   }) => void;
   setActiveProfileId: (profileId: string | null) => void;
   clearSession: () => void;
+  signOutEverywhere: () => void;
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -34,4 +36,13 @@ export const useSessionStore = create<SessionState>((set) => ({
       refreshToken: null,
       activeProfileId: null,
     }),
+  signOutEverywhere: () => {
+    set({
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      activeProfileId: null,
+    });
+    broadcastSignOut();
+  },
 }));

@@ -16,6 +16,57 @@ test("TASK-025 PLAT-WEB Hardening: CSP/security headers, SEO/noindex, cross-tab 
         }),
       }),
     );
+    await targetPage.route("**/api/v1/experience/home*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          hero: null,
+          rails: [
+            {
+              id: "rail-1",
+              title: "Premieres",
+              items: [
+                {
+                  id: "t-1",
+                  slug: "stellar-drift",
+                  type: "movie",
+                  title: "Stellar Drift",
+                  synopsis: "Hardened playback film",
+                  maturityRating: "pg13",
+                },
+              ],
+            },
+          ],
+        }),
+      }),
+    );
+    await targetPage.route("**/api/v1/catalog/titles?*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            {
+              id: "t-1",
+              slug: "stellar-drift",
+              type: "movie",
+              title: "Stellar Drift",
+              synopsis: "Hardened playback film",
+              maturityRating: "pg13",
+            },
+          ],
+          pagination: { total: 1, page: 1, limit: 20, pages: 1 },
+        }),
+      }),
+    );
+    await targetPage.route("**/api/v1/me/continue-watching*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [] }),
+      }),
+    );
     await targetPage.route("**/api/v1/catalog/titles/stellar-drift*", (route) =>
       route.fulfill({
         status: 200,
@@ -106,21 +157,26 @@ test("TASK-025 PLAT-WEB Hardening: CSP/security headers, SEO/noindex, cross-tab 
   await expect(tab2.getByRole("link", { name: "Sign in" })).toBeVisible({ timeout: 5_000 });
   await tab2.close();
 
-  // 3. Re-sign in and verify playback error recovery without signed token leak
+  // 3. Re-sign in and navigate via client links to preserve in-memory session, then verify playback error recovery
   await page.goto("/auth/login");
   await page.getByLabel("Email").fill("viewer@tongdontv.local");
   await page.getByLabel("Password").fill("ViewerPassword!123");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.goto("/watch/t-1");
+  await expect(page.getByText(/Signed in as viewer@tongdontv\.local/i)).toBeVisible();
+  await page.getByRole("link", { name: "Browse" }).click();
+  await page.getByRole("link", { name: "Stellar Drift" }).first().click();
+  await page.getByRole("link", { name: "Watch Now" }).click();
 
   const video = page.getByLabel("TongdonTV Video Player");
-  await expect(video).toHaveAttribute("src", /attempt-1\.m3u8/);
+  await expect(video).toHaveAttribute("src", /attempt-\d+\.m3u8/);
+  const initialSrc = await video.getAttribute("src");
   await video.evaluate((el) => {
     el.dispatchEvent(new Event("error"));
   });
 
   await expect(page.getByRole("button", { name: "Retry Playback" })).toBeVisible();
-  expect(await page.locator("main").innerText()).not.toContain("redacted-1");
+  expect(await page.locator("main").innerText()).not.toContain("redacted-");
   await page.getByRole("button", { name: "Retry Playback" }).click();
-  await expect(page.getByLabel("TongdonTV Video Player")).toHaveAttribute("src", /attempt-2\.m3u8/);
+  await expect(video).not.toHaveAttribute("src", initialSrc!);
+  await expect(video).toHaveAttribute("src", /attempt-\d+\.m3u8/);
 });

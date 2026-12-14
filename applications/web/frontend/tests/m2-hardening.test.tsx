@@ -1,14 +1,18 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
-import fs from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
 import { ConsumerNav } from "@/components/consumer-nav";
 import { Providers } from "@/components/providers";
 import { WatchPlayerClient } from "@/components/watch-player-client";
 import { generateMetadata as generateTitleMetadata } from "@/app/title/[slug]/page";
+import { metadata as accountMetadata } from "@/app/account/layout";
+import { metadata as profilesMetadata } from "@/app/profiles/layout";
+import { metadata as loginMetadata } from "@/app/auth/login/layout";
+import { metadata as registerMetadata } from "@/app/auth/register/layout";
+import { metadata as recoverMetadata } from "@/app/auth/recover/layout";
+import { metadata as watchMetadata } from "@/app/watch/[titleId]/page";
 import robots from "@/app/robots";
 import {
   CROSS_TAB_SIGNOUT_KEY,
@@ -20,12 +24,9 @@ import {
 } from "@/lib/playback-capabilities";
 import { useSessionStore } from "@/stores/session-store";
 
-const FRONTEND_DIR = path.resolve(import.meta.dirname, "..");
-
 afterEach(() => {
   cleanup();
   useSessionStore.getState().clearSession();
-  window.localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -70,21 +71,42 @@ describe("TASK-025 Consumer Web M2 Hardening (CSP, SEO/noindex, Cross-Tab Sign-O
       expect.arrayContaining(["/account", "/profiles", "/watch/", "/auth/", "/api/"]),
     );
 
-    const noindexLayouts = [
-      "src/app/account/layout.tsx",
-      "src/app/profiles/layout.tsx",
-      "src/app/auth/login/layout.tsx",
-      "src/app/auth/register/layout.tsx",
-      "src/app/auth/recover/layout.tsx",
-      "src/app/watch/[titleId]/page.tsx",
+    const privateMetadataList = [
+      accountMetadata,
+      profilesMetadata,
+      loginMetadata,
+      registerMetadata,
+      recoverMetadata,
+      watchMetadata,
     ];
-    for (const relPath of noindexLayouts) {
-      const src = fs.readFileSync(path.join(FRONTEND_DIR, relPath), "utf8");
-      expect(src).toContain("index: false");
+    for (const meta of privateMetadataList) {
+      expect(meta.robots).toEqual(
+        expect.objectContaining({
+          index: false,
+          follow: false,
+        }),
+      );
     }
   });
 
   it("invalidates active session across tabs on sign-out without storing tokens in localStorage", async () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, String(v));
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+        clear: () => {
+          store.clear();
+        },
+      },
+    });
+
     useSessionStore.getState().setSession({
       user: { id: "u-1", email: "viewer@tongdontv.local", status: "active" },
       accessToken: "secret-access-jwt",
@@ -122,12 +144,12 @@ describe("TASK-025 Consumer Web M2 Hardening (CSP, SEO/noindex, Cross-Tab Sign-O
     });
     fireEvent.click(await screen.findByRole("button", { name: /Sign out/i }));
     expect(useSessionStore.getState().accessToken).toBeNull();
-    const rawStorage = JSON.stringify(window.localStorage);
+    const rawStorage = JSON.stringify(Array.from(store.entries()));
     expect(rawStorage).not.toContain("secret-access-jwt");
     expect(rawStorage).not.toContain("secret-refresh-token");
 
     broadcastSignOut();
-    expect(window.localStorage.getItem(CROSS_TAB_SIGNOUT_KEY)).toBeTruthy();
+    expect(store.get(CROSS_TAB_SIGNOUT_KEY)).toBeTruthy();
   });
 
   it("detects codec/EME capabilities, redacts signed stream tokens in error text, recovers playback on retry, and passes axe-core", async () => {
