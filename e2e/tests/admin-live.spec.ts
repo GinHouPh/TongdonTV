@@ -111,10 +111,19 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByRole("button", { name: "Export Business Analytics CSV" }).click();
   await expect(page.getByText(/metric,value/i)).toBeVisible();
 
-  // 4. Module 2 (Content Studio): Dock -> Content Studio -> Sidebar -> Content Studio
+  // 4. Module 2 (Content Studio): Dock -> Content Studio -> StreamIt Toolbar/Filter Drawer/DataTable -> /content/[id]
   await dock.getByRole("button", { name: "Content Studio" }).click();
   await sidebar.getByRole("link", { name: "Content Studio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
+  await expect(page.getByTestId("content-toolbar")).toBeVisible();
+
+  // Verify Advanced Filter slide-over drawer opens and closes cleanly
+  await page.getByRole("button", { name: /Advanced Filter/i }).click();
+  const filterDrawer = page.getByRole("dialog", { name: "Advanced Content Filters" });
+  await expect(filterDrawer).toBeVisible();
+  await expect(filterDrawer.getByLabel("Filter by type")).toBeVisible();
+  await filterDrawer.getByRole("button", { name: "Done" }).click();
+  await expect(filterDrawer).toBeHidden();
 
   await page.getByLabel("New title type").selectOption("series");
   await page.getByLabel("Title name", { exact: true }).fill("Live Admin Premiere");
@@ -126,36 +135,50 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByRole("button", { name: "Create Draft Title" }).click();
   await expect(page.getByText(/Created draft title Live Admin Premiere/i)).toBeVisible();
 
-  // Edit metadata (version 1 -> version 2)
-  await page.getByRole("button", { name: "Edit Live Admin Premiere" }).click();
+  // Navigate to dedicated per-media edit page (/content/[id])
+  await page.getByRole("link", { name: "Edit Live Admin Premiere" }).click();
+  await expect(page).toHaveURL(/\/content\/[0-9a-f-]+/i, { timeout: 10_000 });
+
+  // Tab 1: Edit metadata (version 1 -> version 2)
   await page.getByLabel("Edit title name").fill("Live Admin Premiere Cut");
   await page.getByRole("button", { name: "Save Title Changes" }).click();
   await expect(page.getByText(/Updated title Live Admin Premiere Cut \(v2\)/i)).toBeVisible();
 
-  // Territory rights US SVOD
-  await page.getByRole("button", { name: "Territory Rights Live Admin Premiere Cut" }).click();
+  // Tab 3: Territory rights US SVOD
+  await page.getByRole("tab", { name: /Territory Rights/i }).click();
   await page.getByLabel("Territory country code").fill("US");
   await page.getByRole("button", { name: "Save Territory Right" }).click();
   await expect(page.getByText(/Territory US \(svod\) saved/i)).toBeVisible();
 
-  // Queue video_source + poster uploads & inspect Media Assets Manager
+  // Tab 2: Queue video_source + poster uploads & inspect Media Assets Manager
+  await page.getByRole("tab", { name: /Media Assets/i }).click();
   await page.getByLabel("Upload asset kind").selectOption("video_source");
-  await page.getByRole("button", { name: "Queue Upload Live Admin Premiere Cut" }).click();
+  await page.getByRole("button", { name: /Queue Upload/i }).click();
   await expect(page.getByText(/Upload queued \(video_source\) for Live Admin Premiere Cut/i)).toBeVisible();
 
   await page.getByLabel("Upload asset kind").selectOption("poster");
-  await page.getByRole("button", { name: "Queue Upload Live Admin Premiere Cut" }).click();
+  await page.getByRole("button", { name: /Queue Upload/i }).click();
   await expect(page.getByText(/Upload queued \(poster\) for Live Admin Premiere Cut/i)).toBeVisible();
 
-  await page.getByRole("button", { name: "Assets Live Admin Premiere Cut" }).click();
-  await expect(page.getByText(/Media Assets: Live Admin Premiere Cut/i)).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: /video_source/i })).toBeVisible();
-  await page.getByRole("button", { name: "Close Assets Manager" }).click();
-
-  // Mark transcoded assets ready for WF-001 publish gate, then submit -> approve -> publish
+  // Mark transcoded assets ready for WF-001 publish gate, refresh & verify ready asset
   const publishedTitleId = await s.markTitleAssetsReady("live-admin-premiere");
+  await page.getByRole("button", { name: "Refresh Assets" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: /video_source/i })).toBeVisible();
 
-  // Create child Episode linked to published series + create Collections entry
+  // Tab 4: Editorial workflow (WF-001) submit -> approve -> publish
+  await page.getByRole("tab", { name: /Publishing/i }).click();
+  await page.getByRole("button", { name: "Submit Review" }).click();
+  await expect(page.getByText(/moved to review/i)).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(/moved to approved/i)).toBeVisible();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText(/moved to published/i)).toBeVisible();
+
+  // Return to Content Studio & verify updated DataTable row + create child Episode & Collection
+  await page.getByRole("link", { name: /Back to Content Studio/i }).click();
+  await expect(page).toHaveURL(/\/content$/, { timeout: 10_000 });
+  await expect(page.getByRole("link", { name: "Edit Live Admin Premiere Cut" })).toBeVisible();
+
   await page.getByLabel("New title type").selectOption("episode");
   await page.getByLabel("Parent title ID (optional)").fill(publishedTitleId);
   await page.getByLabel("Title name", { exact: true }).fill("Live Admin Episode 1");
@@ -170,13 +193,6 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByLabel("Collection title IDs (comma-separated UUIDs)").fill(publishedTitleId);
   await page.getByRole("button", { name: "Save Collection" }).click();
   await expect(page.getByText("Live Sci-Fi Vault", { exact: true })).toBeVisible();
-
-  await page.getByRole("button", { name: "Submit Review Live Admin Premiere Cut" }).click();
-  await expect(page.getByText(/moved to review/i)).toBeVisible();
-  await page.getByRole("button", { name: "Approve Live Admin Premiere Cut" }).click();
-  await expect(page.getByText(/moved to approved/i)).toBeVisible();
-  await page.getByRole("button", { name: "Publish Live Admin Premiere Cut" }).click();
-  await expect(page.getByText(/moved to published/i)).toBeVisible();
 
   // 4b. Media Queue (/jobs): Dock -> Streaming Infra -> Sidebar -> Media Queue
   await dock.getByRole("button", { name: "Streaming Infra" }).click();
