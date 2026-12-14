@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_mobile/src/flavor_config.dart';
@@ -110,6 +110,7 @@ class _HardeningStubAdapter implements HttpClientAdapter {
         'sessionId': 'sess-mob-1',
         'protocol': 'hls',
         'streamUrl': 'https://cdn.example.com/hls/orbit/master.m3u8?token=secret123',
+        'expiresAt': '2026-12-14T12:00:00Z',
         'heartbeatIntervalSec': 30,
         'captions': [
           {'language': 'en', 'label': 'English', 'url': 'https://cdn.example.com/en.vtt'},
@@ -131,6 +132,7 @@ class _HardeningStubAdapter implements HttpClientAdapter {
             'currency': 'USD',
             'billingInterval': 'month',
             'maxConcurrentStreams': 2,
+            'maxDevices': 5,
           },
         ],
       });
@@ -142,9 +144,11 @@ class _HardeningStubAdapter implements HttpClientAdapter {
             ? [
                 {
                   'id': 'ent-1',
+                  'scopeType': 'plan',
+                  'scopeId': 'plan-basic',
+                  'sourceType': 'store_receipt',
                   'status': 'active',
-                  'planId': 'plan-basic',
-                  'expiresAt': '2027-01-14T00:00:00Z',
+                  'validFrom': '2026-12-14T00:00:00Z',
                 },
               ]
             : [],
@@ -226,22 +230,30 @@ void main() {
 
     // Backgrounding pauses playback and triggers immediate heartbeat flush.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.idle();
+
+    // Returning to foreground renders paused recovery controls without auto-playing.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
     await tester.pumpAndSettle();
-    expect(find.text('Play'), findsOneWidget);
     expect(stub.heartbeatCalls, greaterThanOrEqualTo(1));
+    expect(find.text('Play'), findsOneWidget);
     expect(find.byKey(const Key('mobile-interruption-banner')), findsOneWidget);
 
     // Resuming after interruption restores control cleanly.
     await tester.tap(find.byKey(const Key('mobile-resume-interrupted')));
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('Pause'), findsOneWidget);
 
     // Transient audio focus loss pauses playback; regaining transient focus resumes it.
     audioFocus.emit(AudioInterruptionEvent.lostTransient);
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('Play'), findsOneWidget);
 
     audioFocus.emit(AudioInterruptionEvent.focusGained);
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('Pause'), findsOneWidget);
   });
@@ -256,7 +268,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final semHandle = tester.ensureSemantics();
-    addTearDown(semHandle.dispose);
 
     await tester.pumpWidget(
       MediaQuery(
@@ -280,14 +291,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Orbit Zero: Extended Director Cut'));
+    final cardFinder = find.text('Orbit Zero: Extended Director Cut');
+    await tester.dragUntilVisible(
+      cardFinder,
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(cardFinder);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    final watchFinder = find.byKey(const Key('mobile-watch-now'));
+    await tester.dragUntilVisible(
+      watchFinder,
+      find.byType(ListView),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    expect(watchFinder, findsOneWidget);
     expect(find.bySemanticsLabel('Watch Orbit Zero: Extended Director Cut'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('mobile-nav-plans')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    semHandle.dispose();
   });
 
   testWidgets('Deep-link auth guard defers protected route until user authenticates',

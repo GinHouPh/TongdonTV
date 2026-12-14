@@ -1,0 +1,3 @@
+#include "Release.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER=com.tongdontv.mobile.staging
+APP_DISPLAY_NAME=TongdonTV Staging
