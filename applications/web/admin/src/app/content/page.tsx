@@ -1,14 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type {
-  CastCrewMemberDto,
-  ContentCollectionDto,
-  MediaAssetItemDto,
-  TitleDetailDto,
-  TitleType,
-} from "@tongdontv/react-shared-models";
+import type { ContentCollectionDto, TitleDetailDto, TitleType } from "@tongdontv/react-shared-models";
 import {
   BadgeTag,
   Button,
@@ -17,79 +12,35 @@ import {
   Input,
   Skeleton,
   Toast,
-  type BadgeTone,
 } from "@tongdontv/react-design-system";
+import {
+  ArchiveTrashIcon,
+  CheckPublishIcon,
+  EditPencilIcon,
+  EyePreviewIcon,
+  FilterSlidersIcon,
+} from "@/components/admin-icons";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
+import {
+  ASSET_KINDS,
+  EDITORIAL_STATUSES,
+  MATURITY_RATINGS,
+  TITLE_TYPES,
+  parseCastCrewLines,
+  parseCsvList,
+  statusBadgeTone,
+  type AssetKindOption,
+} from "@/lib/content-helpers";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 const DEFAULT_CONTENT_FILTERS = {
   q: "",
+  status: "all",
   type: "all",
   maturity: "all",
 };
-
-const TITLE_TYPES: readonly TitleType[] = [
-  "movie",
-  "series",
-  "season",
-  "episode",
-  "short",
-  "trailer",
-  "audio",
-];
-
-function parseCsvList(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function parseCastCrewLines(raw: string): CastCrewMemberDto[] {
-  return raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [nameRaw, roleRaw] = line.split(":");
-      return {
-        name: (nameRaw ?? "").trim() || "Unknown",
-        role: (roleRaw ?? "").trim() || "Cast",
-      };
-    });
-}
-
-function formatCastCrewLines(list?: CastCrewMemberDto[]): string {
-  if (!list || list.length === 0) return "";
-  return list.map((m) => `${m.name}:${m.role}`).join("\n");
-}
-
-function statusBadgeTone(status?: string): BadgeTone {
-  switch (status) {
-    case "published":
-      return "success";
-    case "review":
-    case "approved":
-    case "scheduled":
-      return "info";
-    case "archived":
-    case "unpublished":
-      return "coral";
-    default:
-      return "neutral";
-  }
-}
-
-const ASSET_KINDS = [
-  "video_source",
-  "audio",
-  "subtitle",
-  "poster",
-  "backdrop",
-  "tv_artwork",
-] as const;
 
 export default function ContentStudioPage(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
@@ -99,7 +50,8 @@ export default function ContentStudioPage(): JSX.Element {
   const [loadingTitles, setLoadingTitles] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [assetKind, setAssetKind] = useState<(typeof ASSET_KINDS)[number]>("video_source");
+  const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false);
+  const [defaultAssetKind, setDefaultAssetKind] = useState<AssetKindOption>("video_source");
 
   const [slug, setSlug] = useState("");
   const [titleText, setTitleText] = useState("");
@@ -111,21 +63,6 @@ export default function ContentStudioPage(): JSX.Element {
   const [castCrewText, setCastCrewText] = useState("");
   const [relatedIdsText, setRelatedIdsText] = useState("");
 
-  const [editingTitle, setEditingTitle] = useState<TitleDetailDto | null>(null);
-  const [editTitleText, setEditTitleText] = useState("");
-  const [editSlug, setEditSlug] = useState("");
-  const [editType, setEditType] = useState<TitleType>("movie");
-  const [editParentId, setEditParentId] = useState("");
-  const [editMaturity, setEditMaturity] = useState("pg13");
-  const [editSynopsis, setEditSynopsis] = useState("");
-  const [editGenresText, setEditGenresText] = useState("");
-  const [editCastCrewText, setEditCastCrewText] = useState("");
-  const [editRelatedIdsText, setEditRelatedIdsText] = useState("");
-
-  const [assetsTarget, setAssetsTarget] = useState<TitleDetailDto | null>(null);
-  const [titleAssets, setTitleAssets] = useState<MediaAssetItemDto[]>([]);
-  const [loadingAssets, setLoadingAssets] = useState(false);
-
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
   const [loadingCollections, setLoadingCollections] = useState(false);
@@ -136,12 +73,6 @@ export default function ContentStudioPage(): JSX.Element {
   const [collectionKind, setCollectionKind] = useState("genre");
   const [collectionSortOrder, setCollectionSortOrder] = useState("1");
   const [collectionTitleIdsCsv, setCollectionTitleIdsCsv] = useState("");
-
-  const [territoryTarget, setTerritoryTarget] = useState<TitleDetailDto | null>(null);
-  const [countryCode, setCountryCode] = useState("US");
-  const [accessType, setAccessType] = useState<"svod" | "tvod" | "avod" | "free">("svod");
-  const [isTerritoryAllowed, setIsTerritoryAllowed] = useState(true);
-  const [schedulePublishAt, setSchedulePublishAt] = useState("");
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -195,50 +126,37 @@ export default function ContentStudioPage(): JSX.Element {
         const hay = `${item.title} ${item.slug} ${item.synopsis ?? ""}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
+      if (
+        filters.status !== "all" &&
+        (item.editorialStatus ?? "draft") !== filters.status
+      ) {
+        return false;
+      }
       if (filters.type !== "all" && item.type !== filters.type) return false;
       if (filters.maturity !== "all" && item.maturityRating !== filters.maturity) return false;
       return true;
     });
   }, [titles, filters]);
 
-  const hasActiveFilters =
-    Boolean(filters.q.trim()) || filters.type !== "all" || filters.maturity !== "all";
+  const advancedFilterCount =
+    (filters.type !== "all" ? 1 : 0) + (filters.maturity !== "all" ? 1 : 0);
+
+  const allVisibleSelected =
+    filteredTitles.length > 0 && filteredTitles.every((t) => selectedIds.includes(t.id));
+
+  function toggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      const visibleIds = new Set(filteredTitles.map((t) => t.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.has(id)));
+      return;
+    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredTitles.map((t) => t.id)])));
+  }
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
-  }
-
-  function openEditForm(item: TitleDetailDto) {
-    setEditingTitle(item);
-    setEditTitleText(item.title);
-    setEditSlug(item.slug);
-    setEditType(item.type);
-    setEditParentId(item.parentTitleId ?? "");
-    setEditMaturity(item.maturityRating);
-    setEditSynopsis(item.synopsis ?? "");
-    setEditGenresText((item.genres ?? []).join(", "));
-    setEditCastCrewText(formatCastCrewLines(item.castCrew));
-    setEditRelatedIdsText((item.relatedTitleIds ?? []).join(", "));
-    setErrorMessage(null);
-    setStatusMessage(null);
-  }
-
-  async function openAssetsManager(item: TitleDetailDto) {
-    setAssetsTarget(item);
-    setLoadingAssets(true);
-    setErrorMessage(null);
-    try {
-      const res = await createAdminApiClient().adminListTitleAssets(item.id);
-      setTitleAssets(res.data);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : "Unable to load media assets.",
-      );
-    } finally {
-      setLoadingAssets(false);
-    }
   }
 
   async function loadCollections() {
@@ -316,15 +234,6 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
-  function openTerritoryForm(item: TitleDetailDto) {
-    setTerritoryTarget(item);
-    setCountryCode("US");
-    setAccessType("svod");
-    setIsTerritoryAllowed(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-  }
-
   async function handleCreateTitle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -365,88 +274,11 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
-  async function handleUpdateTitle(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editingTitle) return;
-    setErrorMessage(null);
-    setStatusMessage(null);
-    if (!editSlug.trim() || !editTitleText.trim()) {
-      setErrorMessage("Edit slug and title are required.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const genres = parseCsvList(editGenresText);
-      const castCrew = parseCastCrewLines(editCastCrewText);
-      const relatedTitleIds = parseCsvList(editRelatedIdsText);
-      const res = await createAdminApiClient().adminUpdateTitle(editingTitle.id, {
-        slug: editSlug.trim(),
-        type: editType,
-        ...(editParentId.trim() ? { parentTitleId: editParentId.trim() } : { parentTitleId: null }),
-        title: editTitleText.trim(),
-        synopsis: editSynopsis.trim() || null,
-        maturityRating: editMaturity.trim() || "pg13",
-        genres,
-        castCrew,
-        relatedTitleIds,
-        version: editingTitle.version ?? 1,
-      });
-      setTitles((prev) => prev.map((t) => (t.id === res.data.id ? res.data : t)));
-      setStatusMessage(`Updated title ${res.data.title} (v${res.data.version ?? 1}).`);
-      setEditingTitle(null);
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 409) {
-        setErrorMessage("Version conflict: refresh titles to load latest version before saving.");
-      } else {
-        setErrorMessage(err instanceof ApiClientError ? err.message : "Update title failed.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSaveTerritory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!territoryTarget) return;
-    setErrorMessage(null);
-    setStatusMessage(null);
-    const code = countryCode.trim().toUpperCase();
-    if (code.length !== 2) {
-      setErrorMessage("Territory country code must be 2 letters (e.g., US).");
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await createAdminApiClient().adminUpsertTerritoryRight(territoryTarget.id, {
-        countryCode: code,
-        accessType,
-        isAllowed: isTerritoryAllowed,
-      });
-      setStatusMessage(
-        `Territory ${res.data.countryCode} (${res.data.accessType}) saved for ${territoryTarget.title}.`,
-      );
-      setTerritoryTarget(null);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : "Saving territory right failed.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleTransition(id: string, title: string, targetStatus: string) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const publishAt =
-        targetStatus === "scheduled" && schedulePublishAt.trim()
-          ? schedulePublishAt.trim()
-          : undefined;
-      const res = await createAdminApiClient().adminTransitionTitle(id, {
-        targetStatus,
-        ...(publishAt ? { publishAt } : {}),
-      });
+      const res = await createAdminApiClient().adminTransitionTitle(id, { targetStatus });
       setTitles((prev) => prev.map((t) => (t.id === id ? { ...t, ...res.data } : t)));
       setStatusMessage(`Title ${title} moved to ${targetStatus}.`);
     } catch (err) {
@@ -490,32 +322,6 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
-  async function handleUploadSource(id: string, title: string) {
-    setErrorMessage(null);
-    setStatusMessage(null);
-    const ext =
-      assetKind === "poster" || assetKind === "backdrop" || assetKind === "tv_artwork"
-        ? "jpg"
-        : assetKind === "subtitle"
-          ? "vtt"
-          : "mp4";
-    const contentType =
-      ext === "jpg" ? "image/jpeg" : ext === "vtt" ? "text/vtt" : "video/mp4";
-    try {
-      const res = await createAdminApiClient().adminCreateAssetUploadUrl({
-        titleId: id,
-        kind: assetKind,
-        filename: `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${assetKind}.${ext}`,
-        contentType,
-        byteSize: 1024000,
-        checksum: `sha256:${id.slice(0, 8)}:${assetKind}`,
-      });
-      setStatusMessage(`Upload queued (${assetKind}) for ${title}: ${res.storageKey}`);
-    } catch (err) {
-      setErrorMessage(err instanceof ApiClientError ? err.message : "Asset upload init failed.");
-    }
-  }
-
   async function handlePreview(id: string, title: string) {
     setErrorMessage(null);
     setStatusMessage(null);
@@ -534,9 +340,9 @@ export default function ContentStudioPage(): JSX.Element {
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
       <div className="admin-stack-lg">
-        {/* StreamIt-Inspired Studio Action & Filter Toolbar */}
+        {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
         <section className="td-card admin-studio-toolbar" data-testid="content-toolbar">
-          <div className="admin-toolbar-group">
+          <div className="admin-toolbar-cluster admin-toolbar-cluster--left">
             <BadgeTag tone={selectedIds.length > 0 ? "coral" : "neutral"}>
               {selectedIds.length} selected
             </BadgeTag>
@@ -548,18 +354,26 @@ export default function ContentStudioPage(): JSX.Element {
             >
               Submit Selected for Review
             </Button>
-            <a
-              href="#create-editorial-draft"
-              className="admin-header-cta"
-              title="Create new editorial draft"
-              data-hint="Create new editorial draft"
-              data-hint-pos="bottom"
-            >
-              + New Draft
-            </a>
           </div>
 
-          <div className="admin-toolbar-group">
+          <div className="admin-toolbar-cluster admin-toolbar-cluster--right">
+            <label htmlFor="content-status-filter" className="td-field">
+              <span className="td-label">Editorial Status</span>
+              <select
+                id="content-status-filter"
+                className="td-input"
+                value={filters.status}
+                onChange={(e) => setFilter("status", e.target.value)}
+              >
+                <option value="all">All statuses</option>
+                {EDITORIAL_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <Input
               label="Search titles"
               name="contentSearch"
@@ -567,85 +381,131 @@ export default function ContentStudioPage(): JSX.Element {
               onChange={(e) => setFilter("q", e.target.value)}
               placeholder="Search title, slug, synopsis"
             />
-            <label htmlFor="content-type-filter" className="td-field">
-              <span className="td-label">Filter by type</span>
-              <select
-                id="content-type-filter"
-                className="td-input"
-                value={filters.type}
-                onChange={(e) => setFilter("type", e.target.value)}
-              >
-                <option value="all">All types</option>
-                {TITLE_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label htmlFor="content-maturity-filter" className="td-field">
-              <span className="td-label">Filter by maturity</span>
-              <select
-                id="content-maturity-filter"
-                className="td-input"
-                value={filters.maturity}
-                onChange={(e) => setFilter("maturity", e.target.value)}
-              >
-                <option value="all">All ratings</option>
-                <option value="g">g</option>
-                <option value="pg">pg</option>
-                <option value="pg13">pg13</option>
-                <option value="tv14">tv14</option>
-                <option value="r">r</option>
-              </select>
-            </label>
-            <label htmlFor="upload-asset-kind" className="td-field">
-              <span className="td-label">Upload asset kind</span>
-              <select
-                id="upload-asset-kind"
-                className="td-input"
-                value={assetKind}
-                onChange={(e) => setAssetKind(e.target.value as (typeof ASSET_KINDS)[number])}
-              >
-                {ASSET_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {hasActiveFilters ? (
-              <Button variant="ghost" onClick={resetFilters}>
-                Clear filters
-              </Button>
-            ) : null}
+
+            <button
+              type="button"
+              className="admin-header-chip-btn"
+              aria-expanded={advancedFilterOpen}
+              data-hint="Open advanced catalog filters"
+              onClick={() => setAdvancedFilterOpen(true)}
+            >
+              <FilterSlidersIcon />
+              <span>Advanced Filter</span>
+              {advancedFilterCount > 0 ? (
+                <BadgeTag tone="coral">{advancedFilterCount}</BadgeTag>
+              ) : null}
+            </button>
+
+            <a
+              href="#create-editorial-draft"
+              className="admin-header-cta"
+              title="Create new editorial draft"
+              data-hint="Create new editorial draft"
+            >
+              + New Draft
+            </a>
           </div>
         </section>
+
+        {/* Slide-Over Advanced Filter Drawer (keeps main Content Library toolbar uncluttered) */}
+        {advancedFilterOpen ? (
+          <div className="admin-filter-drawer-backdrop">
+            <div
+              role="dialog"
+              aria-modal="false"
+              aria-label="Advanced Content Filters"
+              className="admin-filter-drawer"
+            >
+              <div className="admin-popover-head">
+                <h2 className="admin-section-title">Advanced Filter</h2>
+                <button
+                  type="button"
+                  className="admin-close-btn"
+                  aria-label="Close advanced filters"
+                  data-hint="Close advanced filters"
+                  onClick={() => setAdvancedFilterOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="admin-stack-md">
+                <label htmlFor="content-type-filter" className="td-field">
+                  <span className="td-label">Filter by type</span>
+                  <select
+                    id="content-type-filter"
+                    className="td-input"
+                    value={filters.type}
+                    onChange={(e) => setFilter("type", e.target.value)}
+                  >
+                    <option value="all">All types</option>
+                    {TITLE_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label htmlFor="content-maturity-filter" className="td-field">
+                  <span className="td-label">Filter by maturity</span>
+                  <select
+                    id="content-maturity-filter"
+                    className="td-input"
+                    value={filters.maturity}
+                    onChange={(e) => setFilter("maturity", e.target.value)}
+                  >
+                    <option value="all">All ratings</option>
+                    {MATURITY_RATINGS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label htmlFor="default-upload-kind" className="td-field">
+                  <span className="td-label">Default upload asset kind</span>
+                  <select
+                    id="default-upload-kind"
+                    className="td-input"
+                    value={defaultAssetKind}
+                    onChange={(e) => setDefaultAssetKind(e.target.value as AssetKindOption)}
+                  >
+                    {ASSET_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="admin-toolbar-group" style={{ justifyContent: "space-between", marginTop: "auto" }}>
+                <Button variant="ghost" onClick={resetFilters}>
+                  Clear filters
+                </Button>
+                <Button variant="secondary" onClick={() => setAdvancedFilterOpen(false)}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
 
-        {/* Structured StreamIt-Inspired Editorial Catalog List */}
+        {/* Structured StreamIt-Inspired Editorial Media DataTable */}
         <Card title="Editorial Catalog">
           <div className="admin-stack-md">
             <div className="admin-section-header">
               <FooterMetaStrip
                 items={[
                   `Showing ${filteredTitles.length} of ${titles.length} title(s)`,
-                  "WF-001 gate: metadata + asset + territory",
+                  "Click a title or Edit to open /content/[id]",
                 ]}
               />
-              <label htmlFor="schedule-publish-at" className="td-field">
-                <span className="td-label">Schedule publishAt (ISO, optional)</span>
-                <input
-                  id="schedule-publish-at"
-                  type="text"
-                  className="td-input"
-                  value={schedulePublishAt}
-                  onChange={(e) => setSchedulePublishAt(e.target.value)}
-                  placeholder="2026-12-20T00:00:00Z"
-                />
-              </label>
             </div>
 
             {loadingTitles ? (
@@ -662,279 +522,134 @@ export default function ContentStudioPage(): JSX.Element {
                 </div>
               </div>
             ) : (
-              <div className="admin-catalog-list" data-testid="content-catalog-table">
-                {filteredTitles.map((item) => {
-                  const initials = item.title
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((w) => w[0]?.toUpperCase() ?? "")
-                    .join("");
-                  return (
-                    <article key={item.id} className="admin-media-row">
-                      <div className="admin-media-row-head">
-                        <div className="admin-media-identity">
-                          <label className="admin-checkbox-wrap">
+              <div className="admin-table-scroll">
+                <table className="admin-table-clean admin-media-table" data-testid="content-catalog-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="admin-table-check-col">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all visible titles"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                        />
+                      </th>
+                      <th scope="col">Media</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Maturity</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTitles.map((item) => {
+                      const initials = item.title
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0]?.toUpperCase() ?? "")
+                        .join("");
+                      return (
+                        <tr key={item.id}>
+                          <td className="admin-table-check-col">
                             <input
                               type="checkbox"
                               aria-label={`Select ${item.title}`}
                               checked={selectedIds.includes(item.id)}
                               onChange={() => toggleSelected(item.id)}
                             />
-                          </label>
-                          <div className="admin-media-thumb" aria-hidden="true">
-                            <span>{initials || "TD"}</span>
-                          </div>
-                          <div className="admin-media-details">
-                            <div className="admin-media-title-row">
-                              <strong className="admin-media-title">{item.title}</strong>
-                              <BadgeTag tone={statusBadgeTone(item.editorialStatus)}>
-                                {item.editorialStatus ?? "draft"}
-                              </BadgeTag>
-                              <BadgeTag tone="neutral">{item.type}</BadgeTag>
+                          </td>
+                          <td>
+                            <div className="admin-media-identity">
+                              <div className="admin-media-thumb" aria-hidden="true">
+                                <span>{initials || "TD"}</span>
+                              </div>
+                              <div className="admin-media-details">
+                                <Link
+                                  href={`/content/${item.id}`}
+                                  className="admin-media-title-link"
+                                >
+                                  {item.title}
+                                </Link>
+                                {item.genres && item.genres.length > 0 ? (
+                                  <span className="admin-media-genres">
+                                    {item.genres.join(", ")}
+                                  </span>
+                                ) : null}
+                                <span className="admin-media-meta">{item.slug}</span>
+                              </div>
                             </div>
-                            {item.genres && item.genres.length > 0 ? (
-                              <div className="admin-media-genres">{item.genres.join(", ")}</div>
-                            ) : null}
-                            <div className="admin-media-meta">
-                              ({item.slug} · {item.type} · {item.maturityRating} · v
-                              {item.version ?? 1} · {item.editorialStatus ?? "draft"})
+                          </td>
+                          <td>
+                            <BadgeTag tone="neutral">{item.type}</BadgeTag>
+                          </td>
+                          <td>
+                            <span className="admin-media-meta">{item.maturityRating}</span>
+                          </td>
+                          <td>
+                            <span className="admin-media-meta">v{item.version ?? 1}</span>
+                          </td>
+                          <td>
+                            <BadgeTag tone={statusBadgeTone(item.editorialStatus)}>
+                              {item.editorialStatus ?? "draft"}
+                            </BadgeTag>
+                          </td>
+                          <td>
+                            <div className="admin-action-icons">
+                              <Link
+                                href={`/content/${item.id}`}
+                                className="admin-icon-btn"
+                                aria-label={`Edit ${item.title}`}
+                                title={`Edit ${item.title}`}
+                                data-hint="Edit media details"
+                                data-hint-pos="left"
+                              >
+                                <EditPencilIcon />
+                              </Link>
+                              <button
+                                type="button"
+                                className="admin-icon-btn"
+                                aria-label={`Preview ${item.title}`}
+                                title={`Preview ${item.title}`}
+                                data-hint="Preview stream"
+                                data-hint-pos="left"
+                                onClick={() => void handlePreview(item.id, item.title)}
+                              >
+                                <EyePreviewIcon />
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-icon-btn"
+                                aria-label={`Publish ${item.title}`}
+                                title={`Publish ${item.title}`}
+                                data-hint="Publish live (WF-001)"
+                                data-hint-pos="left"
+                                onClick={() => void handleTransition(item.id, item.title, "published")}
+                              >
+                                <CheckPublishIcon />
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-icon-btn"
+                                aria-label={`Archive ${item.title}`}
+                                title={`Archive ${item.title}`}
+                                data-hint="Archive title"
+                                data-hint-pos="left"
+                                onClick={() => void handleTransition(item.id, item.title, "archived")}
+                              >
+                                <ArchiveTrashIcon />
+                              </button>
                             </div>
-                          </div>
-                        </div>
-                        <span className="admin-media-gate-hint">
-                          WF-001 gate: metadata + packaged asset + territory rights required
-                        </span>
-                      </div>
-
-                      <div className="admin-media-actions">
-                        <Button variant="ghost" hint={`Edit metadata for ${item.title}`} onClick={() => openEditForm(item)}>
-                          Edit {item.title}
-                        </Button>
-                        <Button variant="ghost" hint={`Manage video & image assets for ${item.title}`} onClick={() => void openAssetsManager(item)}>
-                          Assets {item.title}
-                        </Button>
-                        <Button variant="ghost" hint={`Configure territory rights for ${item.title}`} onClick={() => openTerritoryForm(item)}>
-                          Territory Rights {item.title}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          hint={`Queue source media upload for ${item.title}`}
-                          onClick={() => void handleUploadSource(item.id, item.title)}
-                        >
-                          Queue Upload {item.title}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          hint={`Submit ${item.title} for reviewer inspection`}
-                          onClick={() => void handleTransition(item.id, item.title, "review")}
-                        >
-                          Submit Review {item.title}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          hint={`Approve ${item.title} for scheduling or publish`}
-                          onClick={() => void handleTransition(item.id, item.title, "approved")}
-                        >
-                          Approve {item.title}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          hint={`Schedule release window for ${item.title}`}
-                          onClick={() => void handleTransition(item.id, item.title, "scheduled")}
-                        >
-                          Schedule {item.title}
-                        </Button>
-                        <Button
-                          hint={`Publish ${item.title} live to catalog`}
-                          onClick={() => void handleTransition(item.id, item.title, "published")}
-                        >
-                          Publish {item.title}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          hint={`Archive ${item.title} from active catalog`}
-                          onClick={() => void handleTransition(item.id, item.title, "archived")}
-                        >
-                          Archive {item.title}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          hint={`Preview playback & metadata for ${item.title}`}
-                          onClick={() => void handlePreview(item.id, item.title)}
-                        >
-                          Preview {item.title}
-                        </Button>
-                      </div>
-                    </article>
-                  );
-                })}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
         </Card>
-
-        {editingTitle ? (
-          <Card title={`Edit Title: ${editingTitle.title} (v${editingTitle.version ?? 1})`}>
-            <form onSubmit={(e) => void handleUpdateTitle(e)} className="admin-form-grid-2">
-              <label htmlFor="edit-title-type" className="td-field">
-                <span className="td-label">Edit title type</span>
-                <select
-                  id="edit-title-type"
-                  className="td-input"
-                  value={editType}
-                  onChange={(e) => setEditType(e.target.value as TitleType)}
-                >
-                  {TITLE_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Input
-                label="Edit parent title ID"
-                name="editParentTitleId"
-                value={editParentId}
-                onChange={(e) => setEditParentId(e.target.value)}
-              />
-              <Input
-                label="Edit title name"
-                name="editTitle"
-                value={editTitleText}
-                onChange={(e) => setEditTitleText(e.target.value)}
-              />
-              <Input
-                label="Edit URL slug"
-                name="editSlug"
-                value={editSlug}
-                onChange={(e) => setEditSlug(e.target.value)}
-              />
-              <Input
-                label="Edit maturity rating"
-                name="editMaturityRating"
-                value={editMaturity}
-                onChange={(e) => setEditMaturity(e.target.value)}
-              />
-              <Input
-                label="Edit synopsis"
-                name="editSynopsis"
-                value={editSynopsis}
-                onChange={(e) => setEditSynopsis(e.target.value)}
-              />
-              <Input
-                label="Edit genres (comma-separated)"
-                name="editGenres"
-                value={editGenresText}
-                onChange={(e) => setEditGenresText(e.target.value)}
-              />
-              <Input
-                label="Edit related title IDs (comma-separated UUIDs)"
-                name="editRelatedIds"
-                value={editRelatedIdsText}
-                onChange={(e) => setEditRelatedIdsText(e.target.value)}
-              />
-              <label htmlFor="edit-cast-crew" className="td-field admin-col-span-2">
-                <span className="td-label">Edit cast &amp; crew (Name:Role per line)</span>
-                <textarea
-                  id="edit-cast-crew"
-                  rows={2}
-                  className="td-input"
-                  value={editCastCrewText}
-                  onChange={(e) => setEditCastCrewText(e.target.value)}
-                />
-              </label>
-              <div className="admin-toolbar-group admin-col-span-2">
-                <Button type="submit" loading={busy}>
-                  Save Title Changes
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setEditingTitle(null)}>
-                  Cancel Edit
-                </Button>
-              </div>
-            </form>
-          </Card>
-        ) : null}
-
-        {assetsTarget ? (
-          <Card title={`Media Assets: ${assetsTarget.title}`}>
-            {loadingAssets ? (
-              <Skeleton height={44} />
-            ) : titleAssets.length === 0 ? (
-              <p style={{ margin: "0 0 8px" }}>No assets uploaded yet for {assetsTarget.title}.</p>
-            ) : (
-              <ul className="admin-clean-list">
-                {titleAssets.map((a) => (
-                  <li key={a.id} className="admin-clean-list-row">
-                    <span>
-                      <strong>{a.kind}</strong> · {a.storageKey} · {a.processingStatus}
-                      {a.durationSeconds ? ` · ${a.durationSeconds}s` : ""}
-                    </span>
-                    <BadgeTag tone={a.processingStatus === "ready" ? "success" : "info"}>
-                      {a.processingStatus}
-                    </BadgeTag>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="admin-toolbar-group" style={{ marginTop: "12px" }}>
-              <Button
-                variant="secondary"
-                onClick={() => void handleUploadSource(assetsTarget.id, assetsTarget.title)}
-              >
-                Queue {assetKind} Upload
-              </Button>
-              <Button variant="ghost" onClick={() => setAssetsTarget(null)}>
-                Close Assets Manager
-              </Button>
-            </div>
-          </Card>
-        ) : null}
-
-        {territoryTarget ? (
-          <Card title={`Territory Rights: ${territoryTarget.title}`}>
-            <form onSubmit={(e) => void handleSaveTerritory(e)} className="admin-form-grid-2">
-              <Input
-                label="Territory country code"
-                name="countryCode"
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                placeholder="US"
-              />
-              <label htmlFor="territory-access-type" className="td-field">
-                <span className="td-label">Access type</span>
-                <select
-                  id="territory-access-type"
-                  className="td-input"
-                  value={accessType}
-                  onChange={(e) =>
-                    setAccessType(e.target.value as "svod" | "tvod" | "avod" | "free")
-                  }
-                >
-                  <option value="svod">svod</option>
-                  <option value="tvod">tvod</option>
-                  <option value="avod">avod</option>
-                  <option value="free">free</option>
-                </select>
-              </label>
-              <label className="admin-checkbox-label admin-col-span-2">
-                <input
-                  type="checkbox"
-                  checked={isTerritoryAllowed}
-                  onChange={(e) => setIsTerritoryAllowed(e.target.checked)}
-                />
-                <span>Allowed in territory (uncheck to geo-block)</span>
-              </label>
-              <div className="admin-toolbar-group admin-col-span-2">
-                <Button type="submit" loading={busy}>
-                  Save Territory Right
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setTerritoryTarget(null)}>
-                  Cancel Territory
-                </Button>
-              </div>
-            </form>
-          </Card>
-        ) : null}
 
         {previewUrl ? (
           <Card title="Admin Preview Player">
@@ -942,7 +657,7 @@ export default function ContentStudioPage(): JSX.Element {
               aria-label="Admin preview player"
               src={previewUrl}
               controls
-              style={{ width: "100%", maxHeight: "360px", background: "#000", borderRadius: "8px" }}
+              style={{ width: "100%", maxHeight: "360px", background: "#000", borderRadius: "0px" }}
             />
           </Card>
         ) : null}
@@ -1024,7 +739,7 @@ export default function ContentStudioPage(): JSX.Element {
                   />
                 </label>
                 <div className="admin-col-span-2">
-                  <Button type="submit" loading={busy}>
+                  <Button type="submit" loading={busy} hint="Save new draft title to catalog">
                     Create Draft Title
                   </Button>
                 </div>
@@ -1038,6 +753,7 @@ export default function ContentStudioPage(): JSX.Element {
                 <Button
                   variant="secondary"
                   loading={loadingCollections}
+                  hint="Fetch curated genres, editorial rails & franchises"
                   onClick={() => void loadCollections()}
                 >
                   Load Categories &amp; Collections
@@ -1125,7 +841,7 @@ export default function ContentStudioPage(): JSX.Element {
                   />
                 </div>
                 <div className="admin-toolbar-group admin-col-span-2">
-                  <Button type="submit" loading={savingCollection}>
+                  <Button type="submit" loading={savingCollection} hint="Persist collection items & order">
                     Save Collection
                   </Button>
                   {editingCollection ? (
