@@ -204,18 +204,57 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
     page.getByText(new RegExp(`Job ${s.seededAdminData.failedJobId} queued for retry`, "i")),
   ).toBeVisible();
 
-  // 5. Experience Rails (/experience): Dock -> App Experience -> Sidebar -> Experience Rails
+  // 5. Experience Rails, Multi-Page SDUI, Rollback, Pages & Appearance (/experience*):
   await dock.getByRole("button", { name: "App Experience" }).click();
   await sidebar.getByRole("link", { name: "Experience Rails", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Experience Rail Builder" })).toBeVisible();
+  await page.getByLabel("Target platform").selectOption("all");
   await page.getByLabel("Featured rail title").fill("Live Editorial Spotlights");
   await page.getByLabel("Placed Title IDs (comma-separated UUIDs)").fill(publishedTitleId);
   await page.getByRole("button", { name: /Save & Publish Experience/i }).click();
-  await expect(page.getByText("Experience configuration published.")).toBeVisible();
+  await expect(page.getByText(/Experience configuration published/i)).toBeVisible();
 
+  // Create multi-page SDUI /movies v1, publish promo section v2, and restore v1 cleanly on PG16
+  await page.getByLabel("Target platform").selectOption("web");
+  await page.getByLabel("Target page slug").selectOption("movies");
+  await page.getByRole("button", { name: "+ Collection Rail" }).click();
+  await page.getByRole("button", { name: "Save Draft" }).click();
+  await expect(page.getByText(/Experience draft saved/i)).toBeVisible();
+
+  await page.getByRole("button", { name: "+ Promo Banner" }).click();
+  await page.getByRole("button", { name: /Save & Publish Experience/i }).click();
+  await expect(page.getByText(/Experience configuration published \(movies/i)).toBeVisible();
+  await page.getByRole("button", { name: "Restore v1" }).click();
+  await expect(page.getByText(/Rolled back & published/i)).toBeVisible();
+
+  const publicMoviesRes = await page.request.get(
+    `${s.apiBaseUrl}/api/v1/experience/pages/movies?platform=web`,
+    { headers: { "x-country-code": "US" } },
+  );
+  expect(publicMoviesRes.status()).toBe(200);
+  const publicMoviesBody = await publicMoviesRes.json();
+  expect(publicMoviesBody.pageSlug).toBe("movies");
+
+  await page.getByLabel("Target page slug").selectOption("home");
   await page.getByLabel("Target platform").selectOption("tv");
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
-  await expect(page.getByText("Live Editorial Spotlights")).toBeVisible();
+  await expect(page.getByTestId("device-preview-tv").getByText("Live Editorial Spotlights")).toBeVisible();
+
+  // 5b. Pages & Cross-Client Navigation (/experience/pages)
+  await sidebar.getByRole("link", { name: "Pages & Navigation", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pages & Navigation" })).toBeVisible();
+  await expect(page.getByText("/movies").first()).toBeVisible();
+  await page.getByRole("button", { name: "Add Navigation Link" }).click();
+  await page.getByRole("button", { name: "Publish Navigation" }).click();
+  await expect(page.getByText(/Navigation menu published/i)).toBeVisible();
+
+  // 5c. Themes & Popups (/experience/appearance)
+  await sidebar.getByRole("link", { name: "Themes & Popups", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Themes & Popups" })).toBeVisible();
+  await page.getByLabel("Announcement banner text").fill("Live CR-017 Film Festival");
+  await page.getByRole("button", { name: "Add Popup Modal" }).click();
+  await page.getByRole("button", { name: "Publish Appearance" }).click();
+  await expect(page.getByText(/Appearance & popups published/i)).toBeVisible();
 
   // 6. Finance & Support (/finance): Dock -> Finance -> Sidebar -> Finance & Support
   await dock.getByRole("button", { name: "Finance" }).click();
