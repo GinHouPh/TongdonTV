@@ -74,7 +74,7 @@ describe("TASK-033 CR-006 Admin Panel Operational Workflows", () => {
     expect(results.violations).toEqual([]);
   });
 
-  it("supports metadata editing (with 409 handling), multi-kind asset upload, and territory rights on /content", async () => {
+  it("supports StreamIt-style Content Library filter drawer, DataTable listing, links to /content/[id], and preview on /content", async () => {
     useAdminSessionStore.getState().setSession({
       user: { id: "ed-1", email: "editor@tongdontv.local", status: "active" },
       accessToken: "editor-jwt",
@@ -83,8 +83,7 @@ describe("TASK-033 CR-006 Admin Panel Operational Workflows", () => {
       mfaVerified: true,
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
+    vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -108,42 +107,8 @@ describe("TASK-033 CR-006 Admin Panel Operational Workflows", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            assetId: "asset-poster-1",
-            uploadUrl: "http://localhost:9000/signed",
-            storageKey: "uploads/111/poster.jpg",
-          }),
-          { status: 201, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: {
-              id: "11111111-1111-4111-8111-111111111111",
-              slug: "nebula-run",
-              type: "movie",
-              title: "Nebula Run Director Cut",
-              synopsis: "Extended",
-              maturityRating: "pg13",
-              editorialStatus: "draft",
-              version: 2,
-            },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: {
-              id: "tr-us-1",
-              titleId: "11111111-1111-4111-8111-111111111111",
-              countryCode: "US",
-              accessType: "svod",
-              validFrom: "2026-12-13T00:00:00Z",
-              validUntil: null,
-              isAllowed: true,
-            },
+            streamUrl: "http://localhost:9000/preview/nebula.m3u8",
+            expiresAt: "2026-12-14T12:00:00Z",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         ),
@@ -156,24 +121,13 @@ describe("TASK-033 CR-006 Admin Panel Operational Workflows", () => {
     );
 
     expect(await screen.findByText("Nebula Run")).toBeInTheDocument();
-    expect(screen.getByText(/v1 · draft/i)).toBeInTheDocument();
+    expect(screen.getByText("v1")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Upload asset kind"), { target: { value: "poster" } });
-    fireEvent.click(screen.getByRole("button", { name: "Queue Upload Nebula Run" }));
-    expect(await screen.findByText(/uploads\/111\/poster\.jpg/)).toBeInTheDocument();
-    expect(fetchSpy.mock.calls[1]?.[1]?.body).toContain('"kind":"poster"');
+    const editLink = screen.getByRole("link", { name: "Edit Nebula Run" });
+    expect(editLink).toHaveAttribute("href", "/content/11111111-1111-4111-8111-111111111111");
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit Nebula Run" }));
-    fireEvent.change(screen.getByLabelText("Edit title name"), {
-      target: { value: "Nebula Run Director Cut" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save Title Changes" }));
-    expect(await screen.findByText(/Updated title Nebula Run Director Cut/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Territory Rights Nebula Run Director Cut" }));
-    fireEvent.change(screen.getByLabelText("Territory country code"), { target: { value: "US" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Territory Right" }));
-    expect(await screen.findByText(/Territory US \(svod\) saved/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Nebula Run" }));
+    expect(await screen.findByLabelText("Admin preview player")).toBeInTheDocument();
   });
 
   it("lists and retries failed media transcode jobs on /jobs with axe-core clean", async () => {

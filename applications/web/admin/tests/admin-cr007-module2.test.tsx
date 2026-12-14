@@ -105,23 +105,6 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({
-            data: [
-              {
-                id: "asset-1",
-                titleId: seriesId,
-                kind: "video_source",
-                storageKey: "uploads/galaxy/master.mp4",
-                processingStatus: "ready",
-                durationSeconds: 1800,
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
           JSON.stringify({ data: [] }),
           { status: 200, headers: { "content-type": "application/json" } },
         ),
@@ -172,8 +155,10 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
 
     expect(await screen.findByText(/Created draft title Galaxy Pilot/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Assets Galaxy Chronicles" }));
-    expect(await screen.findByText(/uploads\/galaxy\/master\.mp4/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit Galaxy Chronicles" })).toHaveAttribute(
+      "href",
+      `/content/${seriesId}`,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Load Categories & Collections" }));
     fireEvent.change(screen.getByLabelText("Collection title"), {
