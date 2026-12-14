@@ -371,4 +371,170 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     const assets = await client.adminListTitleAssets("t-1");
     expect(assets.data[0]?.processingStatus).toBe("ready");
   });
+
+  it("calls CR-017 SDUI experience, page, history, rollback, navigation, and appearance methods", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const jsonOk = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: "exp-1",
+          pageSlug: "movies",
+          platform: "web",
+          status: "published",
+          version: 1,
+          hero: null,
+          sections: [
+            {
+              id: "sec-1",
+              type: "collection_rail",
+              title: "Top Movies",
+              cardStyle: "landscape_16_9",
+              items: [],
+            },
+          ],
+          rails: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: "exp-1",
+          pageSlug: "movies",
+          platform: "web",
+          status: "draft",
+          version: 2,
+          hero: null,
+          sections: [],
+          rails: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          data: [
+            {
+              pageSlug: "movies",
+              platform: "web",
+              status: "published",
+              version: 1,
+              sectionCount: 1,
+              publishedAt: "2026-12-14T10:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          data: [
+            {
+              id: "exp-1",
+              pageSlug: "movies",
+              platform: "web",
+              status: "published",
+              version: 1,
+              publishedAt: "2026-12-14T10:00:00Z",
+              createdAt: "2026-12-14T10:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: "exp-3",
+          pageSlug: "movies",
+          platform: "web",
+          status: "published",
+          version: 3,
+          hero: null,
+          sections: [],
+          rails: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: "nav-1",
+          platform: "web",
+          status: "published",
+          version: 1,
+          items: [
+            {
+              id: "n-1",
+              label: "Movies",
+              targetPageSlug: "movies",
+              sortOrder: 0,
+              isActive: true,
+              platforms: ["web"],
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonOk({
+          id: "app-1",
+          platform: "all",
+          status: "published",
+          version: 1,
+          theme: {
+            presetName: "Crimson Dark",
+            accentColor: "#D90429",
+            surfaceMode: "dark",
+            bannerText: "Festivals live",
+          },
+          popups: [],
+        }),
+      );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("editor-at");
+
+    const pubPage = await client.getExperiencePage("movies", { platform: "web" });
+    expect(pubPage.pageSlug).toBe("movies");
+
+    const draft = await client.adminGetExperience({ platform: "web", pageSlug: "movies" });
+    expect(draft.version).toBe(2);
+
+    const pages = await client.adminListExperiencePages("web");
+    expect(pages.data[0]?.pageSlug).toBe("movies");
+
+    const history = await client.adminGetExperienceHistory({ platform: "web", pageSlug: "movies" });
+    expect(history.data[0]?.id).toBe("exp-1");
+
+    const rolled = await client.adminRollbackExperience("exp-1");
+    expect(rolled.version).toBe(3);
+
+    const nav = await client.adminUpdateExperienceNavigation({
+      platform: "web",
+      publish: true,
+      items: [
+        {
+          id: "n-1",
+          label: "Movies",
+          targetPageSlug: "movies",
+          sortOrder: 0,
+          isActive: true,
+          platforms: ["web"],
+        },
+      ],
+    });
+    expect(nav.items[0]?.targetPageSlug).toBe("movies");
+
+    const appearance = await client.adminUpdateExperienceAppearance({
+      platform: "all",
+      publish: true,
+      theme: {
+        presetName: "Crimson Dark",
+        accentColor: "#D90429",
+        surfaceMode: "dark",
+        bannerText: "Festivals live",
+      },
+      popups: [],
+    });
+    expect(appearance.theme.accentColor).toBe("#D90429");
+  });
 });
