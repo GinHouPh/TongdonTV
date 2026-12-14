@@ -15,6 +15,13 @@
       "when": 1797159600000,
       "tag": "20261213110000_admin_modules_14_1_2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797242400000,
+      "tag": "20261214100000_app_experience_sdui",
+      "breakpoints": true
     }
   ]
 }

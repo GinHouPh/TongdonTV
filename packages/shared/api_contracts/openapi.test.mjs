@@ -23,6 +23,13 @@ const expectedAdminOps = {
   "/api/v1/admin/admins/{id}/reset-mfa": ["post"],
   "/api/v1/admin/security/policy": ["get", "put"],
   "/api/v1/admin/providers": ["get"],
+  "/api/v1/experience/pages/{slug}": ["get"],
+  "/api/v1/admin/experience": ["get", "put"],
+  "/api/v1/admin/experience/pages": ["get"],
+  "/api/v1/admin/experience/history": ["get"],
+  "/api/v1/admin/experience/rollback": ["post"],
+  "/api/v1/admin/experience/navigation": ["get", "put"],
+  "/api/v1/admin/experience/appearance": ["get", "put"],
 };
 
 test("openapi.json covers all CR-006 & CR-007 Admin operational endpoints and valid schema refs", () => {
@@ -64,4 +71,12 @@ test("openapi.json covers all CR-006 & CR-007 Admin operational endpoints and va
   assert.ok(schemas.BusinessAnalytics, "Missing BusinessAnalytics schema");
   assert.ok(schemas.StreamingAnalytics, "Missing StreamingAnalytics schema");
   assert.ok(schemas.CollectionList, "Missing CollectionList schema");
+  assert.ok(requestBodies.ExperienceRollback, "Missing ExperienceRollback requestBody");
+  assert.ok(requestBodies.ExperienceNavigationUpdate, "Missing ExperienceNavigationUpdate requestBody");
+  assert.ok(requestBodies.ExperienceAppearanceUpdate, "Missing ExperienceAppearanceUpdate requestBody");
+  assert.ok(schemas.ExperienceSection, "Missing ExperienceSection schema");
+  assert.ok(schemas.ExperiencePageList, "Missing ExperiencePageList schema");
+  assert.ok(schemas.ExperienceVersionList, "Missing ExperienceVersionList schema");
+  assert.ok(schemas.ExperienceNavigationEnvelope, "Missing ExperienceNavigationEnvelope schema");
+  assert.ok(schemas.ExperienceAppearanceEnvelope, "Missing ExperienceAppearanceEnvelope schema");
 });
