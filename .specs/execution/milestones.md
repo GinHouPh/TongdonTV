@@ -92,6 +92,14 @@ Depends on slices: S-004B
 Tasks: `TASK-042`, `TASK-043`, `TASK-044`, `TASK-045`, `TASK-046`, `TASK-047`, `TASK-048`, `TASK-049`, `TASK-050`, `TASK-051`, `TASK-052`, `TASK-053`, `TASK-054`, `TASK-055`, `TASK-056`
 Risk level: low · Spikes: —
 
+### S-004D: App Experience SDUI Module (`CR-017`, `ADR-010`)
+Milestone: M2 · Capability: CAP-003, CAP-006 · Stories: US-004, US-005, US-008
+Acceptance tests: Forward migration & OpenAPI checks (`TASK-057`), backend PG/Redis unit & integration (`TASK-058`), React SDK unit tests (`TASK-059`), Admin Vitest/`axe-core`/Playwright specs (`TASK-060`), and live Docker/API/Admin E2E (`TASK-061`)
+Demo: Admin Console manages multi-page SDUI layouts (`/experience`), cross-client navigation & banners (`/experience/pages`), themes & scheduled popups (`/experience/appearance`), version history & rollback, and Web/Desktop/Mobile/TV previews verified live against PG16/Redis7.
+Depends on slices: S-004C
+Tasks: `TASK-057`, `TASK-058`, `TASK-059`, `TASK-060`, `TASK-061`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).

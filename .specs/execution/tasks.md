@@ -1044,3 +1044,93 @@ updated: 2026-12-13
 **Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-056.md` is merged.
 **Budget:** Active effort `30–45m` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: live stack startup failure`
 **Review required:** yes   **Risk:** low
+
+### TASK-057: Author Forward Migration & OpenAPI Contracts for App Experience SDUI (`CR-017`)
+**Slice:** S-004D   **Lane:** contracts (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-002
+**Objective:** Author forward/down PostgreSQL migration `20261214100000_app_experience_sdui.sql` (+ `_journal.json` entry `idx: 2`) extending `experience_configs` (`page_slug`, `version`, `(tenant_id, page_slug, platform, status, published_at DESC)` index) and adding `experience_navigation` & `experience_appearance`, and update `packages/shared/api_contracts/openapi.json` + contract tests (`packages/shared/api_contracts/openapi.test.mjs`, `applications/backend/api/src/db/openapi.test.ts`, `migrations.integration.test.ts`) for `ExperiencePageSchema v1`, `/admin/experience/*`, and `/experience/pages/:slug`.
+**Depends on:** TASK-035
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/database_schema.md`, `contracts/api_contracts.md`, `state/decisions_log.md` (`ADR-010`)
+**Context pack:** Forward-only migration (`ADR-008`); preserve backward compatibility for existing `/experience/home` & `/admin/experience` callers.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/migrations/**`, `applications/backend/api/src/db/**`, `packages/shared/api_contracts/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `.specs/**`
+**Tests first:** Failing-first OpenAPI contract validation and Drizzle migration apply/rollback integration test.
+**Verification target:** `node --test packages/shared/api_contracts/openapi.test.mjs && pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api test:integration` (migration test) exits 0.
+**Done when:** Forward/down migration + OpenAPI checks pass cleanly and `.specs/state/completed/TASK-057.md` is merged.
+**Budget:** Active effort `2h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: PG migration rollback mismatch`
+**Review required:** yes   **Risk:** low
+
+### TASK-058: Implement Backend App Experience SDUI, Navigation, Appearance & Rollback Endpoints (`CR-017`)
+**Slice:** S-004D   **Lane:** backend (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-001 · DR-002 · DR-004
+**Objective:** Extend `applications/backend/api/src/modules/content/**` (`content.repository.ts`, `content.service.ts`, `content.controller.ts`, `content.router.ts`) to support `pageSlug`, collection-bound section resolution alongside `titleIds`, version history & rollback (`GET /admin/experience/history`, `POST /admin/experience/rollback`), `/admin/experience/pages`, `/admin/experience/navigation`, `/admin/experience/appearance`, and public `GET /experience/pages/:slug`, enforcing `DR-001`/`DR-002`/maturity filters publicly and `DR-004` audit logging on mutations.
+**Depends on:** TASK-057, TASK-036
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `architecture/module_map.md`, `domain/domain_rules.md`
+**Context pack:** Stay strictly inside `content` module (`module_map.md`); keep in-memory & Postgres repository parity.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`
+  - EXCLUDED: `applications/web/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first unit & PG/Redis integration tests in `content.test.ts` and `content.integration.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test` + `content.integration.test.ts` exits 0.
+**Done when:** All unit & PG integration tests pass and `.specs/state/completed/TASK-058.md` is merged.
+**Budget:** Active effort `3h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: PG query mismatch with in-memory repo`
+**Review required:** yes   **Risk:** low
+
+### TASK-059: Extend React Shared Models & Typed API Client for App Experience SDUI (`CR-017`)
+**Slice:** S-004D   **Lane:** react-sdk (Antigravity)   **Complexity:** S
+**Governs:** CAP-006 · US-008
+**Objective:** Add typed `ExperienceSectionDto`, `ExperiencePageDto`, `ExperienceVersionSummaryDto`, `ExperienceNavItemDto`, `ExperienceAppearanceDto` models in `packages/react/shared_models/src/index.ts` (preserving `HomeExperienceDto`) and typed methods (`adminGetExperience({ platform, pageSlug })`, `adminListExperiencePages`, `adminGetExperienceHistory`, `adminRollbackExperience`, `adminGetNavigation`, `adminUpdateNavigation`, `adminGetAppearance`, `adminUpdateAppearance`) in `packages/react/api_client/src/index.ts` + `client.test.ts`.
+**Depends on:** TASK-057, TASK-037
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `implementation/frontend_guide.md`
+**Context pack:** Keep existing Consumer Web & Admin SDK methods strictly backward-compatible.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`
+  - EXCLUDED: `applications/**`, `.specs/**`
+**Tests first:** Failing-first assertions in `packages/react/api_client/src/client.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && pnpm --filter @tongdontv/react-shared-models typecheck && pnpm --filter @tongdontv/react-api-client build && pnpm --filter @tongdontv/react-api-client typecheck && pnpm --filter @tongdontv/react-api-client lint && pnpm --filter @tongdontv/react-api-client test` exits 0.
+**Done when:** React SDK builds & passes all tests cleanly and `.specs/state/completed/TASK-059.md` is merged.
+**Budget:** Active effort `1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: Consumer Web type regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-060: Build Admin UI App Experience SDUI Builder, `/experience/pages`, `/experience/appearance` & Previews (`CR-017`)
+**Slice:** S-004D   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-003 · CAP-006 · US-004 · US-005 · US-008 · DR-002 · DR-006
+**Objective:** Implement the full App Experience module inside `applications/web/admin/**`: (1) upgrade `/experience` with a Page Slug manager (`home`, `movies`, `series`, `kids`, custom slugs), searchable Title & Collection picker, Ordered Typed Section Stack builder (`hero_banner`, `hero_carousel`, `collection_rail`, `continue_watching`, `promo_banner`, `category_filter_bar`, `collection_grid`), `DR-002` unpublished/geo badges, Version History & 1-Click Rollback, and Multi-Device Preview tabs (`web`, `desktop`, `mobile`, `tv` 10-foot safe frame); (2) add `/experience/pages` (Cross-Client Navigation Menu & Promotional Banners builder) and `/experience/appearance` (Theme presets & Scheduled Popups/Announcements); (3) wire routes cleanly in `admin-navigation.ts` (`status: "live"`).
+**Depends on:** TASK-055, TASK-058, TASK-059
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `domain/nfr.md`
+**Context pack:** Follow `CR-014`/`CR-015` Editorial Crimson Dark tokens (`0` `axe-core` violations, `DR-006` clean-room), preserve all existing `/experience` tests (bookmarkable platform filter, 10-foot TV preview), and support Dock/Sidebar/Sub-Sidebar Level 3 sections.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium tests covering section builder, Title/Collection picker, version rollback, `/experience/pages`, `/experience/appearance`, and multi-device previews.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright suites pass and `.specs/state/completed/TASK-060.md` is merged.
+**Budget:** Active effort `4–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: legacy experience test breakage or a11y error`
+**Review required:** yes   **Risk:** low
+
+### TASK-061: Live Stack Admin E2E Verification for App Experience SDUI Module (`CR-017`)
+**Slice:** S-004D   **Lane:** testing (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-002
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to verify the complete App Experience SDUI flow against live Docker PG16/Redis7, Fastify API, and Admin Console (`:3101`): navigate via `App Experience` Dock -> `/experience`, `/experience/pages`, `/experience/appearance`, create & verify draft isolation (`DR-002`), publish collection-bound section & navigation item, configure announcement popup, test Rollback, inspect 10-Foot TV preview, and confirm zero console/page errors alongside `s003-mvp.spec.ts`.
+**Depends on:** TASK-056, TASK-060
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Zero mocks against real PG16/Redis7; keep `s003-mvp.spec.ts` green.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run live E2E before/after updating `e2e/tests/admin-live.spec.ts` for `/experience/*` flows.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-061.md` is merged.
+**Budget:** Active effort `1–1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
+**Review required:** yes   **Risk:** low

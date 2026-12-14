@@ -73,7 +73,8 @@ updated: 2026-12-12
 ### 4. Public Catalog & Experience (`/api/v1/catalog/*`, `/experience/home` — `Rate limit: 120 req/min/IP`)
 | Method & Path | Auth | Query | Response |
 |---|---|---|---|
-| `GET /api/v1/experience/home` | Public (optional token) | `?platform=web\|mobile\|desktop\|tv&profileId=` | `200`: `{ hero, rails: CollectionRail[] }` (`DR-002` published + territory filtered only) |
+| `GET /api/v1/experience/home` | Public (optional token) | `?platform=web\|mobile\|desktop\|tv&profileId=` | `200`: `{ pageSlug, platform, hero, sections, rails: CollectionRail[] }` (`DR-002` published + territory filtered only; `CR-017`) |
+| `GET /api/v1/experience/pages/:slug` | Public (optional token) | `?platform=web\|mobile\|desktop\|tv&profileId=` | `200`: `{ pageSlug, platform, hero, sections, rails: CollectionRail[] }` (`404` if unpublished/missing; `CR-017`) |
 | `GET /api/v1/catalog/titles` | Public | `?type=&genre=&maturity=&page=1&limit=20` | `200`: paginated `{ data: TitleSummary[], pagination }` |
 | `GET /api/v1/catalog/titles/:slug` | Public | `?profileId=` | `200`: `{ data: TitleDetail }` (`404` if unpublished) |
 | `GET /api/v1/catalog/search` | Public | `?q=&page=1&limit=20` | `200`: paginated `{ data: TitleSummary[], pagination }` |
@@ -106,7 +107,12 @@ updated: 2026-12-12
 | `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry` | `content_editor` / `reviewer_publisher` / `super_admin` | `?status=&page=1&limit=20` | `200`: paginated `{ data: MediaJob[], pagination }` / `{ data: MediaJob }` (`DR-004`) |
 | `POST /api/v1/admin/titles/:id/preview-playback` | `content_editor` / `reviewer_publisher` / `super_admin` (`DR-001` preview) | `{ preferredProtocol?: "hls" \| "dash" }` | `200`: `{ streamUrl, expiresAt }` (`<= 5 min` TTL, audited via `DR-004`) |
 | `POST /api/v1/admin/titles/:id/transition` | `content_editor` (submit) / `reviewer_publisher` (approve/publish) | `{ targetStatus, publishAt? }` | `200`: `{ data: Title }` (`400 ERR_CONTENT_NOT_PUBLISHABLE` if blockers open) |
-| `GET/PUT /api/v1/admin/experience` | `content_editor` / `super_admin` | `{ platform, layoutJson, publish? }` | `200` |
+| `GET/PUT /api/v1/admin/experience` | `content_editor` / `super_admin` | `?platform=&pageSlug=` / `{ platform, pageSlug?, layoutJson, publish? }` | `200`: `{ id, pageSlug, platform, version, status, hero, sections, rails }` (`CR-017`) |
+| `GET /api/v1/admin/experience/pages` | `content_editor` / `super_admin` | `?platform=` | `200`: `{ data: ExperiencePageSummary[] }` (`CR-017`) |
+| `GET /api/v1/admin/experience/history` | `content_editor` / `super_admin` | `?platform=&pageSlug=` | `200`: `{ data: ExperienceVersionSummary[] }` (`CR-017`) |
+| `POST /api/v1/admin/experience/rollback` | `content_editor` / `super_admin` (`DR-004`) | `{ versionId }` | `200`: `{ id, pageSlug, platform, version, status, hero, sections, rails }` (`CR-017`) |
+| `GET/PUT /api/v1/admin/experience/navigation` | `content_editor` / `super_admin` (`DR-004`) | `?platform=` / `{ platform, items, publish? }` | `200`: `{ id, platform, status, version, items }` (`CR-017`) |
+| `GET/PUT /api/v1/admin/experience/appearance` | `content_editor` / `super_admin` (`DR-004`) | `?platform=` / `{ platform, theme, popups, publish? }` | `200`: `{ id, platform, status, version, theme, popups }` (`CR-017`) |
 | `GET /api/v1/admin/analytics/streaming` | `content_editor` / `reviewer_publisher` / `super_admin` | `?range=7d\|30d\|90d` | `200`: `{ range, activeSessions, totalSessions, completedWatches, averagePositionSeconds, sessionsByPlatform, topTitles }` (`CR-007`) |
 
 ### 8. Admin Support, Finance, Governance & Security (`/api/v1/admin/*` — MFA required; `Rate limit: 60 req/min/operator`)

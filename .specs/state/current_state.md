@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-13 11:50 UTC
+updated: 2026-12-14 04:45 UTC
 ---
 
 # Current State
@@ -21,10 +21,10 @@ updated: 2026-12-13 11:50 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004C` complete; `S-004` `TASK-025` (`PLAT-WEB`) complete; `TASK-026`–`TASK-028` (`PLAT-MOBILE`, `PLAT-DESKTOP`, `PLAT-TV`) queued next ahead of `TASK-029`  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004D` (`CR-017` App Experience SDUI Module: `TASK-057`–`TASK-061`) approved & active; `TASK-026`–`TASK-029` paused  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `TASK-025` (`PLAT-WEB` CSP/security/`no-store` headers, SEO/`noindex`, cross-tab sign-out invalidation, and playback codec/EME detection + retry recovery), `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-056`). Remaining `M2` tasks (`TASK-026` Mobile, `TASK-027` Desktop, `TASK-028` Smart TV) unblock `TASK-029` (`S-004` demo).
-**Next recommended action:** Check Flutter/Android/TV SDK availability or proceed with `TASK-028` (`PLAT-TV` WebOS/Android TV), `TASK-026` (`PLAT-MOBILE`), and `TASK-027` (`PLAT-DESKTOP`).
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `TASK-023`, `TASK-024`, `TASK-025`, `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), and `S-004C` (`TASK-042`–`TASK-056`), plus approved `CR-017` (`S-004D`: `TASK-057`–`TASK-061` for App Experience SDUI). Remaining consumer `M2` tasks (`TASK-026`–`TASK-029`) stay paused.
+**Next recommended action:** Claim and execute `S-004D` sequentially (`TASK-057` -> `TASK-058` & `TASK-059` -> `TASK-060` -> `TASK-061`), merging each task to `main`.
 
 ---
 

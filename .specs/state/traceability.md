@@ -27,4 +27,5 @@ updated: 2026-12-13
 | OBJ-001..004 | CAP-002, CAP-003, CAP-005, CAP-006 | US-003..005, US-007, US-008 | S-004A | TASK-030..TASK-034 | Admin operational endpoints, UI workflows & live E2E | ☑ |
 | OBJ-001..004 | CAP-002..006 | US-003..005, US-007, US-008 | S-004B | TASK-035..TASK-041 | Admin Modules 14 (Admins/Security) -> 1 (Analytics) -> 2 (Content Studio) | ☑ |
 | OBJ-001..004 | CAP-001..006 | US-001, US-003..005, US-007, US-008, DR-006 | S-004C | TASK-042..TASK-056 | Admin 3-level rounded unified Sidebar/Sub-Sidebar, centered Dock, compact header/UI, icon Sign Out, zoom/hints motion, `agapeinfosys` Editorial Crimson Dark schema, 6-box OTP, direct Dashboard auth flow, Content DataTable/`Advanced Filter` drawer & `/content/[id]` edit page | ☑ |
+| OBJ-001..004 | CAP-003, CAP-006 | US-004, US-005, US-008, DR-001, DR-002, DR-004 | S-004D | TASK-057..TASK-061 | App Experience SDUI Builder, Multi-Page/Nav, Themes/Popups, Rollback & Live E2E | ☐ |
 | OBJ-003..005 | CAP-007..011 | US-005..008 | S-005..S-007 | Rolling wave (M3–M4) | Live/AVOD/Discovery/BI/Load/DR verification | ☐ |

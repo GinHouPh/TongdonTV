@@ -152,3 +152,14 @@ S-004B Exit (TASK-035..TASK-041 done)
                 └── TASK-055 (StreamIt-Inspired Content Filter Drawer, DataTable & Dedicated /content/[id] Edit Page CR-016) [needs 053]
                     └── TASK-056 (Live Stack Admin E2E Update for /content -> /content/[id] CR-016) [needs 054, 055]
 ```
+
+## Dependency tree (`S-004D` — App Experience SDUI Module, `CR-017`)
+
+```text
+S-004C Exit (TASK-042..TASK-056 done)
+└── TASK-057 (Forward Migration & OpenAPI Contracts for Experience SDUI) [needs 035]
+    ├── TASK-058 (Backend Experience Pages, Sections, Navigation, Appearance & Rollback) [needs 057, 036]
+    └── TASK-059 (React Shared Models & Typed API Client for Experience SDUI) [needs 057, 037]
+        └── TASK-060 (Admin UI: Visual SDUI Builder, /experience/pages, /experience/appearance & Previews) [needs 055, 058, 059]
+            └── TASK-061 (Live Stack Admin E2E for App Experience SDUI Flows) [needs 056, 060]
+```

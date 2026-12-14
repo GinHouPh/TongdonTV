@@ -277,6 +277,28 @@ Recommended: A
 Decision: Human project owner (`2026-12-14`, `"continue"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-055` -> `TASK-056`.
 
+## CR-017: App Experience SDUI Module — Pages, Section Builder, Navigation, Appearance & Rollback (`TASK-057`–`TASK-061`)
+Status: approved
+Class: scope
+Proposed by: orchestrator/ag-20261214-1015   Date: 2026-12-14   Raised from: human direction (`"Lets start with the App Experience Module... proceed"`)
+Change:
+1. Database (`contracts/database_schema.md`, forward Drizzle migration `20261214100000_app_experience_sdui.sql`): extend `experience_configs` with `page_slug VARCHAR(80) NOT NULL DEFAULT 'home'` and `version INTEGER NOT NULL DEFAULT 1` + `(tenant_id, page_slug, platform, status, published_at DESC)` index; add `experience_navigation` (platform-targeted cross-client nav items) and `experience_appearance` (theme token overrides, announcement banners, and scheduled popups).
+2. Contracts & Backend (`contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/**`): expand `GET /api/v1/experience/home` & add `GET /api/v1/experience/pages/:slug` (enforcing `DR-001`, `DR-002`, and profile maturity filtering); update `GET/PUT /api/v1/admin/experience` (`?platform=&pageSlug=`) and add `/admin/experience/pages`, `/admin/experience/history`, `/admin/experience/rollback`, `/admin/experience/navigation`, and `/admin/experience/appearance` with full `DR-004` audit logging and collection-bound section resolution.
+3. React SDK (`packages/react/shared_models`, `packages/react/api_client`): add typed SDUI DTOs (`ExperienceSectionDto`, `ExperiencePageDto`, `ExperienceVersionDto`, `ExperienceNavItemDto`, `ExperienceAppearanceDto`) and client methods while keeping `HomeExperienceDto` backward-compatible.
+4. Admin Console (`applications/web/admin/**`, `contracts/ui_contracts.md`): upgrade `/experience` with a visual Title/Collection picker, Page Slug manager, Ordered Typed Section Stack editor (`hero_banner`, `hero_carousel`, `collection_rail`, `continue_watching`, `promo_banner`, `category_filter_bar`, `collection_grid`), `DR-002` unpublished badges, Version History & Rollback, and multi-device frames (`web`, `desktop`, `mobile`, `tv`); add `/experience/pages` and `/experience/appearance` and flip `App Experience` to `live` in `admin-navigation.ts`.
+5. Live Stack E2E (`e2e/tests/admin-live.spec.ts`): verify `/experience`, `/experience/pages`, `/experience/appearance`, draft isolation (`DR-002`), publish, and rollback against live PG16/Redis7.
+Why: Completes the App Experience module (`ADR-010`, `CR-008`) as the first remaining Admin Panel module batch (`EXECUTION_PLAN.md` §3D).
+Impact analysis:
+  Requirements/stories: CAP-003, CAP-006, US-004, US-005, US-008, DR-001, DR-002, DR-004, ADR-010
+  Slices and tasks: Adds `S-004D` (`TASK-057` -> `TASK-058` & `TASK-059` -> `TASK-060` -> `TASK-061`)
+  Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json`
+  Tests: Drizzle migration apply/rollback test, OpenAPI contract checks, backend unit + PG/Redis integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright specs, and live PG/Redis E2E
+  Effort / schedule / risk: ~8–12h across 5 tasks, low risk (additive forward migration + backward-compatible `HomeExperienceDto`)
+Options: A (full 5-task `S-004D` App Experience SDUI implementation across schema, API, SDK, Admin UI, and live E2E) | B (UI-only static JSON editor without version history, navigation, or appearance tables)
+Recommended: A
+Decision: Human project owner (`2026-12-14`, `"proceed"`), Option A approved.
+Outcome: Approved on `main`; executing `TASK-057` -> `TASK-061` sequentially.
+
 ---
 
 ## Closed change requests
