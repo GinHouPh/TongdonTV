@@ -114,6 +114,34 @@ export interface TitleDetailDto extends TitleSummaryDto {
   assets?: Array<Record<string, unknown>>;
 }
 
+export type ExperiencePlatform = "all" | "web" | "mobile" | "desktop" | "tv";
+
+export type ExperienceSectionType =
+  | "hero_banner"
+  | "hero_carousel"
+  | "collection_rail"
+  | "continue_watching"
+  | "promo_banner"
+  | "category_filter_bar"
+  | "collection_grid";
+
+export type ExperienceCardStyle = "portrait" | "landscape_16_9" | "top_10_ranked";
+
+export interface ExperienceSectionDto {
+  id: string;
+  type: ExperienceSectionType;
+  title: string;
+  cardStyle?: ExperienceCardStyle;
+  collectionId?: string | null;
+  titleIds?: string[];
+  headline?: string;
+  subheadline?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  artworkUrl?: string;
+  items: TitleSummaryDto[];
+}
+
 export interface CollectionRailDto {
   id: string;
   title: string;
@@ -121,8 +149,81 @@ export interface CollectionRailDto {
 }
 
 export interface HomeExperienceDto {
+  id?: string;
+  pageSlug?: string;
+  platform?: string;
+  status?: "draft" | "published";
+  version?: number;
+  publishedAt?: string | null;
   hero: Record<string, unknown> | null;
+  sections?: ExperienceSectionDto[];
   rails: CollectionRailDto[];
+}
+
+export interface ExperiencePageSummaryDto {
+  pageSlug: string;
+  platform: string;
+  status: "draft" | "published";
+  version: number;
+  sectionCount: number;
+  publishedAt?: string | null;
+}
+
+export interface ExperienceVersionSummaryDto {
+  id: string;
+  pageSlug: string;
+  platform: string;
+  status: "draft" | "published";
+  version: number;
+  publishedAt?: string | null;
+  createdAt: string;
+}
+
+export interface ExperienceNavItemDto {
+  id: string;
+  label: string;
+  targetPageSlug: string;
+  sortOrder: number;
+  isActive: boolean;
+  platforms: ExperiencePlatform[];
+}
+
+export interface ExperienceNavigationEnvelopeDto {
+  id?: string | null;
+  platform: string;
+  status: "draft" | "published";
+  version: number;
+  publishedAt?: string | null;
+  items: ExperienceNavItemDto[];
+}
+
+export interface ExperienceThemePresetDto {
+  presetName: string;
+  accentColor: string;
+  surfaceMode: "dark" | "light";
+  bannerText: string;
+  bannerHref?: string;
+}
+
+export interface ExperiencePopupDto {
+  id: string;
+  title: string;
+  message: string;
+  ctaLabel: string;
+  ctaHref: string;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  isActive: boolean;
+}
+
+export interface ExperienceAppearanceEnvelopeDto {
+  id?: string | null;
+  platform: string;
+  status: "draft" | "published";
+  version: number;
+  publishedAt?: string | null;
+  theme: ExperienceThemePresetDto;
+  popups: ExperiencePopupDto[];
 }
 
 export interface ContinueWatchingItemDto {
