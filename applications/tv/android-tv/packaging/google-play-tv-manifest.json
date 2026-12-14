@@ -1,0 +1,15 @@
+{
+  "platform": "android_tv",
+  "applicationId": "com.tongdontv.tv",
+  "minSdk": 26,
+  "targetSdk": 35,
+  "leanbackRequired": true,
+  "touchscreenRequired": false,
+  "playerStack": "androidx.media3",
+  "drmModes": ["clear-mediamtx-sandbox", "widevine-l1", "widevine-l3"],
+  "signing": {
+    "keystoreEnv": "TONGDON_TV_ANDROID_KEYSTORE",
+    "keyAliasEnv": "TONGDON_TV_ANDROID_KEY_ALIAS"
+  },
+  "adrRef": "ADR-009"
+}
