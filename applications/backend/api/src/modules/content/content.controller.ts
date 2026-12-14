@@ -3,10 +3,15 @@ import type { z } from "zod";
 import type { AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
 import {
+  AdminExperiencePagesQuerySchema,
+  AdminExperiencePlatformQuerySchema,
   AdminExperienceQuerySchema,
   AdminTitlesQuerySchema,
   CatalogQuerySchema,
   CollectionWriteSchema,
+  ExperienceAppearanceUpdateSchema,
+  ExperienceNavigationUpdateSchema,
+  ExperienceRollbackSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
   SearchQuerySchema,
@@ -182,6 +187,7 @@ export class ContentController {
     const exp = await this.getService().adminGetExperience({
       claims,
       platform: query.platform,
+      pageSlug: query.pageSlug,
       correlationId: request.id,
     });
     return reply.status(200).send(exp);
@@ -193,11 +199,95 @@ export class ContentController {
     const exp = await this.getService().adminUpdateExperience({
       claims,
       platform: body.platform,
+      pageSlug: body.pageSlug,
       layoutJson: body.layoutJson,
       publish: body.publish,
       correlationId: request.id,
     });
     return reply.status(200).send(exp);
+  };
+
+  adminListExperiencePages = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminExperiencePagesQuerySchema, request.query ?? {});
+    const res = await this.getService().adminListExperiencePages({
+      claims,
+      platform: query.platform,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminGetExperienceHistory = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminExperienceQuerySchema, request.query ?? {});
+    const res = await this.getService().adminGetExperienceHistory({
+      claims,
+      platform: query.platform,
+      pageSlug: query.pageSlug,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminRollbackExperience = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperienceRollbackSchema, request.body);
+    const exp = await this.getService().adminRollbackExperience({
+      claims,
+      versionId: body.versionId,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(exp);
+  };
+
+  adminGetExperienceNavigation = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminExperiencePlatformQuerySchema, request.query ?? {});
+    const res = await this.getService().adminGetExperienceNavigation({
+      claims,
+      platform: query.platform,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminUpdateExperienceNavigation = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperienceNavigationUpdateSchema, request.body);
+    const res = await this.getService().adminUpdateExperienceNavigation({
+      claims,
+      platform: body.platform,
+      items: body.items,
+      publish: body.publish,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminGetExperienceAppearance = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminExperiencePlatformQuerySchema, request.query ?? {});
+    const res = await this.getService().adminGetExperienceAppearance({
+      claims,
+      platform: query.platform,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminUpdateExperienceAppearance = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperienceAppearanceUpdateSchema, request.body);
+    const res = await this.getService().adminUpdateExperienceAppearance({
+      claims,
+      platform: body.platform,
+      theme: body.theme,
+      popups: body.popups,
+      publish: body.publish,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
   };
 
   adminListCollections = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -258,6 +348,20 @@ export class ContentController {
     const claims = this.tryAuthenticate(request);
     const query = parseWithSchema(HomeQuerySchema, request.query ?? {});
     const exp = await this.getService().getHomeExperience({
+      platform: query.platform,
+      profileId: query.profileId,
+      claims,
+      countryCode: resolveCountryCode(request),
+    });
+    return reply.status(200).send(exp);
+  };
+
+  getExperiencePage = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.tryAuthenticate(request);
+    const { slug } = parseWithSchema(SlugParamSchema, request.params);
+    const query = parseWithSchema(HomeQuerySchema, request.query ?? {});
+    const exp = await this.getService().getExperiencePage({
+      pageSlug: slug,
       platform: query.platform,
       profileId: query.profileId,
       claims,

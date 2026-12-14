@@ -60,10 +60,72 @@ export const TerritoryRightUpsertSchema = z
   })
   .strict();
 
+export const ExperiencePlatformSchema = z.enum(["all", "web", "mobile", "desktop", "tv"]);
+
+export const ExperiencePageSlugSchema = z.string().trim().min(1).max(80);
+
 export const ExperienceUpdateSchema = z
   .object({
-    platform: z.enum(["all", "web", "mobile", "desktop", "tv"]),
+    platform: ExperiencePlatformSchema,
+    pageSlug: ExperiencePageSlugSchema.default("home"),
     layoutJson: z.record(z.string(), z.unknown()),
+    publish: z.boolean().default(false),
+  })
+  .strict();
+
+export const ExperienceRollbackSchema = z
+  .object({
+    versionId: z.string().uuid(),
+  })
+  .strict();
+
+export const ExperienceNavItemSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    label: z.string().min(1).max(100),
+    targetPageSlug: ExperiencePageSlugSchema,
+    sortOrder: z.number().int(),
+    isActive: z.boolean(),
+    platforms: z.array(ExperiencePlatformSchema),
+  })
+  .strict();
+
+export const ExperienceNavigationUpdateSchema = z
+  .object({
+    platform: ExperiencePlatformSchema,
+    items: z.array(ExperienceNavItemSchema),
+    publish: z.boolean().default(false),
+  })
+  .strict();
+
+export const ExperienceThemePresetSchema = z
+  .object({
+    presetName: z.string().min(1).max(80),
+    accentColor: z.string().min(1).max(32),
+    surfaceMode: z.enum(["dark", "light"]),
+    bannerText: z.string().max(500),
+    bannerHref: z.string().max(500).optional(),
+  })
+  .strict();
+
+export const ExperiencePopupSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    title: z.string().min(1).max(160),
+    message: z.string().min(1).max(1000),
+    ctaLabel: z.string().max(80),
+    ctaHref: z.string().max(500),
+    validFrom: z.string().datetime().nullable().optional(),
+    validUntil: z.string().datetime().nullable().optional(),
+    isActive: z.boolean(),
+  })
+  .strict();
+
+export const ExperienceAppearanceUpdateSchema = z
+  .object({
+    platform: ExperiencePlatformSchema,
+    theme: ExperienceThemePresetSchema,
+    popups: z.array(ExperiencePopupSchema),
     publish: z.boolean().default(false),
   })
   .strict();
@@ -93,7 +155,16 @@ export const AdminTitlesQuerySchema = z.object({
 });
 
 export const AdminExperienceQuerySchema = z.object({
-  platform: z.enum(["all", "web", "mobile", "desktop", "tv"]).default("all"),
+  platform: ExperiencePlatformSchema.default("all"),
+  pageSlug: ExperiencePageSlugSchema.default("home"),
+});
+
+export const AdminExperiencePagesQuerySchema = z.object({
+  platform: ExperiencePlatformSchema.optional(),
+});
+
+export const AdminExperiencePlatformQuerySchema = z.object({
+  platform: ExperiencePlatformSchema.default("all"),
 });
 
 export const UuidParamSchema = z.object({

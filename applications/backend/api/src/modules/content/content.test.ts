@@ -232,7 +232,11 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
       castCrew: [],
       relatedTitleIds: [],
     });
-    repo.seedAsset(pubTitle.id, { kind: "video_source", processingStatus: "ready", durationSeconds: 120 });
+    repo.seedAsset(pubTitle.id, {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      kind: "video_source",
+      processingStatus: "ready",
+    });
     await repo.upsertTerritoryRight({
       titleId: pubTitle.id,
       countryCode: "US",

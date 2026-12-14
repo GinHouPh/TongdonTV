@@ -1,8 +1,9 @@
+import crypto from "node:crypto";
 import {
   canTransitionEditorialStatus,
   evaluatePublishBlockers,
-  filterHomeExperienceForConsumer,
   maturityRank,
+  type ConsumerCatalogTitle,
   type EditorialStatus,
   type ExperienceRailConfig,
 } from "@tongdontv/services/content";
@@ -16,11 +17,55 @@ import type {
   CastCrewMember,
   ContentRepository,
   ContentTitleRecord,
+  ExperienceConfigRecord,
+  ExperienceNavItemRecord,
+  ExperiencePopupRecord,
+  ExperienceThemePresetRecord,
 } from "./content.repository.js";
 
 const EDITOR_ROLES = ["content_editor", "reviewer_publisher", "super_admin"];
 const PUBLISHER_ROLES = ["reviewer_publisher", "super_admin"];
 const EXPERIENCE_ADMIN_ROLES = ["content_editor", "super_admin"];
+
+const SECTION_TYPES = new Set([
+  "hero_banner",
+  "hero_carousel",
+  "collection_rail",
+  "continue_watching",
+  "promo_banner",
+  "category_filter_bar",
+  "collection_grid",
+] as const);
+
+const CARD_STYLES = new Set(["portrait", "landscape_16_9", "top_10_ranked"] as const);
+
+interface ParsedSectionConfig {
+  id: string;
+  type:
+    | "hero_banner"
+    | "hero_carousel"
+    | "collection_rail"
+    | "continue_watching"
+    | "promo_banner"
+    | "category_filter_bar"
+    | "collection_grid";
+  title: string;
+  cardStyle?: "portrait" | "landscape_16_9" | "top_10_ranked" | undefined;
+  collectionId?: string | null | undefined;
+  titleIds?: string[] | undefined;
+  headline?: string | undefined;
+  subheadline?: string | undefined;
+  ctaLabel?: string | undefined;
+  ctaHref?: string | undefined;
+  artworkUrl?: string | undefined;
+}
+
+const DEFAULT_APPEARANCE_THEME: ExperienceThemePresetRecord = {
+  presetName: "Editorial Crimson Dark",
+  accentColor: "#D90429",
+  surfaceMode: "dark",
+  bannerText: "",
+};
 
 function buildPagination(total: number, page: number, limit: number) {
   return {
@@ -55,17 +100,22 @@ function serializeTitleDetail(t: ContentTitleRecord) {
   };
 }
 
-function parseRailsFromLayout(layoutJson: Record<string, unknown>): {
+function parseExperienceLayout(layoutJson: Record<string, unknown>): {
   hero: Record<string, unknown> | null;
   rails: ExperienceRailConfig[];
+  sections: ParsedSectionConfig[];
   allTitleIds: string[];
+  allCollectionIds: string[];
 } {
   const hero =
     layoutJson.hero && typeof layoutJson.hero === "object"
       ? (layoutJson.hero as Record<string, unknown>)
       : null;
   const rawRails = Array.isArray(layoutJson.rails) ? layoutJson.rails : [];
+  const rawSections = Array.isArray(layoutJson.sections) ? layoutJson.sections : null;
   const allTitleIds: string[] = [];
+  const allCollectionIds: string[] = [];
+
   if (hero && typeof hero.titleId === "string") {
     allTitleIds.push(hero.titleId);
   }
@@ -83,7 +133,89 @@ function parseRailsFromLayout(layoutJson: Record<string, unknown>): {
     rails.push({ id, title, titleIds });
   }
 
-  return { hero, rails, allTitleIds };
+  const sections: ParsedSectionConfig[] = [];
+  if (rawSections) {
+    for (const s of rawSections) {
+      if (!s || typeof s !== "object") continue;
+      const rec = s as Record<string, unknown>;
+      const id = typeof rec.id === "string" && rec.id.length > 0 ? rec.id : crypto.randomUUID();
+      const rawType = typeof rec.type === "string" ? rec.type : "collection_rail";
+      const type = SECTION_TYPES.has(rawType as ParsedSectionConfig["type"])
+        ? (rawType as ParsedSectionConfig["type"])
+        : "collection_rail";
+      const title = typeof rec.title === "string" ? rec.title : "";
+      const rawCardStyle = typeof rec.cardStyle === "string" ? rec.cardStyle : undefined;
+      const cardStyle =
+        rawCardStyle && CARD_STYLES.has(rawCardStyle as NonNullable<ParsedSectionConfig["cardStyle"]>)
+          ? (rawCardStyle as ParsedSectionConfig["cardStyle"])
+          : undefined;
+      const collectionId = typeof rec.collectionId === "string" && rec.collectionId.length > 0
+        ? rec.collectionId
+        : null;
+      if (collectionId) allCollectionIds.push(collectionId);
+      const titleIds = Array.isArray(rec.titleIds)
+        ? rec.titleIds.filter((item): item is string => typeof item === "string")
+        : [];
+      allTitleIds.push(...titleIds);
+
+      sections.push({
+        id,
+        type,
+        title,
+        ...(cardStyle ? { cardStyle } : {}),
+        ...(collectionId ? { collectionId } : {}),
+        ...(titleIds.length > 0 ? { titleIds } : {}),
+        ...(typeof rec.headline === "string" ? { headline: rec.headline } : {}),
+        ...(typeof rec.subheadline === "string" ? { subheadline: rec.subheadline } : {}),
+        ...(typeof rec.ctaLabel === "string" ? { ctaLabel: rec.ctaLabel } : {}),
+        ...(typeof rec.ctaHref === "string" ? { ctaHref: rec.ctaHref } : {}),
+        ...(typeof rec.artworkUrl === "string" ? { artworkUrl: rec.artworkUrl } : {}),
+      });
+    }
+  } else {
+    if (hero && typeof hero.titleId === "string") {
+      sections.push({
+        id: "hero",
+        type: "hero_banner",
+        title: "Featured Hero",
+        titleIds: [hero.titleId],
+      });
+    }
+    for (const r of rails) {
+      sections.push({
+        id: r.id,
+        type: "collection_rail",
+        title: r.title,
+        titleIds: [...r.titleIds],
+      });
+    }
+  }
+
+  return { hero, rails, sections, allTitleIds, allCollectionIds };
+}
+
+function isConsumerVisible(
+  t: ConsumerCatalogTitle,
+  countryCode: string,
+  maxMaturityRating: string,
+  nowMs: number,
+): boolean {
+  if (t.editorialStatus !== "published") return false;
+  if (t.publishAt && t.publishAt.getTime() > nowMs) return false;
+  if (!t.allowedCountries.has(countryCode.toUpperCase())) return false;
+  if (maturityRank(t.maturityRating) > maturityRank(maxMaturityRating)) return false;
+  return true;
+}
+
+function toTitleSummaryDto(t: ConsumerCatalogTitle) {
+  return {
+    id: t.id,
+    slug: t.slug,
+    type: t.type,
+    title: t.title,
+    synopsis: t.synopsis,
+    maturityRating: t.maturityRating,
+  };
 }
 
 export class ContentService {
@@ -411,9 +543,94 @@ export class ContentService {
     };
   }
 
+  private async hydrateExperienceConfig(
+    config: ExperienceConfigRecord,
+    options: { includeDrafts: boolean; countryCode?: string; maxMaturityRating?: string },
+  ) {
+    const parsed = parseExperienceLayout(config.layoutJson);
+    const collectionsMap = await this.repository.getCollectionsByIds(
+      Array.from(new Set(parsed.allCollectionIds)),
+    );
+    const expandedTitleIds = new Set(parsed.allTitleIds);
+    for (const col of collectionsMap.values()) {
+      if (options.includeDrafts || col.isActive) {
+        for (const id of col.titleIds) expandedTitleIds.add(id);
+      }
+    }
+    const titlesMap = await this.repository.getTitlesWithCountriesByIds(
+      Array.from(expandedTitleIds),
+    );
+
+    const nowMs = Date.now();
+    const resolveItem = (id: string) => {
+      const t = titlesMap.get(id);
+      if (!t) return undefined;
+      if (
+        !options.includeDrafts &&
+        !isConsumerVisible(t, options.countryCode ?? "US", options.maxMaturityRating ?? "adult", nowMs)
+      ) {
+        return undefined;
+      }
+      return toTitleSummaryDto(t);
+    };
+
+    let hero = parsed.hero;
+    if (!options.includeDrafts && hero && typeof hero.titleId === "string") {
+      if (!resolveItem(hero.titleId)) {
+        hero = null;
+      }
+    }
+
+    const sections = parsed.sections.map((section) => {
+      const col = section.collectionId ? collectionsMap.get(section.collectionId) : undefined;
+      const sourceIds = section.collectionId
+        ? col && (options.includeDrafts || col.isActive)
+          ? col.titleIds
+          : []
+        : section.titleIds ?? [];
+      const items = sourceIds
+        .map(resolveItem)
+        .filter((item): item is NonNullable<typeof item> => item !== undefined);
+      return {
+        ...section,
+        items,
+      };
+    });
+
+    const rails =
+      parsed.rails.length > 0
+        ? parsed.rails.map((r) => ({
+            id: r.id,
+            title: r.title,
+            items: r.titleIds
+              .map(resolveItem)
+              .filter((item): item is NonNullable<typeof item> => item !== undefined),
+          }))
+        : sections
+            .filter((s) => s.type === "collection_rail" || s.type === "collection_grid")
+            .map((s) => ({
+              id: s.id,
+              title: s.title,
+              items: s.items,
+            }));
+
+    return {
+      id: config.id,
+      pageSlug: config.pageSlug,
+      platform: config.platform,
+      status: config.status,
+      version: config.version,
+      publishedAt: config.publishedAt ? config.publishedAt.toISOString() : null,
+      hero,
+      sections,
+      rails,
+    };
+  }
+
   async adminGetExperience(input: {
     claims: AccessTokenClaims;
     platform: string;
+    pageSlug?: string;
     correlationId: string;
   }) {
     await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
@@ -423,35 +640,27 @@ export class ContentService {
       correlationId: input.correlationId,
     });
 
-    const config = await this.repository.getExperienceConfig(input.platform, true);
+    const pageSlug = input.pageSlug ?? "home";
+    const config = await this.repository.getExperienceConfig(input.platform, true, pageSlug);
     if (!config) {
-      return { hero: null, rails: [] };
+      return {
+        pageSlug,
+        platform: input.platform,
+        status: "draft" as const,
+        version: 0,
+        publishedAt: null,
+        hero: null,
+        sections: [],
+        rails: [],
+      };
     }
-    const { hero, rails, allTitleIds } = parseRailsFromLayout(config.layoutJson);
-    const titlesMap = await this.repository.getTitlesWithCountriesByIds(allTitleIds);
-    return {
-      hero,
-      rails: rails.map((r) => ({
-        id: r.id,
-        title: r.title,
-        items: r.titleIds
-          .map((id) => titlesMap.get(id))
-          .filter((item): item is NonNullable<typeof item> => item !== undefined)
-          .map((t) => ({
-            id: t.id,
-            slug: t.slug,
-            type: t.type,
-            title: t.title,
-            synopsis: t.synopsis,
-            maturityRating: t.maturityRating,
-          })),
-      })),
-    };
+    return this.hydrateExperienceConfig(config, { includeDrafts: true });
   }
 
   async adminUpdateExperience(input: {
     claims: AccessTokenClaims;
     platform: string;
+    pageSlug?: string;
     layoutJson: Record<string, unknown>;
     publish: boolean;
     correlationId: string;
@@ -465,6 +674,7 @@ export class ContentService {
 
     const saved = await this.repository.saveExperienceConfig({
       platform: input.platform,
+      pageSlug: input.pageSlug ?? "home",
       layoutJson: input.layoutJson,
       publish: input.publish,
     });
@@ -477,14 +687,274 @@ export class ContentService {
       targetId: saved.id,
       correlationId: input.correlationId,
       outcome: "success",
-      metadataRedacted: redactAuditMetadata({ platform: saved.platform, status: saved.status }),
+      metadataRedacted: redactAuditMetadata({
+        platform: saved.platform,
+        pageSlug: saved.pageSlug,
+        version: saved.version,
+        status: saved.status,
+      }),
     });
 
-    const { hero, rails } = parseRailsFromLayout(saved.layoutJson);
+    return this.hydrateExperienceConfig(saved, { includeDrafts: true });
+  }
+
+  async adminListExperiencePages(input: {
+    claims: AccessTokenClaims;
+    platform?: string | undefined;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.pages.list",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const rows = await this.repository.listExperiencePages(input.platform);
     return {
-      hero,
-      rails: rails.map((r) => ({ id: r.id, title: r.title, items: [] })),
+      data: rows.map((row) => {
+        const parsed = parseExperienceLayout(row.layoutJson);
+        return {
+          pageSlug: row.pageSlug,
+          platform: row.platform,
+          status: row.status,
+          version: row.version,
+          sectionCount: parsed.sections.length,
+          publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+        };
+      }),
     };
+  }
+
+  async adminGetExperienceHistory(input: {
+    claims: AccessTokenClaims;
+    platform: string;
+    pageSlug: string;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.history.read",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const rows = await this.repository.listExperienceHistory(input.platform, input.pageSlug);
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        pageSlug: row.pageSlug,
+        platform: row.platform,
+        status: row.status,
+        version: row.version,
+        publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async adminRollbackExperience(input: {
+    claims: AccessTokenClaims;
+    versionId: string;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.rollback",
+      targetType: "experience_config",
+      targetId: input.versionId,
+      correlationId: input.correlationId,
+    });
+    const target = await this.repository.getExperienceConfigById(input.versionId);
+    if (!target) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Experience version not found");
+    }
+    const saved = await this.repository.saveExperienceConfig({
+      platform: target.platform,
+      pageSlug: target.pageSlug,
+      layoutJson: target.layoutJson,
+      publish: true,
+    });
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.rollback",
+      targetType: "experience_config",
+      targetId: saved.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        platform: saved.platform,
+        pageSlug: saved.pageSlug,
+        restoredFromVersionId: input.versionId,
+        restoredFromVersion: target.version,
+        newVersion: saved.version,
+      }),
+    });
+    return this.hydrateExperienceConfig(saved, { includeDrafts: true });
+  }
+
+  async adminGetExperienceNavigation(input: {
+    claims: AccessTokenClaims;
+    platform: string;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.navigation.read",
+      targetType: "experience_navigation",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const rec = await this.repository.getExperienceNavigation(input.platform, true);
+    if (!rec) {
+      return {
+        id: null,
+        platform: input.platform,
+        status: "draft" as const,
+        version: 0,
+        publishedAt: null,
+        items: [],
+      };
+    }
+    return {
+      id: rec.id,
+      platform: rec.platform,
+      status: rec.status,
+      version: rec.version,
+      publishedAt: rec.publishedAt ? rec.publishedAt.toISOString() : null,
+      items: rec.items,
+    };
+  }
+
+  async adminUpdateExperienceNavigation(input: {
+    claims: AccessTokenClaims;
+    platform: string;
+    items: ExperienceNavItemRecord[];
+    publish: boolean;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.navigation.update",
+      targetType: "experience_navigation",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const saved = await this.repository.saveExperienceNavigation({
+      platform: input.platform,
+      items: input.items,
+      publish: input.publish,
+    });
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.navigation.update",
+      targetType: "experience_navigation",
+      targetId: saved.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        platform: saved.platform,
+        status: saved.status,
+        version: saved.version,
+        itemCount: saved.items.length,
+      }),
+    });
+    return {
+      id: saved.id,
+      platform: saved.platform,
+      status: saved.status,
+      version: saved.version,
+      publishedAt: saved.publishedAt ? saved.publishedAt.toISOString() : null,
+      items: saved.items,
+    };
+  }
+
+  async adminGetExperienceAppearance(input: {
+    claims: AccessTokenClaims;
+    platform: string;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.appearance.read",
+      targetType: "experience_appearance",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const rec = await this.repository.getExperienceAppearance(input.platform, true);
+    if (!rec) {
+      return {
+        id: null,
+        platform: input.platform,
+        status: "draft" as const,
+        version: 0,
+        publishedAt: null,
+        theme: DEFAULT_APPEARANCE_THEME,
+        popups: [],
+      };
+    }
+    return {
+      id: rec.id,
+      platform: rec.platform,
+      status: rec.status,
+      version: rec.version,
+      publishedAt: rec.publishedAt ? rec.publishedAt.toISOString() : null,
+      theme: rec.theme,
+      popups: rec.popups,
+    };
+  }
+
+  async adminUpdateExperienceAppearance(input: {
+    claims: AccessTokenClaims;
+    platform: string;
+    theme: ExperienceThemePresetRecord;
+    popups: ExperiencePopupRecord[];
+    publish: boolean;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.appearance.update",
+      targetType: "experience_appearance",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const saved = await this.repository.saveExperienceAppearance({
+      platform: input.platform,
+      theme: input.theme,
+      popups: input.popups,
+      publish: input.publish,
+    });
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.appearance.update",
+      targetType: "experience_appearance",
+      targetId: saved.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        platform: saved.platform,
+        status: saved.status,
+        version: saved.version,
+        presetName: saved.theme.presetName,
+        popupCount: saved.popups.length,
+      }),
+    });
+    return {
+      id: saved.id,
+      platform: saved.platform,
+      status: saved.status,
+      version: saved.version,
+      publishedAt: saved.publishedAt ? saved.publishedAt.toISOString() : null,
+      theme: saved.theme,
+      popups: saved.popups,
+    };
+  }
+
+  private async resolveMaxMaturityRating(
+    profileId: string | undefined,
+    claims: AccessTokenClaims | undefined,
+  ): Promise<string> {
+    if (!profileId || !claims) return "adult";
+    const profile = await this.repository.getProfileForUser(profileId, claims.sub);
+    if (!profile) return "adult";
+    return profile.isKids ? "pg" : profile.maturityRating;
   }
 
   async getHomeExperience(input: {
@@ -493,26 +963,34 @@ export class ContentService {
     claims?: AccessTokenClaims | undefined;
     countryCode: string;
   }) {
-    let maxMaturityRating = "adult";
-    if (input.profileId && input.claims) {
-      const profile = await this.repository.getProfileForUser(input.profileId, input.claims.sub);
-      if (profile) {
-        maxMaturityRating = profile.isKids ? "pg" : profile.maturityRating;
-      }
-    }
-
-    const config = await this.repository.getExperienceConfig(input.platform ?? "web", false);
+    const maxMaturityRating = await this.resolveMaxMaturityRating(input.profileId, input.claims);
+    const platform = input.platform ?? "web";
+    const config = await this.repository.getExperienceConfig(platform, false, "home");
     if (!config) {
-      return { hero: null, rails: [] };
+      return { pageSlug: "home", platform, hero: null, sections: [], rails: [] };
     }
+    return this.hydrateExperienceConfig(config, {
+      includeDrafts: false,
+      countryCode: input.countryCode,
+      maxMaturityRating,
+    });
+  }
 
-    const { hero, rails, allTitleIds } = parseRailsFromLayout(config.layoutJson);
-    const titlesById = await this.repository.getTitlesWithCountriesByIds(allTitleIds);
-
-    return filterHomeExperienceForConsumer({
-      hero,
-      rails,
-      titlesById,
+  async getExperiencePage(input: {
+    pageSlug: string;
+    platform?: string | undefined;
+    profileId?: string | undefined;
+    claims?: AccessTokenClaims | undefined;
+    countryCode: string;
+  }) {
+    const maxMaturityRating = await this.resolveMaxMaturityRating(input.profileId, input.claims);
+    const platform = input.platform ?? "web";
+    const config = await this.repository.getExperienceConfig(platform, false, input.pageSlug);
+    if (!config) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Experience page not found or unpublished");
+    }
+    return this.hydrateExperienceConfig(config, {
+      includeDrafts: false,
       countryCode: input.countryCode,
       maxMaturityRating,
     });
