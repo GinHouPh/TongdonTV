@@ -38,13 +38,19 @@ function jsonOk(body: unknown, status = 200) {
   });
 }
 
+function resolveFetchUrl(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
 describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
   it("supports typed SDUI sections, Title/Collection picker, DR-002 draft badges, version rollback, and 0 axe violations on /experience", async () => {
     window.history.replaceState(null, "", "/experience?platform=web&pageSlug=home");
     signInEditor();
 
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input.url;
+      const url = resolveFetchUrl(input);
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/admin/experience/history")) {
         return jsonOk({
@@ -182,7 +188,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
 
     expect(await screen.findByText(/Curated Picks/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Draft Hidden Gem/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Unpublished/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Unpublished \(DR-002\)/i).length).toBeGreaterThan(0);
 
     // Version history & rollback trigger
     const restoreButtons = await screen.findAllByRole("button", { name: /Restore/i });
@@ -199,7 +205,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
     signInEditor();
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input.url;
+      const url = resolveFetchUrl(input);
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/admin/experience/pages")) {
         return jsonOk({
@@ -289,7 +295,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
     signInEditor();
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input.url;
+      const url = resolveFetchUrl(input);
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/admin/experience/appearance")) {
         if (method === "PUT") {

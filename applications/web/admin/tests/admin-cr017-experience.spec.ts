@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+function makeFakeJwt(roles: string[]): string {
+  const header = Buffer.from(JSON.stringify({ alg: "EdDSA", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({ sub: "admin-1", roles, mfaVerified: true }),
+  ).toString("base64url");
+  return `${header}.${payload}.sig`;
+}
+
 test("CR-017 App Experience studio: SDUI sections, rollback, pages/navigation, and themes/popups", async ({
   page,
 }) => {
@@ -10,7 +18,11 @@ test("CR-017 App Experience studio: SDUI sections, rollback, pages/navigation, a
       body: JSON.stringify({
         user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
         mfaRequired: false,
-        tokens: { accessToken: "admin-at", refreshToken: "admin-rt", expiresIn: 900 },
+        tokens: {
+          accessToken: makeFakeJwt(["super_admin", "content_editor"]),
+          refreshToken: "admin-rt",
+          expiresIn: 900,
+        },
       }),
     }),
   );
@@ -179,7 +191,7 @@ test("CR-017 App Experience studio: SDUI sections, rollback, pages/navigation, a
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
   await expect(page.getByRole("heading", { name: "Experience Rail Builder" })).toBeVisible();
-  await expect(page.getByText("Featured Picks").first()).toBeVisible();
+  await expect(page.getByTestId("device-preview-web").getByText("Featured Picks")).toBeVisible();
 
   await page.getByRole("link", { name: "Pages & Navigation" }).click();
   await expect(page).toHaveURL(/\/experience\/pages/);
