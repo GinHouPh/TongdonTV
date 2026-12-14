@@ -1,0 +1,13 @@
+app_id: com.tongdontv.desktop
+name: TongdonTV Desktop
+min_ubuntu_lts: "22.04"
+architectures:
+  - x86_64
+  - aarch64
+formats:
+  - AppImage
+  - deb
+playback_backend: clear_hls_dash_spk002
+hardware_decode:
+  - VAAPI
+  - VDPAU

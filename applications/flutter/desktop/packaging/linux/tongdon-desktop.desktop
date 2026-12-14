@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TongdonTV Desktop
+Comment=TongdonTV Streaming Media Client
+Exec=tongdon_desktop %u
+Icon=tongdon-desktop
+Categories=AudioVideo;Video;Player;
+MimeType=x-scheme-handler/tongdontv;
+Terminal=false

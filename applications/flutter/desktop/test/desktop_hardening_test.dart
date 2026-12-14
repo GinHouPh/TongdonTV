@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 // ignore: deprecated_member_use
@@ -207,7 +206,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio))],
+        overrides: [
+          tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+          desktopResumeStoreProvider.overrideWithValue(InMemoryDesktopResumeStore()),
+        ],
         child: const TongdonDesktopApp(),
       ),
     );
@@ -287,6 +289,7 @@ void main() {
     // Simulate app restart with fresh ProviderScope sharing the persisted store.
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
           desktopResumeStoreProvider.overrideWithValue(resumeStore),

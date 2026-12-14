@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.tongdontv.desktop</string>
+  <key>CFBundleName</key>
+  <string>TongdonTV Desktop</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>HardenedRuntime</key>
+  <true/>
+  <key>NotarizationAppleIdEnv</key>
+  <string>TONGDON_APPLE_NOTARY_ID</string>
+  <key>NotarizationTeamIdEnv</key>
+  <string>TONGDON_APPLE_TEAM_ID</string>
+  <key>SupportedArchitectures</key>
+  <array>
+    <string>arm64</string>
+    <string>x86_64</string>
+  </array>
+</dict>
+</plist>
