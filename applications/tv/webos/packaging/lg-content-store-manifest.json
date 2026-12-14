@@ -1,0 +1,20 @@
+{
+  "platform": "lg_webos",
+  "appId": "tv.tongdon.webos",
+  "packager": "ares-package",
+  "supportedVersions": ["webOS 6.0", "webOS 22", "webOS 23", "webOS 24"],
+  "display": {
+    "resolution": "1920x1080",
+    "overscanSafePercent": 5
+  },
+  "playback": {
+    "protocols": ["hls", "dash"],
+    "drmModes": ["clear-mediamtx-sandbox", "widevine", "playready"],
+    "adrRef": "ADR-009"
+  },
+  "storeRequirements": {
+    "disableBackHistoryAPI": true,
+    "rcuBackKeyCode": 461,
+    "remoteNavigationVerified": true
+  }
+}
