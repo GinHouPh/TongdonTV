@@ -21,5 +21,5 @@ pr: https://github.com/GinHouPh/TongdonTV/pull/17
   - [x] Twelve Admin widget discriminators are preserved, and unknown future values remain decodable for client fallback handling.
   - [x] Optional bootstrap fields, malformed required fields, and URL-encoded `platform`, `pageSlug`, and `profileId` are covered by tests.
 - **Demo (integration tasks only):** N/A
-- **Assumptions & limitations:** Desktop-specific consumer checks are not declared in the infrastructure command table. Project-wide pnpm suites and coverage were not run; this task's verification target is the Flutter networking package. Scope helper false-positive is described above.
+- **Assumptions & limitations:** Desktop-specific consumer checks are not declared in the infrastructure command table. The remote workspace CI did not reach full build/test stages because the existing E2E TypeScript import errors stopped the typecheck job. Coverage was not measured; this task's targeted Flutter suite is complete. Scope helper false-positive is described above.
 - **Spec impact:** none
