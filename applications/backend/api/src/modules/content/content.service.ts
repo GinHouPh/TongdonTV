@@ -153,13 +153,38 @@ function serializeTitleDetail(t: ContentTitleRecord) {
   };
 }
 
+export interface ExperiencePageMetaRecord {
+  pageName?: string;
+  description?: string;
+  thumbnailUrl?: string;
+  seoTitle?: string;
+}
+
+function parseExperiencePageMeta(raw: unknown): ExperiencePageMetaRecord | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const rec = raw as Record<string, unknown>;
+  const meta: ExperiencePageMetaRecord = {
+    ...(typeof rec.pageName === "string" && rec.pageName.trim() ? { pageName: rec.pageName.trim() } : {}),
+    ...(typeof rec.description === "string" && rec.description.trim()
+      ? { description: rec.description.trim() }
+      : {}),
+    ...(typeof rec.thumbnailUrl === "string" && rec.thumbnailUrl.trim()
+      ? { thumbnailUrl: rec.thumbnailUrl.trim() }
+      : {}),
+    ...(typeof rec.seoTitle === "string" && rec.seoTitle.trim() ? { seoTitle: rec.seoTitle.trim() } : {}),
+  };
+  return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
 function parseExperienceLayout(layoutJson: Record<string, unknown>): {
+  pageMeta?: ExperiencePageMetaRecord;
   hero: Record<string, unknown> | null;
   rails: ExperienceRailConfig[];
   sections: ParsedSectionConfig[];
   allTitleIds: string[];
   allCollectionIds: string[];
 } {
+  const pageMeta = parseExperiencePageMeta(layoutJson.pageMeta);
   const hero =
     layoutJson.hero && typeof layoutJson.hero === "object"
       ? (layoutJson.hero as Record<string, unknown>)
@@ -274,7 +299,14 @@ function parseExperienceLayout(layoutJson: Record<string, unknown>): {
     }
   }
 
-  return { hero, rails, sections, allTitleIds, allCollectionIds };
+  return {
+    ...(pageMeta ? { pageMeta } : {}),
+    hero,
+    rails,
+    sections,
+    allTitleIds,
+    allCollectionIds,
+  };
 }
 
 function isConsumerVisible(
@@ -704,6 +736,7 @@ export class ContentService {
       status: config.status,
       version: config.version,
       publishedAt: config.publishedAt ? config.publishedAt.toISOString() : null,
+      ...(parsed.pageMeta ? { pageMeta: parsed.pageMeta } : {}),
       hero,
       sections,
       rails,
@@ -798,14 +831,154 @@ export class ContentService {
         const parsed = parseExperienceLayout(row.layoutJson);
         return {
           pageSlug: row.pageSlug,
+          ...(parsed.pageMeta?.pageName ? { pageName: parsed.pageMeta.pageName } : {}),
+          ...(parsed.pageMeta?.description ? { description: parsed.pageMeta.description } : {}),
+          ...(parsed.pageMeta?.thumbnailUrl ? { thumbnailUrl: parsed.pageMeta.thumbnailUrl } : {}),
           platform: row.platform,
           status: row.status,
           version: row.version,
           sectionCount: parsed.sections.length,
           publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+          updatedAt: row.createdAt.toISOString(),
         };
       }),
     };
+  }
+
+  async adminCreateExperiencePage(input: {
+    claims: AccessTokenClaims;
+    pageName: string;
+    pageSlug: string;
+    description?: string | undefined;
+    thumbnailUrl?: string | undefined;
+    seoTitle?: string | undefined;
+    platform: string;
+    starterWidgetType?:
+      | "main_banner"
+      | "main_card_slider"
+      | "vertical_thumbnail_banner"
+      | "simple_banner"
+      | "blank"
+      | undefined;
+    publish: boolean;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.page.create",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+
+    const sanitizedSlug = input.pageSlug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80);
+    if (!sanitizedSlug) {
+      throw new AppError(400, "ERR_VALIDATION", "Valid page slug is required");
+    }
+
+    const existing = await this.repository.listExperiencePages(input.platform);
+    const conflict = existing.some(
+      (row) => row.pageSlug === sanitizedSlug && row.platform === input.platform,
+    );
+    if (conflict) {
+      throw new AppError(409, "ERR_CONFLICT", "Experience page already exists for this platform");
+    }
+
+    const pageMeta: ExperiencePageMetaRecord = {
+      pageName: input.pageName.trim(),
+      ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+      ...(input.thumbnailUrl?.trim() ? { thumbnailUrl: input.thumbnailUrl.trim() } : {}),
+      ...(input.seoTitle?.trim() ? { seoTitle: input.seoTitle.trim() } : {}),
+    };
+
+    const starterType =
+      input.starterWidgetType && input.starterWidgetType !== "blank"
+        ? input.starterWidgetType
+        : input.starterWidgetType === undefined
+          ? "main_banner"
+          : null;
+
+    const initialSections = starterType
+      ? [
+          {
+            id: `sec-hero-${crypto.randomUUID().slice(0, 8)}`,
+            type: starterType,
+            title: input.pageName.trim(),
+            headline: input.pageName.trim(),
+            subheadline: input.description?.trim() || "Curated streaming showcase",
+            ctaLabel: "Watch Now",
+            ctaHref: `/p/${sanitizedSlug}`,
+            artworkUrl: input.thumbnailUrl?.trim() || undefined,
+            titleIds: [],
+          },
+        ]
+      : [];
+
+    const saved = await this.repository.saveExperienceConfig({
+      platform: input.platform,
+      pageSlug: sanitizedSlug,
+      layoutJson: {
+        pageMeta,
+        hero: null,
+        rails: [],
+        sections: initialSections,
+      },
+      publish: input.publish,
+    });
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.page.create",
+      targetType: "experience_config",
+      targetId: saved.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        platform: saved.platform,
+        pageSlug: saved.pageSlug,
+        status: saved.status,
+      }),
+    });
+
+    return this.hydrateExperienceConfig(saved, { includeDrafts: true });
+  }
+
+  async adminDeleteExperiencePage(input: {
+    claims: AccessTokenClaims;
+    pageSlug: string;
+    platform?: string | undefined;
+    correlationId: string;
+  }): Promise<void> {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.page.delete",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const deleted = await this.repository.deleteExperiencePage(input.pageSlug, input.platform);
+    if (deleted === 0) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Experience page not found");
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.page.delete",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        pageSlug: input.pageSlug,
+        platform: input.platform ?? "any",
+        deletedVersions: deleted,
+      }),
+    });
   }
 
   async adminGetExperienceHistory(input: {

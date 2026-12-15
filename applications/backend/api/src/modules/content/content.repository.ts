@@ -250,6 +250,7 @@ export interface ContentRepository {
     publish: boolean;
   }): Promise<ExperienceConfigRecord>;
   listExperiencePages(platform?: string): Promise<ExperienceConfigRecord[]>;
+  deleteExperiencePage(pageSlug: string, platform?: string): Promise<number>;
   listExperienceHistory(platform: string, pageSlug: string): Promise<ExperienceConfigRecord[]>;
 
   getExperienceNavigation(
@@ -612,6 +613,18 @@ export class InMemoryContentRepository implements ContentRepository {
       }
     }
     return Array.from(latest.values()).sort((a, b) => a.pageSlug.localeCompare(b.pageSlug));
+  }
+
+  async deleteExperiencePage(pageSlug: string, platform?: string): Promise<number> {
+    let deleted = 0;
+    for (let i = this.experiences.length - 1; i >= 0; i -= 1) {
+      const e = this.experiences[i]!;
+      if (e.pageSlug === pageSlug && (!platform || e.platform === platform)) {
+        this.experiences.splice(i, 1);
+        deleted += 1;
+      }
+    }
+    return deleted;
   }
 
   async listExperienceHistory(platform: string, pageSlug: string): Promise<ExperienceConfigRecord[]> {
@@ -1277,6 +1290,16 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         publishedAt: row.published_at,
         createdAt: row.created_at,
       }));
+    },
+
+    async deleteExperiencePage(pageSlug, platform) {
+      const res = platform
+        ? await pool.query(
+            `DELETE FROM experience_configs WHERE page_slug = $1 AND platform = $2`,
+            [pageSlug, platform],
+          )
+        : await pool.query(`DELETE FROM experience_configs WHERE page_slug = $1`, [pageSlug]);
+      return res.rowCount ?? 0;
     },
 
     async listExperienceHistory(platform, pageSlug) {
