@@ -100,6 +100,14 @@ Depends on slices: S-004C
 Tasks: `TASK-057`, `TASK-058`, `TASK-059`, `TASK-060`, `TASK-061`
 Risk level: low · Spikes: —
 
+### S-004E: App Experience Builder Remodel (`CR-018`, `ADR-010`)
+Milestone: M2 · Capability: CAP-003, CAP-006 · Stories: US-004, US-005, US-008
+Acceptance tests: Forward migration & OpenAPI checks (`TASK-062`), backend PG/Redis unit & integration (`TASK-063`), React SDK unit tests (`TASK-064`), Admin Vitest/`axe-core`/Playwright specs (`TASK-065`), and live Docker/API/Admin E2E (`TASK-066`)
+Demo: Remodeled App Experience studio with Elementor-style 3-pane Page Builder across 12 OTT widgets (`Mix`/`Movies`/`TV Shows`/`Videos`/`Live TV`), WordPress-style hierarchical Navigation & 3-Part Header Studio (`Logo`, `Navigation Tree`, `Actions`), Variable Footer Builder, and unified client bootstrap (`GET /api/v1/experience/bootstrap`).
+Depends on slices: S-004D
+Tasks: `TASK-062`, `TASK-063`, `TASK-064`, `TASK-065`, `TASK-066`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).

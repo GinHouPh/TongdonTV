@@ -21,10 +21,10 @@ updated: 2026-12-14 05:25 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — **COMPLETE** (`S-004` `TASK-024`–`TASK-029`, `S-004A`–`S-004D` `TASK-030`–`TASK-061` all verified on `main`). Next milestone: `M3` (`S-005` / `S-006` Live, AVOD, Discovery, BI) or additional Admin modules (`Customers & Devices`, `Plans & Subscriptions`, `Streaming Infra`)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004E` (`CR-018` App Experience Builder Remodel: `TASK-062`–`TASK-066`) approved & active (following completed `S-004` / `S-004A`–`S-004D` `TASK-024`–`TASK-061`)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`: Admin/Web/Mobile/Desktop/TV hardening + live `S-004` E2E), `S-004A` (`TASK-030`–`TASK-034`), `S-004B` (`TASK-035`–`TASK-041`), `S-004C` (`TASK-042`–`TASK-056`), and `S-004D` (`CR-017`: `TASK-057`–`TASK-061`).
-**Next recommended action:** Plan/kick off `M3` (`S-005`/`S-006`) or select the next Admin Panel module (`Admin Module 4: Customers & Devices` / `Module 5: Plans & Subscriptions` / `Module 3: Streaming Infra`) for CR planning.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`), `S-004A`–`S-004D` (`TASK-030`–`TASK-061`), plus approved `CR-018` (`S-004E`: `TASK-062`–`TASK-066` remodeling App Experience into 3-pane Page Builder across 12 OTT widgets, WordPress Header/Menu Studio, Footer Builder & Bootstrap API).
+**Next recommended action:** Execute `S-004E` sequentially (`TASK-062` -> `TASK-063` & `TASK-064` -> `TASK-065` -> `TASK-066`), merging each completed task to `main`.
 
 ---
 

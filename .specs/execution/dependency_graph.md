@@ -163,3 +163,14 @@ S-004C Exit (TASK-042..TASK-056 done)
         └── TASK-060 (Admin UI: Visual SDUI Builder, /experience/pages, /experience/appearance & Previews) [needs 055, 058, 059]
             └── TASK-061 (Live Stack Admin E2E for App Experience SDUI Flows) [needs 056, 060]
 ```
+
+## Dependency tree (`S-004E` — App Experience Builder Remodel, `CR-018`)
+
+```text
+S-004D Exit (TASK-057..TASK-061 done)
+└── TASK-062 (Forward Migration & OpenAPI Contracts for Header, Footer, 12 OTT Widgets & Bootstrap) [needs 057]
+    ├── TASK-063 (Backend Remodeled Widgets, Header, Footer & Bootstrap API) [needs 062, 058]
+    └── TASK-064 (React Shared Models & API Client Remodel) [needs 062, 059]
+        └── TASK-065 (Admin UI: 3-Pane Page Builder, WP Header/Menu Studio & Footer Builder) [needs 060, 063, 064]
+            └── TASK-066 (Live Stack Admin E2E for Remodeled App Experience Module) [needs 061, 065]
+```

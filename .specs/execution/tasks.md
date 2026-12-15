@@ -1134,3 +1134,93 @@ updated: 2026-12-13
 **Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-061.md` is merged.
 **Budget:** Active effort `1–1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
 **Review required:** yes   **Risk:** low
+
+### TASK-062: Author Forward Migration & OpenAPI Contracts for App Experience Remodel (`CR-018`)
+**Slice:** S-004E   **Lane:** contracts (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-002
+**Objective:** Author forward/down PostgreSQL migration `20261215120000_app_experience_remodel.sql` (+ `_journal.json` `idx: 3`) extending `experience_navigation` (`header_json`) and `experience_appearance` (`footer_json`), and update `packages/shared/api_contracts/openapi.json` + contract tests (`packages/shared/api_contracts/openapi.test.mjs`, `applications/backend/api/src/db/openapi.test.ts`, `migrations.integration.test.ts`) for hierarchical `parentId` navigation, 3-part header (`logo`, `style`, `actions`), footer columns, 12 OTT widgets, and `GET /api/v1/experience/bootstrap`.
+**Depends on:** TASK-057
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/database_schema.md`, `contracts/api_contracts.md`, `state/decisions_log.md` (`ADR-010`)
+**Context pack:** Forward-only additive migration (`ADR-008`); maintain full backward compatibility with `CR-017` callers.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/migrations/**`, `applications/backend/api/src/db/**`, `packages/shared/api_contracts/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `.specs/**`
+**Tests first:** Failing-first OpenAPI contract validation and Drizzle migration apply/rollback integration test.
+**Verification target:** `node --test packages/shared/api_contracts/openapi.test.mjs && pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api exec vitest run src/db/openapi.test.ts && pnpm --filter @tongdontv/api exec vitest run src/db/migrations.integration.test.ts` exits 0.
+**Done when:** Forward/down migration + OpenAPI checks pass cleanly and `.specs/state/completed/TASK-062.md` is merged.
+**Budget:** Active effort `1.5h` (confidence: high) · Elapsed `0.2d` · `max_iterations: 3` · `escalate_if: PG migration rollback mismatch`
+**Review required:** yes   **Risk:** low
+
+### TASK-063: Implement Backend Remodeled Widgets, Header, Footer & Bootstrap APIs (`CR-018`)
+**Slice:** S-004E   **Lane:** backend (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-001 · DR-002 · DR-004
+**Objective:** Extend `applications/backend/api/src/modules/content/**` to persist/return `header` + `parentId` nav hierarchy on `experience_navigation`, `footer` on `experience_appearance`, all 12 OTT widget types (`main_banner`, `main_card_slider`, `vertical_thumbnail_banner`, `simple_banner`, `collection_rail`, `collection_grid`, `top_ten_slider`, `genre_tag_widget`, `persons_card_rail`, `tvshow_season`, `tvshow_tab`, `continue_watching`) with genre/tag/series/person resolution, and `GET /api/v1/experience/bootstrap` enforcing `DR-001`/`DR-002`/maturity filtering and `DR-004` audit events.
+**Depends on:** TASK-062, TASK-058
+**Required capabilities:** backend, database, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `architecture/module_map.md`, `domain/domain_rules.md`
+**Context pack:** Stay strictly inside `content` module (`module_map.md`); keep in-memory & Postgres repository parity.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`
+  - EXCLUDED: `applications/web/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first unit & PG/Redis integration tests in `content.test.ts` and `content.integration.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test` + `content.integration.test.ts` exits 0.
+**Done when:** All unit & PG integration tests pass and `.specs/state/completed/TASK-063.md` is merged.
+**Budget:** Active effort `2.5h` (confidence: high) · Elapsed `0.4d` · `max_iterations: 3` · `escalate_if: PG query mismatch with in-memory repo`
+**Review required:** yes   **Risk:** low
+
+### TASK-064: Extend React Shared Models & Typed API Client for Experience Remodel (`CR-018`)
+**Slice:** S-004E   **Lane:** react-sdk (Antigravity)   **Complexity:** S
+**Governs:** CAP-006 · US-008
+**Objective:** Extend `packages/react/shared_models/src/index.ts` and `packages/react/api_client/src/index.ts` + `client.test.ts` with hierarchical `parentId` on `ExperienceNavItemDto`, `ExperienceHeaderConfigDto`, `ExperienceFooterConfigDto`, `ExperienceBootstrapDto`, all 12 widget `ExperienceSectionType` values & inspector fields, and `getExperienceBootstrap`.
+**Depends on:** TASK-062, TASK-059
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `implementation/frontend_guide.md`
+**Context pack:** Preserve backward compatibility for existing Web & Admin SDK callers.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`
+  - EXCLUDED: `applications/**`, `.specs/**`
+**Tests first:** Failing-first assertions in `packages/react/api_client/src/client.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && typecheck && lint && pnpm --filter @tongdontv/react-api-client build && typecheck && lint && test` exits 0.
+**Done when:** React SDK builds & passes all tests cleanly and `.specs/state/completed/TASK-064.md` is merged.
+**Budget:** Active effort `1h` (confidence: high) · Elapsed `0.15d` · `max_iterations: 3` · `escalate_if: Consumer Web type regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-065: Build Remodeled 3-Pane Page Builder, WP Header/Menu Studio & Footer Builder (`CR-018`)
+**Slice:** S-004E   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-003 · CAP-006 · US-004 · US-005 · US-008 · DR-002 · DR-006
+**Objective:** Remodel `applications/web/admin/**`: (1) `/experience` into an Elementor-style 3-pane Page Builder (Top bar with `Mix`, `Movies`, `TV Shows`, `Videos`, `Live TV`, `+ New Page`; **Left** draggable/clickable Widget Toolbox across all 12 OTT widgets; **Middle** Section Canvas Stack highlighting the top Hero/Banner slot + reorder/duplicate/delete + `DR-002` badges + Preview/History; **Right** Contextual Properties Inspector with Media/Collection/Series/Genre/Person picker & `/content/[id]` link); (2) `/experience/pages` into WordPress-style Menu & 3-Part Header Studio (Created Pages Browser + nested Indent/Outdent Menu Tree + Logo square/rectangle & Action Area quick buttons + Header preview); (3) `/experience/appearance` adding the Footer Builder (company copy, variable copyright, column Quick Links) alongside Theme Presets & Popups; (4) update `admin-navigation.ts` labels cleanly (`Page Builder`, `Header & Menus`, `Footer & Appearance`) and keep `0` `axe-core` violations.
+**Depends on:** TASK-060, TASK-063, TASK-064
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `domain/nfr.md`
+**Context pack:** Strictly clean-room (`DR-006`), `CR-014`/`CR-015` Editorial Crimson Dark tokens, `0` `axe-core` violations, update affected Admin E2E/unit specs inside `applications/web/admin/tests/**` for renamed navigation links while preserving bookmarkable filter & 10-foot TV preview behavior.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium tests for 3-pane toolbox drag/click, WordPress sub-menu indent/outdent + header logo/actions, and Footer Builder.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright suites pass and `.specs/state/completed/TASK-065.md` is merged.
+**Budget:** Active effort `4–5h` (confidence: high) · Elapsed `0.5d` · `max_iterations: 3` · `escalate_if: a11y violation or legacy test failure`
+**Review required:** yes   **Risk:** low
+
+### TASK-066: Live Stack Admin E2E Verification for Remodeled App Experience Module (`CR-018`)
+**Slice:** S-004E   **Lane:** testing (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-002
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to verify the remodeled App Experience workflow against live Docker PG16/Redis7, Fastify API, and Admin Console (`:3101`): 3-pane Page Builder widget insertion & properties binding (`main_banner`, `top_ten_slider`, `continue_watching`), WordPress-style hierarchical `Header & Menus` save/publish (Logo + nested sub-menu + Action buttons), `Footer & Appearance` save/publish, and public `GET /api/v1/experience/bootstrap` verification (`0` console/page errors, `s003-mvp.spec.ts` green).
+**Depends on:** TASK-061, TASK-065
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Zero mocks against real PG16/Redis7; keep `s003-mvp.spec.ts` green.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Run live E2E before/after updating `e2e/tests/admin-live.spec.ts`.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-066.md` is merged.
+**Budget:** Active effort `1–1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
+**Review required:** yes   **Risk:** low

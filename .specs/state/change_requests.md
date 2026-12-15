@@ -278,7 +278,7 @@ Decision: Human project owner (`2026-12-14`, `"continue"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-055` -> `TASK-056`.
 
 ## CR-017: App Experience SDUI Module — Pages, Section Builder, Navigation, Appearance & Rollback (`TASK-057`–`TASK-061`)
-Status: approved
+Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261214-1015   Date: 2026-12-14   Raised from: human direction (`"Lets start with the App Experience Module... proceed"`)
 Change:
@@ -297,7 +297,36 @@ Impact analysis:
 Options: A (full 5-task `S-004D` App Experience SDUI implementation across schema, API, SDK, Admin UI, and live E2E) | B (UI-only static JSON editor without version history, navigation, or appearance tables)
 Recommended: A
 Decision: Human project owner (`2026-12-14`, `"proceed"`), Option A approved.
-Outcome: Approved on `main`; executing `TASK-057` -> `TASK-061` sequentially.
+Outcome: Applied on `main`; completed as `TASK-057` -> `TASK-061`.
+
+## CR-018: App Experience Remodel — 3-Pane Elementor-Style Page Builder, WordPress-Style Header & Menu Builder, Footer Builder & 12 OTT Widgets (`TASK-062`–`TASK-066`)
+Status: approved
+Class: scope
+Proposed by: orchestrator/ag-20261215-1255   Date: 2026-12-15   Raised from: human review (`"The App Experience Admin Module still requires a lot of works and remodeling... Header 3 parts (Logo, Navigation menus, Action menus)... Hero/Banner, Movie Card list, Continue to Watch... Footer... WordPress menu builder... Section Browser on left, Section list middle, Section properties right... approved"`)
+Change:
+1. Database (`contracts/database_schema.md`, forward Drizzle migration `20261215120000_app_experience_remodel.sql`): extend `experience_navigation` with `header_json JSONB NOT NULL DEFAULT '{}'` (Logo shape `square`/`rectangle`, asset URL/mark, Header style parameters, ordered Action Menu toggles/CTAs; `items_json` entries support `parentId` hierarchy) and extend `experience_appearance` with `footer_json JSONB NOT NULL DEFAULT '{}'` (Company tagline/copyright + column-based Quick Links + social/app links).
+2. Contracts & Backend (`contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/**`):
+   - Expand `ExperienceSection.type` to 12 clean-room OTT widget types (`main_banner`, `main_card_slider`, `vertical_thumbnail_banner`, `simple_banner`, `collection_rail`, `collection_grid`, `top_ten_slider`, `genre_tag_widget`, `persons_card_rail`, `tvshow_season`, `tvshow_tab`, `continue_watching`, retaining `hero_banner`/`hero_carousel` compatibility) plus rich widget properties (`layoutVariant`, `genres`, `tags`, `persons`, `parentTitleId`, `showRankNumbers`, `autoForSignedIn`, `maxItems`, `displayMode`).
+   - Extend `ExperienceNavigationEnvelope` / `ExperienceNavigationUpdate` with `parentId` nav hierarchy and `header` config (`logo`, `style`, `actions`).
+   - Extend `ExperienceAppearanceEnvelope` / `ExperienceAppearanceUpdate` with `footer` config (`companyName`, `companyDescription`, `copyrightText`, `columns`, `socialLinks`).
+   - Add `GET /api/v1/experience/bootstrap` (`?platform=&pageSlug=&profileId=`) returning published header/menu tree, footer/appearance, and published page layout in one server-filtered payload (`DR-001`, `DR-002`, maturity).
+3. React SDK (`packages/react/shared_models`, `packages/react/api_client`): add `ExperienceHeaderConfigDto`, `ExperienceFooterConfigDto`, `ExperienceBootstrapDto`, hierarchical `parentId` nav fields, and `getExperienceBootstrap`.
+4. Admin Console (`applications/web/admin/**`, `contracts/ui_contracts.md`):
+   - Remodel `/experience` into a 3-pane Page Builder: Top bar (`Mix`, `Movies`, `TV Shows`, `Videos`, `Live TV`, custom slugs, platform/viewport toggles, save/publish/rollback) + **Left Pane** Section/Widget Toolbox (drag-and-drop & click `+` across all 12 OTT widget types) + **Middle Pane** Section Stack (Hero/Banner first, drag/Up-Down reorder, duplicate, delete, `DR-002` badges) + **Right Pane** Contextual Properties Inspector (layout styles, Title/Series/Genre/Person picker with link to `/content/[id]`).
+   - Remodel `/experience/pages` into a WordPress-style Hierarchical Menu & 3-Part Header Studio (Created Pages Browser + Indent/Outdent Menu Tree + Logo `square`/`rectangle` & Action Area Quick Buttons + live Header Preview).
+   - Extend `/experience/appearance` with Footer Builder (Company blurb, variable copyright/legal copy, Quick Link columns + live Footer Preview).
+5. Live Stack E2E (`e2e/tests/admin-live.spec.ts`): verify remodeled 3-pane Page Builder, hierarchical Menu & Header Studio, Footer Builder, and `GET /api/v1/experience/bootstrap` against live PG16/Redis7.
+Why: Aligns Admin Experience tooling with the exact client layout contract (3-part Header, Page Hero + OTT Widget Rows + Auto Continue Watching, Footer) using visual Elementor-style & WordPress-style builders.
+Impact analysis:
+  Requirements/stories: CAP-003, CAP-006, US-004, US-005, US-008, DR-001, DR-002, DR-004, DR-006, ADR-010
+  Slices and tasks: Adds `S-004E` (`TASK-062` -> `TASK-063` & `TASK-064` -> `TASK-065` -> `TASK-066`)
+  Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json`
+  Tests: Drizzle migration apply/rollback test, OpenAPI contract checks, backend unit + PG integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright specs, and live PG/Redis E2E
+  Effort / schedule / risk: ~8–12h across 5 sequential tasks, low risk (additive JSONB columns + backward-compatible APIs)
+Options: A (full 5-task `S-004E` remodel across schema, API, SDK, Admin 3-pane/WP/Footer UI, and live E2E) | B (UI-only layout changes without Header/Footer/bootstrap contracts)
+Recommended: A
+Decision: Human project owner (`2026-12-15`, `"approved"`), Option A approved.
+Outcome: Approved on `main`; executing `TASK-062` -> `TASK-066` sequentially.
 
 ---
 
