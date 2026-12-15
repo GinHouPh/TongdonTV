@@ -172,6 +172,31 @@ export interface CollectionRailDto {
   items: TitleSummaryDto[];
 }
 
+export interface ExperiencePageMetaDto {
+  pageName?: string;
+  description?: string;
+  thumbnailUrl?: string;
+  seoTitle?: string;
+}
+
+export type ExperienceStarterWidgetType =
+  | "main_banner"
+  | "main_card_slider"
+  | "vertical_thumbnail_banner"
+  | "simple_banner"
+  | "blank";
+
+export interface CreateExperiencePageRequest {
+  pageName: string;
+  pageSlug: string;
+  description?: string;
+  thumbnailUrl?: string;
+  seoTitle?: string;
+  platform: ExperiencePlatform;
+  starterWidgetType?: ExperienceStarterWidgetType;
+  publish?: boolean;
+}
+
 export interface HomeExperienceDto {
   id?: string;
   pageSlug?: string;
@@ -179,6 +204,7 @@ export interface HomeExperienceDto {
   status?: "draft" | "published";
   version?: number;
   publishedAt?: string | null;
+  pageMeta?: ExperiencePageMetaDto;
   hero: Record<string, unknown> | null;
   sections?: ExperienceSectionDto[];
   rails: CollectionRailDto[];
@@ -186,11 +212,15 @@ export interface HomeExperienceDto {
 
 export interface ExperiencePageSummaryDto {
   pageSlug: string;
+  pageName?: string;
+  description?: string;
+  thumbnailUrl?: string;
   platform: string;
   status: "draft" | "published";
   version: number;
   sectionCount: number;
   publishedAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ExperienceVersionSummaryDto {
