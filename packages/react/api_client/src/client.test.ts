@@ -537,4 +537,60 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     });
     expect(appearance.theme.accentColor).toBe("#D90429");
   });
+
+  it("calls getExperienceBootstrap and sends CR-018 header & footer configs", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const jsonOk = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+
+    fetchMock.mockResolvedValueOnce(
+      jsonOk({
+        platform: "web",
+        pageSlug: "home",
+        page: { hero: null, sections: [], rails: [] },
+        navigation: {
+          platform: "web",
+          status: "published",
+          version: 1,
+          items: [],
+          header: {
+            logoShape: "square",
+            logoText: "TongdonTV",
+            styleVariant: "solid",
+            actions: [],
+          },
+        },
+        appearance: {
+          platform: "web",
+          status: "published",
+          version: 1,
+          theme: {
+            presetName: "Editorial Crimson Dark",
+            accentColor: "#D90429",
+            surfaceMode: "dark",
+            bannerText: "",
+          },
+          popups: [],
+          footer: {
+            companyName: "TongdonTV",
+            companyDescription: "OTT Studio",
+            copyrightText: "© 2026",
+            columns: [],
+          },
+        },
+      }),
+    );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+
+    const boot = await client.getExperienceBootstrap({ platform: "web", pageSlug: "home" });
+    expect(boot.navigation.header?.logoShape).toBe("square");
+    expect(boot.appearance.footer?.companyName).toBe("TongdonTV");
+  });
 });

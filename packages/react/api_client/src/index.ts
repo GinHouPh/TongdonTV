@@ -17,6 +17,9 @@ import type {
   EntitlementDto,
   ErrorEnvelope,
   ExperienceAppearanceEnvelopeDto,
+  ExperienceBootstrapDto,
+  ExperienceFooterConfigDto,
+  ExperienceHeaderConfigDto,
   ExperienceNavItemDto,
   ExperienceNavigationEnvelopeDto,
   ExperiencePageSummaryDto,
@@ -234,6 +237,17 @@ export class TongdonApiClient {
     },
   ): Promise<HomeExperienceDto> {
     return this.request("GET", `/api/v1/experience/pages/${encodeURIComponent(slug)}`, {
+      ...(params ? { query: params } : {}),
+      auth: true,
+    });
+  }
+
+  getExperienceBootstrap(params?: {
+    platform?: "web" | "mobile" | "desktop" | "tv";
+    pageSlug?: string;
+    profileId?: string;
+  }): Promise<ExperienceBootstrapDto> {
+    return this.request("GET", "/api/v1/experience/bootstrap", {
       ...(params ? { query: params } : {}),
       auth: true,
     });
@@ -504,6 +518,7 @@ export class TongdonApiClient {
   adminUpdateExperienceNavigation(input: {
     platform: ExperiencePlatform;
     items: ExperienceNavItemDto[];
+    header?: ExperienceHeaderConfigDto;
     publish?: boolean;
   }): Promise<ExperienceNavigationEnvelopeDto> {
     return this.request("PUT", "/api/v1/admin/experience/navigation", { body: input });
@@ -523,6 +538,7 @@ export class TongdonApiClient {
     platform: ExperiencePlatform;
     theme: ExperienceThemePresetDto;
     popups: ExperiencePopupDto[];
+    footer?: ExperienceFooterConfigDto;
     publish?: boolean;
   }): Promise<ExperienceAppearanceEnvelopeDto> {
     return this.request("PUT", "/api/v1/admin/experience/appearance", { body: input });

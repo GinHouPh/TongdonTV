@@ -117,23 +117,47 @@ export interface TitleDetailDto extends TitleSummaryDto {
 export type ExperiencePlatform = "all" | "web" | "mobile" | "desktop" | "tv";
 
 export type ExperienceSectionType =
+  | "main_banner"
+  | "main_card_slider"
+  | "vertical_thumbnail_banner"
+  | "simple_banner"
+  | "collection_rail"
+  | "collection_grid"
+  | "top_ten_slider"
+  | "genre_tag_widget"
+  | "persons_card_rail"
+  | "tvshow_season"
+  | "tvshow_tab"
+  | "continue_watching"
   | "hero_banner"
   | "hero_carousel"
-  | "collection_rail"
-  | "continue_watching"
   | "promo_banner"
-  | "category_filter_bar"
-  | "collection_grid";
+  | "category_filter_bar";
 
 export type ExperienceCardStyle = "portrait" | "landscape_16_9" | "top_10_ranked";
+
+export interface ExperienceSectionPersonDto {
+  name: string;
+  role?: string;
+  avatarUrl?: string;
+}
 
 export interface ExperienceSectionDto {
   id: string;
   type: ExperienceSectionType;
   title: string;
+  layoutVariant?: string;
   cardStyle?: ExperienceCardStyle;
   collectionId?: string | null;
   titleIds?: string[];
+  parentTitleId?: string | null;
+  genres?: string[];
+  tags?: string[];
+  persons?: ExperienceSectionPersonDto[];
+  showRankNumbers?: boolean;
+  autoForSignedIn?: boolean;
+  maxItems?: number;
+  displayMode?: "slider" | "grid" | "tabs" | "list";
   headline?: string;
   subheadline?: string;
   ctaLabel?: string;
@@ -181,11 +205,33 @@ export interface ExperienceVersionSummaryDto {
 
 export interface ExperienceNavItemDto {
   id: string;
+  parentId?: string | null;
   label: string;
   targetPageSlug: string;
   sortOrder: number;
   isActive: boolean;
   platforms: ExperiencePlatform[];
+}
+
+export interface ExperienceHeaderActionDto {
+  id: string;
+  kind: "search" | "library" | "playlist" | "account" | "custom";
+  label: string;
+  href?: string;
+  enabled: boolean;
+  sortOrder?: number;
+}
+
+export interface ExperienceHeaderConfigDto {
+  logoShape: "square" | "rectangle";
+  logoUrl?: string;
+  logoText: string;
+  logoAlt?: string;
+  logoHref?: string;
+  styleVariant: "solid" | "transparent_overlay" | "sticky";
+  alignment?: "left" | "center";
+  heightPx?: number;
+  actions: ExperienceHeaderActionDto[];
 }
 
 export interface ExperienceNavigationEnvelopeDto {
@@ -195,6 +241,7 @@ export interface ExperienceNavigationEnvelopeDto {
   version: number;
   publishedAt?: string | null;
   items: ExperienceNavItemDto[];
+  header?: ExperienceHeaderConfigDto;
 }
 
 export interface ExperienceThemePresetDto {
@@ -216,6 +263,26 @@ export interface ExperiencePopupDto {
   isActive: boolean;
 }
 
+export interface ExperienceFooterLinkDto {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export interface ExperienceFooterColumnDto {
+  id: string;
+  title: string;
+  links: ExperienceFooterLinkDto[];
+}
+
+export interface ExperienceFooterConfigDto {
+  companyName: string;
+  companyDescription: string;
+  copyrightText: string;
+  columns: ExperienceFooterColumnDto[];
+  socialLinks?: ExperienceFooterLinkDto[];
+}
+
 export interface ExperienceAppearanceEnvelopeDto {
   id?: string | null;
   platform: string;
@@ -224,6 +291,15 @@ export interface ExperienceAppearanceEnvelopeDto {
   publishedAt?: string | null;
   theme: ExperienceThemePresetDto;
   popups: ExperiencePopupDto[];
+  footer?: ExperienceFooterConfigDto;
+}
+
+export interface ExperienceBootstrapDto {
+  platform: string;
+  pageSlug: string;
+  page: HomeExperienceDto;
+  navigation: ExperienceNavigationEnvelopeDto;
+  appearance: ExperienceAppearanceEnvelopeDto;
 }
 
 export interface ContinueWatchingItemDto {
