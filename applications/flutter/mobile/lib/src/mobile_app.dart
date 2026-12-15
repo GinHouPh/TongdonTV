@@ -250,6 +250,8 @@ class _MobileShellState extends ConsumerState<_MobileShell>
     final profileId = ref.read(sessionControllerProvider).activeProfile?.id;
     setState(() {
       _requestedPageSlug = pageSlug;
+      _experienceBootstrap = null;
+      _continueWatching = const [];
       _selectedTitle = null;
       _loadingFlow = true;
       _flowError = null;

@@ -12,9 +12,12 @@ pr: https://github.com/GinHouPh/TongdonTV/pull/20
 - **Tests seen failing first:** `mobile_experience_routes_test.dart` failed before implementation because Mobile called `/api/v1/experience/home` and did not request/render the Admin bootstrap structure; tests-first commit `8862c3c`.
 - **Commands run:**
   - `dart analyze --fatal-infos` in `applications/flutter/mobile` -> no issues found.
-  - `flutter test --no-pub` in `applications/flutter/mobile` -> 36 passed, 0 failed.
+  - `flutter test --no-pub` in `applications/flutter/mobile` -> 37 passed, 0 failed (10 route integration tests).
   - `specs.sh scope TASK-075` -> scope OK.
   - `git diff --check` -> passed.
+  - GitHub Specs Strict Check & Docker Compose Validation -> passed; GitHub `specs` -> passed.
+  - GitHub workspace CI -> failed on the existing E2E unresolved imports for `@tongdontv/services/core`, `identity`, and `commerce`; this task changes no TypeScript files.
+  - GitHub production dependency audit -> failed on 4 existing PostCSS advisories (2 moderate, 2 high); this task changes no dependencies.
 - **Rules & invariants:** Mobile now requests `platform=mobile`, the active page slug, and optional active profile. The backend remains authoritative for publication, territory, maturity, and entitlement filtering. Existing profile/auth guards, playback authorization, checkout flow, and token-backed client layout remain in place. No backend or shared API contract was changed.
 - **Acceptance criteria:**
   - [x] Published default and nested custom `pageSlug` routes request bootstrap and render native ordered sections.
@@ -23,5 +26,5 @@ pr: https://github.com/GinHouPh/TongdonTV/pull/20
   - [x] Sign-in guard and existing auth/profile, deep-link, playback, and checkout tests continue to pass.
   - [x] `dart analyze --fatal-infos` and the full Mobile Flutter suite pass.
 - **Demo (integration tasks only):** N/A
-- **Assumptions & limitations:** Theme surface mode supports `light` and `dark`; unknown values fall back to the dark Flutter token theme. External URI actions are ignored because this task adds no URL launcher. Per-title artwork remains unavailable in the frozen DTO and is tracked separately in proposed CR-021.
+- **Assumptions & limitations:** Theme surface mode supports `light` and `dark`; unknown values fall back to the dark Flutter token theme. External URI actions are ignored because this task adds no URL launcher. Per-title artwork remains unavailable in the frozen DTO and is tracked separately in proposed CR-021. PR #20 has the same unrelated workspace and dependency-audit failures seen on baseline; strict spec checks pass. First independent review requested clearing prior page data and testing retry after a custom-page failure; both are implemented and second review is pending.
 - **Spec impact:** none; no contract change.

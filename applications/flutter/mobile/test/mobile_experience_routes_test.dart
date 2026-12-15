@@ -16,6 +16,7 @@ class _ExperienceAdapter implements HttpClientAdapter {
   bool holdBootstrap = false;
   bool emptyPage = false;
   bool failBootstrap = false;
+  String? failureSlug;
   String surfaceMode = 'dark';
   String? missingSlug;
 
@@ -57,7 +58,7 @@ class _ExperienceAdapter implements HttpClientAdapter {
         final slug = options.queryParameters['pageSlug'] as String;
         requestedSlugs.add(slug);
         if (holdBootstrap) await bootstrapGate.future;
-        if (failBootstrap) {
+        if (failBootstrap || slug == failureSlug) {
           return _json({
             'error': {
               'code': 'ERR_TEMPORARY_UNAVAILABLE',
@@ -194,12 +195,14 @@ Future<_ExperienceAdapter> _openBrowse(
   bool emptyPage = false,
   bool failBootstrap = false,
   String surfaceMode = 'dark',
+  String? failureSlug,
 }) async {
   final adapter = _ExperienceAdapter()
     ..missingSlug = missingSlug
     ..holdBootstrap = holdBootstrap
     ..emptyPage = emptyPage
     ..failBootstrap = failBootstrap
+    ..failureSlug = failureSlug
     ..surfaceMode = surfaceMode;
   final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
     ..httpClientAdapter = adapter;
@@ -349,6 +352,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(adapter.requestedSlugs, ['home', 'home']);
     expect(find.text('Admin content for home'), findsOneWidget);
+  });
+
+  testWidgets('hides stale page content after a custom-page network failure',
+      (tester) async {
+    final adapter = await _openBrowse(tester, failureSlug: 'sports');
+    await tester.pumpAndSettle();
+    expect(find.text('Admin content for home'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Series'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sports'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Service temporarily unavailable.'), findsOneWidget);
+    expect(find.text('Admin content for home'), findsNothing);
+    expect(find.byKey(const Key('mobile-experience-retry')), findsOneWidget);
+
+    adapter.failureSlug = null;
+    await tester.tap(find.byKey(const Key('mobile-experience-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin content for sports'), findsOneWidget);
   });
 
   testWidgets(
