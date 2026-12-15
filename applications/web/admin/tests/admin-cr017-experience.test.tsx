@@ -186,7 +186,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
       </AdminProviders>,
     );
 
-    expect(await screen.findByText(/Curated Picks/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Curated Picks/i)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Draft Hidden Gem/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Unpublished \(DR-002\)/i).length).toBeGreaterThan(0);
 
@@ -194,7 +194,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
     const restoreButtons = await screen.findAllByRole("button", { name: /Restore/i });
     expect(restoreButtons.length).toBeGreaterThan(0);
     fireEvent.click(restoreButtons[0]!);
-    expect(await screen.findByText(/Restored Classics/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Restored Classics/i)).length).toBeGreaterThan(0);
     expect(fetchMock).toHaveBeenCalled();
 
     const results = await axe.run(container);
@@ -282,7 +282,7 @@ describe("TASK-060 CR-017 App Experience SDUI Admin Views", () => {
       </AdminProviders>,
     );
 
-    expect(await screen.findByText(/movies/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/movies/i)).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Add Navigation Link" }));
     fireEvent.click(screen.getByRole("button", { name: "Publish Navigation" }));
     expect(await screen.findByText(/Navigation menu published/i)).toBeInTheDocument();

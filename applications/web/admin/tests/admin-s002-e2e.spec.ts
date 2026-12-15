@@ -101,8 +101,8 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
   await expect(page.getByLabel("Admin preview player")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
-  await page.getByRole("link", { name: "Experience Rails" }).click();
-  await expect(page.getByRole("heading", { name: "Experience Rail Builder" })).toBeVisible();
+  await page.getByRole("link", { name: "Page Builder" }).click();
+  await expect(page.getByRole("heading", { name: "Page Builder" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Finance" }).click();
   await page.getByRole("link", { name: "Finance & Support" }).click();
