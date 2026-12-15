@@ -62,6 +62,7 @@ export interface ExperienceConfigRecord {
 
 export interface ExperienceNavItemRecord {
   id: string;
+  parentId?: string | null | undefined;
   label: string;
   targetPageSlug: string;
   sortOrder: number;
@@ -69,10 +70,32 @@ export interface ExperienceNavItemRecord {
   platforms: string[];
 }
 
+export interface ExperienceHeaderActionRecord {
+  id: string;
+  kind: "search" | "library" | "playlist" | "account" | "custom";
+  label: string;
+  href?: string | undefined;
+  enabled: boolean;
+  sortOrder?: number | undefined;
+}
+
+export interface ExperienceHeaderConfigRecord {
+  logoShape: "square" | "rectangle";
+  logoUrl?: string | undefined;
+  logoText: string;
+  logoAlt?: string | undefined;
+  logoHref?: string | undefined;
+  styleVariant: "solid" | "transparent_overlay" | "sticky";
+  alignment?: "left" | "center" | undefined;
+  heightPx?: number | undefined;
+  actions: ExperienceHeaderActionRecord[];
+}
+
 export interface ExperienceNavigationRecord {
   id: string;
   platform: string;
   items: ExperienceNavItemRecord[];
+  header?: ExperienceHeaderConfigRecord | undefined;
   status: "draft" | "published";
   version: number;
   publishedAt: Date | null;
@@ -98,11 +121,32 @@ export interface ExperiencePopupRecord {
   isActive: boolean;
 }
 
+export interface ExperienceFooterLinkRecord {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export interface ExperienceFooterColumnRecord {
+  id: string;
+  title: string;
+  links: ExperienceFooterLinkRecord[];
+}
+
+export interface ExperienceFooterConfigRecord {
+  companyName: string;
+  companyDescription: string;
+  copyrightText: string;
+  columns: ExperienceFooterColumnRecord[];
+  socialLinks?: ExperienceFooterLinkRecord[] | undefined;
+}
+
 export interface ExperienceAppearanceRecord {
   id: string;
   platform: string;
   theme: ExperienceThemePresetRecord;
   popups: ExperiencePopupRecord[];
+  footer?: ExperienceFooterConfigRecord | undefined;
   status: "draft" | "published";
   version: number;
   publishedAt: Date | null;
@@ -215,6 +259,7 @@ export interface ContentRepository {
   saveExperienceNavigation(input: {
     platform: string;
     items: ExperienceNavItemRecord[];
+    header?: ExperienceHeaderConfigRecord | undefined;
     publish: boolean;
   }): Promise<ExperienceNavigationRecord>;
 
@@ -226,6 +271,7 @@ export interface ContentRepository {
     platform: string;
     theme: ExperienceThemePresetRecord;
     popups: ExperiencePopupRecord[];
+    footer?: ExperienceFooterConfigRecord | undefined;
     publish: boolean;
   }): Promise<ExperienceAppearanceRecord>;
 
@@ -597,6 +643,7 @@ export class InMemoryContentRepository implements ContentRepository {
   async saveExperienceNavigation(input: {
     platform: string;
     items: ExperienceNavItemRecord[];
+    header?: ExperienceHeaderConfigRecord | undefined;
     publish: boolean;
   }): Promise<ExperienceNavigationRecord> {
     const maxVersion = this.experienceNavigations
@@ -607,6 +654,7 @@ export class InMemoryContentRepository implements ContentRepository {
       id: crypto.randomUUID(),
       platform: input.platform,
       items: input.items,
+      ...(input.header ? { header: input.header } : {}),
       status: input.publish ? "published" : "draft",
       version: maxVersion + 1,
       publishedAt: input.publish ? now : null,
@@ -634,6 +682,7 @@ export class InMemoryContentRepository implements ContentRepository {
     platform: string;
     theme: ExperienceThemePresetRecord;
     popups: ExperiencePopupRecord[];
+    footer?: ExperienceFooterConfigRecord | undefined;
     publish: boolean;
   }): Promise<ExperienceAppearanceRecord> {
     const maxVersion = this.experienceAppearances
@@ -645,6 +694,7 @@ export class InMemoryContentRepository implements ContentRepository {
       platform: input.platform,
       theme: input.theme,
       popups: input.popups,
+      ...(input.footer ? { footer: input.footer } : {}),
       status: input.publish ? "published" : "draft",
       version: maxVersion + 1,
       publishedAt: input.publish ? now : null,
@@ -1267,13 +1317,14 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         id: string;
         platform: string;
         items_json: ExperienceNavItemRecord[];
+        header_json: Record<string, unknown>;
         status: "draft" | "published";
         version: number;
         published_at: Date | null;
         created_at: Date;
       }>(
         `
-        SELECT id, platform, items_json, status, version, published_at, created_at
+        SELECT id, platform, items_json, header_json, status, version, published_at, created_at
         FROM experience_navigation
         WHERE (platform = $1 OR platform = 'all') ${statusClause}
         ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, created_at DESC
@@ -1283,10 +1334,15 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       );
       const row = res.rows[0];
       if (!row) return null;
+      const header =
+        row.header_json && typeof row.header_json === "object" && "logoShape" in row.header_json
+          ? (row.header_json as unknown as ExperienceHeaderConfigRecord)
+          : undefined;
       return {
         id: row.id,
         platform: row.platform,
         items: Array.isArray(row.items_json) ? row.items_json : [],
+        ...(header ? { header } : {}),
         status: row.status,
         version: row.version,
         publishedAt: row.published_at,
@@ -1306,23 +1362,36 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         id: string;
         platform: string;
         items_json: ExperienceNavItemRecord[];
+        header_json: Record<string, unknown>;
         status: "draft" | "published";
         version: number;
         published_at: Date | null;
         created_at: Date;
       }>(
         `
-        INSERT INTO experience_navigation (platform, items_json, status, version, published_at)
-        VALUES ($1, $2::jsonb, $3, $4, $5)
-        RETURNING id, platform, items_json, status, version, published_at, created_at
+        INSERT INTO experience_navigation (platform, items_json, header_json, status, version, published_at)
+        VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
+        RETURNING id, platform, items_json, header_json, status, version, published_at, created_at
         `,
-        [input.platform, JSON.stringify(input.items), status, nextVersion, publishedAt],
+        [
+          input.platform,
+          JSON.stringify(input.items),
+          JSON.stringify(input.header ?? {}),
+          status,
+          nextVersion,
+          publishedAt,
+        ],
       );
       const row = res.rows[0]!;
+      const header =
+        row.header_json && typeof row.header_json === "object" && "logoShape" in row.header_json
+          ? (row.header_json as unknown as ExperienceHeaderConfigRecord)
+          : undefined;
       return {
         id: row.id,
         platform: row.platform,
         items: Array.isArray(row.items_json) ? row.items_json : [],
+        ...(header ? { header } : {}),
         status: row.status,
         version: row.version,
         publishedAt: row.published_at,
@@ -1337,13 +1406,14 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         platform: string;
         theme_json: ExperienceThemePresetRecord;
         popups_json: ExperiencePopupRecord[];
+        footer_json: Record<string, unknown>;
         status: "draft" | "published";
         version: number;
         published_at: Date | null;
         created_at: Date;
       }>(
         `
-        SELECT id, platform, theme_json, popups_json, status, version, published_at, created_at
+        SELECT id, platform, theme_json, popups_json, footer_json, status, version, published_at, created_at
         FROM experience_appearance
         WHERE (platform = $1 OR platform = 'all') ${statusClause}
         ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, created_at DESC
@@ -1353,11 +1423,16 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       );
       const row = res.rows[0];
       if (!row) return null;
+      const footer =
+        row.footer_json && typeof row.footer_json === "object" && "companyName" in row.footer_json
+          ? (row.footer_json as unknown as ExperienceFooterConfigRecord)
+          : undefined;
       return {
         id: row.id,
         platform: row.platform,
         theme: row.theme_json,
         popups: Array.isArray(row.popups_json) ? row.popups_json : [],
+        ...(footer ? { footer } : {}),
         status: row.status,
         version: row.version,
         publishedAt: row.published_at,
@@ -1378,24 +1453,38 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         platform: string;
         theme_json: ExperienceThemePresetRecord;
         popups_json: ExperiencePopupRecord[];
+        footer_json: Record<string, unknown>;
         status: "draft" | "published";
         version: number;
         published_at: Date | null;
         created_at: Date;
       }>(
         `
-        INSERT INTO experience_appearance (platform, theme_json, popups_json, status, version, published_at)
-        VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
-        RETURNING id, platform, theme_json, popups_json, status, version, published_at, created_at
+        INSERT INTO experience_appearance (platform, theme_json, popups_json, footer_json, status, version, published_at)
+        VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5, $6, $7)
+        RETURNING id, platform, theme_json, popups_json, footer_json, status, version, published_at, created_at
         `,
-        [input.platform, JSON.stringify(input.theme), JSON.stringify(input.popups), status, nextVersion, publishedAt],
+        [
+          input.platform,
+          JSON.stringify(input.theme),
+          JSON.stringify(input.popups),
+          JSON.stringify(input.footer ?? {}),
+          status,
+          nextVersion,
+          publishedAt,
+        ],
       );
       const row = res.rows[0]!;
+      const footer =
+        row.footer_json && typeof row.footer_json === "object" && "companyName" in row.footer_json
+          ? (row.footer_json as unknown as ExperienceFooterConfigRecord)
+          : undefined;
       return {
         id: row.id,
         platform: row.platform,
         theme: row.theme_json,
         popups: Array.isArray(row.popups_json) ? row.popups_json : [],
+        ...(footer ? { footer } : {}),
         status: row.status,
         version: row.version,
         publishedAt: row.published_at,

@@ -330,16 +330,33 @@ describe("Integration: CMS Title, Media Upload Queue, WF-001 Publish & Experienc
           items: [
             {
               id: "pg-nav-movies",
+              parentId: null,
               label: "Movies",
               targetPageSlug: "movies",
               sortOrder: 1,
               isActive: true,
               platforms: ["web"],
             },
+            {
+              id: "pg-nav-sub",
+              parentId: "pg-nav-movies",
+              label: "Action",
+              targetPageSlug: "movies",
+              sortOrder: 2,
+              isActive: true,
+              platforms: ["web"],
+            },
           ],
+          header: {
+            logoShape: "square",
+            logoText: "TongdonTV",
+            styleVariant: "solid",
+            actions: [{ id: "a1", kind: "search", label: "Search", enabled: true, sortOrder: 0 }],
+          },
         },
       });
       expect(navRes.statusCode).toBe(200);
+      expect(navRes.json().header.logoShape).toBe("square");
 
       const appRes = await app.inject({
         method: "PUT",
@@ -355,9 +372,28 @@ describe("Integration: CMS Title, Media Upload Queue, WF-001 Publish & Experienc
             bannerText: "Festivals live",
           },
           popups: [],
+          footer: {
+            companyName: "TongdonTV",
+            companyDescription: "OTT Studio",
+            copyrightText: "© 2026 TongdonTV",
+            columns: [],
+          },
         },
       });
       expect(appRes.statusCode).toBe(200);
+      expect(appRes.json().footer.companyName).toBe("TongdonTV");
+
+      const bootstrapPg = await app.inject({
+        method: "GET",
+        url: "/api/v1/experience/bootstrap?platform=web&pageSlug=movies",
+        headers: { "x-country-code": "US" },
+      });
+      expect(bootstrapPg.statusCode).toBe(200);
+      expect(bootstrapPg.json().navigation.items[1].parentId).toBe("pg-nav-movies");
+      expect(bootstrapPg.json().appearance.footer.companyName).toBe("TongdonTV");
+      expect(bootstrapPg.json().page.sections[0].items.map((i: { slug: string }) => i.slug)).toEqual([
+        "horizon-zero-dawn",
+      ]);
 
       const auditRows = await pgClient!.pool.query<{ action: string }>(
         `SELECT action FROM audit_events WHERE action LIKE 'cms.experience.%'`,

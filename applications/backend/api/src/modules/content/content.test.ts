@@ -527,6 +527,165 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
     expect(actions).toContain("cms.experience.navigation.update");
     expect(actions).toContain("cms.experience.appearance.update");
 
+    // 5. CR-018 Remodel: hierarchical header/nav, footer, 12 OTT widgets, and client bootstrap
+    const navHierarchyPut = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/navigation",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        publish: true,
+        items: [
+          {
+            id: "nav-mix",
+            parentId: null,
+            label: "Mix",
+            targetPageSlug: "home",
+            sortOrder: 0,
+            isActive: true,
+            platforms: ["web", "desktop", "mobile"],
+          },
+          {
+            id: "nav-movies-root",
+            parentId: null,
+            label: "Movies",
+            targetPageSlug: "movies",
+            sortOrder: 1,
+            isActive: true,
+            platforms: ["web"],
+          },
+          {
+            id: "nav-bollywood",
+            parentId: "nav-movies-root",
+            label: "Bollywood Hits 1995",
+            targetPageSlug: "bollywood-1995",
+            sortOrder: 2,
+            isActive: true,
+            platforms: ["web"],
+          },
+        ],
+        header: {
+          logoShape: "rectangle",
+          logoText: "TongdonTV",
+          logoHref: "/",
+          styleVariant: "sticky",
+          alignment: "left",
+          heightPx: 64,
+          actions: [
+            { id: "act-search", kind: "search", label: "Search", enabled: true, sortOrder: 0 },
+            { id: "act-lib", kind: "library", label: "Library", enabled: true, sortOrder: 1 },
+            { id: "act-pl", kind: "playlist", label: "Playlist", enabled: true, sortOrder: 2 },
+            { id: "act-acc", kind: "account", label: "Account", enabled: true, sortOrder: 3 },
+          ],
+        },
+      },
+    });
+    expect(navHierarchyPut.statusCode).toBe(200);
+    expect(navHierarchyPut.json().header.logoShape).toBe("rectangle");
+    expect(navHierarchyPut.json().items[2].parentId).toBe("nav-movies-root");
+
+    const footerPut = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/appearance",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "all",
+        publish: true,
+        theme: {
+          presetName: "Editorial Crimson Dark",
+          accentColor: "#D90429",
+          surfaceMode: "dark",
+          bannerText: "Winter Festival",
+        },
+        popups: [],
+        footer: {
+          companyName: "TongdonTV Media",
+          companyDescription: "Curated cinema & live streams.",
+          copyrightText: "© 2026 TongdonTV Media",
+          columns: [
+            {
+              id: "col-company",
+              title: "Company",
+              links: [{ id: "lnk-about", label: "About Us", href: "/p/about" }],
+            },
+            {
+              id: "col-quick",
+              title: "Quick Links",
+              links: [{ id: "lnk-movies", label: "Movies", href: "/p/movies" }],
+            },
+          ],
+          socialLinks: [],
+        },
+      },
+    });
+    expect(footerPut.statusCode).toBe(200);
+    expect(footerPut.json().footer.companyName).toBe("TongdonTV Media");
+
+    const page12Widgets = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "home",
+        publish: true,
+        layoutJson: {
+          hero: { titleId: pubTitle.id },
+          sections: [
+            {
+              id: "w-hero",
+              type: "main_banner",
+              title: "Mix Premiere",
+              titleIds: [pubTitle.id, draftTitle.id],
+            },
+            {
+              id: "w-top10",
+              type: "top_ten_slider",
+              title: "Top 10 IMDB Movies",
+              cardStyle: "top_10_ranked",
+              showRankNumbers: true,
+              titleIds: [pubTitle.id],
+            },
+            {
+              id: "w-cw",
+              type: "continue_watching",
+              title: "Continue Watching",
+              autoForSignedIn: true,
+            },
+            {
+              id: "w-persons",
+              type: "persons_card_rail",
+              title: "Featured Cast",
+              persons: [{ name: "Maya Lin", role: "Director" }],
+            },
+          ],
+        },
+      },
+    });
+    expect(page12Widgets.statusCode).toBe(200);
+
+    const bootstrapRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/bootstrap?platform=web&pageSlug=home",
+      headers: { "x-country-code": "US" },
+    });
+    expect(bootstrapRes.statusCode).toBe(200);
+    const boot = bootstrapRes.json();
+    expect(boot.navigation.header.logoShape).toBe("rectangle");
+    expect(boot.navigation.items[2].parentId).toBe("nav-movies-root");
+    expect(boot.appearance.footer.companyName).toBe("TongdonTV Media");
+    expect(boot.page.sections.map((s: { type: string }) => s.type)).toEqual([
+      "main_banner",
+      "top_ten_slider",
+      "continue_watching",
+      "persons_card_rail",
+    ]);
+    // DR-002 enforced on widget items in bootstrap
+    expect(boot.page.sections[0].items.map((i: { slug: string }) => i.slug)).toEqual(["crimson-horizon"]);
+    expect(boot.page.sections[1].showRankNumbers).toBe(true);
+    expect(boot.page.sections[2].autoForSignedIn).toBe(true);
+    expect(boot.page.sections[3].persons[0].name).toBe("Maya Lin");
+
     await app.close();
   });
 });

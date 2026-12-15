@@ -82,6 +82,7 @@ export const ExperienceRollbackSchema = z
 export const ExperienceNavItemSchema = z
   .object({
     id: z.string().min(1).max(80),
+    parentId: z.string().min(1).max(80).nullable().optional(),
     label: z.string().min(1).max(100),
     targetPageSlug: ExperiencePageSlugSchema,
     sortOrder: z.number().int(),
@@ -90,10 +91,36 @@ export const ExperienceNavItemSchema = z
   })
   .strict();
 
+export const ExperienceHeaderActionSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    kind: z.enum(["search", "library", "playlist", "account", "custom"]),
+    label: z.string().min(1).max(80),
+    href: z.string().max(500).optional(),
+    enabled: z.boolean(),
+    sortOrder: z.number().int().optional(),
+  })
+  .strict();
+
+export const ExperienceHeaderConfigSchema = z
+  .object({
+    logoShape: z.enum(["square", "rectangle"]),
+    logoUrl: z.string().max(500).optional(),
+    logoText: z.string().max(120),
+    logoAlt: z.string().max(120).optional(),
+    logoHref: z.string().max(500).optional(),
+    styleVariant: z.enum(["solid", "transparent_overlay", "sticky"]),
+    alignment: z.enum(["left", "center"]).optional(),
+    heightPx: z.number().int().min(48).max(120).optional(),
+    actions: z.array(ExperienceHeaderActionSchema),
+  })
+  .strict();
+
 export const ExperienceNavigationUpdateSchema = z
   .object({
     platform: ExperiencePlatformSchema,
     items: z.array(ExperienceNavItemSchema),
+    header: ExperienceHeaderConfigSchema.optional(),
     publish: z.boolean().default(false),
   })
   .strict();
@@ -121,11 +148,38 @@ export const ExperiencePopupSchema = z
   })
   .strict();
 
+export const ExperienceFooterLinkSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    label: z.string().min(1).max(100),
+    href: z.string().min(1).max(500),
+  })
+  .strict();
+
+export const ExperienceFooterColumnSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    title: z.string().min(1).max(100),
+    links: z.array(ExperienceFooterLinkSchema),
+  })
+  .strict();
+
+export const ExperienceFooterConfigSchema = z
+  .object({
+    companyName: z.string().max(120),
+    companyDescription: z.string().max(600),
+    copyrightText: z.string().max(300),
+    columns: z.array(ExperienceFooterColumnSchema),
+    socialLinks: z.array(ExperienceFooterLinkSchema).optional(),
+  })
+  .strict();
+
 export const ExperienceAppearanceUpdateSchema = z
   .object({
     platform: ExperiencePlatformSchema,
     theme: ExperienceThemePresetSchema,
     popups: z.array(ExperiencePopupSchema),
+    footer: ExperienceFooterConfigSchema.optional(),
     publish: z.boolean().default(false),
   })
   .strict();
@@ -145,6 +199,12 @@ export const SearchQuerySchema = z.object({
 
 export const HomeQuerySchema = z.object({
   platform: z.enum(["web", "mobile", "desktop", "tv"]).optional(),
+  profileId: z.string().uuid().optional(),
+});
+
+export const BootstrapQuerySchema = z.object({
+  platform: z.enum(["web", "mobile", "desktop", "tv"]).optional(),
+  pageSlug: ExperiencePageSlugSchema.default("home"),
   profileId: z.string().uuid().optional(),
 });
 

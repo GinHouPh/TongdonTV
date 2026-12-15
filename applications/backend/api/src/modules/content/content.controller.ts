@@ -7,6 +7,7 @@ import {
   AdminExperiencePlatformQuerySchema,
   AdminExperienceQuerySchema,
   AdminTitlesQuerySchema,
+  BootstrapQuerySchema,
   CatalogQuerySchema,
   CollectionWriteSchema,
   ExperienceAppearanceUpdateSchema,
@@ -259,6 +260,7 @@ export class ContentController {
       claims,
       platform: body.platform,
       items: body.items,
+      header: body.header,
       publish: body.publish,
       correlationId: request.id,
     });
@@ -284,6 +286,7 @@ export class ContentController {
       platform: body.platform,
       theme: body.theme,
       popups: body.popups,
+      footer: body.footer,
       publish: body.publish,
       correlationId: request.id,
     });
@@ -368,6 +371,19 @@ export class ContentController {
       countryCode: resolveCountryCode(request),
     });
     return reply.status(200).send(exp);
+  };
+
+  getExperienceBootstrap = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.tryAuthenticate(request);
+    const query = parseWithSchema(BootstrapQuerySchema, request.query ?? {});
+    const boot = await this.getService().getExperienceBootstrap({
+      platform: query.platform,
+      pageSlug: query.pageSlug,
+      profileId: query.profileId,
+      claims,
+      countryCode: resolveCountryCode(request),
+    });
+    return reply.status(200).send(boot);
   };
 
   listCatalogTitles = async (request: FastifyRequest, reply: FastifyReply) => {
