@@ -2,7 +2,7 @@
 task: TASK-073
 session: cx-20261216-024803
 completed_at: 2026-12-15T21:40:00Z
-pr: agent/cx-20261216-024803
+pr: https://github.com/GinHouPh/TongdonTV/pull/17
 ---
 
 ### Verification Evidence: TASK-073
