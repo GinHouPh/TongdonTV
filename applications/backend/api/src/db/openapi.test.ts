@@ -23,6 +23,7 @@ const requiredOperations: Record<string, string[]> = {
   "/api/v1/me/continue-watching": ["get"],
   "/api/v1/experience/home": ["get"],
   "/api/v1/experience/pages/{slug}": ["get"],
+  "/api/v1/experience/bootstrap": ["get"],
   "/api/v1/catalog/titles": ["get"],
   "/api/v1/catalog/titles/{slug}": ["get"],
   "/api/v1/catalog/search": ["get"],
