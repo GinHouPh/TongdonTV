@@ -13,6 +13,14 @@ const _title = TitleSummaryDto(
   synopsis: 'A deep-space rescue mission.',
 );
 
+const _secondTitle = TitleSummaryDto(
+  id: 'title-2',
+  slug: 'orbit-two',
+  type: 'episode',
+  title: 'Orbit Two',
+  maturityRating: 'PG',
+);
+
 ExperienceSectionDto _section(
   String id,
   String type, {
@@ -94,6 +102,50 @@ void main() {
         find.byKey(Key('experience-section-${section.id}')),
         findsOneWidget,
       );
+      switch (type) {
+        case 'main_banner':
+          expect(find.text('Featured today'), findsOneWidget);
+          expect(find.text('Selected for you'), findsOneWidget);
+        case 'main_card_slider':
+          expect(
+              tester
+                  .getSize(find.byKey(const Key('experience-title-title-1')))
+                  .width,
+              232);
+        case 'vertical_thumbnail_banner':
+          expect(
+              tester
+                  .getSize(find.byKey(const Key('experience-title-title-1')))
+                  .width,
+              132);
+        case 'simple_banner':
+          expect(find.byKey(const Key('experience-cta-section-simple_banner')),
+              findsOneWidget);
+        case 'collection_rail':
+          expect(
+              tester
+                  .getSize(find.byKey(const Key('experience-title-title-1')))
+                  .width,
+              156);
+        case 'collection_grid':
+          expect(
+              tester
+                  .getSize(find.byKey(const Key('experience-title-title-1')))
+                  .width,
+              greaterThan(200));
+        case 'top_ten_slider':
+          expect(find.text('1'), findsOneWidget);
+        case 'genre_tag_widget':
+          expect(find.widgetWithText(ActionChip, 'Drama'), findsOneWidget);
+        case 'persons_card_rail':
+          expect(find.text('Director'), findsOneWidget);
+        case 'tvshow_season':
+          expect(find.byType(ListTile), findsOneWidget);
+        case 'tvshow_tab':
+          expect(find.byType(ChoiceChip), findsOneWidget);
+        case 'continue_watching':
+          expect(find.text('Continue watching Orbit Zero'), findsOneWidget);
+      }
     });
   }
 
@@ -184,5 +236,112 @@ void main() {
 
     await tester.tap(find.byKey(const Key('experience-cta-promo')));
     expect(destination, '/plans');
+  });
+
+  testWidgets('genre and person selections return their Admin bindings', (
+    tester,
+  ) async {
+    String? selectedGenre;
+    ExperienceSectionPersonDto? selectedPerson;
+    const person = ExperienceSectionPersonDto(
+      name: 'Maya Lin',
+      role: 'Director',
+    );
+
+    await tester.pumpWidget(
+      _app(
+        ExperiencePageRenderer(
+          sections: [
+            _section('genres', 'genre_tag_widget', genres: const ['Drama']),
+            _section('people', 'persons_card_rail', persons: const [person]),
+          ],
+          onGenreSelected: (value) => selectedGenre = value,
+          onPersonSelected: (value) => selectedPerson = value,
+        ),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Drama'));
+    await tester.tap(find.text('Maya Lin'));
+    expect(selectedGenre, 'Drama');
+    expect(selectedPerson, person);
+  });
+
+  testWidgets('season rows and episode tabs select the chosen episode', (
+    tester,
+  ) async {
+    final season = _section(
+      'season',
+      'tvshow_season',
+      items: const [_title, _secondTitle],
+    );
+    final tabs = _section(
+      'tabs',
+      'tvshow_tab',
+      items: const [_title, _secondTitle],
+    );
+    final selected = <String>[];
+
+    await tester.pumpWidget(
+      _app(
+        ExperiencePageRenderer(
+          sections: [season, tabs],
+          onTitleSelected: (title) => selected.add(title.slug),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Orbit Zero').first);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Orbit Two'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Orbit Two'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('experience-title-title-2')).last);
+    expect(selected, ['orbit-zero', 'orbit-two']);
+  });
+
+  testWidgets('continue-watching action uses its dedicated callback', (
+    tester,
+  ) async {
+    String? continuedSlug;
+    await tester.pumpWidget(
+      _app(
+        ExperiencePageRenderer(
+          sections: [
+            _section('continue', 'continue_watching'),
+          ],
+          onTitleSelected: (_) => fail('should use continue callback'),
+          onContinueWatching: (title) => continuedSlug = title.slug,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('experience-title-title-1')));
+    expect(continuedSlug, 'orbit-zero');
+  });
+
+  testWidgets('people rail fits long names and roles at 2x text size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        ExperiencePageRenderer(
+          sections: [
+            _section(
+              'large-people',
+              'persons_card_rail',
+              persons: const [
+                ExperienceSectionPersonDto(
+                  name: 'Alexandra Longscreen Name',
+                  role: 'Executive Producer and Series Director',
+                ),
+              ],
+            ),
+          ],
+        ),
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 }

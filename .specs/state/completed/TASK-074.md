@@ -12,7 +12,7 @@ pr: https://github.com/GinHouPh/TongdonTV/pull/19
 - **Tests seen failing first:** `applications/flutter/mobile/test/experience_renderer_test.dart` failed before implementation because `experience_renderer.dart` and `ExperiencePageRenderer` did not exist; tests-first commit `af0099d`.
 - **Commands run:**
   - `dart analyze --fatal-infos` in `applications/flutter/mobile` -> no issues found.
-  - `flutter test --no-pub` in `applications/flutter/mobile` -> 23 passed, 0 failed.
+  - `flutter test --no-pub` in `applications/flutter/mobile` -> 27 passed, 0 failed (20 renderer-specific tests).
   - `git diff --check` -> passed.
   - `specs.sh scope TASK-074` -> scope OK; GitHub Specs Strict Check & Docker Compose Validation and `specs` -> passed.
   - GitHub workspace CI -> failed on existing E2E unresolved imports for `@tongdontv/services/core`, `identity`, and `commerce`; this task changes no TypeScript files.
@@ -23,5 +23,5 @@ pr: https://github.com/GinHouPh/TongdonTV/pull/19
   - [x] Admin section order, empty content, unknown widget fallback, large text, semantics, and callbacks are covered in `experience_renderer_test.dart`.
   - [x] `dart analyze --fatal-infos` and the full Mobile Flutter test suite pass.
 - **Demo (integration tasks only):** N/A
-- **Assumptions & limitations:** `TitleSummary` contains no per-title artwork URL. Cards use accessible fallback icons; section-level banner artwork is supported. CR-021 proposes optional `posterUrl`/`backdropUrl` and is pending architect review in draft PR #18; no contract has been changed. PR #19 has the same workspace CI and dependency audit failures observed on baseline; targeted Flutter, strict specs, and scope checks pass. Independent review is pending.
+- **Assumptions & limitations:** `TitleSummary` contains no per-title artwork URL. Cards use accessible fallback icons; section-level banner artwork is supported. CR-021 proposes optional `posterUrl`/`backdropUrl` and is pending architect review in draft PR #18; no contract has been changed. PR #19 has the same workspace CI and dependency audit failures observed on baseline; targeted Flutter, strict specs, and scope checks pass. First independent review requested stronger per-widget assertions/interactions and 2x people-rail sizing; revisions are implemented and awaiting second review.
 - **Spec impact:** proposed change request CR-021; no approved contract change.

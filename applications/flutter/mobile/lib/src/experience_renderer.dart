@@ -88,7 +88,7 @@ class _ExperienceSectionRenderer extends StatelessWidget {
             'collection_grid' => _buildGrid(context),
             'top_ten_slider' => _buildTitleRail(context, ranked: true),
             'genre_tag_widget' => _buildGenres(),
-            'persons_card_rail' => _buildPersons(),
+            'persons_card_rail' => _buildPersons(context),
             'tvshow_season' => _buildSeason(),
             'tvshow_tab' => _ExperienceTitleTabs(
                 section: section,
@@ -274,10 +274,11 @@ class _ExperienceSectionRenderer extends StatelessWidget {
     );
   }
 
-  Widget _buildPersons() {
+  Widget _buildPersons(BuildContext context) {
     if (section.persons.isEmpty) return const Text('No people available.');
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: 136,
+      height: 136 * textScale,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: section.persons.length,
