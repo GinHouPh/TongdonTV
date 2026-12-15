@@ -3,7 +3,7 @@ role: change-control-log
 format: append-only — one entry per change request; update only the Decision and Outcome fields
 read: before changing any contract, ADR, scope, budget or the critical path
 owner: AI appends · architect/human decide
-updated: YYYY-MM-DD
+updated: 2026-12-15
 ---
 
 # Change requests
@@ -354,6 +354,27 @@ Decision: Human project owner (`2026-12-15`, `"Approved"`), Option A approved.
 Outcome: Applied & merged on `main` (`e7fceb1`, `13265fb`, `661322f`, `3cc93ac`, `ed91dd4`); `TASK-067`–`TASK-071` verified and complete.
 
 ---
+
+## CR-020: Render Admin-authored App Experience natively in Flutter Mobile (TASK-073..TASK-076)
+Status: approved
+Class: scope
+Proposed by: orchestrator/cx-20261215-171005   Date: 2026-12-15   Raised from: human-approved Mobile SDUI plan
+Change:
+1. Add a standalone M3 follow-on slice S-008 for Flutter Mobile consumption of the existing App Experience schema, without changing S-005 Live Streaming, S-006 Monetization/Discovery, or S-007 Production Readiness.
+2. Add TASK-073..TASK-076 for Flutter bootstrap DTO/client support, native rendering of the 12 existing widget types, Mobile shell/routing integration, and Admin-to-Mobile verification.
+3. Update execution/milestones.md and execution/dependency_graph.md; regenerate state/traceability.md and coordination/task_board.md from canonical task contracts.
+4. Preserve ADR-010 and the frozen GET /api/v1/experience/bootstrap contract. Raise a follow-up technical change request only if implementation demonstrates a concrete contract gap.
+Why: Admin can author and publish typed multi-page experience structures, but the recorded integration evidence does not establish that Flutter Mobile consumes and renders the mobile-targeted bootstrap. The Mobile client must render the same authored structure with native Flutter components and its own client-side layout/design tokens.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002, DR-006
+  Slices and tasks: Adds S-008 (M3 follow-on), TASK-073 -> TASK-074 -> TASK-075 -> TASK-076; depends on completed Flutter foundation/mobile slices and App Experience backend/admin work. TASK-072 Admin compaction is independent and is not a dependency.
+  Contracts and ADRs: No contract change; preserves ADR-010, contracts/api_contracts.md, contracts/ui_contracts.md, and current module boundaries.
+  Tests: Flutter networking DTO/API tests; renderer widget tests for all 12 typed widgets; Mobile navigation/appearance/accessibility tests; live Admin-published mobile bootstrap and Flutter integration verification.
+  Effort / schedule / risk: Estimated 20-29 active hours across four sequential tasks (medium confidence); medium risk due to 12 widget configurations and the native integration path.
+Options: A (consume the frozen bootstrap contract and render native Flutter Mobile UI) | B (defer Mobile consumption and leave Admin-authored Mobile layouts unverified)
+Recommended: A
+Decision: Human project owner approved the proposed plan in chat on 2026-12-15, Option A.
+Outcome: Plan contracts and dependency updates prepared on branch agent/cx-20261215-171005; integrate the plan update and record baseline/v3 per change-control protocol. No application code or contract changes are included in CR-020.
 
 ## Closed change requests
 

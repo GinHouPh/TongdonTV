@@ -5,7 +5,7 @@ depends-on: domain/capabilities.md · foundation/risks.md · execution/spikes.md
 feeds-into: execution/tasks.md · execution/dependency_graph.md · execution/sprint_plan.md · operations/release_plan.md
 owner: AI-generated in P6 (planner) · human-approved at Gate G3
 sync-rule: If a slice or exit criterion changes, regenerate the affected tasks and dependency graph.
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Milestones & vertical slices
@@ -21,7 +21,7 @@ updated: 2026-12-13
 | **M0 Walking skeleton** | `SET-01`–`04`, `BASE-01`–`04` | Monorepo skeleton, local Postgres/Redis/MediaMTX, CI green, health path UI → API → DB | Full tasks (`TASK-001`–`005`) | Completed `2026-12-12` | done |
 | **M1 Core Engines & Consumer MVP Slice** | `CORE-01`–`07`, `APP-01`–`05` | Frozen contracts, Identity/RBAC, CMS/FFmpeg, Playback Auth, Billing Webhooks, Web/Mobile/Desktop vertical slice | Full tasks (`TASK-006`–`023`) | Completed `2026-12-12` | done |
 | **M2 Platform Completion** | `PLAT-ADMIN`, `PLAT-MOBILE`, `PLAT-DESKTOP`, `PLAT-WEB`, `PLAT-TV` | Platform-specific polish, packaging/signing, store/TV targets selected at G1 | Full tasks (`TASK-024`–`029`) | `[TBD at M2 kickoff]` | active |
-| **M3 Advanced OTT Capabilities** | `ADV-01`–`05` | Live TV, AVOD/PPV expansion, discovery/recommendations, notifications, BI | Capability level | `[TBD at G3]` | planned |
+| **M3 Advanced OTT Capabilities** | `ADV-01`–`05` | Live TV, AVOD/PPV expansion, discovery/recommendations, notifications, BI, and Mobile App Experience rendering (S-008) | Capability level | `[TBD at G3]` | planned |
 | **M4 Production Readiness** | `PROD-01`–`05`, `BASE-05`–`06` | Security/RBAC audit, load/DRM testing, DR restore drill, staged launch | Capability level | `[TBD at G3]` | planned |
 
 ---
@@ -116,7 +116,18 @@ Depends on slices: S-004E
 Tasks: `TASK-067`, `TASK-068`, `TASK-069`, `TASK-070`, `TASK-071`, `TASK-072`
 Risk level: low · Spikes: —
 
-### S-005..S-007 (Rolling Wave — detailed at M2 exit)
-- **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
-- **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).
-- **S-007 (M4):** Security/compliance audit, concurrency load tests, DR restore drill, and production rollout (`OTT-20`).
+### S-005..S-008 (Rolling Wave)
+- **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (OTT-15).
+- **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (OTT-16..19).
+- **S-008 (M3 follow-on):** Native Flutter Mobile rendering of Admin-authored App Experience bootstrap data (CR-020, ADR-010); TASK-073..TASK-076.
+- **S-007 (M4):** Security/compliance audit, concurrency load tests, DR restore drill, and production rollout (OTT-20).
+
+### S-008: Mobile App Experience Native Rendering (CR-020, ADR-010)
+Milestone: M3 · Capability: CAP-006 · Stories: US-008
+Acceptance tests: Flutter DTO/API unit tests, all 12 native widget renderer tests, Mobile route/navigation/appearance/accessibility tests, and Admin-published Mobile bootstrap integration verification.
+Demo: Publish a Mobile-targeted or all-platform App Experience page in Admin; open the Flutter Mobile app and confirm the same pageSlug, section order, widget types, and content are rendered using native Mobile layout and design tokens.
+Depends on slices: S-004E and the completed TASK-071 Admin publication/bootstrap flow; does not depend on independent Admin compaction TASK-072.
+Tasks: TASK-073, TASK-074, TASK-075, TASK-076
+Risk level: medium · Spikes: —
+
+> M3 execution ordering: S-008 is a Mobile Experience integration prerequisite/follow-on and may be scheduled independently from the S-005 live-streaming and S-006 monetization/discovery feature chains.

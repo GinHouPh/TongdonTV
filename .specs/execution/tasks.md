@@ -4,7 +4,7 @@ role: canonical-task-definitions
 depends-on: execution/milestones.md · domain/user_stories.md · architecture/module_map.md · all Tier 4 guides
 feeds-into: execution/dependency_graph.md · coordination/task_board.md (derived) · state/traceability.md
 owner: AI-generated in P6 · human-approved at Gate G3
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Task definitions
@@ -1336,3 +1336,77 @@ updated: 2026-12-13
 **Done when:** All Admin unit, `axe-core`, build, and Playwright suites pass cleanly and `.specs/state/completed/TASK-072.md` is merged.
 **Budget:** Active effort `45m` (confidence: high) · Elapsed `0.1d` · `max_iterations: 3` · `escalate_if: Playwright geometry check fails`
 **Review required:** yes   **Risk:** low
+---
+
+### TASK-073: Add Flutter Models and API Client for App Experience Bootstrap (CR-020)
+**Slice:** S-008   **Lane:** flutter-mobile   **Complexity:** M
+**Governs:** CAP-006, US-008, DR-002, DR-006
+**Objective:** Extend the existing Flutter networking package to decode the frozen ExperiencePageSchema v1 bootstrap response for platform=mobile, including page metadata/sections, hierarchical navigation/header, and appearance/theme/footer/popups; add a typed client request for GET /api/v1/experience/bootstrap with pageSlug and optional profileId.
+**Depends on:** TASK-011, TASK-019, TASK-026, TASK-063, TASK-068
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `state/decisions_log.md` (ADR-010), `implementation/frontend_guide.md`, `implementation/testing_strategy.md`
+**Context pack:** Preserve the existing endpoint/schema and Flutter networking conventions. Do not change OpenAPI or backend code. Keep Desktop consumers of the shared Flutter networking package backward-compatible.
+**Scope boundary:**
+  - INCLUDED: packages/flutter/networking/**
+  - EXCLUDED: applications/**, packages/shared/**, packages/react/**, packages/flutter/design_system/**, packages/flutter/playback/**, .specs/**
+**Tests first:** Flutter unit tests for valid and optional bootstrap fields, all 12 widget type discriminators, hierarchical navigation, unknown widget type handling, malformed payloads, and encoded platform/pageSlug/profileId query parameters.
+**Verification target:** dart analyze --fatal-infos and flutter test pass in packages/flutter/networking; run existing Desktop networking consumer checks defined in implementation/infrastructure.md.
+**Done when:** Mobile bootstrap responses decode through the typed Flutter API client without contract drift and .specs/state/completed/TASK-073.md is merged.
+**Budget:** Active effort 3-4h (confidence: medium) · max_iterations: 3 · escalate_if: the frozen API contract cannot represent a currently authored Mobile widget/config.
+**Review required:** yes   **Risk:** medium
+
+### TASK-074: Build Native Flutter Renderers for App Experience Widgets (CR-020)
+**Slice:** S-008   **Lane:** flutter-mobile   **Complexity:** L
+**Governs:** CAP-006, US-008, DR-002, DR-006
+**Objective:** Implement Mobile-native renderers for all 12 existing App Experience widget types: main_banner, main_card_slider, vertical_thumbnail_banner, simple_banner, collection_rail, collection_grid, top_ten_slider, genre_tag_widget, persons_card_rail, tvshow_season, tvshow_tab, and continue_watching. Preserve Admin-authored section order and content bindings while applying Mobile layout, shared Flutter design tokens, safe areas, text scaling, and accessible semantics. Use design-evidence/ott_mobile_4_screens.html only as non-executable visual reference.
+**Depends on:** TASK-073, TASK-019, TASK-026
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`, `implementation/testing_strategy.md`, `state/decisions_log.md` (ADR-010)
+**Context pack:** Flutter owns native rendering and layout. Admin supplies typed structure/content. Do not embed Admin HTML/CSS, copy prototype scripts/assets, or modify shared design tokens/packages.
+**Scope boundary:**
+  - INCLUDED: applications/flutter/mobile/**
+  - EXCLUDED: applications/flutter/desktop/**, applications/backend/**, packages/**, applications/web/**, e2e/**, .specs/**, design-evidence/**
+**Tests first:** Flutter widget tests for each of the 12 widget renderers, renderer ordering, missing/empty content, unknown section fallback, large text, screen-reader semantics, and action callbacks to existing browse/detail/playback routes.
+**Verification target:** dart analyze --fatal-infos and flutter test pass in applications/flutter/mobile.
+**Done when:** Every schema widget type has a tested native renderer and .specs/state/completed/TASK-074.md is merged.
+**Budget:** Active effort 8-12h (confidence: medium) · max_iterations: 3 · escalate_if: existing content DTOs cannot represent a widget binding without changing the frozen contract.
+**Review required:** yes   **Risk:** medium
+
+### TASK-075: Integrate Experience Bootstrap with Mobile Routes and App Shell (CR-020)
+**Slice:** S-008   **Lane:** flutter-mobile   **Complexity:** M
+**Governs:** CAP-006, US-008, DR-002, DR-006
+**Objective:** Connect the Mobile app to the bootstrap client and native renderer. Resolve home and configured pageSlug routes, render Admin-authored navigation/header/footer and supported appearance settings through existing Flutter tokens, preserve profile/auth route guards, and handle loading, empty, unpublished/missing page, and recoverable network-error states.
+**Depends on:** TASK-073, TASK-074, TASK-071
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `contracts/user_flows.md`, `contracts/design_system.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`, `implementation/frontend_guide.md`
+**Context pack:** Request platform=mobile and the active pageSlug/profileId. The backend remains authoritative for publication, territory, maturity, and entitlement filtering. Preserve existing auth, checkout, and playback flows; no payment, playback, or server behavior changes.
+**Scope boundary:**
+  - INCLUDED: applications/flutter/mobile/**
+  - EXCLUDED: applications/flutter/desktop/**, applications/backend/**, packages/**, applications/web/**, e2e/**, .specs/**, design-evidence/**
+**Tests first:** Flutter tests for bootstrap success/failure states, default/custom pageSlug routing, hierarchical navigation destinations, profile/auth guard preservation, header/footer/theme fallback, and accessibility behavior.
+**Verification target:** dart analyze --fatal-infos and flutter test pass in applications/flutter/mobile.
+**Done when:** Mobile routes render published bootstrap data using native widgets and .specs/state/completed/TASK-075.md is merged.
+**Budget:** Active effort 5-7h (confidence: medium) · max_iterations: 3 · escalate_if: published Mobile pages require an unapproved navigation or API contract change.
+**Review required:** yes   **Risk:** medium
+
+### TASK-076: Verify Admin-authored Experience Delivery in Flutter Mobile (CR-020)
+**Slice:** S-008   **Lane:** flutter-mobile   **Complexity:** M
+**Governs:** CAP-006, US-008, DR-002, DR-006
+**Objective:** Add a deterministic end-to-end proof that a page and navigation authored/published through the existing Admin Experience flow are returned for platform=mobile and rendered by Flutter Mobile with the same pageSlug, widget types, section order, and content bindings. Verify mobile-targeted versus all-platform publication and that unpublished/unavailable content is not exposed.
+**Depends on:** TASK-071, TASK-075
+**Required capabilities:** mobile, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `implementation/testing_strategy.md`, `docs/platform-plans/client-mobile/EXECUTION_PLAN.md`, `state/decisions_log.md` (ADR-010)
+**Context pack:** Reuse existing Admin live-stack fixture patterns and the public bootstrap endpoint. Compare structure and data, not Web/Admin pixel geometry. Do not add new backend or Admin application behavior.
+**Scope boundary:**
+  - INCLUDED: applications/flutter/mobile/**, e2e/tests/admin-live.spec.ts
+  - EXCLUDED: applications/backend/**, applications/web/admin/**, applications/web/frontend/**, packages/**, .specs/**, design-evidence/**
+**Tests first:** Flutter integration test consuming a published Mobile bootstrap fixture and asserting native renderer output; live-stack E2E assertion that Admin-published mobile/all pages return the expected ordered widget schema from GET /api/v1/experience/bootstrap?platform=mobile&pageSlug=....
+**Verification target:** dart analyze --fatal-infos and flutter test in applications/flutter/mobile; pnpm --filter @tongdontv/e2e typecheck, lint, and test against live test stack.
+**Done when:** The live Admin-to-bootstrap path and Flutter rendering assertions pass, documenting the same authored structure with client-native layout in .specs/state/completed/TASK-076.md.
+**Budget:** Active effort 4-6h (confidence: medium) · max_iterations: 3 · escalate_if: the live test environment cannot publish a deterministic Mobile page without modifying frozen contracts or using production credentials.
+**Review required:** yes   **Risk:** medium
+
