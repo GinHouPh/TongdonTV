@@ -234,6 +234,543 @@ class HomeExperienceDto {
       );
 }
 
+class ExperienceBootstrapDto {
+  const ExperienceBootstrapDto({
+    required this.platform,
+    required this.pageSlug,
+    required this.page,
+    required this.navigation,
+    required this.appearance,
+  });
+
+  final String platform;
+  final String pageSlug;
+  final ExperiencePageDto page;
+  final ExperienceNavigationDto navigation;
+  final ExperienceAppearanceDto appearance;
+
+  factory ExperienceBootstrapDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceBootstrapDto(
+        platform: json['platform'] as String,
+        pageSlug: json['pageSlug'] as String,
+        page: ExperiencePageDto.fromJson(json['page'] as Map<String, dynamic>),
+        navigation: ExperienceNavigationDto.fromJson(
+          json['navigation'] as Map<String, dynamic>,
+        ),
+        appearance: ExperienceAppearanceDto.fromJson(
+          json['appearance'] as Map<String, dynamic>,
+        ),
+      );
+}
+
+class ExperiencePageDto {
+  const ExperiencePageDto({
+    required this.hero,
+    required this.rails,
+    this.id,
+    this.pageSlug,
+    this.platform,
+    this.status,
+    this.version,
+    this.publishedAt,
+    this.pageMeta,
+    this.sections = const [],
+  });
+
+  final String? id;
+  final String? pageSlug;
+  final String? platform;
+  final String? status;
+  final int? version;
+  final String? publishedAt;
+  final ExperiencePageMetaDto? pageMeta;
+  final Map<String, dynamic>? hero;
+  final List<ExperienceSectionDto> sections;
+  final List<CollectionRailDto> rails;
+
+  factory ExperiencePageDto.fromJson(Map<String, dynamic> json) =>
+      ExperiencePageDto(
+        id: json['id'] as String?,
+        pageSlug: json['pageSlug'] as String?,
+        platform: json['platform'] as String?,
+        status: json['status'] as String?,
+        version: (json['version'] as num?)?.toInt(),
+        publishedAt: json['publishedAt'] as String?,
+        pageMeta: json['pageMeta'] is Map<String, dynamic>
+            ? ExperiencePageMetaDto.fromJson(
+                json['pageMeta'] as Map<String, dynamic>)
+            : null,
+        hero: json['hero'] as Map<String, dynamic>?,
+        sections: (json['sections'] as List<dynamic>? ?? [])
+            .map((item) =>
+                ExperienceSectionDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        rails: (json['rails'] as List<dynamic>)
+            .map((item) =>
+                CollectionRailDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class ExperiencePageMetaDto {
+  const ExperiencePageMetaDto({
+    this.pageName,
+    this.description,
+    this.thumbnailUrl,
+    this.seoTitle,
+  });
+
+  final String? pageName;
+  final String? description;
+  final String? thumbnailUrl;
+  final String? seoTitle;
+
+  factory ExperiencePageMetaDto.fromJson(Map<String, dynamic> json) =>
+      ExperiencePageMetaDto(
+        pageName: json['pageName'] as String?,
+        description: json['description'] as String?,
+        thumbnailUrl: json['thumbnailUrl'] as String?,
+        seoTitle: json['seoTitle'] as String?,
+      );
+}
+
+class ExperienceSectionDto {
+  const ExperienceSectionDto({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.items,
+    this.layoutVariant,
+    this.cardStyle,
+    this.collectionId,
+    this.titleIds = const [],
+    this.parentTitleId,
+    this.genres = const [],
+    this.tags = const [],
+    this.persons = const [],
+    this.showRankNumbers,
+    this.autoForSignedIn,
+    this.maxItems,
+    this.displayMode,
+    this.headline,
+    this.subheadline,
+    this.ctaLabel,
+    this.ctaHref,
+    this.artworkUrl,
+  });
+
+  final String id;
+
+  /// Kept as a string so clients can safely skip future server-authored widgets.
+  final String type;
+  final String title;
+  final String? layoutVariant;
+  final String? cardStyle;
+  final String? collectionId;
+  final List<String> titleIds;
+  final String? parentTitleId;
+  final List<String> genres;
+  final List<String> tags;
+  final List<ExperienceSectionPersonDto> persons;
+  final bool? showRankNumbers;
+  final bool? autoForSignedIn;
+  final int? maxItems;
+  final String? displayMode;
+  final String? headline;
+  final String? subheadline;
+  final String? ctaLabel;
+  final String? ctaHref;
+  final String? artworkUrl;
+  final List<TitleSummaryDto> items;
+
+  factory ExperienceSectionDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceSectionDto(
+        id: json['id'] as String,
+        type: json['type'] as String,
+        title: json['title'] as String,
+        layoutVariant: json['layoutVariant'] as String?,
+        cardStyle: json['cardStyle'] as String?,
+        collectionId: json['collectionId'] as String?,
+        titleIds: (json['titleIds'] as List<dynamic>? ?? []).cast<String>(),
+        parentTitleId: json['parentTitleId'] as String?,
+        genres: (json['genres'] as List<dynamic>? ?? []).cast<String>(),
+        tags: (json['tags'] as List<dynamic>? ?? []).cast<String>(),
+        persons: (json['persons'] as List<dynamic>? ?? [])
+            .map((item) => ExperienceSectionPersonDto.fromJson(
+                item as Map<String, dynamic>))
+            .toList(),
+        showRankNumbers: json['showRankNumbers'] as bool?,
+        autoForSignedIn: json['autoForSignedIn'] as bool?,
+        maxItems: (json['maxItems'] as num?)?.toInt(),
+        displayMode: json['displayMode'] as String?,
+        headline: json['headline'] as String?,
+        subheadline: json['subheadline'] as String?,
+        ctaLabel: json['ctaLabel'] as String?,
+        ctaHref: json['ctaHref'] as String?,
+        artworkUrl: json['artworkUrl'] as String?,
+        items: (json['items'] as List<dynamic>)
+            .map((item) =>
+                TitleSummaryDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class ExperienceSectionPersonDto {
+  const ExperienceSectionPersonDto(
+      {required this.name, this.role, this.avatarUrl});
+
+  final String name;
+  final String? role;
+  final String? avatarUrl;
+
+  factory ExperienceSectionPersonDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceSectionPersonDto(
+        name: json['name'] as String,
+        role: json['role'] as String?,
+        avatarUrl: json['avatarUrl'] as String?,
+      );
+}
+
+class ExperienceNavigationDto {
+  const ExperienceNavigationDto({
+    required this.platform,
+    required this.status,
+    required this.version,
+    required this.items,
+    this.id,
+    this.publishedAt,
+    this.header,
+  });
+
+  final String? id;
+  final String platform;
+  final String status;
+  final int version;
+  final String? publishedAt;
+
+  /// Root navigation entries; nested entries are available through each item's children.
+  final List<ExperienceNavItemDto> items;
+  final ExperienceHeaderConfigDto? header;
+
+  factory ExperienceNavigationDto.fromJson(Map<String, dynamic> json) {
+    final rawItems = (json['items'] as List<dynamic>)
+        .map((item) => item as Map<String, dynamic>)
+        .toList();
+    final ids = rawItems.map((item) => item['id'] as String).toSet();
+    final built = <String>{};
+
+    ExperienceNavItemDto? build(Map<String, dynamic> item) {
+      final id = item['id'] as String;
+      if (!built.add(id)) return null;
+      final children = rawItems
+          .where((candidate) => candidate['parentId'] == id)
+          .map(build)
+          .whereType<ExperienceNavItemDto>()
+          .toList();
+      return ExperienceNavItemDto.fromJson(item, children: children);
+    }
+
+    final roots = rawItems
+        .where((item) =>
+            item['parentId'] == null ||
+            !ids.contains(item['parentId'] as String?))
+        .map(build)
+        .whereType<ExperienceNavItemDto>()
+        .toList();
+    // Keep malformed/disconnected cycles visible instead of silently dropping authored items.
+    for (final item in rawItems) {
+      if (!built.contains(item['id'] as String)) {
+        final node = build(item);
+        if (node != null) roots.add(node);
+      }
+    }
+
+    return ExperienceNavigationDto(
+      id: json['id'] as String?,
+      platform: json['platform'] as String,
+      status: json['status'] as String,
+      version: (json['version'] as num).toInt(),
+      publishedAt: json['publishedAt'] as String?,
+      items: roots,
+      header: json['header'] is Map<String, dynamic>
+          ? ExperienceHeaderConfigDto.fromJson(
+              json['header'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class ExperienceNavItemDto {
+  const ExperienceNavItemDto({
+    required this.id,
+    required this.label,
+    required this.targetPageSlug,
+    required this.sortOrder,
+    required this.isActive,
+    required this.platforms,
+    required this.children,
+    this.parentId,
+  });
+
+  final String id;
+  final String? parentId;
+  final String label;
+  final String targetPageSlug;
+  final int sortOrder;
+  final bool isActive;
+  final List<String> platforms;
+  final List<ExperienceNavItemDto> children;
+
+  factory ExperienceNavItemDto.fromJson(
+    Map<String, dynamic> json, {
+    List<ExperienceNavItemDto> children = const [],
+  }) =>
+      ExperienceNavItemDto(
+        id: json['id'] as String,
+        parentId: json['parentId'] as String?,
+        label: json['label'] as String,
+        targetPageSlug: json['targetPageSlug'] as String,
+        sortOrder: (json['sortOrder'] as num).toInt(),
+        isActive: json['isActive'] as bool,
+        platforms: (json['platforms'] as List<dynamic>).cast<String>(),
+        children: children,
+      );
+}
+
+class ExperienceHeaderConfigDto {
+  const ExperienceHeaderConfigDto({
+    required this.logoShape,
+    required this.logoText,
+    required this.styleVariant,
+    required this.actions,
+    this.logoUrl,
+    this.logoAlt,
+    this.logoHref,
+    this.alignment,
+    this.heightPx,
+  });
+
+  final String logoShape;
+  final String? logoUrl;
+  final String logoText;
+  final String? logoAlt;
+  final String? logoHref;
+  final String styleVariant;
+  final String? alignment;
+  final int? heightPx;
+  final List<ExperienceHeaderActionDto> actions;
+
+  factory ExperienceHeaderConfigDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceHeaderConfigDto(
+        logoShape: json['logoShape'] as String,
+        logoUrl: json['logoUrl'] as String?,
+        logoText: json['logoText'] as String,
+        logoAlt: json['logoAlt'] as String?,
+        logoHref: json['logoHref'] as String?,
+        styleVariant: json['styleVariant'] as String,
+        alignment: json['alignment'] as String?,
+        heightPx: (json['heightPx'] as num?)?.toInt(),
+        actions: (json['actions'] as List<dynamic>)
+            .map((item) => ExperienceHeaderActionDto.fromJson(
+                item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class ExperienceHeaderActionDto {
+  const ExperienceHeaderActionDto({
+    required this.id,
+    required this.kind,
+    required this.label,
+    required this.enabled,
+    this.href,
+    this.sortOrder,
+  });
+
+  final String id;
+  final String kind;
+  final String label;
+  final bool enabled;
+  final String? href;
+  final int? sortOrder;
+
+  factory ExperienceHeaderActionDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceHeaderActionDto(
+        id: json['id'] as String,
+        kind: json['kind'] as String,
+        label: json['label'] as String,
+        enabled: json['enabled'] as bool,
+        href: json['href'] as String?,
+        sortOrder: (json['sortOrder'] as num?)?.toInt(),
+      );
+}
+
+class ExperienceAppearanceDto {
+  const ExperienceAppearanceDto({
+    required this.platform,
+    required this.status,
+    required this.version,
+    required this.theme,
+    required this.popups,
+    this.id,
+    this.publishedAt,
+    this.footer,
+  });
+
+  final String? id;
+  final String platform;
+  final String status;
+  final int version;
+  final String? publishedAt;
+  final ExperienceThemePresetDto theme;
+  final List<ExperiencePopupDto> popups;
+  final ExperienceFooterConfigDto? footer;
+
+  factory ExperienceAppearanceDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceAppearanceDto(
+        id: json['id'] as String?,
+        platform: json['platform'] as String,
+        status: json['status'] as String,
+        version: (json['version'] as num).toInt(),
+        publishedAt: json['publishedAt'] as String?,
+        theme: ExperienceThemePresetDto.fromJson(
+            json['theme'] as Map<String, dynamic>),
+        popups: (json['popups'] as List<dynamic>)
+            .map((item) =>
+                ExperiencePopupDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        footer: json['footer'] is Map<String, dynamic>
+            ? ExperienceFooterConfigDto.fromJson(
+                json['footer'] as Map<String, dynamic>)
+            : null,
+      );
+}
+
+class ExperienceThemePresetDto {
+  const ExperienceThemePresetDto({
+    required this.presetName,
+    required this.accentColor,
+    required this.surfaceMode,
+    required this.bannerText,
+    this.bannerHref,
+  });
+
+  final String presetName;
+  final String accentColor;
+  final String surfaceMode;
+  final String bannerText;
+  final String? bannerHref;
+
+  factory ExperienceThemePresetDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceThemePresetDto(
+        presetName: json['presetName'] as String,
+        accentColor: json['accentColor'] as String,
+        surfaceMode: json['surfaceMode'] as String,
+        bannerText: json['bannerText'] as String,
+        bannerHref: json['bannerHref'] as String?,
+      );
+}
+
+class ExperiencePopupDto {
+  const ExperiencePopupDto({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.ctaLabel,
+    required this.ctaHref,
+    required this.isActive,
+    this.validFrom,
+    this.validUntil,
+  });
+
+  final String id;
+  final String title;
+  final String message;
+  final String ctaLabel;
+  final String ctaHref;
+  final bool isActive;
+  final String? validFrom;
+  final String? validUntil;
+
+  factory ExperiencePopupDto.fromJson(Map<String, dynamic> json) =>
+      ExperiencePopupDto(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        message: json['message'] as String,
+        ctaLabel: json['ctaLabel'] as String,
+        ctaHref: json['ctaHref'] as String,
+        isActive: json['isActive'] as bool,
+        validFrom: json['validFrom'] as String?,
+        validUntil: json['validUntil'] as String?,
+      );
+}
+
+class ExperienceFooterConfigDto {
+  const ExperienceFooterConfigDto({
+    required this.companyName,
+    required this.companyDescription,
+    required this.copyrightText,
+    required this.columns,
+    this.socialLinks = const [],
+  });
+
+  final String companyName;
+  final String companyDescription;
+  final String copyrightText;
+  final List<ExperienceFooterColumnDto> columns;
+  final List<ExperienceFooterLinkDto> socialLinks;
+
+  factory ExperienceFooterConfigDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceFooterConfigDto(
+        companyName: json['companyName'] as String,
+        companyDescription: json['companyDescription'] as String,
+        copyrightText: json['copyrightText'] as String,
+        columns: (json['columns'] as List<dynamic>)
+            .map((item) => ExperienceFooterColumnDto.fromJson(
+                item as Map<String, dynamic>))
+            .toList(),
+        socialLinks: (json['socialLinks'] as List<dynamic>? ?? [])
+            .map((item) =>
+                ExperienceFooterLinkDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class ExperienceFooterColumnDto {
+  const ExperienceFooterColumnDto(
+      {required this.id, required this.title, required this.links});
+
+  final String id;
+  final String title;
+  final List<ExperienceFooterLinkDto> links;
+
+  factory ExperienceFooterColumnDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceFooterColumnDto(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        links: (json['links'] as List<dynamic>)
+            .map((item) =>
+                ExperienceFooterLinkDto.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class ExperienceFooterLinkDto {
+  const ExperienceFooterLinkDto(
+      {required this.id, required this.label, required this.href});
+
+  final String id;
+  final String label;
+  final String href;
+
+  factory ExperienceFooterLinkDto.fromJson(Map<String, dynamic> json) =>
+      ExperienceFooterLinkDto(
+        id: json['id'] as String,
+        label: json['label'] as String,
+        href: json['href'] as String,
+      );
+}
+
 class ContinueWatchingItemDto {
   const ContinueWatchingItemDto({
     required this.title,
