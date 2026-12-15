@@ -222,15 +222,15 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
     level2: [
       {
         id: "exp-builder",
-        label: "Experience Rails",
+        label: "Page Builder",
         href: "/experience",
         status: "live",
         level3: [
           {
             id: "exp-bld-rails",
-            label: "Homepage Rails Config",
+            label: "3-Pane Widget Studio",
             href: "/experience?section=rails",
-            description: "Order featured rails, hero banners & placed collections per target platform",
+            description: "Drag or insert 12 OTT widgets, reorder stacks & edit properties per page",
           },
           {
             id: "exp-bld-preview",
@@ -248,35 +248,35 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
       },
       {
         id: "exp-nav",
-        label: "Pages & Navigation",
+        label: "Header & Menus",
         href: "/experience/pages",
         status: "live",
         level3: [
           {
             id: "exp-nav-pages",
-            label: "Multi-Page SDUI Slugs",
+            label: "Created Pages & WordPress Tree",
             href: "/experience/pages?section=pages",
-            description: "Author /movies, /series, /kids & campaign pages (CR-017)",
+            description: "Organize Mix, Movies, TV Shows, Videos & Live TV sub-menus",
           },
           {
             id: "exp-nav-menus",
-            label: "Cross-Client Nav & Banners",
+            label: "Logo, Style & Action Area",
             href: "/experience/pages?section=menus",
-            description: "Publish shared navigation links and promotional strips",
+            description: "Configure square/rectangle logo, Search, Library, Playlist & Account buttons",
           },
         ],
       },
       {
         id: "exp-themes",
-        label: "Themes & Popups",
+        label: "Footer & Appearance",
         href: "/experience/appearance",
         status: "live",
         level3: [
           {
             id: "exp-thm-presets",
-            label: "Design Token Presets",
+            label: "Footer Columns & Brand Copy",
             href: "/experience/appearance?section=themes",
-            description: "Dark/light accent overrides synced to shared tokens",
+            description: "Manage variable Company copy, Quick Links columns & theme tokens",
           },
           {
             id: "exp-thm-popups",

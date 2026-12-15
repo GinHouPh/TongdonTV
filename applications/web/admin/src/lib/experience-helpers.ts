@@ -1,6 +1,8 @@
 import type {
   ContentCollectionDto,
   ExperienceCardStyle,
+  ExperienceFooterConfigDto,
+  ExperienceHeaderConfigDto,
   ExperiencePlatform,
   ExperienceSectionDto,
   ExperienceSectionType,
@@ -16,31 +18,202 @@ export const EXPERIENCE_PLATFORMS: readonly ExperiencePlatform[] = [
   "tv",
 ];
 
-export const DEFAULT_PAGE_SLUGS: readonly string[] = [
-  "home",
-  "movies",
-  "series",
-  "kids",
-  "live",
+export const CORE_PAGE_TABS: ReadonlyArray<{ slug: string; label: string }> = [
+  { slug: "home", label: "Mix" },
+  { slug: "movies", label: "Movies" },
+  { slug: "tv-shows", label: "TV Shows" },
+  { slug: "videos", label: "Videos" },
+  { slug: "live-tv", label: "Live TV" },
 ];
+
+export const DEFAULT_PAGE_SLUGS: readonly string[] = CORE_PAGE_TABS.map((p) => p.slug);
+
+export type WidgetCategory = "Heroes & Banners" | "Media Rows & Filters" | "TV Shows & Resume";
+
+export interface WidgetToolboxItem {
+  type: ExperienceSectionType;
+  category: WidgetCategory;
+  label: string;
+  badge: string;
+  defaultTitle: string;
+  description: string;
+}
+
+export const WIDGET_TOOLBOX: readonly WidgetToolboxItem[] = [
+  {
+    type: "main_banner",
+    category: "Heroes & Banners",
+    label: "Main Hero Banner",
+    badge: "Hero",
+    defaultTitle: "Featured Hero Banner",
+    description: "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV.",
+  },
+  {
+    type: "main_card_slider",
+    category: "Heroes & Banners",
+    label: "Main Card Slider",
+    badge: "Hero Slider",
+    defaultTitle: "Main Card Slider",
+    description: "Interactive multi-slide hero & showcase carousel.",
+  },
+  {
+    type: "vertical_thumbnail_banner",
+    category: "Heroes & Banners",
+    label: "Vertical Thumbnail Banner",
+    badge: "Vert Hero",
+    defaultTitle: "Vertical Thumbnail Spotlight",
+    description: "Backdrop banner paired with a vertical switcher rail.",
+  },
+  {
+    type: "simple_banner",
+    category: "Heroes & Banners",
+    label: "Simple Banner",
+    badge: "Banner",
+    defaultTitle: "Promotional Banner",
+    description: "Clean single-call-to-action promo or announcement banner.",
+  },
+  {
+    type: "collection_rail",
+    category: "Media Rows & Filters",
+    label: "Collection Card Rail",
+    badge: "Card Rail",
+    defaultTitle: "Trending Movies",
+    description: "Horizontal row bound to curated titles, collections, or tags.",
+  },
+  {
+    type: "top_ten_slider",
+    category: "Media Rows & Filters",
+    label: "Top 10 Ranked Slider",
+    badge: "Top 10",
+    defaultTitle: "Top 10 IMDB Movies",
+    description: "Ranked 1–10 numbered chart row (movies or shows).",
+  },
+  {
+    type: "collection_grid",
+    category: "Media Rows & Filters",
+    label: "Collection Grid",
+    badge: "Grid",
+    defaultTitle: "Explore Catalog Grid",
+    description: "Responsive multi-column catalog showcase grid.",
+  },
+  {
+    type: "genre_tag_widget",
+    category: "Media Rows & Filters",
+    label: "Genre & Tag Filter Widget",
+    badge: "Genre / Tag",
+    defaultTitle: "Browse by Genre & Tag",
+    description: "Filterable genre/tag row (e.g. Top War Movies, Bollywood Hits 1995).",
+  },
+  {
+    type: "persons_card_rail",
+    category: "Media Rows & Filters",
+    label: "Persons / Cast & Crew Rail",
+    badge: "Persons",
+    defaultTitle: "Featured Stars & Directors",
+    description: "Actor, director, and creator portrait cards.",
+  },
+  {
+    type: "tvshow_season",
+    category: "TV Shows & Resume",
+    label: "TV Show Season Selector",
+    badge: "Season",
+    defaultTitle: "Seasons & Episodes",
+    description: "Interactive season switcher and episode strip for TV series.",
+  },
+  {
+    type: "tvshow_tab",
+    category: "TV Shows & Resume",
+    label: "TV Show Tabbed Details",
+    badge: "TV Tabs",
+    defaultTitle: "Series Hub (Episodes / Cast / Related)",
+    description: "Tabbed showcase switching between Episodes, Cast, and Related.",
+  },
+  {
+    type: "continue_watching",
+    category: "TV Shows & Resume",
+    label: "Continue Watching (Auto)",
+    badge: "Auto Resume",
+    defaultTitle: "Continue Watching",
+    description: "Automatically shown for returning signed-in viewers across apps.",
+  },
+];
+
+export const HERO_WIDGET_TYPES: ReadonlySet<ExperienceSectionType> = new Set([
+  "main_banner",
+  "main_card_slider",
+  "vertical_thumbnail_banner",
+  "simple_banner",
+  "hero_banner",
+  "hero_carousel",
+]);
 
 export const SECTION_TYPE_META: Record<
   ExperienceSectionType,
   { label: string; badge: string; defaultTitle: string }
 > = {
-  hero_banner: { label: "Hero Banner", badge: "Hero", defaultTitle: "Spotlight Banner" },
-  hero_carousel: { label: "Hero Carousel", badge: "Carousel", defaultTitle: "Featured Carousel" },
-  collection_rail: { label: "Collection Rail", badge: "Rail", defaultTitle: "Featured Rail" },
-  continue_watching: { label: "Continue Watching", badge: "Personalized", defaultTitle: "Continue Watching" },
-  promo_banner: { label: "Promo Banner", badge: "Promo", defaultTitle: "Promotional Strip" },
-  category_filter_bar: { label: "Category Filter Bar", badge: "Filter", defaultTitle: "Browse Categories" },
+  main_banner: { label: "Main Hero Banner", badge: "Hero", defaultTitle: "Featured Hero Banner" },
+  main_card_slider: { label: "Main Card Slider", badge: "Hero Slider", defaultTitle: "Main Card Slider" },
+  vertical_thumbnail_banner: { label: "Vertical Thumbnail Banner", badge: "Vert Hero", defaultTitle: "Vertical Thumbnail Spotlight" },
+  simple_banner: { label: "Simple Banner", badge: "Banner", defaultTitle: "Promotional Banner" },
+  collection_rail: { label: "Collection Card Rail", badge: "Card Rail", defaultTitle: "Trending Movies" },
   collection_grid: { label: "Collection Grid", badge: "Grid", defaultTitle: "Catalog Grid" },
+  top_ten_slider: { label: "Top 10 Ranked Slider", badge: "Top 10", defaultTitle: "Top 10 IMDB Movies" },
+  genre_tag_widget: { label: "Genre & Tag Filter Widget", badge: "Genre / Tag", defaultTitle: "Browse by Genre & Tag" },
+  persons_card_rail: { label: "Persons / Cast & Crew Rail", badge: "Persons", defaultTitle: "Featured Cast & Crew" },
+  tvshow_season: { label: "TV Show Season Selector", badge: "Season", defaultTitle: "Seasons & Episodes" },
+  tvshow_tab: { label: "TV Show Tabbed Details", badge: "TV Tabs", defaultTitle: "Series Hub" },
+  continue_watching: { label: "Continue Watching (Auto)", badge: "Auto Resume", defaultTitle: "Continue Watching" },
+  hero_banner: { label: "Main Hero Banner", badge: "Hero", defaultTitle: "Spotlight Banner" },
+  hero_carousel: { label: "Main Card Slider", badge: "Carousel", defaultTitle: "Featured Carousel" },
+  promo_banner: { label: "Simple Banner", badge: "Promo", defaultTitle: "Promotional Strip" },
+  category_filter_bar: { label: "Genre & Tag Filter Widget", badge: "Filter", defaultTitle: "Browse Categories" },
 };
 
 export const CARD_STYLE_LABELS: Record<ExperienceCardStyle, string> = {
   portrait: "2:3 Portrait Poster",
   landscape_16_9: "16:9 Landscape",
   top_10_ranked: "Top 10 Ranked",
+};
+
+export const DEFAULT_HEADER_CONFIG: ExperienceHeaderConfigDto = {
+  logoShape: "rectangle",
+  logoText: "TongdonTV",
+  logoHref: "/",
+  styleVariant: "solid",
+  alignment: "left",
+  heightPx: 64,
+  actions: [
+    { id: "act-search", kind: "search", label: "Search", href: "/search", enabled: true, sortOrder: 0 },
+    { id: "act-library", kind: "library", label: "Library", href: "/browse", enabled: true, sortOrder: 1 },
+    { id: "act-playlist", kind: "playlist", label: "Playlist", href: "/profiles", enabled: true, sortOrder: 2 },
+    { id: "act-account", kind: "account", label: "Account", href: "/account", enabled: true, sortOrder: 3 },
+  ],
+};
+
+export const DEFAULT_FOOTER_CONFIG: ExperienceFooterConfigDto = {
+  companyName: "TongdonTV",
+  companyDescription: "Multi-screen OTT streaming across Web, Desktop, Mobile & Smart TV.",
+  copyrightText: "© 2026 TongdonTV. All rights reserved.",
+  columns: [
+    {
+      id: "col-company",
+      title: "Company",
+      links: [
+        { id: "lnk-about", label: "About TongdonTV", href: "/p/about" },
+        { id: "lnk-contact", label: "Support", href: "/p/support" },
+      ],
+    },
+    {
+      id: "col-quick",
+      title: "Quick Links",
+      links: [
+        { id: "lnk-movies", label: "Movies", href: "/p/movies" },
+        { id: "lnk-tv", label: "TV Shows", href: "/p/tv-shows" },
+        { id: "lnk-live", label: "Live TV", href: "/p/live-tv" },
+      ],
+    },
+  ],
+  socialLinks: [],
 };
 
 export function asPlatformTarget(value: string): ExperiencePlatform {
@@ -61,15 +234,26 @@ export function sanitizePageSlug(value: string): string {
 
 export function createSectionDraft(type: ExperienceSectionType): ExperienceSectionDto {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const meta = SECTION_TYPE_META[type];
   return {
     id: `sec-${suffix}`,
     type,
-    title: SECTION_TYPE_META[type].defaultTitle,
-    cardStyle: type === "collection_grid" ? "portrait" : "landscape_16_9",
+    title: meta.defaultTitle,
+    ...(type === "main_banner" ? { layoutVariant: "showcase" } : {}),
+    cardStyle:
+      type === "top_ten_slider"
+        ? "top_10_ranked"
+        : type === "collection_grid"
+          ? "portrait"
+          : "landscape_16_9",
     collectionId: null,
     titleIds: [],
-    ...(type === "promo_banner" || type === "hero_banner"
-      ? { headline: "Featured Premiere", subheadline: "Included with your plan", ctaLabel: "Explore", ctaHref: "/browse" }
+    ...(type === "top_ten_slider" ? { showRankNumbers: true, maxItems: 10 } : {}),
+    ...(type === "continue_watching" ? { autoForSignedIn: true, maxItems: 12 } : {}),
+    ...(type === "genre_tag_widget" ? { genres: ["Action", "Drama"], tags: ["Trending"] } : {}),
+    ...(type === "persons_card_rail" ? { persons: [{ name: "Maya Lin", role: "Director" }] } : {}),
+    ...(HERO_WIDGET_TYPES.has(type) || type === "promo_banner"
+      ? { headline: "Featured Premiere", subheadline: "Included with your plan", ctaLabel: "Watch Now", ctaHref: "/browse" }
       : {}),
     items: [],
   };
@@ -113,9 +297,18 @@ export function buildExperienceLayoutPayload(params: {
           id: s.id,
           type: s.type,
           title: s.title.trim() || SECTION_TYPE_META[s.type].defaultTitle,
+          ...(s.layoutVariant ? { layoutVariant: s.layoutVariant } : {}),
           ...(s.cardStyle ? { cardStyle: s.cardStyle } : {}),
           ...(s.collectionId ? { collectionId: s.collectionId } : {}),
+          ...(s.parentTitleId ? { parentTitleId: s.parentTitleId } : {}),
           ...(s.titleIds && s.titleIds.length > 0 ? { titleIds: s.titleIds } : {}),
+          ...(s.genres && s.genres.length > 0 ? { genres: s.genres } : {}),
+          ...(s.tags && s.tags.length > 0 ? { tags: s.tags } : {}),
+          ...(s.persons && s.persons.length > 0 ? { persons: s.persons } : {}),
+          ...(typeof s.showRankNumbers === "boolean" ? { showRankNumbers: s.showRankNumbers } : {}),
+          ...(typeof s.autoForSignedIn === "boolean" ? { autoForSignedIn: s.autoForSignedIn } : {}),
+          ...(typeof s.maxItems === "number" ? { maxItems: s.maxItems } : {}),
+          ...(s.displayMode ? { displayMode: s.displayMode } : {}),
           ...(s.headline ? { headline: s.headline } : {}),
           ...(s.subheadline ? { subheadline: s.subheadline } : {}),
           ...(s.ctaLabel ? { ctaLabel: s.ctaLabel } : {}),
@@ -135,7 +328,7 @@ export function buildExperienceLayoutPayload(params: {
   const primaryHeroId = params.heroTitleId.trim() || csvIds[0] || "";
   const railsProjection =
     normalizedSections
-      .filter((s) => s.type === "collection_rail" || s.type === "collection_grid")
+      .filter((s) => s.type === "collection_rail" || s.type === "collection_grid" || s.type === "top_ten_slider")
       .map((s, idx) => ({
         id: /^[0-9a-f-]{36}$/i.test(s.id) ? s.id : `11111111-1111-4111-8111-${String(idx + 1).padStart(12, "0")}`,
         title: s.title,

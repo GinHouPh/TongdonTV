@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
+  ExperienceFooterConfigDto,
   ExperiencePlatform,
   ExperiencePopupDto,
   ExperienceThemePresetDto,
@@ -10,7 +11,11 @@ import type {
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
-import { EXPERIENCE_PLATFORMS, asPlatformTarget } from "@/lib/experience-helpers";
+import {
+  DEFAULT_FOOTER_CONFIG,
+  EXPERIENCE_PLATFORMS,
+  asPlatformTarget,
+} from "@/lib/experience-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 const THEME_PRESETS: readonly ExperienceThemePresetDto[] = [
@@ -39,6 +44,7 @@ export default function ExperienceAppearancePage(): JSX.Element {
   const [platform, setPlatform] = useState<ExperiencePlatform>("all");
   const [theme, setTheme] = useState<ExperienceThemePresetDto>(THEME_PRESETS[0]!);
   const [popups, setPopups] = useState<ExperiencePopupDto[]>([]);
+  const [footer, setFooter] = useState<ExperienceFooterConfigDto>(DEFAULT_FOOTER_CONFIG);
   const [version, setVersion] = useState(0);
   const [status, setStatus] = useState<"draft" | "published">("draft");
 
@@ -55,6 +61,7 @@ export default function ExperienceAppearancePage(): JSX.Element {
       const res = await createAdminApiClient().adminGetExperienceAppearance(platform);
       setTheme(res.theme);
       setPopups(res.popups ?? []);
+      setFooter(res.footer ?? DEFAULT_FOOTER_CONFIG);
       setVersion(res.version ?? 0);
       setStatus(res.status ?? "draft");
     } catch (err) {
@@ -70,6 +77,37 @@ export default function ExperienceAppearancePage(): JSX.Element {
     if (!accessToken) return;
     void loadAppearance();
   }, [accessToken, loadAppearance]);
+
+  function addFooterColumn() {
+    setFooter((prev) => ({
+      ...prev,
+      columns: [
+        ...prev.columns,
+        {
+          id: `col-${Date.now().toString(36)}`,
+          title: "Explore",
+          links: [{ id: `lnk-${Date.now().toString(36)}`, label: "Help Center", href: "/p/help" }],
+        },
+      ],
+    }));
+  }
+
+  function addFooterLink(colIndex: number) {
+    setFooter((prev) => ({
+      ...prev,
+      columns: prev.columns.map((col, idx) =>
+        idx === colIndex
+          ? {
+              ...col,
+              links: [
+                ...col.links,
+                { id: `lnk-${Date.now().toString(36)}`, label: "New Link", href: "/p/home" },
+              ],
+            }
+          : col,
+      ),
+    }));
+  }
 
   function addPopup() {
     setPopups((prev) => [
@@ -100,10 +138,12 @@ export default function ExperienceAppearancePage(): JSX.Element {
         platform,
         theme,
         popups,
+        footer,
         publish,
       });
       setTheme(saved.theme);
       setPopups(saved.popups);
+      if (saved.footer) setFooter(saved.footer);
       setVersion(saved.version);
       setStatus(saved.status);
       setStatusMessage(
@@ -121,8 +161,163 @@ export default function ExperienceAppearancePage(): JSX.Element {
   }
 
   return (
-    <AdminShell title="Themes & Popups" requiredRoles={["content_editor", "super_admin"]}>
+    <AdminShell title="Footer & Appearance" requiredRoles={["content_editor", "super_admin"]}>
       <div style={{ display: "grid", gap: "16px" }}>
+        {/* Footer Builder Card */}
+        <Card title="Client Footer Builder (Company Info &amp; Quick Links)">
+          <div style={{ display: "grid", gap: "14px" }}>
+            <div className="exp-section-fields">
+              <Input
+                label="Company / Brand Name"
+                name="companyName"
+                value={footer.companyName}
+                onChange={(e) => setFooter({ ...footer, companyName: e.target.value })}
+              />
+              <Input
+                label="Variable Copyright Text"
+                name="copyrightText"
+                value={footer.copyrightText}
+                onChange={(e) => setFooter({ ...footer, copyrightText: e.target.value })}
+              />
+            </div>
+
+            <Input
+              label="Company Description / Tagline"
+              name="companyDescription"
+              value={footer.companyDescription}
+              onChange={(e) => setFooter({ ...footer, companyDescription: e.target.value })}
+            />
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+              <strong>Footer Link Columns ({footer.columns.length})</strong>
+              <Button type="button" variant="secondary" onClick={addFooterColumn}>
+                Add Footer Column
+              </Button>
+            </div>
+
+            <div style={{ display: "grid", gap: "10px", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+              {footer.columns.map((col, colIdx) => (
+                <div key={col.id} className="exp-section-card">
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                    <input
+                      aria-label={`Column ${colIdx + 1} heading`}
+                      value={col.title}
+                      onChange={(e) =>
+                        setFooter((prev) => ({
+                          ...prev,
+                          columns: prev.columns.map((c, idx) =>
+                            idx === colIdx ? { ...c, title: e.target.value } : c,
+                          ),
+                        }))
+                      }
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="admin-header-chip-btn"
+                      onClick={() =>
+                        setFooter((prev) => ({
+                          ...prev,
+                          columns: prev.columns.filter((_, idx) => idx !== colIdx),
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  {col.links.map((lnk, lnkIdx) => (
+                    <div key={lnk.id} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      <input
+                        aria-label={`Link label ${colIdx + 1}-${lnkIdx + 1}`}
+                        value={lnk.label}
+                        onChange={(e) =>
+                          setFooter((prev) => ({
+                            ...prev,
+                            columns: prev.columns.map((c, ci) =>
+                              ci === colIdx
+                                ? {
+                                    ...c,
+                                    links: c.links.map((l, li) =>
+                                      li === lnkIdx ? { ...l, label: e.target.value } : l,
+                                    ),
+                                  }
+                                : c,
+                            ),
+                          }))
+                        }
+                        style={{ flex: 1, minWidth: "90px" }}
+                      />
+                      <input
+                        aria-label={`Link href ${colIdx + 1}-${lnkIdx + 1}`}
+                        value={lnk.href}
+                        onChange={(e) =>
+                          setFooter((prev) => ({
+                            ...prev,
+                            columns: prev.columns.map((c, ci) =>
+                              ci === colIdx
+                                ? {
+                                    ...c,
+                                    links: c.links.map((l, li) =>
+                                      li === lnkIdx ? { ...l, href: e.target.value } : l,
+                                    ),
+                                  }
+                                : c,
+                            ),
+                          }))
+                        }
+                        style={{ flex: 1, minWidth: "90px" }}
+                      />
+                      <button
+                        type="button"
+                        className="admin-header-chip-btn"
+                        onClick={() =>
+                          setFooter((prev) => ({
+                            ...prev,
+                            columns: prev.columns.map((c, ci) =>
+                              ci === colIdx
+                                ? { ...c, links: c.links.filter((_, li) => li !== lnkIdx) }
+                                : c,
+                            ),
+                          }))
+                        }
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+
+                  <Button type="button" variant="secondary" onClick={() => addFooterLink(colIdx)}>
+                    + Add Footer Link
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <div data-testid="client-footer-preview" className="exp-client-footer-preview">
+              <div>
+                <strong>{footer.companyName}</strong>
+                <p style={{ margin: "4px 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                  {footer.companyDescription}
+                </p>
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                  {footer.copyrightText}
+                </span>
+              </div>
+              {footer.columns.map((col) => (
+                <div key={col.id} style={{ display: "grid", gap: "4px", alignContent: "start" }}>
+                  <strong style={{ fontSize: "0.82rem" }}>{col.title}</strong>
+                  {col.links.map((l) => (
+                    <span key={l.id} style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                      {l.label} ({l.href})
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+
         <Card title="Design Token Theme &amp; Announcement Strip">
           {loading ? (
             <div aria-busy="true" style={{ display: "grid", gap: "8px" }}>

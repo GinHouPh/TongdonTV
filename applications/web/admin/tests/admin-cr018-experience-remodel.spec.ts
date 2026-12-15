@@ -167,12 +167,12 @@ test("CR-018 App Experience Remodel: 3-pane Page Builder, WP Header/Menu Studio 
   await page.getByRole("button", { name: /Add Main Hero Banner/i }).click();
   await expect(page.getByTestId("exp-section-canvas").getByText(/Main Hero Banner/i)).toBeVisible();
 
-  await page.getByRole("link", { name: "Header & Menus" }).click();
+  await page.getByRole("navigation", { name: "Module sub-navigation" }).getByRole("link", { name: "Header & Menus" }).click();
   await expect(page).toHaveURL(/\/experience\/pages/);
   await expect(page.getByTestId("wp-pages-browser")).toBeVisible();
   await expect(page.getByTestId("client-header-preview")).toBeVisible();
 
-  await page.getByRole("link", { name: "Footer & Appearance" }).click();
+  await page.getByRole("navigation", { name: "Module sub-navigation" }).getByRole("link", { name: "Footer & Appearance" }).click();
   await expect(page).toHaveURL(/\/experience\/appearance/);
   await expect(page.getByTestId("client-footer-preview")).toBeVisible();
 });
