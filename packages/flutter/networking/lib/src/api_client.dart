@@ -129,6 +129,24 @@ class TongdonDioClient {
     );
   }
 
+  Future<ExperienceBootstrapDto> getExperienceBootstrap({
+    required String pageSlug,
+    String platform = 'mobile',
+    String? profileId,
+  }) {
+    return _run(
+      () => _dio.get<dynamic>(
+        '/api/v1/experience/bootstrap',
+        queryParameters: {
+          'platform': platform,
+          'pageSlug': pageSlug,
+          if (profileId != null) 'profileId': profileId,
+        },
+      ),
+      (data) => ExperienceBootstrapDto.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
   Future<List<ContinueWatchingItemDto>> listContinueWatching({
     required String profileId,
     int limit = 20,
