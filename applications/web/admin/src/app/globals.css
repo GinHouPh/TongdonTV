@@ -90,6 +90,10 @@
   scrollbar-color: var(--border) var(--surface-raised);
 }
 
+html {
+  font-size: 13px;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -97,8 +101,8 @@ body {
   background: var(--surface);
   color: var(--text-body);
   font-family: var(--font-body-stack);
-  font-size: 0.94rem;
-  line-height: 1.55;
+  font-size: 0.92rem;
+  line-height: 1.42;
   letter-spacing: 0.02em;
   -webkit-font-smoothing: antialiased;
 }
@@ -243,9 +247,9 @@ body {
 .admin-workspace {
   --radius-largecards: 20px;
   min-height: 100vh;
-  padding: 16px;
+  padding: 10px;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 184px minmax(0, 1fr);
   column-gap: 0;
   row-gap: 0;
   align-items: start;
@@ -253,7 +257,7 @@ body {
 }
 
 .admin-workspace[data-subsidebar-open="true"] {
-  grid-template-columns: 240px 240px minmax(0, 1fr);
+  grid-template-columns: 184px 184px minmax(0, 1fr);
 }
 
 .admin-workspace[data-sidebar-collapsed="true"] {
@@ -261,22 +265,22 @@ body {
 }
 
 .admin-workspace[data-sidebar-collapsed="true"][data-subsidebar-open="true"] {
-  grid-template-columns: 64px 240px minmax(0, 1fr);
+  grid-template-columns: 64px 184px minmax(0, 1fr);
 }
 
 /* Level 2: Rounded Outer Collapsible Sidebar (Ink #0c0c0c, unified flush seam with Sub-Sidebar) */
 .admin-sidebar {
   position: sticky;
-  top: 16px;
+  top: 10px;
   z-index: 30;
-  height: calc(100vh - 32px);
+  height: calc(100vh - 20px);
   border-radius: var(--radius-largecards, 20px);
   background: var(--surface-raised);
   border: 1px solid var(--border);
-  padding: 16px 12px;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   overflow: hidden;
   transition:
     width var(--duration-smooth) var(--ease-cockpit),
@@ -397,13 +401,13 @@ body {
 .admin-sidebar-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 7px 10px;
   border-radius: var(--radius-sharp, 0px);
   color: var(--text-body);
   text-decoration: none;
   font-family: var(--font-body-stack);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 400;
   border-left: 2px solid transparent;
   transition:
@@ -504,27 +508,27 @@ body {
 /* Right Workspace Column (Header starts strictly after unified Sidebars) */
 .admin-right-pane {
   min-width: 0;
-  min-height: calc(100vh - 32px);
-  margin-left: 16px;
+  min-height: calc(100vh - 20px);
+  margin-left: 10px;
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 14px;
-  padding-bottom: 84px;
+  gap: 10px;
+  padding-bottom: 58px;
   transition: margin var(--duration-smooth) var(--ease-cockpit);
 }
 
-/* Sticky Compact Rounded Editorial Header Bar (20% compacted: min-height 60px, single-row desktop inline H1 title) */
+/* Sticky Compact Rounded Editorial Header Bar (single-row desktop inline H1 title) */
 .admin-header {
   position: sticky;
-  top: 16px;
+  top: 10px;
   z-index: 40;
   min-height: 60px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(20, 20, 20, 0.95);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
-  padding: 6px 14px;
+  padding: 4px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -860,16 +864,16 @@ body {
 /* Level 3 Twin Full-Height Sub-Sidebar flush against Main Sidebar (rounded outer right corners, flush left edge) */
 .admin-subsidebar {
   position: sticky;
-  top: 16px;
+  top: 10px;
   z-index: 30;
-  height: calc(100vh - 32px);
+  height: calc(100vh - 20px);
   border-radius: var(--radius-largecards, 20px);
   background: var(--surface);
   border: 1px solid var(--border);
-  padding: 16px 12px;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   overflow: hidden;
   animation: adminSubSidebarIn var(--duration-smooth) var(--ease-cockpit);
   transition:
@@ -953,7 +957,7 @@ body {
   width: 100%;
   text-align: left;
   text-decoration: none;
-  padding: 10px 12px;
+  padding: 7px 9px;
   border-radius: var(--radius-sharp, 0px);
   border: 1px solid transparent;
   border-left: 2px solid transparent;
@@ -1119,14 +1123,14 @@ main,
 /* Level 1: Screen-Centered Floating Circular/Pill Dock (overflow visible on desktop for hover hints) */
 .admin-dock {
   position: fixed;
-  bottom: 16px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 90;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
+  gap: 3px;
+  padding: 4px 8px;
   max-width: calc(100vw - 32px);
   overflow: visible;
   border-radius: var(--radius-pills, 9999px);
@@ -1147,8 +1151,8 @@ main,
 
 .admin-dock-item {
   position: relative;
-  height: 36px;
-  min-width: 36px;
+  height: 30px;
+  min-width: 30px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-iconcontainers, 99999px);
@@ -2570,14 +2574,121 @@ dd {
 }
 
 .exp-modal-card {
-  width: min(640px, 100%);
+  width: min(500px, 100%);
   max-height: 90vh;
   overflow-y: auto;
   background: var(--bg-elevated, #18181f);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 10px;
+  padding: 14px;
   display: grid;
-  gap: 14px;
+  gap: 10px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* TASK-072 Global Compact Control & Card Scale inside Admin Console */
+.admin-workspace .td-card {
+  padding: 10px 12px;
+}
+
+.admin-workspace .td-card h2 {
+  margin: 0 0 8px;
+  font-size: 0.98rem;
+}
+
+.admin-workspace .td-btn {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.admin-workspace .td-field {
+  gap: 3px;
+}
+
+.admin-workspace .td-label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.admin-workspace .td-input,
+.admin-workspace input:not([type="checkbox"]):not([type="radio"]):not(.admin-otp-digit),
+.admin-workspace select,
+.admin-workspace textarea {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.admin-workspace .td-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+}
+
+.admin-workspace .td-icon-circle {
+  padding: 6px;
+}
+
+.admin-workspace .admin-table th,
+.admin-workspace .admin-table td {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.admin-workspace .admin-kpi-card {
+  padding: 10px 12px;
+  gap: 5px;
+}
+
+.admin-workspace .admin-tab {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.admin-workspace .admin-header-chip-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.admin-workspace .exp-pages-grid {
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.admin-workspace .exp-page-card {
+  padding: 9px;
+  gap: 6px;
+}
+
+.admin-workspace .exp-page-thumb {
+  height: 74px;
+  padding: 6px 8px;
+}
+
+.admin-workspace .exp-3pane-builder {
+  grid-template-columns: minmax(188px, 0.85fr) minmax(0, 1.35fr) minmax(220px, 1fr);
+  gap: 10px;
+}
+
+.admin-workspace .exp-wp-grid {
+  grid-template-columns: minmax(185px, 0.85fr) minmax(0, 1.4fr) minmax(210px, 0.95fr);
+  gap: 10px;
+}
+
+@media (max-width: 1200px) {
+  .admin-workspace .exp-3pane-builder,
+  .admin-workspace .exp-wp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-workspace .exp-toolbox-card {
+  padding: 5px 8px;
+  gap: 6px;
+}
+
+.admin-workspace .exp-section-card {
+  padding: 8px 10px;
+  gap: 6px;
 }
