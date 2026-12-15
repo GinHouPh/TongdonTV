@@ -1,8 +1,10 @@
 import type {
   ContentCollectionDto,
+  CreateExperiencePageRequest,
   ExperienceCardStyle,
   ExperienceFooterConfigDto,
   ExperienceHeaderConfigDto,
+  ExperiencePageMetaDto,
   ExperiencePlatform,
   ExperienceSectionDto,
   ExperienceSectionType,
@@ -24,6 +26,49 @@ export const CORE_PAGE_TABS: ReadonlyArray<{ slug: string; label: string }> = [
   { slug: "tv-shows", label: "TV Shows" },
   { slug: "videos", label: "Videos" },
   { slug: "live-tv", label: "Live TV" },
+];
+
+export const DEFAULT_STARTER_PAGES: readonly CreateExperiencePageRequest[] = [
+  {
+    pageName: "Mix",
+    pageSlug: "home",
+    description: "Primary multi-format OTT storefront combining movies, series & live picks.",
+    platform: "all",
+    starterWidgetType: "main_banner",
+    publish: true,
+  },
+  {
+    pageName: "Movies",
+    pageSlug: "movies",
+    description: "Feature films showcase with Top 10 and genre rails.",
+    platform: "web",
+    starterWidgetType: "main_card_slider",
+    publish: true,
+  },
+  {
+    pageName: "TV Shows",
+    pageSlug: "tv-shows",
+    description: "Episodic series, season tabs, and binge rails.",
+    platform: "web",
+    starterWidgetType: "vertical_thumbnail_banner",
+    publish: true,
+  },
+  {
+    pageName: "Videos",
+    pageSlug: "videos",
+    description: "Short-form clips, behind-the-scenes features, and trailers.",
+    platform: "web",
+    starterWidgetType: "simple_banner",
+    publish: true,
+  },
+  {
+    pageName: "Live TV",
+    pageSlug: "live-tv",
+    description: "Live channels, scheduled premieres, and broadcast cards.",
+    platform: "all",
+    starterWidgetType: "main_banner",
+    publish: true,
+  },
 ];
 
 export const DEFAULT_PAGE_SLUGS: readonly string[] = CORE_PAGE_TABS.map((p) => p.slug);
@@ -281,6 +326,7 @@ export function deriveInitialSections(exp: HomeExperienceDto): ExperienceSection
 }
 
 export function buildExperienceLayoutPayload(params: {
+  pageMeta?: ExperiencePageMetaDto;
   heroTitleId: string;
   sections: readonly ExperienceSectionDto[];
   fallbackRailTitle: string;
@@ -335,7 +381,17 @@ export function buildExperienceLayoutPayload(params: {
         titleIds: "titleIds" in s && Array.isArray(s.titleIds) ? s.titleIds : csvIds,
       }));
 
+  const cleanMeta: ExperiencePageMetaDto | undefined = params.pageMeta
+    ? {
+        ...(params.pageMeta.pageName?.trim() ? { pageName: params.pageMeta.pageName.trim() } : {}),
+        ...(params.pageMeta.description?.trim() ? { description: params.pageMeta.description.trim() } : {}),
+        ...(params.pageMeta.thumbnailUrl?.trim() ? { thumbnailUrl: params.pageMeta.thumbnailUrl.trim() } : {}),
+        ...(params.pageMeta.seoTitle?.trim() ? { seoTitle: params.pageMeta.seoTitle.trim() } : {}),
+      }
+    : undefined;
+
   return {
+    ...(cleanMeta && Object.keys(cleanMeta).length > 0 ? { pageMeta: cleanMeta } : {}),
     hero: primaryHeroId ? { titleId: primaryHeroId } : null,
     sections: normalizedSections,
     rails:

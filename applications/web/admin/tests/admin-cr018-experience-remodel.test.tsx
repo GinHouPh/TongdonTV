@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
-import ExperienceBuilderPage from "@/app/experience/page";
+import ExperienceBuilderPage from "@/app/experience/studio/page";
 import ExperiencePagesManagerPage from "@/app/experience/pages/page";
 import ExperienceAppearancePage from "@/app/experience/appearance/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";

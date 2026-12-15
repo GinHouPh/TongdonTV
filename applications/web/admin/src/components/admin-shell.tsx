@@ -53,7 +53,7 @@ function getContextAction(
     case "content":
       return { label: "+ New Title", href: "/content?section=create" };
     case "experience":
-      return { label: "10-Foot Preview", href: "/experience?platform=tv" };
+      return { label: "10-Foot Preview", href: "/experience/studio?platform=tv" };
     case "infra":
       return { label: "Inspect Jobs", href: "/jobs" };
     case "finance":
@@ -158,8 +158,15 @@ export function AdminShell({
       const byId = activeLevel2.level3.find((item) => item.id === selectedLevel3Id);
       if (byId) return byId;
     }
-    return activeLevel2.level3[0] ?? null;
-  }, [activeLevel2, selectedLevel3Id]);
+    if (queryParamsSnapshot.section) {
+      const byQuery = activeLevel2.level3.find((item) =>
+        item.href.includes(`section=${queryParamsSnapshot.section}`),
+      );
+      if (byQuery) return byQuery;
+    }
+    const byRoute = activeLevel2.level3.find((item) => item.href.split("?")[0] === pathname);
+    return byRoute ?? activeLevel2.level3[0] ?? null;
+  }, [activeLevel2, selectedLevel3Id, queryParamsSnapshot.section, pathname]);
 
   const hasPermission =
     !requiredRoles ||

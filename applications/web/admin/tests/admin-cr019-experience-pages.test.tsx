@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +31,7 @@ function signInEditor() {
     refreshToken: "rt",
     mfaVerified: true,
     roles: ["content_editor", "super_admin"],
-    user: { id: "u-ed", email: "editor@tongdontv.local", status: "active", mfaEnabled: true },
+    user: { id: "u-ed", email: "editor@tongdontv.local", status: "active" },
   });
 }
 
@@ -43,7 +44,18 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
   it("lists pages with search/filter/sort/Grid-List view, creates a new page via modal, deletes pages, and has 0 axe violations", async () => {
     signInEditor();
 
-    let pagesDb = [
+    let pagesDb: Array<{
+      pageSlug: string;
+      pageName: string;
+      description: string;
+      thumbnailUrl?: string;
+      platform: string;
+      status: string;
+      version: number;
+      sectionCount: number;
+      publishedAt: string | null;
+      updatedAt: string;
+    }> = [
       {
         pageSlug: "home",
         pageName: "Mix",

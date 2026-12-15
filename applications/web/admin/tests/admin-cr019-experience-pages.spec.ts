@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+function makeFakeJwt(roles: string[]): string {
+  const header = Buffer.from(JSON.stringify({ alg: "EdDSA", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({ sub: "admin-1", roles, mfaVerified: true }),
+  ).toString("base64url");
+  return `${header}.${payload}.sig`;
+}
+
 test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle, + New Page modal -> /experience/studio, Edit & Delete", async ({
   page,
 }) => {
@@ -44,11 +52,13 @@ test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle,
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        accessToken: "pw-token",
-        refreshToken: "pw-rt",
-        user: { id: "u-admin", email: "admin@tongdontv.local", status: "active", mfaEnabled: false },
-        roles: ["super_admin"],
-        mfaVerified: true,
+        user: { id: "admin-1", email: "super@tongdontv.local", status: "active" },
+        mfaRequired: false,
+        tokens: {
+          accessToken: makeFakeJwt(["super_admin", "content_editor"]),
+          refreshToken: "admin-rt",
+          expiresIn: 900,
+        },
       }),
     }),
   );
@@ -73,18 +83,16 @@ test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle,
   await page.route("**/api/v1/admin/experience/history**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [] }) }),
   );
-  await page.route("**/api/v1/admin/experience/pages/**", (route) => {
-    if (route.request().method() === "DELETE") {
+  await page.route("**/api/v1/admin/experience/pages**", (route) => {
+    const method = route.request().method();
+    if (method === "DELETE") {
       const url = new URL(route.request().url());
       const slug = url.pathname.split("/").pop();
       const idx = pagesStore.findIndex((p) => p.pageSlug === slug);
       if (idx >= 0) pagesStore.splice(idx, 1);
       return route.fulfill({ status: 204 });
     }
-    return route.fallback();
-  });
-  await page.route("**/api/v1/admin/experience/pages**", (route) => {
-    if (route.request().method() === "POST") {
+    if (method === "POST") {
       const payload = route.request().postDataJSON() as {
         pageName: string;
         pageSlug: string;
@@ -144,14 +152,14 @@ test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle,
   );
 
   await page.goto("/login");
-  await page.getByLabel("Admin Email").fill("admin@tongdontv.local");
-  await page.getByLabel("Password").fill("AdminPassword!12345");
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.getByLabel("Operator email").fill("super@tongdontv.local");
+  await page.getByLabel("Password").fill("SuperPassword!12345");
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
   await expect(page).toHaveURL(/\/experience/);
-  await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pages", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "List View" }).click();
   await expect(page.getByTestId("exp-pages-table")).toBeVisible();
@@ -172,5 +180,6 @@ test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle,
 
   await page.getByRole("button", { name: "Delete Anime Hub" }).click();
   await page.getByRole("button", { name: "Confirm Delete" }).click();
-  await expect(page.getByText("Anime Hub")).toHaveCount(0);
+  await expect(page.getByText(/Deleted page "Anime Hub" cleanly/i)).toBeVisible();
+  await expect(page.getByTestId("exp-pages-grid").getByText("Anime Hub")).toHaveCount(0);
 });

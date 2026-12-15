@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
 import AuditLogsPage from "@/app/audit/page";
 import ContentStudioPage from "@/app/content/page";
-import ExperienceBuilderPage from "@/app/experience/page";
+import ExperienceBuilderPage from "@/app/experience/studio/page";
 import FinanceSupportPage from "@/app/finance/page";
 import ProvidersSettingsPage from "@/app/settings/providers/page";
 import { maskProviderConfig } from "@/lib/mask-secrets";

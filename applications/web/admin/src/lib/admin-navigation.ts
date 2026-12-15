@@ -227,21 +227,27 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "exp-bld-pages",
+            label: "Pages",
+            href: "/experience",
+            description: "Search, filter, Grid/List browse, create new pages & manage layouts",
+          },
+          {
             id: "exp-bld-rails",
             label: "3-Pane Widget Studio",
-            href: "/experience?section=rails",
+            href: "/experience/studio",
             description: "Drag or insert 12 OTT widgets, reorder stacks & edit properties per page",
           },
           {
             id: "exp-bld-preview",
             label: "Multi-Device & 10-Foot TV Preview",
-            href: "/experience?section=preview",
+            href: "/experience/studio?section=preview",
             description: "Live preview frame including 5% overscan TV focus cards",
           },
           {
             id: "exp-bld-history",
             label: "Version History & Rollback",
-            href: "/experience?section=history",
+            href: "/experience/studio?section=history",
             description: "Inspect published snapshots and restore prior layouts in one click",
           },
         ],

@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
 import ContentStudioPage from "@/app/content/page";
-import ExperienceBuilderPage from "@/app/experience/page";
+import ExperienceBuilderPage from "@/app/experience/studio/page";
 import FinanceSupportPage from "@/app/finance/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
