@@ -1,8 +1,8 @@
 ---
 task: TASK-075
 session: cx-20261216-024803
-completed_at: 2026-12-15T22:36:15Z
-pr: pending
+completed_at: 2026-12-15T22:55:41Z
+pr: https://github.com/GinHouPh/TongdonTV/pull/20
 ---
 
 ### Verification Evidence: TASK-075
