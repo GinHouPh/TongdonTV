@@ -12,6 +12,7 @@ import type {
   CommerceSummaryDto,
   ContentCollectionDto,
   ContinueWatchingItemDto,
+  CreateExperiencePageRequest,
   DeviceDto,
   DeviceRegistrationDto,
   EntitlementDto,
@@ -486,6 +487,18 @@ export class TongdonApiClient {
     return this.request(
       "GET",
       "/api/v1/admin/experience/pages",
+      platform ? { query: { platform } } : undefined,
+    );
+  }
+
+  adminCreateExperiencePage(input: CreateExperiencePageRequest): Promise<HomeExperienceDto> {
+    return this.request("POST", "/api/v1/admin/experience/pages", { body: input });
+  }
+
+  adminDeleteExperiencePage(pageSlug: string, platform?: ExperiencePlatform): Promise<void> {
+    return this.request(
+      "DELETE",
+      `/api/v1/admin/experience/pages/${encodeURIComponent(pageSlug)}`,
       platform ? { query: { platform } } : undefined,
     );
   }

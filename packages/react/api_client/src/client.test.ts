@@ -621,16 +621,7 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     });
     client.setAccessToken("admin-at");
 
-    const created = await (
-      client as unknown as {
-        adminCreateExperiencePage: (input: {
-          pageName: string;
-          pageSlug: string;
-          platform: "web";
-          thumbnailUrl?: string;
-        }) => Promise<{ pageSlug?: string; pageMeta?: { pageName?: string } }>;
-      }
-    ).adminCreateExperiencePage({
+    const created = await client.adminCreateExperiencePage({
       pageName: "Anime Hub",
       pageSlug: "anime-hub",
       platform: "web",
@@ -639,11 +630,7 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     expect(created.pageSlug).toBe("anime-hub");
     expect(created.pageMeta?.pageName).toBe("Anime Hub");
 
-    await (
-      client as unknown as {
-        adminDeleteExperiencePage: (slug: string, platform?: "web") => Promise<void>;
-      }
-    ).adminDeleteExperiencePage("anime-hub", "web");
+    await client.adminDeleteExperiencePage("anime-hub", "web");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
