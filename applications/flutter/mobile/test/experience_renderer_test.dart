@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
@@ -26,29 +27,30 @@ ExperienceSectionDto _section(
   String? ctaHref,
   String? artworkUrl,
   String? displayMode,
-}) => ExperienceSectionDto(
-  id: id,
-  type: type,
-  title: title ?? id,
-  items: items,
-  genres: genres,
-  persons: persons,
-  showRankNumbers: showRankNumbers,
-  headline: headline,
-  subheadline: subheadline,
-  ctaLabel: ctaLabel,
-  ctaHref: ctaHref,
-  artworkUrl: artworkUrl,
-  displayMode: displayMode,
-);
+}) =>
+    ExperienceSectionDto(
+      id: id,
+      type: type,
+      title: title ?? id,
+      items: items,
+      genres: genres,
+      persons: persons,
+      showRankNumbers: showRankNumbers,
+      headline: headline,
+      subheadline: subheadline,
+      ctaLabel: ctaLabel,
+      ctaHref: ctaHref,
+      artworkUrl: artworkUrl,
+      displayMode: displayMode,
+    );
 
 Widget _app(Widget child, {TextScaler? textScaler}) => MaterialApp(
-  theme: ThemeData.dark(),
-  home: MediaQuery(
-    data: MediaQueryData(textScaler: textScaler ?? TextScaler.noScaling),
-    child: Scaffold(body: SingleChildScrollView(child: child)),
-  ),
-);
+      theme: ThemeData.dark(),
+      home: MediaQuery(
+        data: MediaQueryData(textScaler: textScaler ?? TextScaler.noScaling),
+        child: Scaffold(body: SingleChildScrollView(child: child)),
+      ),
+    );
 
 void main() {
   const widgetTypes = <String>[
