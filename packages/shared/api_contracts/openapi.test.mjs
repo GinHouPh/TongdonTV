@@ -26,7 +26,8 @@ const expectedAdminOps = {
   "/api/v1/experience/pages/{slug}": ["get"],
   "/api/v1/experience/bootstrap": ["get"],
   "/api/v1/admin/experience": ["get", "put"],
-  "/api/v1/admin/experience/pages": ["get"],
+  "/api/v1/admin/experience/pages": ["get", "post"],
+  "/api/v1/admin/experience/pages/{slug}": ["delete"],
   "/api/v1/admin/experience/history": ["get"],
   "/api/v1/admin/experience/rollback": ["post"],
   "/api/v1/admin/experience/navigation": ["get", "put"],
@@ -73,9 +74,13 @@ test("openapi.json covers all CR-006 & CR-007 Admin operational endpoints and va
   assert.ok(schemas.StreamingAnalytics, "Missing StreamingAnalytics schema");
   assert.ok(schemas.CollectionList, "Missing CollectionList schema");
   assert.ok(requestBodies.ExperienceRollback, "Missing ExperienceRollback requestBody");
+  assert.ok(requestBodies.ExperiencePageCreate, "Missing ExperiencePageCreate requestBody");
   assert.ok(requestBodies.ExperienceNavigationUpdate, "Missing ExperienceNavigationUpdate requestBody");
   assert.ok(requestBodies.ExperienceAppearanceUpdate, "Missing ExperienceAppearanceUpdate requestBody");
+  assert.ok(schemas.ExperiencePageMeta, "Missing ExperiencePageMeta schema");
   assert.ok(schemas.ExperienceSection, "Missing ExperienceSection schema");
+  assert.ok(schemas.ExperiencePageSummary?.properties?.pageName, "Missing pageName on ExperiencePageSummary");
+  assert.ok(schemas.ExperiencePageSummary?.properties?.thumbnailUrl, "Missing thumbnailUrl on ExperiencePageSummary");
   assert.ok(schemas.ExperiencePageList, "Missing ExperiencePageList schema");
   assert.ok(schemas.ExperienceVersionList, "Missing ExperienceVersionList schema");
   assert.ok(schemas.ExperienceNavigationEnvelope, "Missing ExperienceNavigationEnvelope schema");
