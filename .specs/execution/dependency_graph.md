@@ -4,7 +4,7 @@ role: task-ordering-lanes-and-critical-path
 depends-on: execution/tasks.md · execution/milestones.md · architecture/module_map.md
 feeds-into: execution/sprint_plan.md
 owner: AI-generated · regenerate when tasks.md changes
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Dependency graph
@@ -186,3 +186,14 @@ S-004E Exit (TASK-062..TASK-066 done)
             ├── TASK-071 (Live Stack Admin E2E for Pages Directory, Creation Modal & Studio Flow) [needs 066, 070]
             └── TASK-072 (Admin UI Compact Scale: Tighter Sidebars, Typography & Control Density) [needs 070]
 ```
+## Dependency tree (S-008 - Mobile App Experience Native Rendering, CR-020)
+
+```text
+TASK-073 (Flutter Experience Bootstrap DTOs and API Client) [needs 011, 019, 026, 063, 068]
+└── TASK-074 (Native Flutter Renderers for 12 App Experience Widgets) [needs 073, 019, 026]
+    └── TASK-075 (Mobile Bootstrap, Routes, Navigation and App Shell) [needs 071, 073, 074]
+        └── TASK-076 (Admin-authored Mobile Experience Integration Verification) [needs 071, 075]
+```
+
+TASK-072 (Admin Console compact scale) is independent and does not block S-008.
+
