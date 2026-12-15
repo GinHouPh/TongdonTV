@@ -328,6 +328,31 @@ Recommended: A
 Decision: Human project owner (`2026-12-15`, `"approved"`), Option A approved.
 Outcome: Applied & merged on `main` (`823aa00`, `a2d3996`, `47bdbc2`, `8ac3762`, `47e35ad`); `TASK-062`–`TASK-066` verified and complete.
 
+## CR-019: App Experience Pages Directory, New Page Creation Modal & Studio Routing (`TASK-067`–`TASK-071`)
+Status: approved
+Class: scope
+Proposed by: orchestrator/ag-20261215-0830   Date: 2026-12-15   Raised from: human review (`"no option to add new pages... App Experience > Pages Builder > Pages > search, filter, sort, view mode, list with edit/delete, new page window (name, slug, thumbnails, parameters) -> opens 3-Pane Widget Studio"`)
+Change:
+1. Contracts (`contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`): add optional `pageMeta` (`pageName`, `description`, `thumbnailUrl`, `seoTitle`) to `ExperienceLayoutInput` / `HomeExperience`; extend `ExperiencePageSummary` (`GET /api/v1/admin/experience/pages`) with `pageName`, `description`, `thumbnailUrl`, `updatedAt`; add `POST /api/v1/admin/experience/pages` (`pageName`, `pageSlug`, `description`, `thumbnailUrl`, `platform`, `starterWidgetType`, `publish`, `409 ERR_CONFLICT` on duplicate `(pageSlug, platform)`) and `DELETE /api/v1/admin/experience/pages/:pageSlug` (`204` audited `DR-004`).
+2. Backend (`applications/backend/api/src/modules/content/**`): persist/project `pageMeta`, implement `create` & `delete` page endpoints with `DR-004` audit logging and unit + PG16 integration tests.
+3. React SDK (`packages/react/shared_models`, `packages/react/api_client`): add `ExperiencePageMetaDto`, extended `ExperiencePageSummaryDto`, `adminCreateExperiencePage`, `adminDeleteExperiencePage`.
+4. Admin Console (`applications/web/admin/**`, `contracts/ui_contracts.md`):
+   - Make `/experience` the **Pages** directory (`App Experience > Page Builder > Pages`) featuring search, status/platform filters, sort (`updated`, `name`, `slug`, `version`), `Grid` / `List` view mode, **`+ New Page`** modal (`Page Name`, auto-slug, Thumbnail URL + preview, Description, Target Platform, Starter Hero Layout, Initial Status), **`Edit`** button, and **`Delete`** confirmation.
+   - Move the **3-Pane Widget Studio** to `/experience/studio` (opened with `?pageSlug=<slug>&platform=<platform>` upon Page Create or Edit), displaying `← Back to Pages` breadcrumb navigation, editable page metadata, Section Toolbox, Section Stack, Properties Inspector, Multi-Device & 10-Foot TV Preview, and Version History & Rollback.
+   - Update Level 3 Sub-Sidebar in `admin-navigation.ts` (`Pages` -> `/experience`, `3-Pane Widget Studio` -> `/experience/studio`, `Multi-Device & 10-Foot TV Preview` -> `/experience/studio?section=preview`, `Version History & Rollback` -> `/experience/studio?section=history`).
+5. Live E2E (`e2e/tests/admin-live.spec.ts`): verify Pages search/filter/sort/view toggle, New Page modal creation opening `/experience/studio`, section edits & rollback, and page deletion on live PG16/Redis7.
+Why: Gives content operators full multi-page lifecycle CRUD and dedicated discovery before entering the 3-Pane Widget Studio cleanly.
+Impact analysis:
+  Requirements/stories: CAP-003, CAP-006, US-004, US-008, DR-002, DR-004, DR-006, ADR-010
+  Slices and tasks: Adds `S-004F` (`TASK-067` -> `TASK-068` -> `TASK-069` -> `TASK-070` -> `TASK-071`)
+  Contracts and ADRs: `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json`
+  Tests: OpenAPI checks, backend unit + PG integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright specs, and live PG/Redis E2E
+  Effort / schedule / risk: ~6h across 5 sequential tasks, low risk (`layout_json` metadata requires zero SQL schema migration)
+Options: A (full `S-004F` with `/experience` Pages Screen, New Page modal, `/experience/studio` route & `POST`/`DELETE` endpoints) | B (client-only modal without backend create/delete APIs)
+Recommended: A
+Decision: Human project owner (`2026-12-15`, `"Approved"`), Option A approved.
+Outcome: Approved on `main`; executing `TASK-067` -> `TASK-071` sequentially.
+
 ---
 
 ## Closed change requests

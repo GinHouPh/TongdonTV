@@ -21,10 +21,10 @@ updated: 2026-12-15 08:05 UTC
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-004E` (`CR-018` App Experience Builder Remodel: `TASK-062`–`TASK-066`) completed and merged on `main` (following `S-004` / `S-004A`–`S-004D` `TASK-024`–`TASK-061`)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-004F` (`CR-019` App Experience Pages Directory, New Page Creation Modal & Studio Routing: `TASK-067`–`TASK-071`) approved & active (following completed `S-004` / `S-004A`–`S-004E` `TASK-024`–`TASK-066`)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`), and `S-004A`–`S-004E` (`TASK-030`–`TASK-066`: full Admin Console + remodeled 3-pane Page Builder across 12 OTT widgets, WordPress Header/Menu Studio, Footer Builder & Bootstrap API).
-**Next recommended action:** Inspect/use the remodeled Admin Experience Studio on local stack or proceed to M3 planning (`S-005`/`S-006`) or remaining Admin modules when directed by human owner.
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`), `S-004A`–`S-004E` (`TASK-030`–`TASK-066`), plus approved `CR-019` (`S-004F`: `TASK-067`–`TASK-071` adding `/experience` Pages Screen with search/filter/sort/Grid-List/Edit/Delete/`+ New Page` modal and routing into `/experience/studio`).
+**Next recommended action:** Execute `S-004F` sequentially (`TASK-067` -> `TASK-068` -> `TASK-069` -> `TASK-070` -> `TASK-071`), merging each completed task to `main`.
 
 ---
 

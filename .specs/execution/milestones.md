@@ -108,6 +108,14 @@ Depends on slices: S-004D
 Tasks: `TASK-062`, `TASK-063`, `TASK-064`, `TASK-065`, `TASK-066`
 Risk level: low · Spikes: —
 
+### S-004F: App Experience Pages Directory, Creation Modal & Studio Routing (`CR-019`, `ADR-010`)
+Milestone: M2 · Capability: CAP-003, CAP-006 · Stories: US-004, US-008
+Acceptance tests: OpenAPI checks (`TASK-067`), backend PG/Redis unit & integration (`TASK-068`), React SDK unit tests (`TASK-069`), Admin Vitest/`axe-core`/Playwright specs (`TASK-070`), and live Docker/API/Admin E2E (`TASK-071`)
+Demo: `App Experience > Page Builder > Pages` (`/experience`) lists default & custom pages in toggleable Grid/List view with search, filters, sort, `+ New Page` creation modal (name, slug, thumbnail, description, platform, starter hero), Edit & Delete controls, opening the 3-Pane Widget Studio (`/experience/studio`) on create or edit.
+Depends on slices: S-004E
+Tasks: `TASK-067`, `TASK-068`, `TASK-069`, `TASK-070`, `TASK-071`
+Risk level: low · Spikes: —
+
 ### S-005..S-007 (Rolling Wave — detailed at M2 exit)
 - **S-005 (M3):** Live streaming channels, events, EPG, and catch-up (`OTT-15`).
 - **S-006 (M3):** AVOD/HVOD monetization, recommendations, notifications, and BI reporting (`OTT-16`–`19`).

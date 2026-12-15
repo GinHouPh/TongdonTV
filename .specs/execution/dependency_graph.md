@@ -174,3 +174,14 @@ S-004D Exit (TASK-057..TASK-061 done)
         └── TASK-065 (Admin UI: 3-Pane Page Builder, WP Header/Menu Studio & Footer Builder) [needs 060, 063, 064]
             └── TASK-066 (Live Stack Admin E2E for Remodeled App Experience Module) [needs 061, 065]
 ```
+
+## Dependency tree (`S-004F` — App Experience Pages Directory & Studio Routing, `CR-019`)
+
+```text
+S-004E Exit (TASK-062..TASK-066 done)
+└── TASK-067 (OpenAPI Contracts for Page Metadata, Create & Delete Endpoints) [needs 062]
+    ├── TASK-068 (Backend Experience Page Create, Delete & Metadata Projection) [needs 067, 063]
+    └── TASK-069 (React Shared Models & API Client for Experience Pages) [needs 067, 064]
+        └── TASK-070 (Admin UI: /experience Pages Directory, New Page Modal & /experience/studio Route) [needs 065, 068, 069]
+            └── TASK-071 (Live Stack Admin E2E for Pages Directory, Creation Modal & Studio Flow) [needs 066, 070]
+```

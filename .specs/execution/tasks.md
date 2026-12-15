@@ -1224,3 +1224,95 @@ updated: 2026-12-13
 **Done when:** Live Admin & MVP E2E pass cleanly and `.specs/state/completed/TASK-066.md` is merged.
 **Budget:** Active effort `1–1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
 **Review required:** yes   **Risk:** low
+
+---
+
+### TASK-067: Author OpenAPI Contracts for Experience Page Metadata, Create & Delete Endpoints (`CR-019`)
+**Slice:** S-004F   **Lane:** contracts (Antigravity)   **Complexity:** S
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-004
+**Objective:** Update `packages/shared/api_contracts/openapi.json` (+ `openapi.test.mjs`, `applications/backend/api/src/db/openapi.test.ts`) to add `ExperiencePageMeta` (`pageName`, `description`, `thumbnailUrl`, `seoTitle`) inside `ExperienceLayoutInput` / `HomeExperience`, extend `ExperiencePageSummary` (`GET /api/v1/admin/experience/pages`) with `pageName`, `description`, `thumbnailUrl`, `updatedAt`, and add `POST /api/v1/admin/experience/pages` (`201`, `409 ERR_CONFLICT` duplicate) + `DELETE /api/v1/admin/experience/pages/:pageSlug` (`204`).
+**Depends on:** TASK-062
+**Required capabilities:** contracts, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md`
+**Context pack:** Uses existing `experience_configs.layout_json` JSONB — zero SQL schema migration required; keep backward compatibility for existing Experience callers.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/**`, `applications/backend/api/src/db/openapi.test.ts`
+  - EXCLUDED: `applications/backend/api/src/modules/**`, `applications/web/**`, `packages/react/**`, `.specs/**`
+**Tests first:** Failing-first assertions in `packages/shared/api_contracts/openapi.test.mjs` and `applications/backend/api/src/db/openapi.test.ts`.
+**Verification target:** `node --test packages/shared/api_contracts/openapi.test.mjs && pnpm --filter @tongdontv/api exec vitest run src/db/openapi.test.ts` exits 0.
+**Done when:** OpenAPI contract tests pass cleanly and `.specs/state/completed/TASK-067.md` is merged.
+**Budget:** Active effort `45m` (confidence: high) · Elapsed `0.1d` · `max_iterations: 3` · `escalate_if: OpenAPI validator conflict`
+**Review required:** yes   **Risk:** low
+
+### TASK-068: Implement Backend Experience Page Create, Delete & Metadata Projection (`CR-019`)
+**Slice:** S-004F   **Lane:** backend-domain (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-004 · US-008 · DR-004
+**Objective:** Extend `applications/backend/api/src/modules/content/{content.schema.ts,content.repository.ts,content.service.ts,content.controller.ts,content.router.ts}` to persist `pageMeta` (`pageName`, `description`, `thumbnailUrl`, `seoTitle`), project metadata in `GET /api/v1/admin/experience/pages`, implement `POST /api/v1/admin/experience/pages` (validating duplicate `(pageSlug, platform)` with `409 ERR_CONFLICT`, creating initial layout with optional starter Hero widget & `DR-004` audit), and implement `DELETE /api/v1/admin/experience/pages/:pageSlug` (`404` if missing, `204` audited `DR-004`).
+**Depends on:** TASK-063, TASK-067
+**Required capabilities:** backend, postgresql, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `domain/domain_rules.md`
+**Context pack:** Enforce `content_editor` / `super_admin` RBAC + `DR-004` audit events in both PG16 and in-memory repositories.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`
+  - EXCLUDED: `applications/web/**`, `packages/**`, `.specs/**`
+**Tests first:** Failing-first unit & PG16 integration tests in `content.test.ts` and `content.integration.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/api lint && pnpm --filter @tongdontv/api build && pnpm --filter @tongdontv/api test` + `content.integration.test.ts` exits 0.
+**Done when:** All unit & PG16 integration tests pass and `.specs/state/completed/TASK-068.md` is merged.
+**Budget:** Active effort `1.5h` (confidence: high) · Elapsed `0.25d` · `max_iterations: 3` · `escalate_if: PG JSONB query mismatch`
+**Review required:** yes   **Risk:** low
+
+### TASK-069: Extend React Shared Models & Typed API Client for Experience Pages (`CR-019`)
+**Slice:** S-004F   **Lane:** react-sdk (Antigravity)   **Complexity:** S
+**Governs:** CAP-006 · US-008
+**Objective:** Extend `packages/react/shared_models/src/index.ts` and `packages/react/api_client/src/index.ts` + `client.test.ts` with `ExperiencePageMetaDto`, extended `ExperiencePageSummaryDto` (`pageName`, `description`, `thumbnailUrl`, `updatedAt`), `CreateExperiencePageRequest`, `adminCreateExperiencePage`, and `adminDeleteExperiencePage`.
+**Depends on:** TASK-064, TASK-067
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `implementation/frontend_guide.md`
+**Context pack:** Keep optional fields backward-compatible across Web & Admin packages.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`
+  - EXCLUDED: `applications/**`, `.specs/**`
+**Tests first:** Failing-first assertions in `packages/react/api_client/src/client.test.ts`.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && typecheck && lint && pnpm --filter @tongdontv/react-api-client build && typecheck && lint && test` exits 0.
+**Done when:** React SDK packages build and pass all tests cleanly and `.specs/state/completed/TASK-069.md` is merged.
+**Budget:** Active effort `45m` (confidence: high) · Elapsed `0.1d` · `max_iterations: 3` · `escalate_if: typecheck regression`
+**Review required:** yes   **Risk:** low
+
+### TASK-070: Build /experience Pages Directory, New Page Modal & /experience/studio Route (`CR-019`)
+**Slice:** S-004F   **Lane:** web-admin (Antigravity)   **Complexity:** L
+**Governs:** CAP-003 · CAP-006 · US-004 · US-008 · DR-002 · DR-004 · DR-006
+**Objective:** Update `applications/web/admin/**` to implement the `App Experience > Page Builder > Pages` workflow: (1) `/experience` becomes the **Pages** directory with live search (`pageName` / `pageSlug`), status & platform filters, sort (`Updated`, `Name`, `Slug`, `Version`), `Grid` / `List` view mode toggle, page items displaying Thumbnail, Page Name, `/slug`, Status, Platform, Version, Section count, **`Edit`** (opens `/experience/studio?pageSlug=...&platform=...`), and **`Delete`** (confirm dialog + API delete), plus **`+ New Page`** button opening the **New Page Creation Modal** (`Page Name`, auto-slug/`Slug`, `Thumbnail URL` + preview, `Description`, `Target Platform`, `Starter Hero Layout`, `Initial Status`) that creates the page and opens `/experience/studio`; (2) `/experience/studio` renders the 3-Pane Widget Studio with `← Back to Pages` breadcrumb, Page Metadata panel, Widget Toolbox, Section Stack, Properties Inspector, Multi-Device & 10-Foot TV Preview, and Version History & Rollback; (3) update `admin-navigation.ts` Level 3 Sub-Sidebar (`Pages` -> `/experience`, `3-Pane Widget Studio` -> `/experience/studio`, `Multi-Device & 10-Foot TV Preview`, `Version History & Rollback`).
+**Depends on:** TASK-065, TASK-068, TASK-069
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `domain/nfr.md`
+**Context pack:** Strictly clean-room (`DR-006`), `CR-014`/`CR-015` Editorial Crimson Dark tokens, `0` `axe-core` violations, update Admin Vitest/Playwright specs in `applications/web/admin/tests/**` for `/experience` -> `/experience/studio` routing while keeping bookmarkable filters and 10-foot TV preview tests green.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first Vitest (`axe-core`) and Playwright Chromium tests for `/experience` Pages screen (search, filter, sort, Grid/List toggle, `+ New Page` modal, Edit/Delete) routing cleanly into `/experience/studio`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin test:e2e` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright tests pass and `.specs/state/completed/TASK-070.md` is merged.
+**Budget:** Active effort `3–4h` (confidence: high) · Elapsed `0.4d` · `max_iterations: 3` · `escalate_if: a11y violation or legacy test failure`
+**Review required:** yes   **Risk:** low
+
+### TASK-071: Live Stack Admin E2E Verification for Pages Directory, Creation Modal & Studio Flow (`CR-019`)
+**Slice:** S-004F   **Lane:** testing (Antigravity)   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-008 · DR-002 · DR-004
+**Objective:** Update `e2e/tests/admin-live.spec.ts` to verify `App Experience > Page Builder > Pages` end-to-end against live PG16/Redis7: browse Pages directory, toggle Grid/List view & filter, click `+ New Page` -> submit Page Name/Slug/Thumbnail/Description -> land in `/experience/studio` -> insert widgets & save/rollback -> navigate back to `/experience`, verify Edit & Delete page persistence, plus `Header & Menus`, `Footer & Appearance`, and `GET /api/v1/experience/bootstrap` (`0` console/page errors, `s003-mvp.spec.ts` green).
+**Depends on:** TASK-066, TASK-070
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `implementation/testing_strategy.md`
+**Context pack:** Zero mocks against real PG16/Redis7; keep `s003-mvp.spec.ts` and `s004-hardening.spec.ts` green.
+**Scope boundary:**
+  - INCLUDED: `e2e/tests/admin-live.spec.ts`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`
+**Tests first:** Verify failing E2E on updated UI before finalizing `e2e/tests/admin-live.spec.ts`.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0 against live Docker PG/Redis.
+**Done when:** All live E2E specs pass cleanly and `.specs/state/completed/TASK-071.md` is merged.
+**Budget:** Active effort `1h` (confidence: high) · Elapsed `0.2d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
+**Review required:** yes   **Risk:** low
