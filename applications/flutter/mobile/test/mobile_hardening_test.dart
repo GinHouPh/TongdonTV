@@ -37,9 +37,17 @@ class _HardeningStubAdapter implements HttpClientAdapter {
   ) async {
     if (options.path == '/api/v1/auth/login') {
       return _json({
-        'user': {'id': 'u-1', 'email': 'mob@tongdontv.local', 'status': 'active'},
+        'user': {
+          'id': 'u-1',
+          'email': 'mob@tongdontv.local',
+          'status': 'active'
+        },
         'mfaRequired': false,
-        'tokens': {'accessToken': 'at-1', 'refreshToken': 'rt-1', 'expiresIn': 900},
+        'tokens': {
+          'accessToken': 'at-1',
+          'refreshToken': 'rt-1',
+          'expiresIn': 900
+        },
       });
     }
     if (options.path == '/api/v1/profiles') {
@@ -68,27 +76,51 @@ class _HardeningStubAdapter implements HttpClientAdapter {
         ],
       });
     }
-    if (options.path == '/api/v1/experience/home') {
+    if (options.path == '/api/v1/experience/bootstrap') {
       return _json({
         'platform': 'mobile',
-        'rails': [
-          {
-            'id': 'rail-1',
-            'key': 'featured',
-            'title': 'Featured Mobile Originals',
-            'items': [
-              {
-                'id': 't-1',
-                'slug': 'orbit-zero',
-                'title': 'Orbit Zero: Extended Director Cut',
-                'type': 'movie',
-                'maturityRating': 'PG-13',
-                'releaseYear': 2026,
-                'posterUrl': 'https://cdn.example.com/orbit.jpg',
-              },
-            ],
+        'pageSlug': 'home',
+        'page': {
+          'pageSlug': 'home',
+          'platform': 'mobile',
+          'status': 'published',
+          'hero': null,
+          'rails': [],
+          'sections': [
+            {
+              'id': 'rail-1',
+              'type': 'collection_rail',
+              'title': 'Featured Mobile Originals',
+              'items': [
+                {
+                  'id': 't-1',
+                  'slug': 'orbit-zero',
+                  'title': 'Orbit Zero: Extended Director Cut',
+                  'type': 'movie',
+                  'maturityRating': 'PG-13',
+                },
+              ],
+            },
+          ],
+        },
+        'navigation': {
+          'platform': 'mobile',
+          'status': 'published',
+          'version': 1,
+          'items': [],
+        },
+        'appearance': {
+          'platform': 'mobile',
+          'status': 'published',
+          'version': 1,
+          'theme': {
+            'presetName': 'Editorial Crimson',
+            'accentColor': '#d90429',
+            'surfaceMode': 'dark',
+            'bannerText': '',
           },
-        ],
+          'popups': [],
+        },
       });
     }
     if (options.path == '/api/v1/catalog/titles/orbit-zero') {
@@ -100,7 +132,8 @@ class _HardeningStubAdapter implements HttpClientAdapter {
           'type': 'movie',
           'maturityRating': 'PG-13',
           'releaseYear': 2026,
-          'synopsis': 'Deep-space salvage crew confronts a derelict telemetry beacon.',
+          'synopsis':
+              'Deep-space salvage crew confronts a derelict telemetry beacon.',
           'posterUrl': 'https://cdn.example.com/orbit.jpg',
         },
       });
@@ -109,11 +142,16 @@ class _HardeningStubAdapter implements HttpClientAdapter {
       return _json({
         'sessionId': 'sess-mob-1',
         'protocol': 'hls',
-        'streamUrl': 'https://cdn.example.com/hls/orbit/master.m3u8?token=secret123',
+        'streamUrl':
+            'https://cdn.example.com/hls/orbit/master.m3u8?token=secret123',
         'expiresAt': '2026-12-14T12:00:00Z',
         'heartbeatIntervalSec': 30,
         'captions': [
-          {'language': 'en', 'label': 'English', 'url': 'https://cdn.example.com/en.vtt'},
+          {
+            'language': 'en',
+            'label': 'English',
+            'url': 'https://cdn.example.com/en.vtt'
+          },
         ],
       });
     }
@@ -167,27 +205,32 @@ class _FakeStoreBillingAdapter implements MobileStoreBillingAdapter {
   int restoreCalls = 0;
 
   @override
-  Future<StoreReceiptVerificationResult> verifyReceipt(StoreReceiptSubmission submission) async {
+  Future<StoreReceiptVerificationResult> verifyReceipt(
+      StoreReceiptSubmission submission) async {
     verifyCalls += 1;
     return nextVerifyResult;
   }
 
   @override
-  Future<StoreReceiptVerificationResult> restorePurchases({required String platform}) async {
+  Future<StoreReceiptVerificationResult> restorePurchases(
+      {required String platform}) async {
     restoreCalls += 1;
     return nextRestoreResult;
   }
 }
 
 Future<void> _signIn(WidgetTester tester) async {
-  await tester.enterText(find.byKey(const Key('mobile-login-email')), 'mob@tongdontv.local');
-  await tester.enterText(find.byKey(const Key('mobile-login-password')), 'StrongPass!123');
+  await tester.enterText(
+      find.byKey(const Key('mobile-login-email')), 'mob@tongdontv.local');
+  await tester.enterText(
+      find.byKey(const Key('mobile-login-password')), 'StrongPass!123');
   await tester.tap(find.byKey(const Key('mobile-login-submit')));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  test('Flavor configuration resolves dev, staging, and prod deterministically', () {
+  test('Flavor configuration resolves dev, staging, and prod deterministically',
+      () {
     final dev = MobileAppConfig.forFlavor(MobileFlavor.dev);
     final staging = MobileAppConfig.forFlavor(MobileFlavor.staging);
     final prod = MobileAppConfig.forFlavor(MobileFlavor.prod);
@@ -204,7 +247,8 @@ void main() {
       'App lifecycle background & audio-focus interruption pause playback and flush heartbeat',
       (tester) async {
     final stub = _HardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     final audioFocus = MobileAudioFocusNotifier();
 
     await tester.pumpWidget(
@@ -262,7 +306,8 @@ void main() {
       'Accessibility 2.0x text scaling and Semantics labels render without overflow across routes',
       (tester) async {
     final stub = _HardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -310,7 +355,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(watchFinder, findsOneWidget);
-    expect(find.bySemanticsLabel('Watch Orbit Zero: Extended Director Cut'), findsOneWidget);
+    expect(find.bySemanticsLabel('Watch Orbit Zero: Extended Director Cut'),
+        findsOneWidget);
 
     await tester.tap(find.byKey(const Key('mobile-nav-plans')));
     await tester.pumpAndSettle();
@@ -318,10 +364,12 @@ void main() {
     semHandle.dispose();
   });
 
-  testWidgets('Deep-link auth guard defers protected route until user authenticates',
+  testWidgets(
+      'Deep-link auth guard defers protected route until user authenticates',
       (tester) async {
     final stub = _HardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     final deepLinks = MobileDeepLinkNotifier();
 
     await tester.pumpWidget(
@@ -340,7 +388,8 @@ void main() {
 
     // Must remain on login screen and display auth guard notice rather than bypassing auth.
     expect(find.byKey(const Key('mobile-login-submit')), findsOneWidget);
-    expect(find.byKey(const Key('mobile-deeplink-guard-banner')), findsOneWidget);
+    expect(
+        find.byKey(const Key('mobile-deeplink-guard-banner')), findsOneWidget);
 
     await _signIn(tester);
     await tester.pumpAndSettle();
@@ -354,7 +403,8 @@ void main() {
       'Store receipt verify & restore honor server-only entitlement truth (DR-003)',
       (tester) async {
     final stub = _HardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     final store = _FakeStoreBillingAdapter(
       const StoreReceiptVerificationResult(
         state: StoreBillingState.pending,

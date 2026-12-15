@@ -8,6 +8,7 @@ import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
 import 'flavor_config.dart';
+import 'experience_renderer.dart';
 import 'mobile_hardening.dart';
 
 /// Root Flutter Consumer Mobile application (Android / iOS).
@@ -32,7 +33,8 @@ class _MobileShell extends ConsumerStatefulWidget {
   ConsumerState<_MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingObserver {
+class _MobileShellState extends ConsumerState<_MobileShell>
+    with WidgetsBindingObserver {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _searchController = TextEditingController();
@@ -44,7 +46,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
 
   int _tabIndex = 0;
 
-  HomeExperienceDto? _experience;
+  ExperienceBootstrapDto? _experienceBootstrap;
+  String _requestedPageSlug = 'home';
+  bool _pageUnavailable = false;
   List<ContinueWatchingItemDto> _continueWatching = const [];
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
@@ -88,7 +92,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
         durationSeconds: durationSeconds,
       ),
       onStop: ({required String sessionId, required int positionSeconds}) =>
-          client.stopPlayback(sessionId: sessionId, positionSeconds: positionSeconds),
+          client.stopPlayback(
+              sessionId: sessionId, positionSeconds: positionSeconds),
     );
 
     _audioFocusNotifier = ref.read(mobileAudioFocusProvider);
@@ -101,7 +106,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
       sessionControllerProvider,
       (previous, next) {
         final becameAuthenticated =
-            (previous == null || !previous.isAuthenticated) && next.isAuthenticated;
+            (previous == null || !previous.isAuthenticated) &&
+                next.isAuthenticated;
         if (becameAuthenticated && _pendingDeepLink != null) {
           final deferred = _pendingDeepLink!;
           _pendingDeepLink = null;
@@ -135,7 +141,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       unawaited(_handlePlaybackInterruption(autoResumeOnFocusGain: false));
-    } else if (state == AppLifecycleState.resumed && mounted && _interruptedPlayback) {
+    } else if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _interruptedPlayback) {
       setState(() {
         _interruptionMessage =
             'Playback paused while app was backgrounded. Tap Resume Playback to continue.';
@@ -158,7 +166,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
     }
   }
 
-  Future<void> _handlePlaybackInterruption({required bool autoResumeOnFocusGain}) async {
+  Future<void> _handlePlaybackInterruption(
+      {required bool autoResumeOnFocusGain}) async {
     if (_playbackController.value.phase != PlaybackPhase.playing) {
       return;
     }
@@ -188,7 +197,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
     final uri = _deepLinkNotifier.latestUri;
     if (uri == null || !mounted) return;
     final config = ref.read(mobileAppConfigProvider);
-    final route = MobileDeepLinkRoute.parse(uri, expectedScheme: config.deepLinkScheme);
+    final route =
+        MobileDeepLinkRoute.parse(uri, expectedScheme: config.deepLinkScheme);
     if (route.target == MobileDeepLinkTarget.unsupported) {
       setState(() {
         _flowError = 'Unsupported link destination.';
@@ -200,7 +210,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
     if (!session.isAuthenticated && route.requiresAuthentication) {
       setState(() {
         _pendingDeepLink = route;
-        _deepLinkGuardMessage = 'Sign in required before opening requested destination.';
+        _deepLinkGuardMessage =
+            'Sign in required before opening requested destination.';
       });
       return;
     }
@@ -231,14 +242,25 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
   }
 
   Future<void> _loadBrowse() async {
+    await _loadExperiencePage('home');
+  }
+
+  Future<void> _loadExperiencePage(String pageSlug) async {
     final client = ref.read(tongdonClientProvider);
     final profileId = ref.read(sessionControllerProvider).activeProfile?.id;
     setState(() {
+      _requestedPageSlug = pageSlug;
+      _selectedTitle = null;
       _loadingFlow = true;
       _flowError = null;
+      _pageUnavailable = false;
     });
     try {
-      final exp = await client.getHomeExperience(platform: 'mobile', profileId: profileId);
+      final bootstrap = await client.getExperienceBootstrap(
+        pageSlug: pageSlug,
+        platform: 'mobile',
+        profileId: profileId,
+      );
       var cw = const <ContinueWatchingItemDto>[];
       if (profileId != null) {
         try {
@@ -249,7 +271,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
       }
       if (!mounted) return;
       setState(() {
-        _experience = exp;
+        _experienceBootstrap = bootstrap;
         _continueWatching = cw;
         _loadingFlow = false;
       });
@@ -257,6 +279,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
       if (!mounted) return;
       setState(() {
         _flowError = err.message;
+        _pageUnavailable = err.statusCode == 403 || err.statusCode == 404;
         _loadingFlow = false;
       });
     }
@@ -500,7 +523,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                 ),
                 if (session.errorMessage != null) ...[
                   const SizedBox(height: TongdonDesignTokens.space3),
-                  TongdonStateBanner(message: session.errorMessage!, isError: true),
+                  TongdonStateBanner(
+                      message: session.errorMessage!, isError: true),
                 ],
               ],
             ),
@@ -509,58 +533,335 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(config.appName),
-        actions: [
-          if (!config.isProduction)
-            Padding(
-              padding: const EdgeInsets.only(right: TongdonDesignTokens.space3),
-              child: Center(child: TongdonBadgeTag(label: config.flavor.name.toUpperCase())),
+    final appearance = _experienceBootstrap?.appearance;
+    final header = _experienceBootstrap?.navigation.header;
+    final shellTheme = appearance?.theme.surfaceMode.toLowerCase() == 'light'
+        ? TongdonTheme.light()
+        : TongdonTheme.dark();
+    return Theme(
+      key: const Key('mobile-experience-theme'),
+      data: shellTheme,
+      child: Builder(
+        builder: (shellContext) => Scaffold(
+          drawer: _mobileNavigationItems.isEmpty
+              ? null
+              : _buildExperienceDrawer(shellContext),
+          appBar: AppBar(
+            leading: _mobileNavigationItems.isEmpty
+                ? null
+                : Builder(
+                    builder: (context) => Semantics(
+                      button: true,
+                      label: 'Open navigation menu',
+                      child: IconButton(
+                        key: const Key('mobile-experience-navigation'),
+                        tooltip: 'Open navigation menu',
+                        icon: const Icon(Icons.menu),
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                      ),
+                    ),
+                  ),
+            title: Semantics(
+              label: header?.logoAlt,
+              child: Text(
+                header?.logoText.isNotEmpty == true
+                    ? header!.logoText
+                    : config.appName,
+              ),
             ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(TongdonDesignTokens.space4),
-          child: _buildTabBody(session, controller),
+            actions: [
+              for (final action in header?.actions ?? const [])
+                if (action.enabled)
+                  TextButton(
+                    key: Key('mobile-experience-header-action-${action.id}'),
+                    onPressed: () => _handleExperienceHref(
+                      action.href ?? _hrefForHeaderAction(action.kind),
+                    ),
+                    child: Text(action.label),
+                  ),
+              if (!config.isProduction)
+                Padding(
+                  padding:
+                      const EdgeInsets.only(right: TongdonDesignTokens.space3),
+                  child: Center(
+                    child: TongdonBadgeTag(
+                      label: config.flavor.name.toUpperCase(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(TongdonDesignTokens.space4),
+              child: _buildTabBody(shellContext, session, controller),
+            ),
+          ),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _tabIndex,
+            type: BottomNavigationBarType.fixed,
+            onTap: (idx) {
+              setState(() {
+                _tabIndex = idx;
+                _flowError = null;
+              });
+              if (idx == 1) unawaited(_loadBrowse());
+              if (idx == 3) unawaited(_loadPlans());
+            },
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person, key: Key('mobile-nav-profiles')),
+                label: 'Profiles',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.movie, key: Key('mobile-nav-browse')),
+                label: 'Browse',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.search, key: Key('mobile-nav-search')),
+                label: 'Search',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.credit_card, key: Key('mobile-nav-plans')),
+                label: 'Plans',
+              ),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tabIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (idx) {
-          setState(() {
-            _tabIndex = idx;
-            _flowError = null;
-          });
-          if (idx == 1) unawaited(_loadBrowse());
-          if (idx == 3) unawaited(_loadPlans());
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person, key: Key('mobile-nav-profiles')),
-            label: 'Profiles',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.movie, key: Key('mobile-nav-browse')),
-            label: 'Browse',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search, key: Key('mobile-nav-search')),
-            label: 'Search',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.credit_card, key: Key('mobile-nav-plans')),
-            label: 'Plans',
-          ),
-        ],
       ),
     );
   }
 
-  Widget _buildTabBody(SessionState session, SessionController controller) {
+  List<ExperienceNavItemDto> get _mobileNavigationItems {
+    final items = _experienceBootstrap?.navigation.items ?? const [];
+    return items.where(_isMobileNavigationItem).toList()
+      ..sort((left, right) => left.sortOrder.compareTo(right.sortOrder));
+  }
+
+  bool _isMobileNavigationItem(ExperienceNavItemDto item) =>
+      item.isActive &&
+      (item.platforms.isEmpty ||
+          item.platforms.contains('mobile') ||
+          item.platforms.contains('all'));
+
+  Widget _buildExperienceDrawer(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(
+              vertical: TongdonDesignTokens.space3,
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TongdonDesignTokens.space4,
+                  vertical: TongdonDesignTokens.space2,
+                ),
+                child: Text(
+                  _experienceBootstrap?.navigation.header?.logoText ??
+                      'Navigation',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              for (final item in _mobileNavigationItems)
+                _buildNavigationItem(item),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildNavigationItem(ExperienceNavItemDto item) {
+    final children = item.children.where(_isMobileNavigationItem).toList()
+      ..sort((left, right) => left.sortOrder.compareTo(right.sortOrder));
+    if (children.isEmpty) {
+      return ListTile(
+        key: Key('mobile-experience-nav-${item.id}'),
+        title: Text(item.label),
+        onTap: () {
+          Navigator.of(context).pop();
+          unawaited(_loadExperiencePage(item.targetPageSlug));
+        },
+      );
+    }
+    return ExpansionTile(
+      key: Key('mobile-experience-nav-${item.id}'),
+      title: Text(item.label),
+      children: [for (final child in children) _buildNavigationItem(child)],
+    );
+  }
+
+  String? _hrefForHeaderAction(String kind) => switch (kind.toLowerCase()) {
+        'home' => '/',
+        'browse' => '/browse',
+        'search' => '/search',
+        'plans' || 'account' => '/plans',
+        'profile' || 'profiles' => '/profiles',
+        _ => null,
+      };
+
+  void _handleExperienceHref(String? href) {
+    final destination = href?.trim();
+    if (destination == null || destination.isEmpty) return;
+    final uri = Uri.tryParse(destination);
+    if (uri?.hasScheme == true) return;
+    final path = uri?.path ?? destination;
+    if (path == '/' || path == '/browse' || path == '/home') {
+      setState(() => _tabIndex = 1);
+      unawaited(_loadExperiencePage('home'));
+    } else if (path.startsWith('/p/')) {
+      final slug = path.substring('/p/'.length).split('/').first;
+      if (slug.isNotEmpty) {
+        setState(() => _tabIndex = 1);
+        unawaited(_loadExperiencePage(slug));
+      }
+    } else if (path.startsWith('/title/')) {
+      final slug = path.substring('/title/'.length).split('/').first;
+      if (slug.isNotEmpty) unawaited(_openTitle(slug));
+    } else if (path == '/search') {
+      setState(() => _tabIndex = 2);
+    } else if (path == '/plans' || path == '/account') {
+      setState(() => _tabIndex = 3);
+      unawaited(_loadPlans());
+    } else if (path == '/profiles') {
+      setState(() => _tabIndex = 0);
+    } else {
+      final segments =
+          path.split('/').where((part) => part.isNotEmpty).toList();
+      if (segments.length == 1) {
+        setState(() => _tabIndex = 1);
+        unawaited(_loadExperiencePage(segments.single));
+      }
+    }
+  }
+
+  List<Widget> _buildExperiencePageContent(
+    BuildContext context,
+    ExperienceBootstrapDto bootstrap,
+  ) {
+    final appearance = bootstrap.appearance;
+    final sections = bootstrap.page.sections;
+    return [
+      if (appearance.theme.bannerText.isNotEmpty)
+        Container(
+          key: const Key('mobile-experience-theme-banner'),
+          margin: const EdgeInsets.only(bottom: TongdonDesignTokens.space3),
+          padding: const EdgeInsets.all(TongdonDesignTokens.space3),
+          decoration: BoxDecoration(
+            color: TongdonDesignTokens.accentTint,
+            border: Border.all(color: TongdonDesignTokens.accent),
+          ),
+          child: appearance.theme.bannerHref == null
+              ? Text(appearance.theme.bannerText)
+              : TextButton(
+                  onPressed: () =>
+                      _handleExperienceHref(appearance.theme.bannerHref),
+                  child: Text(appearance.theme.bannerText),
+                ),
+        ),
+      if (sections.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: TongdonDesignTokens.space4),
+          child: Center(child: Text('This page has no content yet.')),
+        )
+      else
+        ExperiencePageRenderer(
+          sections: sections,
+          onTitleSelected: (title) => unawaited(_openTitle(title.slug)),
+          onContinueWatching: (title) => unawaited(_openTitle(title.slug)),
+          onCtaSelected: _handleExperienceHref,
+          onGenreSelected: (genre) {
+            setState(() {
+              _searchController.text = genre;
+              _tabIndex = 2;
+            });
+          },
+        ),
+      if (_continueWatching.isNotEmpty) ...[
+        const SizedBox(height: TongdonDesignTokens.space3),
+        Semantics(header: true, child: const Text('Continue Watching')),
+        for (final item in _continueWatching)
+          Semantics(
+            button: true,
+            label: 'Resume ${item.title.title}',
+            child: ListTile(
+              title: Text(item.title.title),
+              subtitle: Text(
+                '${item.positionSeconds}s / ${item.durationSeconds}s',
+              ),
+              onTap: () => unawaited(_openTitle(item.title.slug)),
+            ),
+          ),
+      ],
+      if (appearance.footer case final ExperienceFooterConfigDto footer)
+        _buildExperienceFooter(context, footer),
+    ];
+  }
+
+  Widget _buildExperienceFooter(
+    BuildContext context,
+    ExperienceFooterConfigDto footer,
+  ) =>
+      Padding(
+        key: const Key('mobile-experience-footer'),
+        padding: const EdgeInsets.only(top: TongdonDesignTokens.space4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Divider(),
+            Text(footer.companyName,
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: TongdonDesignTokens.space1),
+            Text(footer.companyDescription),
+            for (final column in footer.columns) ...[
+              const SizedBox(height: TongdonDesignTokens.space3),
+              Text(column.title, style: Theme.of(context).textTheme.titleSmall),
+              for (final link in column.links)
+                TextButton(
+                  key: Key('mobile-experience-footer-link-${link.id}'),
+                  onPressed: () => _handleExperienceHref(link.href),
+                  child: Text(link.label),
+                ),
+            ],
+            const SizedBox(height: TongdonDesignTokens.space2),
+            Text(footer.copyrightText,
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      );
+
+  Widget _buildTabBody(
+    BuildContext context,
+    SessionState session,
+    SessionController controller,
+  ) {
     if (_tabIndex == 1) {
+      if (_loadingFlow) {
+        return const Center(
+          child: CircularProgressIndicator(
+            key: Key('mobile-experience-loading'),
+            semanticsLabel: 'Loading page',
+          ),
+        );
+      }
+      if (_pageUnavailable) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Page unavailable',
+                  style: Theme.of(context).textTheme.titleLarge),
+              if (_flowError != null) ...[
+                const SizedBox(height: TongdonDesignTokens.space2),
+                Text(_flowError!, textAlign: TextAlign.center),
+              ],
+              const SizedBox(height: TongdonDesignTokens.space3),
+              TextButton(
+                onPressed: () => unawaited(_loadExperiencePage('home')),
+                child: const Text('Return to Home'),
+              ),
+            ],
+          ),
+        );
+      }
       return ListView(
         children: [
           if (_selectedTitle != null) ...[
@@ -578,11 +879,13 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                     child: const Text('Back to Browse'),
                   ),
                 ),
-                Text('${_selectedTitle!.type} · ${_selectedTitle!.maturityRating}'),
+                Text(
+                    '${_selectedTitle!.type} · ${_selectedTitle!.maturityRating}'),
               ],
             ),
             const SizedBox(height: TongdonDesignTokens.space2),
-            Text(_selectedTitle!.title, style: Theme.of(context).textTheme.headlineSmall),
+            Text(_selectedTitle!.title,
+                style: Theme.of(context).textTheme.headlineSmall),
             if (_selectedTitle!.synopsis != null) ...[
               const SizedBox(height: TongdonDesignTokens.space2),
               Text(_selectedTitle!.synopsis!),
@@ -599,6 +902,10 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                 onPressed: () => unawaited(_startPlayback(_selectedTitle!)),
               ),
             ),
+            if (_flowError != null) ...[
+              const SizedBox(height: TongdonDesignTokens.space2),
+              TongdonStateBanner(message: _flowError!, isError: true),
+            ],
             const SizedBox(height: TongdonDesignTokens.space3),
             if (_interruptionMessage != null) ...[
               TongdonStateBanner(
@@ -633,40 +940,21 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                 ),
               ),
             ],
-          ] else ...[
-            if (_continueWatching.isNotEmpty) ...[
-              Semantics(
-                header: true,
-                child: const Text('Continue Watching'),
-              ),
-              const SizedBox(height: TongdonDesignTokens.space2),
-              for (final item in _continueWatching)
-                Semantics(
-                  button: true,
-                  label: 'Resume ${item.title.title}',
-                  child: ListTile(
-                    title: Text(item.title.title),
-                    subtitle: Text('${item.positionSeconds}s / ${item.durationSeconds}s'),
-                    onTap: () => unawaited(_openTitle(item.title.slug)),
-                  ),
-                ),
-            ],
-            for (final rail in _experience?.rails ?? const <CollectionRailDto>[])
-              TongdonMediaRail<TitleSummaryDto>(
-                title: rail.title,
-                state: rail.items.isEmpty ? RailViewState.empty : RailViewState.populated,
-                items: rail.items,
-                itemBuilder: (context, item) => TongdonTitleCard(
-                  title: item.title,
-                  subtitle: '${item.type} · ${item.maturityRating}',
-                  onTap: () => unawaited(_openTitle(item.slug)),
-                ),
-              ),
-          ],
-          if (_flowError != null) ...[
-            const SizedBox(height: TongdonDesignTokens.space3),
+          ] else if (_experienceBootstrap
+              case final ExperienceBootstrapDto bootstrap)
+            ..._buildExperiencePageContent(context, bootstrap)
+          else if (_flowError != null) ...[
             TongdonStateBanner(message: _flowError!, isError: true),
-          ],
+            TextButton.icon(
+              key: const Key('mobile-experience-retry'),
+              onPressed: () => unawaited(
+                _loadExperiencePage(_requestedPageSlug),
+              ),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ] else
+            const Center(child: Text('Select Browse to load a page.')),
         ],
       );
     }
@@ -687,7 +975,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                   child: TextField(
                     key: const Key('mobile-search-input'),
                     controller: _searchController,
-                    decoration: const InputDecoration(labelText: 'Search catalog'),
+                    decoration:
+                        const InputDecoration(labelText: 'Search catalog'),
                   ),
                 ),
               ),
@@ -700,7 +989,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                   onPressed: () async {
                     final q = _searchController.text.trim();
                     if (q.isEmpty) return;
-                    final res = await ref.read(tongdonClientProvider).searchCatalog(q);
+                    final res =
+                        await ref.read(tongdonClientProvider).searchCatalog(q);
                     if (mounted) setState(() => _searchResults = res);
                   },
                 ),
@@ -731,7 +1021,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
               message:
                   'Pending webhook confirmation for ${_pendingCheckout!.checkoutSessionId} (${_pendingCheckout!.provider}).',
             ),
-          if (activeEnt) const TongdonStateBanner(message: 'Subscription active.'),
+          if (activeEnt)
+            const TongdonStateBanner(message: 'Subscription active.'),
           if (_storeBillingResult != null) ...[
             const SizedBox(height: TongdonDesignTokens.space2),
             TongdonStateBanner(
@@ -748,7 +1039,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(plan.name, style: Theme.of(context).textTheme.titleMedium),
+                    Text(plan.name,
+                        style: Theme.of(context).textTheme.titleMedium),
                     Text(
                       '\$${(plan.priceMinor / 100).toStringAsFixed(2)} ${plan.currency} / ${plan.billingInterval}',
                     ),
@@ -811,7 +1103,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> with WidgetsBindingO
             label: 'Select profile ${profile.displayName}',
             child: ListTile(
               title: Text(profile.displayName),
-              subtitle: Text('${profile.maturityRating}${profile.isKids ? ' · Kids' : ''}'),
+              subtitle: Text(
+                  '${profile.maturityRating}${profile.isKids ? ' · Kids' : ''}'),
               selected: session.activeProfile?.id == profile.id,
               onTap: () => controller.selectProfile(profile),
             ),

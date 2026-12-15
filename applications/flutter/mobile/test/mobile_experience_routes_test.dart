@@ -16,6 +16,7 @@ class _ExperienceAdapter implements HttpClientAdapter {
   bool holdBootstrap = false;
   bool emptyPage = false;
   bool failBootstrap = false;
+  String surfaceMode = 'dark';
   String? missingSlug;
 
   ResponseBody _json(Object body, int status) => ResponseBody.fromString(
@@ -74,7 +75,10 @@ class _ExperienceAdapter implements HttpClientAdapter {
             },
           }, 404);
         }
-        return _json(_bootstrap(slug, empty: emptyPage), 200);
+        return _json(
+          _bootstrap(slug, empty: emptyPage, surfaceMode: surfaceMode),
+          200,
+        );
       case '/api/v1/me/continue-watching':
         return _json({'data': []}, 200);
       default:
@@ -89,7 +93,12 @@ class _ExperienceAdapter implements HttpClientAdapter {
   }
 }
 
-Map<String, dynamic> _bootstrap(String pageSlug, {bool empty = false}) => {
+Map<String, dynamic> _bootstrap(
+  String pageSlug, {
+  bool empty = false,
+  String surfaceMode = 'dark',
+}) =>
+    {
       'platform': 'mobile',
       'pageSlug': pageSlug,
       'page': {
@@ -140,7 +149,14 @@ Map<String, dynamic> _bootstrap(String pageSlug, {bool empty = false}) => {
           'logoShape': 'text',
           'logoText': 'ScreenHub Mobile',
           'styleVariant': 'compact',
-          'actions': [],
+          'actions': [
+            {
+              'id': 'search',
+              'kind': 'search',
+              'label': 'Search',
+              'enabled': true,
+            },
+          ],
         },
       },
       'appearance': {
@@ -150,7 +166,7 @@ Map<String, dynamic> _bootstrap(String pageSlug, {bool empty = false}) => {
         'theme': {
           'presetName': 'Editorial Crimson',
           'accentColor': '#aa3322',
-          'surfaceMode': 'dark',
+          'surfaceMode': surfaceMode,
           'bannerText': 'Watch anywhere',
         },
         'popups': [],
@@ -177,12 +193,14 @@ Future<_ExperienceAdapter> _openBrowse(
   bool holdBootstrap = false,
   bool emptyPage = false,
   bool failBootstrap = false,
+  String surfaceMode = 'dark',
 }) async {
   final adapter = _ExperienceAdapter()
     ..missingSlug = missingSlug
     ..holdBootstrap = holdBootstrap
     ..emptyPage = emptyPage
-    ..failBootstrap = failBootstrap;
+    ..failBootstrap = failBootstrap
+    ..surfaceMode = surfaceMode;
   final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
     ..httpClientAdapter = adapter;
   await tester.pumpWidget(
@@ -212,16 +230,47 @@ void main() {
   testWidgets(
       'loads the default published page with native header, footer and appearance',
       (tester) async {
+    final semantics = tester.ensureSemantics();
     final adapter = await _openBrowse(tester);
     await tester.pumpAndSettle();
 
     expect(adapter.requestedSlugs, ['home']);
     expect(find.text('Admin content for home'), findsOneWidget);
     expect(find.text('ScreenHub Mobile'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open navigation menu'), findsOneWidget);
+    expect(find.byKey(const Key('mobile-experience-header-action-search')),
+        findsOneWidget);
     expect(find.text('Watch anywhere'), findsOneWidget);
+    expect(
+      tester
+          .widget<Theme>(find.byKey(const Key('mobile-experience-theme')))
+          .data
+          .brightness,
+      Brightness.dark,
+    );
     await tester.ensureVisible(find.text('Contact'));
     expect(find.text('Stories for everyone.'), findsOneWidget);
     expect(find.text('Contact'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('mobile-experience-footer-link-contact')),
+    );
+    await tester.pumpAndSettle();
+    expect(adapter.requestedSlugs, ['home', 'contact']);
+    expect(find.text('Admin content for contact'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets(
+      'executes a supported Admin header action through the native route',
+      (tester) async {
+    await _openBrowse(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const Key('mobile-experience-header-action-search')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mobile-search-input')), findsOneWidget);
   });
 
   testWidgets('resolves a nested Admin navigation item to its pageSlug',
@@ -239,10 +288,35 @@ void main() {
     expect(find.text('Admin content for sports'), findsOneWidget);
   });
 
+  testWidgets(
+      'maps supported light mode and falls back to token-backed dark mode',
+      (tester) async {
+    await _openBrowse(tester, surfaceMode: 'light');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Theme>(find.byKey(const Key('mobile-experience-theme')))
+          .data
+          .brightness,
+      Brightness.light,
+    );
+
+    await _openBrowse(tester, surfaceMode: 'unsupported');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Theme>(find.byKey(const Key('mobile-experience-theme')))
+          .data
+          .brightness,
+      Brightness.dark,
+    );
+  });
+
   testWidgets('shows a loading state while the bootstrap request is pending',
       (tester) async {
     final adapter = await _openBrowse(tester, holdBootstrap: true);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
 
     expect(adapter.requestedSlugs, ['home']);
     expect(find.byKey(const Key('mobile-experience-loading')), findsOneWidget);
