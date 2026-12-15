@@ -12,6 +12,8 @@ import {
   CollectionWriteSchema,
   ExperienceAppearanceUpdateSchema,
   ExperienceNavigationUpdateSchema,
+  ExperiencePageCreateSchema,
+  ExperiencePageDeleteQuerySchema,
   ExperienceRollbackSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
@@ -217,6 +219,37 @@ export class ContentController {
       correlationId: request.id,
     });
     return reply.status(200).send(res);
+  };
+
+  adminCreateExperiencePage = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperiencePageCreateSchema, request.body);
+    const exp = await this.getService().adminCreateExperiencePage({
+      claims,
+      pageName: body.pageName,
+      pageSlug: body.pageSlug,
+      description: body.description,
+      thumbnailUrl: body.thumbnailUrl,
+      seoTitle: body.seoTitle,
+      platform: body.platform,
+      starterWidgetType: body.starterWidgetType,
+      publish: body.publish,
+      correlationId: request.id,
+    });
+    return reply.status(201).send(exp);
+  };
+
+  adminDeleteExperiencePage = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { slug } = parseWithSchema(SlugParamSchema, request.params);
+    const query = parseWithSchema(ExperiencePageDeleteQuerySchema, request.query ?? {});
+    await this.getService().adminDeleteExperiencePage({
+      claims,
+      pageSlug: slug,
+      platform: query.platform,
+      correlationId: request.id,
+    });
+    return reply.status(204).send();
   };
 
   adminGetExperienceHistory = async (request: FastifyRequest, reply: FastifyReply) => {

@@ -223,6 +223,25 @@ export const AdminExperiencePagesQuerySchema = z.object({
   platform: ExperiencePlatformSchema.optional(),
 });
 
+export const ExperiencePageCreateSchema = z
+  .object({
+    pageName: z.string().trim().min(1).max(120),
+    pageSlug: ExperiencePageSlugSchema,
+    description: z.string().max(500).optional(),
+    thumbnailUrl: z.string().max(500).optional(),
+    seoTitle: z.string().max(160).optional(),
+    platform: ExperiencePlatformSchema.default("all"),
+    starterWidgetType: z
+      .enum(["main_banner", "main_card_slider", "vertical_thumbnail_banner", "simple_banner", "blank"])
+      .optional(),
+    publish: z.boolean().default(false),
+  })
+  .strict();
+
+export const ExperiencePageDeleteQuerySchema = z.object({
+  platform: ExperiencePlatformSchema.optional(),
+});
+
 export const AdminExperiencePlatformQuerySchema = z.object({
   platform: ExperiencePlatformSchema.default("all"),
 });

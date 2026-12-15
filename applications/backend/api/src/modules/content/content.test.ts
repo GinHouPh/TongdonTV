@@ -686,6 +686,67 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
     expect(boot.page.sections[2].autoForSignedIn).toBe(true);
     expect(boot.page.sections[3].persons[0].name).toBe("Maya Lin");
 
+    // CR-019: Create page with metadata + starter hero, prevent duplicate 409, list with metadata & delete
+    const createdPageRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/experience/pages",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        pageName: "Kids Zone",
+        pageSlug: "kids-zone",
+        description: "Family-friendly cartoons & films",
+        thumbnailUrl: "https://cdn.example/kids-cover.jpg",
+        seoTitle: "Kids Zone | TongdonTV",
+        platform: "web",
+        starterWidgetType: "main_banner",
+        publish: true,
+      },
+    });
+    expect(createdPageRes.statusCode).toBe(201);
+    const createdPage = createdPageRes.json();
+    expect(createdPage.pageSlug).toBe("kids-zone");
+    expect(createdPage.pageMeta?.pageName).toBe("Kids Zone");
+    expect(createdPage.pageMeta?.thumbnailUrl).toBe("https://cdn.example/kids-cover.jpg");
+    expect(createdPage.sections?.[0]?.type).toBe("main_banner");
+
+    const dupPageRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/experience/pages",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        pageName: "Duplicate Kids",
+        pageSlug: "kids-zone",
+        platform: "web",
+      },
+    });
+    expect(dupPageRes.statusCode).toBe(409);
+
+    const listedPagesRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/pages",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(listedPagesRes.statusCode).toBe(200);
+    const kidsSummary = listedPagesRes.json().data.find(
+      (p: { pageSlug: string }) => p.pageSlug === "kids-zone",
+    );
+    expect(kidsSummary?.pageName).toBe("Kids Zone");
+    expect(kidsSummary?.thumbnailUrl).toBe("https://cdn.example/kids-cover.jpg");
+
+    const delPageRes = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/admin/experience/pages/kids-zone?platform=web",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(delPageRes.statusCode).toBe(204);
+
+    const delMissingRes = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/admin/experience/pages/kids-zone?platform=web",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(delMissingRes.statusCode).toBe(404);
+
     await app.close();
   });
 });
