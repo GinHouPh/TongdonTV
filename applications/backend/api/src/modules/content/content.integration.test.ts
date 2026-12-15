@@ -395,10 +395,50 @@ describe("Integration: CMS Title, Media Upload Queue, WF-001 Publish & Experienc
         "horizon-zero-dawn",
       ]);
 
+      // CR-019: PG16 page create, metadata list & delete + DR-004 audit
+      const pgPageCreate = await app.inject({
+        method: "POST",
+        url: "/api/v1/admin/experience/pages",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          pageName: "Anime Hub",
+          pageSlug: "anime-hub",
+          description: "Curated anime premieres",
+          thumbnailUrl: "https://cdn.example/anime.jpg",
+          platform: "web",
+          starterWidgetType: "vertical_thumbnail_banner",
+          publish: false,
+        },
+      });
+      expect(pgPageCreate.statusCode).toBe(201);
+      expect(pgPageCreate.json().pageMeta?.pageName).toBe("Anime Hub");
+
+      const pgPageList = await app.inject({
+        method: "GET",
+        url: "/api/v1/admin/experience/pages?platform=web",
+        headers: { authorization: `Bearer ${editorToken}` },
+      });
+      expect(pgPageList.statusCode).toBe(200);
+      expect(
+        pgPageList.json().data.some(
+          (p: { pageSlug: string; pageName?: string }) =>
+            p.pageSlug === "anime-hub" && p.pageName === "Anime Hub",
+        ),
+      ).toBe(true);
+
+      const pgPageDel = await app.inject({
+        method: "DELETE",
+        url: "/api/v1/admin/experience/pages/anime-hub?platform=web",
+        headers: { authorization: `Bearer ${editorToken}` },
+      });
+      expect(pgPageDel.statusCode).toBe(204);
+
       const auditRows = await pgClient!.pool.query<{ action: string }>(
         `SELECT action FROM audit_events WHERE action LIKE 'cms.experience.%'`,
       );
       expect(auditRows.rows.map((r) => r.action)).toContain("cms.experience.rollback");
+      expect(auditRows.rows.map((r) => r.action)).toContain("cms.experience.page.create");
+      expect(auditRows.rows.map((r) => r.action)).toContain("cms.experience.page.delete");
     } finally {
       await redis.client.del(streamKey);
       await redis.close();
