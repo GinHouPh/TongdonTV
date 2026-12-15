@@ -300,7 +300,7 @@ Decision: Human project owner (`2026-12-14`, `"proceed"`), Option A approved.
 Outcome: Applied on `main`; completed as `TASK-057` -> `TASK-061`.
 
 ## CR-018: App Experience Remodel — 3-Pane Elementor-Style Page Builder, WordPress-Style Header & Menu Builder, Footer Builder & 12 OTT Widgets (`TASK-062`–`TASK-066`)
-Status: approved
+Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261215-1255   Date: 2026-12-15   Raised from: human review (`"The App Experience Admin Module still requires a lot of works and remodeling... Header 3 parts (Logo, Navigation menus, Action menus)... Hero/Banner, Movie Card list, Continue to Watch... Footer... WordPress menu builder... Section Browser on left, Section list middle, Section properties right... approved"`)
 Change:
@@ -326,7 +326,7 @@ Impact analysis:
 Options: A (full 5-task `S-004E` remodel across schema, API, SDK, Admin 3-pane/WP/Footer UI, and live E2E) | B (UI-only layout changes without Header/Footer/bootstrap contracts)
 Recommended: A
 Decision: Human project owner (`2026-12-15`, `"approved"`), Option A approved.
-Outcome: Approved on `main`; executing `TASK-062` -> `TASK-066` sequentially.
+Outcome: Applied & merged on `main` (`823aa00`, `a2d3996`, `47bdbc2`, `8ac3762`, `47e35ad`); `TASK-062`–`TASK-066` verified and complete.
 
 ---
 
