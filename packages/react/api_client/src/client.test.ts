@@ -593,4 +593,57 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     expect(boot.navigation.header?.logoShape).toBe("square");
     expect(boot.appearance.footer?.companyName).toBe("TongdonTV");
   });
+
+  it("calls adminCreateExperiencePage and adminDeleteExperiencePage for CR-019", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: "exp-created-1",
+            pageSlug: "anime-hub",
+            platform: "web",
+            status: "draft",
+            version: 1,
+            pageMeta: { pageName: "Anime Hub", thumbnailUrl: "https://cdn.example/anime.jpg" },
+            hero: null,
+            sections: [],
+            rails: [],
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("admin-at");
+
+    const created = await (
+      client as unknown as {
+        adminCreateExperiencePage: (input: {
+          pageName: string;
+          pageSlug: string;
+          platform: "web";
+          thumbnailUrl?: string;
+        }) => Promise<{ pageSlug?: string; pageMeta?: { pageName?: string } }>;
+      }
+    ).adminCreateExperiencePage({
+      pageName: "Anime Hub",
+      pageSlug: "anime-hub",
+      platform: "web",
+      thumbnailUrl: "https://cdn.example/anime.jpg",
+    });
+    expect(created.pageSlug).toBe("anime-hub");
+    expect(created.pageMeta?.pageName).toBe("Anime Hub");
+
+    await (
+      client as unknown as {
+        adminDeleteExperiencePage: (slug: string, platform?: "web") => Promise<void>;
+      }
+    ).adminDeleteExperiencePage("anime-hub", "web");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
