@@ -29,9 +29,17 @@ class _MobileVerticalSliceAdapter implements HttpClientAdapter {
     switch (options.path) {
       case '/api/v1/auth/login':
         return _json({
-          'user': {'id': 'u-1', 'email': 'mob@tongdontv.local', 'status': 'active'},
+          'user': {
+            'id': 'u-1',
+            'email': 'mob@tongdontv.local',
+            'status': 'active'
+          },
           'mfaRequired': false,
-          'tokens': {'accessToken': 'at-1', 'refreshToken': 'rt-1', 'expiresIn': 900},
+          'tokens': {
+            'accessToken': 'at-1',
+            'refreshToken': 'rt-1',
+            'expiresIn': 900
+          },
         }, 200);
       case '/api/v1/profiles':
         return _json({
@@ -57,25 +65,53 @@ class _MobileVerticalSliceAdapter implements HttpClientAdapter {
             },
           ],
         }, 200);
-      case '/api/v1/experience/home':
+      case '/api/v1/experience/bootstrap':
         return _json({
           'hero': null,
-          'rails': [
-            {
-              'id': 'r-1',
-              'title': 'Trending Mobile',
-              'items': [
-                {
-                  'id': 't-1',
-                  'slug': 'orbit-zero',
-                  'type': 'movie',
-                  'title': 'Orbit Zero',
-                  'synopsis': 'Deep orbit thriller',
-                  'maturityRating': 'pg13',
-                },
-              ],
+          'platform': 'mobile',
+          'pageSlug': 'home',
+          'page': {
+            'pageSlug': 'home',
+            'platform': 'mobile',
+            'status': 'published',
+            'hero': null,
+            'rails': [],
+            'sections': [
+              {
+                'id': 'r-1',
+                'type': 'collection_rail',
+                'title': 'Trending Mobile',
+                'items': [
+                  {
+                    'id': 't-1',
+                    'slug': 'orbit-zero',
+                    'type': 'movie',
+                    'title': 'Orbit Zero',
+                    'synopsis': 'Deep orbit thriller',
+                    'maturityRating': 'pg13',
+                  },
+                ],
+              },
+            ],
+          },
+          'navigation': {
+            'platform': 'mobile',
+            'status': 'published',
+            'version': 1,
+            'items': [],
+          },
+          'appearance': {
+            'platform': 'mobile',
+            'status': 'published',
+            'version': 1,
+            'theme': {
+              'presetName': 'Editorial Crimson',
+              'accentColor': '#d90429',
+              'surfaceMode': 'dark',
+              'bannerText': '',
             },
-          ],
+            'popups': [],
+          },
         }, 200);
       case '/api/v1/me/continue-watching':
         return _json({
@@ -157,7 +193,8 @@ class _MobileVerticalSliceAdapter implements HttpClientAdapter {
         return _json({
           'sessionId': 'sess-mob-1',
           'protocol': 'hls',
-          'streamUrl': 'http://localhost:8888/packaged/t-1/master.m3u8?token=mob',
+          'streamUrl':
+              'http://localhost:8888/packaged/t-1/master.m3u8?token=mob',
           'expiresAt': '2026-12-12T19:00:00Z',
           'heartbeatIntervalSec': 30,
           'captions': [],
@@ -184,7 +221,8 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('mobile-login-email')), 'mob@tongdontv.local');
+    await tester.enterText(
+        find.byKey(const Key('mobile-login-email')), 'mob@tongdontv.local');
     await tester.enterText(
       find.byKey(const Key('mobile-login-password')),
       'VeryStrongPassword!123',
@@ -205,7 +243,8 @@ void main() {
     // Attempt playback when unentitled -> denied banner
     await tester.tap(find.byKey(const Key('mobile-watch-now')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Subscription entitlement required'), findsOneWidget);
+    expect(find.textContaining('Subscription entitlement required'),
+        findsOneWidget);
 
     // Enable entitlement and retry playback -> playing
     adapter.playbackAllowed = true;
