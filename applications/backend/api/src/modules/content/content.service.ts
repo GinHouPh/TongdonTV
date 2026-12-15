@@ -18,6 +18,8 @@ import type {
   ContentRepository,
   ContentTitleRecord,
   ExperienceConfigRecord,
+  ExperienceFooterConfigRecord,
+  ExperienceHeaderConfigRecord,
   ExperienceNavItemRecord,
   ExperiencePopupRecord,
   ExperienceThemePresetRecord,
@@ -28,31 +30,59 @@ const PUBLISHER_ROLES = ["reviewer_publisher", "super_admin"];
 const EXPERIENCE_ADMIN_ROLES = ["content_editor", "super_admin"];
 
 const SECTION_TYPES = new Set([
+  "main_banner",
+  "main_card_slider",
+  "vertical_thumbnail_banner",
+  "simple_banner",
+  "collection_rail",
+  "collection_grid",
+  "top_ten_slider",
+  "genre_tag_widget",
+  "persons_card_rail",
+  "tvshow_season",
+  "tvshow_tab",
+  "continue_watching",
   "hero_banner",
   "hero_carousel",
-  "collection_rail",
-  "continue_watching",
   "promo_banner",
   "category_filter_bar",
-  "collection_grid",
 ] as const);
 
 const CARD_STYLES = new Set(["portrait", "landscape_16_9", "top_10_ranked"] as const);
+const DISPLAY_MODES = new Set(["slider", "grid", "tabs", "list"] as const);
 
 interface ParsedSectionConfig {
   id: string;
   type:
+    | "main_banner"
+    | "main_card_slider"
+    | "vertical_thumbnail_banner"
+    | "simple_banner"
+    | "collection_rail"
+    | "collection_grid"
+    | "top_ten_slider"
+    | "genre_tag_widget"
+    | "persons_card_rail"
+    | "tvshow_season"
+    | "tvshow_tab"
+    | "continue_watching"
     | "hero_banner"
     | "hero_carousel"
-    | "collection_rail"
-    | "continue_watching"
     | "promo_banner"
-    | "category_filter_bar"
-    | "collection_grid";
+    | "category_filter_bar";
   title: string;
+  layoutVariant?: string | undefined;
   cardStyle?: "portrait" | "landscape_16_9" | "top_10_ranked" | undefined;
   collectionId?: string | null | undefined;
   titleIds?: string[] | undefined;
+  parentTitleId?: string | null | undefined;
+  genres?: string[] | undefined;
+  tags?: string[] | undefined;
+  persons?: Array<{ name: string; role?: string; avatarUrl?: string }> | undefined;
+  showRankNumbers?: boolean | undefined;
+  autoForSignedIn?: boolean | undefined;
+  maxItems?: number | undefined;
+  displayMode?: "slider" | "grid" | "tabs" | "list" | undefined;
   headline?: string | undefined;
   subheadline?: string | undefined;
   ctaLabel?: string | undefined;
@@ -65,6 +95,29 @@ const DEFAULT_APPEARANCE_THEME: ExperienceThemePresetRecord = {
   accentColor: "#D90429",
   surfaceMode: "dark",
   bannerText: "",
+};
+
+const DEFAULT_HEADER_CONFIG: ExperienceHeaderConfigRecord = {
+  logoShape: "rectangle",
+  logoText: "TongdonTV",
+  logoHref: "/",
+  styleVariant: "solid",
+  alignment: "left",
+  heightPx: 64,
+  actions: [
+    { id: "act-search", kind: "search", label: "Search", href: "/search", enabled: true, sortOrder: 0 },
+    { id: "act-library", kind: "library", label: "Library", href: "/browse", enabled: true, sortOrder: 1 },
+    { id: "act-playlist", kind: "playlist", label: "Playlist", href: "/profiles", enabled: true, sortOrder: 2 },
+    { id: "act-account", kind: "account", label: "Account", href: "/account", enabled: true, sortOrder: 3 },
+  ],
+};
+
+const DEFAULT_FOOTER_CONFIG: ExperienceFooterConfigRecord = {
+  companyName: "TongdonTV",
+  companyDescription: "Multi-screen OTT streaming platform.",
+  copyrightText: "© 2026 TongdonTV. All rights reserved.",
+  columns: [],
+  socialLinks: [],
 };
 
 function buildPagination(total: number, page: number, limit: number) {
@@ -153,18 +206,48 @@ function parseExperienceLayout(layoutJson: Record<string, unknown>): {
         ? rec.collectionId
         : null;
       if (collectionId) allCollectionIds.push(collectionId);
+      const parentTitleId = typeof rec.parentTitleId === "string" && rec.parentTitleId.length > 0
+        ? rec.parentTitleId
+        : null;
+      if (parentTitleId) allTitleIds.push(parentTitleId);
       const titleIds = Array.isArray(rec.titleIds)
         ? rec.titleIds.filter((item): item is string => typeof item === "string")
         : [];
       allTitleIds.push(...titleIds);
+      const genres = Array.isArray(rec.genres)
+        ? rec.genres.filter((item): item is string => typeof item === "string")
+        : undefined;
+      const tags = Array.isArray(rec.tags)
+        ? rec.tags.filter((item): item is string => typeof item === "string")
+        : undefined;
+      const persons = Array.isArray(rec.persons)
+        ? rec.persons.filter(
+            (p): p is { name: string; role?: string; avatarUrl?: string } =>
+              typeof p === "object" && p !== null && typeof (p as { name?: unknown }).name === "string",
+          )
+        : undefined;
+      const rawDisplayMode = typeof rec.displayMode === "string" ? rec.displayMode : undefined;
+      const displayMode =
+        rawDisplayMode && DISPLAY_MODES.has(rawDisplayMode as NonNullable<ParsedSectionConfig["displayMode"]>)
+          ? (rawDisplayMode as ParsedSectionConfig["displayMode"])
+          : undefined;
 
       sections.push({
         id,
         type,
         title,
+        ...(typeof rec.layoutVariant === "string" ? { layoutVariant: rec.layoutVariant } : {}),
         ...(cardStyle ? { cardStyle } : {}),
         ...(collectionId ? { collectionId } : {}),
+        ...(parentTitleId ? { parentTitleId } : {}),
         ...(titleIds.length > 0 ? { titleIds } : {}),
+        ...(genres && genres.length > 0 ? { genres } : {}),
+        ...(tags && tags.length > 0 ? { tags } : {}),
+        ...(persons && persons.length > 0 ? { persons } : {}),
+        ...(typeof rec.showRankNumbers === "boolean" ? { showRankNumbers: rec.showRankNumbers } : {}),
+        ...(typeof rec.autoForSignedIn === "boolean" ? { autoForSignedIn: rec.autoForSignedIn } : {}),
+        ...(typeof rec.maxItems === "number" ? { maxItems: rec.maxItems } : {}),
+        ...(displayMode ? { displayMode } : {}),
         ...(typeof rec.headline === "string" ? { headline: rec.headline } : {}),
         ...(typeof rec.subheadline === "string" ? { subheadline: rec.subheadline } : {}),
         ...(typeof rec.ctaLabel === "string" ? { ctaLabel: rec.ctaLabel } : {}),
@@ -811,6 +894,7 @@ export class ContentService {
         version: 0,
         publishedAt: null,
         items: [],
+        header: DEFAULT_HEADER_CONFIG,
       };
     }
     return {
@@ -820,6 +904,7 @@ export class ContentService {
       version: rec.version,
       publishedAt: rec.publishedAt ? rec.publishedAt.toISOString() : null,
       items: rec.items,
+      header: rec.header ?? DEFAULT_HEADER_CONFIG,
     };
   }
 
@@ -827,6 +912,7 @@ export class ContentService {
     claims: AccessTokenClaims;
     platform: string;
     items: ExperienceNavItemRecord[];
+    header?: ExperienceHeaderConfigRecord | undefined;
     publish: boolean;
     correlationId: string;
   }) {
@@ -839,6 +925,7 @@ export class ContentService {
     const saved = await this.repository.saveExperienceNavigation({
       platform: input.platform,
       items: input.items,
+      header: input.header,
       publish: input.publish,
     });
     await this.repository.insertAuditEvent({
@@ -854,6 +941,7 @@ export class ContentService {
         status: saved.status,
         version: saved.version,
         itemCount: saved.items.length,
+        hasHeader: Boolean(saved.header),
       }),
     });
     return {
@@ -863,6 +951,7 @@ export class ContentService {
       version: saved.version,
       publishedAt: saved.publishedAt ? saved.publishedAt.toISOString() : null,
       items: saved.items,
+      header: saved.header ?? DEFAULT_HEADER_CONFIG,
     };
   }
 
@@ -887,6 +976,7 @@ export class ContentService {
         publishedAt: null,
         theme: DEFAULT_APPEARANCE_THEME,
         popups: [],
+        footer: DEFAULT_FOOTER_CONFIG,
       };
     }
     return {
@@ -897,6 +987,7 @@ export class ContentService {
       publishedAt: rec.publishedAt ? rec.publishedAt.toISOString() : null,
       theme: rec.theme,
       popups: rec.popups,
+      footer: rec.footer ?? DEFAULT_FOOTER_CONFIG,
     };
   }
 
@@ -905,6 +996,7 @@ export class ContentService {
     platform: string;
     theme: ExperienceThemePresetRecord;
     popups: ExperiencePopupRecord[];
+    footer?: ExperienceFooterConfigRecord | undefined;
     publish: boolean;
     correlationId: string;
   }) {
@@ -918,6 +1010,7 @@ export class ContentService {
       platform: input.platform,
       theme: input.theme,
       popups: input.popups,
+      footer: input.footer,
       publish: input.publish,
     });
     await this.repository.insertAuditEvent({
@@ -934,6 +1027,7 @@ export class ContentService {
         version: saved.version,
         presetName: saved.theme.presetName,
         popupCount: saved.popups.length,
+        hasFooter: Boolean(saved.footer),
       }),
     });
     return {
@@ -944,6 +1038,7 @@ export class ContentService {
       publishedAt: saved.publishedAt ? saved.publishedAt.toISOString() : null,
       theme: saved.theme,
       popups: saved.popups,
+      footer: saved.footer ?? DEFAULT_FOOTER_CONFIG,
     };
   }
 
@@ -994,6 +1089,82 @@ export class ContentService {
       countryCode: input.countryCode,
       maxMaturityRating,
     });
+  }
+
+  async getExperienceBootstrap(input: {
+    platform?: string | undefined;
+    pageSlug?: string | undefined;
+    profileId?: string | undefined;
+    claims?: AccessTokenClaims | undefined;
+    countryCode: string;
+  }) {
+    const maxMaturityRating = await this.resolveMaxMaturityRating(input.profileId, input.claims);
+    const platform = input.platform ?? "web";
+    const pageSlug = input.pageSlug ?? "home";
+
+    const [pageConfig, navRec, appRec] = await Promise.all([
+      this.repository.getExperienceConfig(platform, false, pageSlug),
+      this.repository.getExperienceNavigation(platform, false),
+      this.repository.getExperienceAppearance(platform, false),
+    ]);
+
+    const page = pageConfig
+      ? await this.hydrateExperienceConfig(pageConfig, {
+          includeDrafts: false,
+          countryCode: input.countryCode,
+          maxMaturityRating,
+        })
+      : { pageSlug, platform, hero: null, sections: [], rails: [] };
+
+    const navigation = navRec
+      ? {
+          id: navRec.id,
+          platform: navRec.platform,
+          status: navRec.status,
+          version: navRec.version,
+          publishedAt: navRec.publishedAt ? navRec.publishedAt.toISOString() : null,
+          items: navRec.items.filter((item) => item.isActive),
+          header: navRec.header ?? DEFAULT_HEADER_CONFIG,
+        }
+      : {
+          id: null,
+          platform,
+          status: "published" as const,
+          version: 0,
+          publishedAt: null,
+          items: [],
+          header: DEFAULT_HEADER_CONFIG,
+        };
+
+    const appearance = appRec
+      ? {
+          id: appRec.id,
+          platform: appRec.platform,
+          status: appRec.status,
+          version: appRec.version,
+          publishedAt: appRec.publishedAt ? appRec.publishedAt.toISOString() : null,
+          theme: appRec.theme,
+          popups: appRec.popups.filter((p) => p.isActive),
+          footer: appRec.footer ?? DEFAULT_FOOTER_CONFIG,
+        }
+      : {
+          id: null,
+          platform,
+          status: "published" as const,
+          version: 0,
+          publishedAt: null,
+          theme: DEFAULT_APPEARANCE_THEME,
+          popups: [],
+          footer: DEFAULT_FOOTER_CONFIG,
+        };
+
+    return {
+      platform,
+      pageSlug,
+      page,
+      navigation,
+      appearance,
+    };
   }
 
   async listCatalogTitles(input: {

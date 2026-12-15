@@ -72,6 +72,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
 
     app.get("/experience/home", controller.getHomeExperience);
     app.get("/experience/pages/:slug", controller.getExperiencePage);
+    app.get("/experience/bootstrap", controller.getExperienceBootstrap);
     app.get("/catalog/titles", controller.listCatalogTitles);
     app.get("/catalog/search", controller.searchCatalog);
     app.get("/catalog/titles/:slug", controller.getCatalogTitle);
