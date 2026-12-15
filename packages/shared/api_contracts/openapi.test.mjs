@@ -24,6 +24,7 @@ const expectedAdminOps = {
   "/api/v1/admin/security/policy": ["get", "put"],
   "/api/v1/admin/providers": ["get"],
   "/api/v1/experience/pages/{slug}": ["get"],
+  "/api/v1/experience/bootstrap": ["get"],
   "/api/v1/admin/experience": ["get", "put"],
   "/api/v1/admin/experience/pages": ["get"],
   "/api/v1/admin/experience/history": ["get"],
@@ -79,4 +80,24 @@ test("openapi.json covers all CR-006 & CR-007 Admin operational endpoints and va
   assert.ok(schemas.ExperienceVersionList, "Missing ExperienceVersionList schema");
   assert.ok(schemas.ExperienceNavigationEnvelope, "Missing ExperienceNavigationEnvelope schema");
   assert.ok(schemas.ExperienceAppearanceEnvelope, "Missing ExperienceAppearanceEnvelope schema");
+  assert.ok(schemas.ExperienceHeaderConfig, "Missing ExperienceHeaderConfig schema");
+  assert.ok(schemas.ExperienceFooterConfig, "Missing ExperienceFooterConfig schema");
+  assert.ok(schemas.ExperienceBootstrap, "Missing ExperienceBootstrap schema");
+  const sectionTypes = schemas.ExperienceSection?.properties?.type?.enum ?? [];
+  for (const requiredType of [
+    "main_banner",
+    "main_card_slider",
+    "vertical_thumbnail_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "top_ten_slider",
+    "genre_tag_widget",
+    "persons_card_rail",
+    "tvshow_season",
+    "tvshow_tab",
+    "continue_watching",
+  ]) {
+    assert.ok(sectionTypes.includes(requiredType), `Missing section type ${requiredType}`);
+  }
 });

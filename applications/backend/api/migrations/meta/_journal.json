@@ -22,6 +22,13 @@
       "when": 1797242400000,
       "tag": "20261214100000_app_experience_sdui",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797336000000,
+      "tag": "20261215120000_app_experience_remodel",
+      "breakpoints": true
     }
   ]
 }
