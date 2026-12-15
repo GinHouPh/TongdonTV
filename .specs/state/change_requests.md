@@ -329,7 +329,7 @@ Decision: Human project owner (`2026-12-15`, `"approved"`), Option A approved.
 Outcome: Applied & merged on `main` (`823aa00`, `a2d3996`, `47bdbc2`, `8ac3762`, `47e35ad`); `TASK-062`–`TASK-066` verified and complete.
 
 ## CR-019: App Experience Pages Directory, New Page Creation Modal & Studio Routing (`TASK-067`–`TASK-071`)
-Status: approved
+Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261215-0830   Date: 2026-12-15   Raised from: human review (`"no option to add new pages... App Experience > Pages Builder > Pages > search, filter, sort, view mode, list with edit/delete, new page window (name, slug, thumbnails, parameters) -> opens 3-Pane Widget Studio"`)
 Change:
@@ -351,7 +351,7 @@ Impact analysis:
 Options: A (full `S-004F` with `/experience` Pages Screen, New Page modal, `/experience/studio` route & `POST`/`DELETE` endpoints) | B (client-only modal without backend create/delete APIs)
 Recommended: A
 Decision: Human project owner (`2026-12-15`, `"Approved"`), Option A approved.
-Outcome: Approved on `main`; executing `TASK-067` -> `TASK-071` sequentially.
+Outcome: Applied & merged on `main` (`e7fceb1`, `13265fb`, `661322f`, `3cc93ac`, `ed91dd4`); `TASK-067`–`TASK-071` verified and complete.
 
 ---
 
