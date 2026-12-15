@@ -204,21 +204,59 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
     page.getByText(new RegExp(`Job ${s.seededAdminData.failedJobId} queued for retry`, "i")),
   ).toBeVisible();
 
-  // 5. CR-018 App Experience Studio: 3-Pane Page Builder, WP Header/Menu Studio, Footer & Bootstrap (/experience*):
+  // 5. CR-019 & CR-018 App Experience Studio: Pages Directory -> + New Page -> /experience/studio -> Header/Menus -> Footer & Bootstrap:
   await dock.getByRole("button", { name: "App Experience" }).click();
   await sidebar.getByRole("link", { name: "Page Builder", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Page Builder" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pages", exact: true })).toBeVisible();
+
+  // Fulfill synthetic CDN thumbnail requests so external test URLs don't trigger offline DNS errors
+  await page.route("https://cdn.example/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    }),
+  );
+
+  // Create custom page via New Page modal -> opens /experience/studio cleanly on PG16
+  await page.getByRole("button", { name: "+ New Page" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Create New Page" })).toBeVisible();
+  await page.getByLabel("Page Name").fill("Anime Hub");
+  await expect(page.getByLabel("Page Slug")).toHaveValue("anime-hub");
+  await page.getByLabel("Thumbnail URL").fill("https://cdn.example/anime-cover.jpg");
+  await page.getByLabel("Description").fill("Curated live anime showcases");
+  await page.getByRole("button", { name: "Create & Open Studio" }).click();
+
+  await expect(page).toHaveURL(/\/experience\/studio.*pageSlug=anime-hub/);
   await expect(page.getByTestId("exp-widget-toolbox")).toBeVisible();
   await expect(page.getByTestId("exp-section-canvas")).toBeVisible();
   await expect(page.getByTestId("exp-properties-inspector")).toBeVisible();
 
+  // Verify Pages Directory search, Grid/List toggle, and Edit button returning into Studio
+  await page.getByRole("link", { name: /Back to Pages/i }).click();
+  await expect(page).toHaveURL(/\/experience$/);
+  await expect(page.getByTestId("exp-pages-grid").getByText("Anime Hub")).toBeVisible();
+  await page.getByRole("button", { name: "List View" }).click();
+  await expect(page.getByTestId("exp-pages-table").getByText("Anime Hub")).toBeVisible();
+  await page.getByRole("button", { name: "Grid View" }).click();
+  await page.getByLabel("Search pages").fill("Anime Hub");
+  await page.getByRole("link", { name: "Edit Anime Hub" }).click();
+  await expect(page).toHaveURL(/\/experience\/studio.*pageSlug=anime-hub/);
+
+  // Publish Mix (/home) & /movies SDUI layouts + rollback on PG16
+  await page
+    .getByRole("navigation", { name: "Core client pages" })
+    .getByRole("button", { name: "Mix" })
+    .click();
   await page.getByLabel("Target platform").selectOption("all");
   await page.getByLabel("Featured rail title").fill("Live Editorial Spotlights");
   await page.getByLabel("Placed Title IDs (comma-separated UUIDs)").fill(publishedTitleId);
   await page.getByRole("button", { name: /Save & Publish Experience/i }).click();
   await expect(page.getByText(/Experience configuration published/i)).toBeVisible();
 
-  // Build /movies page using Elementor Widget Toolbox (Hero banner + Top 10 + Continue Watching) & verify rollback
   await page.getByLabel("Target platform").selectOption("web");
   await page
     .getByRole("navigation", { name: "Core client pages" })
@@ -252,6 +290,13 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByLabel("Target platform").selectOption("tv");
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
   await expect(page.getByTestId("device-preview-tv").getByText("Live Editorial Spotlights")).toBeVisible();
+
+  // Delete custom page from Pages directory and verify DB persistence
+  await page.getByRole("link", { name: /Back to Pages/i }).click();
+  await page.getByLabel("Search pages").fill("");
+  await page.getByRole("button", { name: "Delete Anime Hub" }).click();
+  await page.getByRole("button", { name: "Confirm Delete" }).click();
+  await expect(page.getByText(/Deleted page "Anime Hub" cleanly/i)).toBeVisible();
 
   // 5b. WordPress-Style Header & Hierarchical Menu Studio (/experience/pages)
   await sidebar.getByRole("link", { name: "Header & Menus", exact: true }).click();
