@@ -160,6 +160,7 @@ test("CR-018 App Experience Remodel: 3-pane Page Builder, WP Header/Menu Studio 
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
+  await page.getByRole("link", { name: "3-Pane Widget Studio" }).click();
   await expect(page.getByTestId("exp-widget-toolbox")).toBeVisible();
   await expect(page.getByTestId("exp-section-canvas")).toBeVisible();
   await expect(page.getByTestId("exp-properties-inspector")).toBeVisible();

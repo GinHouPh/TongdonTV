@@ -251,7 +251,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
   function handleOpenNewPage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!newSlug.trim() || typeof window === "undefined") return;
-    window.location.href = `/experience?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(sanitizePageSlug(newSlug))}`;
+    window.location.href = `/experience/studio?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(sanitizePageSlug(newSlug))}`;
   }
 
   const topLevelPreviewItems = navItems.filter((i) => i.isActive && !i.parentId);
@@ -371,7 +371,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                         </span>
                       </label>
                       <Link
-                        href={`/experience?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(p.slug)}`}
+                        href={`/experience/studio?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(p.slug)}`}
                         className="admin-header-chip-btn"
                       >
                         Edit
