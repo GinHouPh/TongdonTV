@@ -204,24 +204,33 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
     page.getByText(new RegExp(`Job ${s.seededAdminData.failedJobId} queued for retry`, "i")),
   ).toBeVisible();
 
-  // 5. Experience Rails, Multi-Page SDUI, Rollback, Pages & Appearance (/experience*):
+  // 5. CR-018 App Experience Studio: 3-Pane Page Builder, WP Header/Menu Studio, Footer & Bootstrap (/experience*):
   await dock.getByRole("button", { name: "App Experience" }).click();
-  await sidebar.getByRole("link", { name: "Experience Rails", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Experience Rail Builder" })).toBeVisible();
+  await sidebar.getByRole("link", { name: "Page Builder", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Page Builder" })).toBeVisible();
+  await expect(page.getByTestId("exp-widget-toolbox")).toBeVisible();
+  await expect(page.getByTestId("exp-section-canvas")).toBeVisible();
+  await expect(page.getByTestId("exp-properties-inspector")).toBeVisible();
+
   await page.getByLabel("Target platform").selectOption("all");
   await page.getByLabel("Featured rail title").fill("Live Editorial Spotlights");
   await page.getByLabel("Placed Title IDs (comma-separated UUIDs)").fill(publishedTitleId);
   await page.getByRole("button", { name: /Save & Publish Experience/i }).click();
   await expect(page.getByText(/Experience configuration published/i)).toBeVisible();
 
-  // Create multi-page SDUI /movies v1, publish promo section v2, and restore v1 cleanly on PG16
+  // Build /movies page using Elementor Widget Toolbox (Hero banner + Top 10 + Continue Watching) & verify rollback
   await page.getByLabel("Target platform").selectOption("web");
-  await page.getByLabel("Target page slug").selectOption("movies");
-  await page.getByRole("button", { name: "+ Collection Rail" }).click();
+  await page
+    .getByRole("navigation", { name: "Core client pages" })
+    .getByRole("button", { name: "Movies" })
+    .click();
+  await expect(page.getByLabel("Target page slug")).toHaveValue("movies");
+  await page.getByRole("button", { name: "Add Main Hero Banner" }).click();
+  await page.getByRole("button", { name: "Add Top 10 Ranked Slider" }).click();
   await page.getByRole("button", { name: "Save Draft" }).click();
   await expect(page.getByText(/Experience draft saved/i)).toBeVisible();
 
-  await page.getByRole("button", { name: "+ Promo Banner" }).click();
+  await page.getByRole("button", { name: "Add Continue Watching (Auto)" }).click();
   await page.getByRole("button", { name: /Save & Publish Experience/i }).click();
   await expect(page.getByText(/Experience configuration published \(movies/i)).toBeVisible();
   await page.getByRole("button", { name: "Restore v1" }).click();
@@ -234,27 +243,52 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   expect(publicMoviesRes.status()).toBe(200);
   const publicMoviesBody = await publicMoviesRes.json();
   expect(publicMoviesBody.pageSlug).toBe("movies");
+  expect(publicMoviesBody.sections.length).toBeGreaterThanOrEqual(2);
 
-  await page.getByLabel("Target page slug").selectOption("home");
+  await page
+    .getByRole("navigation", { name: "Core client pages" })
+    .getByRole("button", { name: "Mix" })
+    .click();
   await page.getByLabel("Target platform").selectOption("tv");
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
   await expect(page.getByTestId("device-preview-tv").getByText("Live Editorial Spotlights")).toBeVisible();
 
-  // 5b. Pages & Cross-Client Navigation (/experience/pages)
-  await sidebar.getByRole("link", { name: "Pages & Navigation", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pages & Navigation" })).toBeVisible();
-  await expect(page.getByText("/movies").first()).toBeVisible();
-  await page.getByRole("button", { name: "Add Navigation Link" }).click();
+  // 5b. WordPress-Style Header & Hierarchical Menu Studio (/experience/pages)
+  await sidebar.getByRole("link", { name: "Header & Menus", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Header & Menus" })).toBeVisible();
+  await expect(page.getByTestId("wp-pages-browser")).toBeVisible();
+  await expect(page.getByTestId("client-header-preview")).toBeVisible();
+  await page.getByTestId("wp-pages-browser").getByLabel(/Mix/i).check();
+  await page.getByTestId("wp-pages-browser").getByLabel(/Movies/i).check();
+  await page.getByRole("button", { name: "Add Selected to Menu" }).click();
+  await page.getByRole("button", { name: "Make Sub-Item" }).last().click();
+  await page.getByLabel("Logo shape").selectOption("square");
   await page.getByRole("button", { name: "Publish Navigation" }).click();
   await expect(page.getByText(/Navigation menu published/i)).toBeVisible();
 
-  // 5c. Themes & Popups (/experience/appearance)
-  await sidebar.getByRole("link", { name: "Themes & Popups", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Themes & Popups" })).toBeVisible();
-  await page.getByLabel("Announcement banner text").fill("Live CR-017 Film Festival");
+  // 5c. Footer & Appearance Studio (/experience/appearance)
+  await sidebar.getByRole("link", { name: "Footer & Appearance", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Footer & Appearance" })).toBeVisible();
+  await expect(page.getByTestId("client-footer-preview")).toBeVisible();
+  await page.getByLabel("Company / Brand Name").fill("TongdonTV Live Media");
+  await page.getByRole("button", { name: "Add Footer Column" }).click();
+  await page.getByLabel("Announcement banner text").fill("Live CR-018 App Experience Launch");
   await page.getByRole("button", { name: "Add Popup Modal" }).click();
   await page.getByRole("button", { name: "Publish Appearance" }).click();
   await expect(page.getByText(/Appearance & popups published/i)).toBeVisible();
+
+  // 5d. Unified Client Shell Bootstrap endpoint on live PG16 + Redis7
+  const bootstrapRes = await page.request.get(
+    `${s.apiBaseUrl}/api/v1/experience/bootstrap?platform=web&pageSlug=movies`,
+    { headers: { "x-country-code": "US" } },
+  );
+  expect(bootstrapRes.status()).toBe(200);
+  const bootstrapBody = await bootstrapRes.json();
+  expect(bootstrapBody.navigation.header.logoShape).toBe("square");
+  expect(bootstrapBody.navigation.items.some((item: { parentId?: string | null }) => Boolean(item.parentId))).toBe(true);
+  expect(bootstrapBody.appearance.footer.companyName).toBe("TongdonTV Live Media");
+  expect(bootstrapBody.page.pageSlug).toBe("movies");
+  expect(bootstrapBody.page.sections.length).toBeGreaterThanOrEqual(2);
 
   // 6. Finance & Support (/finance): Dock -> Finance -> Sidebar -> Finance & Support
   await dock.getByRole("button", { name: "Finance" }).click();
