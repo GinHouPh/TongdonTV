@@ -1316,3 +1316,23 @@ updated: 2026-12-13
 **Done when:** All live E2E specs pass cleanly and `.specs/state/completed/TASK-071.md` is merged.
 **Budget:** Active effort `1h` (confidence: high) · Elapsed `0.2d` · `max_iterations: 3` · `escalate_if: live DB/API assertion mismatch`
 **Review required:** yes   **Risk:** low
+
+---
+
+### TASK-072: Scale Down Admin Console UI Sizes, Sidebars, Typography & Control Density (`CR-019`)
+**Slice:** S-004F   **Lane:** web-admin (Antigravity)   **Complexity:** S
+**Governs:** CAP-006 · US-008 · DR-006
+**Objective:** Compact the overall Admin Console visual scale in `applications/web/admin/src/app/globals.css` (~18–22% tighter typography via root `13px` rem base, `184px` twin Sidebar/Sub-Sidebar widths, tighter outer/card/button/input/table/grid paddings, compact Dock items, and tighter App Experience Page Directory & 3-Pane Studio sizing) while keeping `0` `axe-core` violations and existing shell geometry contracts (`64px` collapsed sidebar, equal Sidebar/Sub-Sidebar width & height, `60px` header min-height).
+**Depends on:** TASK-070
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`
+**Context pack:** Strictly clean-room (`DR-006`); apply scale adjustments inside `applications/web/admin/**` without weakening shared `@tongdontv/react-design-system` tests.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `packages/**`, `applications/backend/**`, `e2e/**`, `.specs/**`
+**Tests first:** Failing-first CSS scale assertions in `applications/web/admin/tests/admin-cr009-shell.test.tsx`.
+**Verification target:** `pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build && pnpm --filter @tongdontv/admin exec vitest run --maxWorkers=2 && pnpm --filter @tongdontv/admin exec playwright test --workers=1` exits 0.
+**Done when:** All Admin unit, `axe-core`, build, and Playwright suites pass cleanly and `.specs/state/completed/TASK-072.md` is merged.
+**Budget:** Active effort `45m` (confidence: high) · Elapsed `0.1d` · `max_iterations: 3` · `escalate_if: Playwright geometry check fails`
+**Review required:** yes   **Risk:** low

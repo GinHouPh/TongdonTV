@@ -183,5 +183,6 @@ S-004E Exit (TASK-062..TASK-066 done)
     ├── TASK-068 (Backend Experience Page Create, Delete & Metadata Projection) [needs 067, 063]
     └── TASK-069 (React Shared Models & API Client for Experience Pages) [needs 067, 064]
         └── TASK-070 (Admin UI: /experience Pages Directory, New Page Modal & /experience/studio Route) [needs 065, 068, 069]
-            └── TASK-071 (Live Stack Admin E2E for Pages Directory, Creation Modal & Studio Flow) [needs 066, 070]
+            ├── TASK-071 (Live Stack Admin E2E for Pages Directory, Creation Modal & Studio Flow) [needs 066, 070]
+            └── TASK-072 (Admin UI Compact Scale: Tighter Sidebars, Typography & Control Density) [needs 070]
 ```
