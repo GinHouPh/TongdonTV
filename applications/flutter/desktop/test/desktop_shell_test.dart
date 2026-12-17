@@ -8,7 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_test_fixtures.dart';
+
 class _DesktopStubAdapter implements HttpClientAdapter {
+  final List<String> bootstrapPlatforms = [];
+
   @override
   void close({bool force = false}) {}
 
@@ -18,6 +22,19 @@ class _DesktopStubAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (options.path == '/api/v1/experience/bootstrap') {
+      bootstrapPlatforms.add(
+        options.queryParameters['platform']?.toString() ?? '',
+      );
+      final pageSlug = options.queryParameters['pageSlug']?.toString() ?? 'home';
+      return ResponseBody.fromString(
+        jsonEncode(bootstrapJson(pageSlug: pageSlug)),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     if (options.path == '/api/v1/auth/login') {
       return ResponseBody.fromString(
         jsonEncode({
@@ -72,7 +89,8 @@ void main() {
   testWidgets('Desktop auth/profile flow and Ctrl+K / Ctrl+1..3 keyboard navigation shortcuts',
       (tester) async {
     final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'));
-    dio.httpClientAdapter = _DesktopStubAdapter();
+    final adapter = _DesktopStubAdapter();
+    dio.httpClientAdapter = adapter;
     final client = TongdonDioClient(dio: dio);
 
     await tester.pumpWidget(
@@ -95,7 +113,16 @@ void main() {
     await tester.tap(find.byKey(const Key('desktop-login-submit')));
     await tester.pumpAndSettle();
 
+    expect(adapter.bootstrapPlatforms, isNotEmpty);
+    expect(adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
+    expect(find.byKey(const Key('desktop-header')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-header-logo')), findsOneWidget);
+
+    // Account header action opens the Profile / Devices / Media Matrix panel.
+    await tester.tap(find.byKey(const Key('desktop-nav-account')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Desktop Main'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-codec-matrix-banner')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('desktop-register-device')));
     await tester.pumpAndSettle();

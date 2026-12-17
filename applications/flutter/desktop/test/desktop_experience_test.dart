@@ -1,0 +1,938 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:dio/dio.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tongdon_design_system/tongdon_design_system.dart';
+import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_experience.dart';
+import 'package:tongdon_desktop/src/desktop_renderer.dart';
+import 'package:tongdon_desktop/src/desktop_window.dart';
+import 'package:tongdon_networking/tongdon_networking.dart';
+
+import 'desktop_test_fixtures.dart';
+
+class _FakeWindowBridge implements DesktopWindowBridge {
+  int minimizeCalls = 0;
+  int toggleMaximizeCalls = 0;
+  int closeCalls = 0;
+  int dragCalls = 0;
+  bool maximized = false;
+
+  @override
+  Future<void> minimize() async {
+    minimizeCalls++;
+  }
+
+  @override
+  Future<void> toggleMaximize() async {
+    toggleMaximizeCalls++;
+    maximized = !maximized;
+  }
+
+  @override
+  Future<void> close() async {
+    closeCalls++;
+  }
+
+  @override
+  Future<void> startDrag() async {
+    dragCalls++;
+  }
+
+  @override
+  Future<bool?> isMaximized() async => maximized;
+}
+
+class _ExperienceStubAdapter implements HttpClientAdapter {
+  _ExperienceStubAdapter({
+    required this.bootstrapBuilder,
+    this.continueWatching = const [],
+  });
+
+  final Map<String, dynamic> Function(String pageSlug) bootstrapBuilder;
+  final List<Map<String, dynamic>> continueWatching;
+  final List<String> bootstrapPlatforms = [];
+  final List<String> bootstrapPageSlugs = [];
+
+  ResponseBody _json(Object body, [int status = 200]) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    switch (options.path) {
+      case '/api/v1/auth/login':
+        return _json({
+          'user': {
+            'id': 'u-1',
+            'email': 'desk@tongdontv.local',
+            'status': 'active'
+          },
+          'mfaRequired': false,
+          'tokens': {
+            'accessToken': 'at-desk',
+            'refreshToken': 'rt-desk',
+            'expiresIn': 900
+          },
+        });
+      case '/api/v1/profiles':
+        return _json({
+          'data': [
+            {
+              'id': 'p-1',
+              'displayName': 'Desktop Main',
+              'maturityRating': 'adult',
+              'isKids': false,
+              'preferredLocale': 'en',
+            },
+          ],
+        });
+      case '/api/v1/experience/bootstrap':
+        bootstrapPlatforms.add(
+          options.queryParameters['platform']?.toString() ?? '',
+        );
+        final pageSlug =
+            options.queryParameters['pageSlug']?.toString() ?? 'home';
+        bootstrapPageSlugs.add(pageSlug);
+        return _json(bootstrapBuilder(pageSlug));
+      case '/api/v1/me/continue-watching':
+        return _json({'data': continueWatching});
+      default:
+        return _json({'data': []});
+    }
+  }
+}
+
+Future<void> _pumpAndSignIn(
+  WidgetTester tester,
+  HttpClientAdapter adapter, {
+  DesktopWindowBridge? windowBridge,
+}) async {
+  final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+    ..httpClientAdapter = adapter;
+  final client = TongdonDioClient(dio: dio);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        tongdonClientProvider.overrideWithValue(client),
+        if (windowBridge != null)
+          desktopWindowBridgeProvider.overrideWithValue(windowBridge),
+      ],
+      child: const TongdonDesktopApp(),
+    ),
+  );
+  await tester.enterText(
+    find.byKey(const Key('desktop-login-email')),
+    'desk@tongdontv.local',
+  );
+  await tester.enterText(
+    find.byKey(const Key('desktop-login-password')),
+    'VeryStrongPassword!123',
+  );
+  await tester.tap(find.byKey(const Key('desktop-login-submit')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Desktop experience configuration', () {
+    test('parses Admin targets including page prefixes and drama regions', () {
+      expect(DesktopPageTarget.parse('/p/home').pageSlug, 'home');
+      expect(DesktopPageTarget.parse('mix').pageSlug, 'home');
+      final dramas = DesktopPageTarget.parse('/p/dramas?region=korean');
+      expect(dramas.pageSlug, 'dramas');
+      expect(dramas.region, 'korean');
+      final shortForm = DesktopPageTarget.parse('dramas-korean');
+      expect(shortForm.pageSlug, 'dramas');
+      expect(shortForm.region, 'korean');
+      final absolute =
+          DesktopPageTarget.parse('https://tongdontv.local/p/movies?row=2');
+      expect(absolute.pageSlug, 'movies');
+      expect(absolute.query['row'], '2');
+      expect(DesktopPageTarget.parse('').pageSlug, 'home');
+    });
+
+    test('filters, sorts and nests Admin navigation for desktop', () {
+      final navigation = ExperienceNavigationDto.fromJson({
+        'id': 'nav-1',
+        'platform': 'desktop',
+        'status': 'published',
+        'version': 1,
+        'publishedAt': null,
+        'items': [
+          navItemJson(
+            id: 'nav-mobile',
+            label: 'Mobile Only',
+            targetPageSlug: '/p/mobile',
+            sortOrder: 0,
+            platforms: ['mobile'],
+          ),
+          navItemJson(
+            id: 'nav-movies',
+            label: 'Movies',
+            targetPageSlug: '/p/movies',
+            sortOrder: 2,
+          ),
+          navItemJson(
+            id: 'nav-home',
+            label: 'Home Mix',
+            targetPageSlug: '/p/home',
+            sortOrder: 1,
+            platforms: ['all'],
+          ),
+          navItemJson(
+            id: 'nav-inactive',
+            label: 'Inactive Item',
+            targetPageSlug: '/p/inactive',
+            sortOrder: 3,
+            isActive: false,
+          ),
+          navItemJson(
+            id: 'nav-dramas',
+            label: 'Dramas',
+            targetPageSlug: '/p/dramas',
+            sortOrder: 4,
+          ),
+          navItemJson(
+            id: 'nav-dramas-jp',
+            parentId: 'nav-dramas',
+            label: 'Japanese (JP)',
+            targetPageSlug: '/p/dramas?region=japanese',
+            sortOrder: 1,
+          ),
+          navItemJson(
+            id: 'nav-dramas-kr',
+            parentId: 'nav-dramas',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+            sortOrder: 0,
+          ),
+        ],
+      });
+
+      final entries = buildDesktopNavigation(navigation);
+      expect(entries.map((entry) => entry.label).toList(),
+          ['Home Mix', 'Movies', 'Dramas']);
+      expect(
+        entries.last.children.map((entry) => entry.label).toList(),
+        ['Korean (KR)', 'Japanese (JP)'],
+      );
+
+      final fallback = buildDesktopNavigation(null);
+      expect(
+        fallback.map((entry) => entry.label).toList(),
+        containsAll([
+          'Mix',
+          'Movies',
+          'TV Shows',
+          'Videos',
+          'Shorts',
+          'Live TV',
+          'Genres',
+          'Dramas'
+        ]),
+      );
+      final dramas = fallback.firstWhere((entry) => entry.label == 'Dramas');
+      expect(dramas.hasChildren, isTrue);
+      expect(
+        dramas.children.any((child) => child.label == 'Korean (KR)'),
+        isTrue,
+      );
+    });
+
+    test('filters enabled header actions, sorts them and parses theme accent',
+        () {
+      final header = ExperienceHeaderConfigDto.fromJson(
+        defaultHeaderJson(
+          logoText: 'Admin Studio Logo',
+          actions: [
+            {
+              'id': 'act-account',
+              'kind': 'account',
+              'label': 'Account',
+              'href': '/account',
+              'enabled': true,
+              'sortOrder': 3,
+            },
+            {
+              'id': 'act-disabled',
+              'kind': 'search',
+              'label': 'Hidden',
+              'href': '/hidden',
+              'enabled': false,
+              'sortOrder': 4,
+            },
+            {
+              'id': 'act-search',
+              'kind': 'search',
+              'label': 'Search',
+              'href': '/search',
+              'enabled': true,
+              'sortOrder': 1,
+            },
+            {
+              'id': 'act-playlist',
+              'kind': 'playlist',
+              'label': 'Playlist',
+              'href': '/profiles',
+              'enabled': true,
+              'sortOrder': 0,
+            },
+          ],
+        ),
+      );
+      final actions = desktopHeaderActions(header);
+      expect(actions.map((action) => action.kind).toList(),
+          ['playlist', 'search', 'account']);
+      expect(
+        desktopHeaderActions(null).map((action) => action.kind).toList(),
+        ['search', 'library', 'playlist', 'account'],
+      );
+
+      final appearance = ExperienceAppearanceDto.fromJson(
+        Map<String, dynamic>.from(
+          bootstrapJson(accentColor: '#00AAFF')['appearance'] as Map,
+        ),
+      );
+      expect(desktopAccentColor(appearance), const Color(0xFF00AAFF));
+      expect(desktopAccentColor(null), TongdonDesignTokens.accent);
+    });
+
+    test('native templates classify genres and regional dramas separately', () {
+      final catalog = [
+        TitleSummaryDto.fromJson(
+            titleJson(id: 'm-1', slug: 'movie-one', title: 'Movie One')),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 's-1',
+              slug: 'series-one',
+              title: 'Series One',
+              type: 'series'),
+        ),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 'v-1', slug: 'video-one', title: 'Video One', type: 'video'),
+        ),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 'sh-1', slug: 'short-one', title: 'Short One', type: 'short'),
+        ),
+      ];
+
+      for (final slug in [
+        'home',
+        'movies',
+        'tv-shows',
+        'videos',
+        'shorts',
+        'live-tv',
+        'genres',
+        'dramas',
+        'custom-page',
+      ]) {
+        final sections = buildDesktopFallbackSections(
+          target: DesktopPageTarget(pageSlug: slug),
+          catalog: catalog,
+        );
+        expect(sections, isNotEmpty,
+            reason: 'template for $slug should render sections');
+      }
+
+      final mix = buildDesktopFallbackSections(
+        target: DesktopPageTarget.home,
+        catalog: catalog,
+      );
+      expect(
+        mix.map((section) => section.title).toList(),
+        containsAll([
+          'Mix',
+          'Continue Watching',
+          'Top 10 Movies',
+          'Upcoming',
+          'Trending Now'
+        ]),
+      );
+      expect(
+        mix.firstWhere((section) => section.id == 'fallback-top-ten').items,
+        isNotEmpty,
+      );
+
+      final movies = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'movies'),
+        catalog: catalog,
+      );
+      expect(movies.firstWhere((s) => s.id == 'fallback-movies-all').items,
+          hasLength(1));
+
+      final tv = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'tv-shows'),
+        catalog: catalog,
+      );
+      expect(tv.any((section) => section.type == 'tvshow_tab'), isTrue);
+      expect(tv.any((section) => section.type == 'tvshow_season'), isTrue);
+
+      final shorts = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'shorts'),
+        catalog: catalog,
+      );
+      expect(shorts.firstWhere((s) => s.id == 'fallback-shorts-all').items,
+          hasLength(1));
+
+      final genres = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'genres'),
+        catalog: catalog,
+        selectedGenre: 'Sci-Fi',
+      );
+      final genreChips = genres.expand((section) => section.genres).toList();
+      expect(genreChips, containsAll(['Action', 'Comedy', 'Sci-Fi']));
+      expect(genreChips, isNot(contains('Korean (KR)')));
+      expect(
+        genres.any((section) => section.title == 'Selected Genre: Sci-Fi'),
+        isTrue,
+      );
+
+      final dramas = buildDesktopFallbackSections(
+        target: const DesktopPageTarget(
+            pageSlug: 'dramas', query: {'region': 'korean'}),
+        catalog: catalog,
+      );
+      final dramaChips = dramas.expand((section) => section.genres).toList();
+      expect(dramaChips, contains('Korean (KR)'));
+      expect(dramaChips, isNot(contains('Action')));
+      expect(dramas.any((section) => section.title.contains('Korean')), isTrue);
+      expect(desktopPageKindFor('dramas'), DesktopPageKind.dramas);
+      expect(desktopPageKindFor('genres'), DesktopPageKind.genres);
+
+      final liveTv = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'live-tv'),
+        catalog: catalog,
+      );
+      final liveCategories = liveTv
+          .firstWhere((section) => section.id == 'fallback-live-categories')
+          .genres;
+      expect(liveCategories, desktopLiveTvCategories);
+    });
+  });
+
+  testWidgets(
+      'renders all 12 Admin-authored section types, theme banner, footer and window controls',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bridge = _FakeWindowBridge();
+    final adapter = _ExperienceStubAdapter(
+      continueWatching: [
+        {
+          'title': titleJson(
+              id: 't-cw', slug: 'continue-title', title: 'Continue Title'),
+          'positionSeconds': 30,
+          'durationSeconds': 120,
+        },
+      ],
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        accentColor: '#00AAFF',
+        bannerText: 'Admin Banner Announcement',
+        sections: [
+          {
+            'id': 's-hero',
+            'type': 'main_banner',
+            'title': 'Hero Section',
+            'headline': 'Featured Headline',
+            'subheadline': 'Hero subheadline',
+            'ctaLabel': 'Watch Hero',
+            'ctaHref': '/p/movies',
+            'items': [
+              titleJson(id: 't-hero', slug: 'hero-title', title: 'Hero Title')
+            ],
+          },
+          {
+            'id': 's-main-slider',
+            'type': 'main_card_slider',
+            'title': 'Main Card Slider',
+            'items': [
+              titleJson(
+                  id: 't-slider', slug: 'slider-title', title: 'Slider Title')
+            ],
+          },
+          {
+            'id': 's-vertical',
+            'type': 'vertical_thumbnail_banner',
+            'title': 'Vertical Thumbnails',
+            'items': [
+              titleJson(
+                  id: 't-vertical',
+                  slug: 'vertical-title',
+                  title: 'Vertical Title')
+            ],
+          },
+          {
+            'id': 's-promo',
+            'type': 'simple_banner',
+            'title': 'Promo Title',
+            'headline': 'Promo Headline',
+            'subheadline': 'Promo subheadline',
+            'ctaLabel': 'Promo CTA',
+            'ctaHref': '/p/home',
+            'items': [],
+          },
+          {
+            'id': 's-rail',
+            'type': 'collection_rail',
+            'title': 'Collection Rail',
+            'items': [
+              titleJson(id: 't-rail', slug: 'rail-title', title: 'Rail Title')
+            ],
+          },
+          {
+            'id': 's-grid',
+            'type': 'collection_grid',
+            'title': 'Collection Grid',
+            'items': [
+              titleJson(id: 't-grid', slug: 'grid-title', title: 'Grid Title')
+            ],
+          },
+          {
+            'id': 's-top',
+            'type': 'top_ten_slider',
+            'title': 'Top 10 Movies',
+            'showRankNumbers': true,
+            'items': [
+              titleJson(id: 't-top', slug: 'top-title', title: 'Top Title')
+            ],
+          },
+          {
+            'id': 's-genres',
+            'type': 'genre_tag_widget',
+            'title': 'Genre Tags',
+            'genres': ['Action', 'Drama'],
+            'items': [],
+          },
+          {
+            'id': 's-persons',
+            'type': 'persons_card_rail',
+            'title': 'Cast & Crew',
+            'persons': [
+              {'name': 'Ada Lovelace', 'role': 'Director'},
+            ],
+            'items': [],
+          },
+          {
+            'id': 's-season',
+            'type': 'tvshow_season',
+            'title': 'Season Episodes',
+            'items': [
+              titleJson(
+                id: 't-ep',
+                slug: 'episode-one',
+                title: 'Episode One',
+                type: 'episode',
+              ),
+            ],
+          },
+          {
+            'id': 's-tabs',
+            'type': 'tvshow_tab',
+            'title': 'Series Tabs',
+            'items': [
+              titleJson(
+                id: 't-tab1',
+                slug: 'tab-episode-1',
+                title: 'Tab Episode 1',
+                type: 'episode',
+              ),
+              titleJson(
+                id: 't-tab2',
+                slug: 'tab-episode-2',
+                title: 'Tab Episode 2',
+                type: 'episode',
+              ),
+            ],
+          },
+          {
+            'id': 's-continue',
+            'type': 'continue_watching',
+            'title': 'Continue Watching',
+            'items': [],
+          },
+        ],
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter, windowBridge: bridge);
+    expect(adapter.bootstrapPlatforms, isNotEmpty);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
+
+    // Theme announcement banner is dismissible.
+    expect(find.text('Admin Banner Announcement'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desktop-theme-banner-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Banner Announcement'), findsNothing);
+
+    // Hero and promo banners.
+    expect(find.byKey(const ValueKey('desktop-hero-s-hero')), findsOneWidget);
+    expect(find.text('Featured Headline'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-cta-s-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-promo-s-promo')), findsOneWidget);
+    expect(find.text('Promo Headline'), findsOneWidget);
+
+    // Centered section titles without container chrome.
+    for (final title in [
+      'Main Card Slider',
+      'Vertical Thumbnails',
+      'Collection Rail',
+      'Collection Grid',
+      'Top 10 Movies',
+      'Genre Tags',
+      'Cast & Crew',
+      'Season Episodes',
+      'Series Tabs',
+      'Continue Watching',
+    ]) {
+      final text = tester.widget<Text>(find.text(title));
+      expect(text.textAlign, TextAlign.center,
+          reason: '$title should be centered');
+    }
+
+    // Cards, ranked card, genre chips, persons, episodes, tabs and continue-watching.
+    expect(find.byKey(const ValueKey('desktop-card-s-rail-t-rail')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-grid-t-grid')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-main-slider-t-slider')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-vertical-t-vertical')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-rank-s-top-t-top')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-chip-s-genres-0')), findsOneWidget);
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-episode-s-season-t-ep')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-tab-s-tabs-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-continue-t-cw')),
+        findsOneWidget);
+    expect(find.text('30s / 120s'), findsOneWidget);
+
+    // Footer from Admin appearance.
+    expect(find.byKey(const Key('desktop-footer')), findsOneWidget);
+    expect(find.text('Multi-screen OTT streaming platform.'), findsOneWidget);
+
+    // Window controls route to the native bridge.
+    await tester.tap(find.byKey(const Key('desktop-window-minimize')));
+    await tester.pumpAndSettle();
+    expect(bridge.minimizeCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-maximize')));
+    await tester.pumpAndSettle();
+    expect(bridge.toggleMaximizeCalls, 1);
+    expect(find.byTooltip('Restore'), findsOneWidget);
+
+    // Dragging the header starts a native window drag.
+    final headerTopLeft =
+        tester.getTopLeft(find.byKey(const Key('desktop-header')));
+    final drag = await tester.startGesture(headerTopLeft + const Offset(4, 30));
+    await drag.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(bridge.dragCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-close')));
+    await tester.pumpAndSettle();
+    expect(bridge.closeCalls, 1);
+  });
+
+  testWidgets(
+      'header renders Admin logo, filtered navigation with nested dramas and header actions',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bridge = _FakeWindowBridge();
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        navItems: [
+          navItemJson(
+            id: 'nav-mobile',
+            label: 'Mobile Only',
+            targetPageSlug: '/p/mobile',
+            sortOrder: 0,
+            platforms: ['mobile'],
+          ),
+          navItemJson(
+            id: 'nav-movies',
+            label: 'Movies',
+            targetPageSlug: '/p/movies',
+            sortOrder: 2,
+          ),
+          navItemJson(
+            id: 'nav-home',
+            label: 'Home Mix',
+            targetPageSlug: '/p/home',
+            sortOrder: 1,
+            platforms: ['all'],
+          ),
+          navItemJson(
+            id: 'nav-inactive',
+            label: 'Inactive Item',
+            targetPageSlug: '/p/inactive',
+            sortOrder: 3,
+            isActive: false,
+          ),
+          navItemJson(
+            id: 'nav-dramas',
+            label: 'Dramas',
+            targetPageSlug: '/p/dramas',
+            sortOrder: 4,
+          ),
+          navItemJson(
+            id: 'nav-dramas-kr',
+            parentId: 'nav-dramas',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+            sortOrder: 0,
+          ),
+          navItemJson(
+            id: 'nav-dramas-jp',
+            parentId: 'nav-dramas',
+            label: 'Japanese (JP)',
+            targetPageSlug: '/p/dramas?region=japanese',
+            sortOrder: 1,
+          ),
+        ],
+        header: defaultHeaderJson(
+          logoText: 'Admin Studio Logo',
+          actions: [
+            {
+              'id': 'act-account',
+              'kind': 'account',
+              'label': 'My Account',
+              'href': '/account',
+              'enabled': true,
+              'sortOrder': 3,
+            },
+            {
+              'id': 'act-disabled',
+              'kind': 'search',
+              'label': 'Hidden Action',
+              'href': '/hidden',
+              'enabled': false,
+              'sortOrder': 4,
+            },
+            {
+              'id': 'act-search',
+              'kind': 'search',
+              'label': 'Find Titles',
+              'href': '/search',
+              'enabled': true,
+              'sortOrder': 1,
+            },
+            {
+              'id': 'act-library',
+              'kind': 'library',
+              'label': 'My Library',
+              'href': '/browse',
+              'enabled': true,
+              'sortOrder': 2,
+            },
+            {
+              'id': 'act-playlist',
+              'kind': 'playlist',
+              'label': 'My Playlist',
+              'href': '/profiles',
+              'enabled': true,
+              'sortOrder': 0,
+            },
+          ],
+        ),
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter, windowBridge: bridge);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
+
+    // Logo from Admin header data.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('desktop-header-logo')),
+        matching: find.text('Admin Studio Logo'),
+      ),
+      findsOneWidget,
+    );
+
+    // Navigation filtering, sorting and nesting.
+    expect(find.text('Home Mix'), findsOneWidget);
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('Dramas'), findsOneWidget);
+    expect(find.text('Mobile Only'), findsNothing);
+    expect(find.text('Inactive Item'), findsNothing);
+    final homeX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-home')))
+        .dx;
+    final moviesX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-movies')))
+        .dx;
+    final dramasX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')))
+        .dx;
+    expect(homeX < moviesX && moviesX < dramasX, isTrue);
+
+    // Fallback Mix template is rendered before any Admin page exists.
+    expect(find.text('Top 10 Movies'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('Continue Watching'), findsOneWidget);
+
+    // Header actions are enabled-filtered and sorted; disabled action is hidden.
+    expect(find.byTooltip('Hidden Action'), findsNothing);
+    final playlistX = tester.getTopLeft(find.byTooltip('My Playlist')).dx;
+    final searchX = tester.getTopLeft(find.byTooltip('Find Titles')).dx;
+    final libraryX = tester.getTopLeft(find.byTooltip('My Library')).dx;
+    final accountX = tester.getTopLeft(find.byTooltip('My Account')).dx;
+    expect(playlistX < searchX && searchX < libraryX && libraryX < accountX,
+        isTrue);
+
+    // Nested drama region opens the dramas template for the selected region.
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    await tester.pumpAndSettle();
+    expect(find.text('Korean (KR)'), findsOneWidget);
+    expect(find.text('Japanese (JP)'), findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    await tester.pumpAndSettle();
+    expect(adapter.bootstrapPageSlugs.last, 'dramas');
+    expect(find.text('Drama Regions'), findsOneWidget);
+    expect(find.textContaining('Korean Dramas'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
+        findsOneWidget);
+
+    // Search action opens search; library action requests the Admin browse page.
+    await tester.tap(find.byKey(const ValueKey('desktop-action-search')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-search-input')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desktop-nav-browse')));
+    await tester.pumpAndSettle();
+    expect(adapter.bootstrapPageSlugs.last, 'browse');
+  });
+
+  testWidgets(
+      'desktop title cards hover-zoom and push neighbouring cards in a rail',
+      (tester) async {
+    final section = ExperienceSectionDto.fromJson({
+      'id': 'rail-hover',
+      'type': 'collection_rail',
+      'title': 'Hover Rail',
+      'items': [
+        titleJson(id: 't-1', slug: 'hover-one', title: 'Hover One'),
+        titleJson(id: 't-2', slug: 'hover-two', title: 'Hover Two'),
+        titleJson(id: 't-3', slug: 'hover-three', title: 'Hover Three'),
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1000,
+            height: 700,
+            child: DesktopExperienceRenderer(
+              sections: [section],
+              onTitleSelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+
+    final secondCard =
+        find.byKey(const ValueKey('desktop-card-rail-hover-t-2'));
+    final center = tester.getCenter(secondCard);
+    await gesture.moveTo(center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final zoom = tester.widget<AnimatedScale>(
+      find.byKey(const ValueKey('desktop-zoom-rail-hover-t-2')),
+    );
+    expect(zoom.scale, closeTo(1.06, 0.001));
+
+    final actions = tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('desktop-card-actions-rail-hover-t-2')),
+    );
+    expect(actions.opacity, 1.0);
+    expect(find.byKey(const ValueKey('desktop-card-play-rail-hover-t-2')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-add-rail-hover-t-2')),
+        findsOneWidget);
+
+    final leftTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-0')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    final rightTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-2')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(leftTransform.transform.getTranslation().x, closeTo(-9, 0.001));
+    expect(rightTransform.transform.getTranslation().x, closeTo(9, 0.001));
+
+    // Leaving the card restores the base scale and neighbour positions.
+    await gesture.moveTo(const Offset(2, 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final resetZoom = tester.widget<AnimatedScale>(
+      find.byKey(const ValueKey('desktop-zoom-rail-hover-t-2')),
+    );
+    expect(resetZoom.scale, 1.0);
+    final resetTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-0')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(resetTransform.transform.getTranslation().x, 0);
+  });
+}

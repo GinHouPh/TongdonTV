@@ -10,10 +10,14 @@ import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_hardening.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_test_fixtures.dart';
+
 class _DesktopHardeningStubAdapter implements HttpClientAdapter {
   bool failAuthorizeWithSecretUrl = false;
   String? lastPreferredProtocol;
   final List<int> heartbeatPositions = [];
+  final List<String> bootstrapPlatforms = [];
+  final List<String> bootstrapPageSlugs = [];
 
   @override
   void close({bool force = false}) {}
@@ -67,28 +71,32 @@ class _DesktopHardeningStubAdapter implements HttpClientAdapter {
         ],
       });
     }
-    if (options.path == '/api/v1/experience/home') {
-      return _json({
-        'platform': 'desktop',
-        'rails': [
-          {
-            'id': 'rail-1',
-            'key': 'featured',
-            'title': 'Desktop 4K Showcase',
-            'items': [
-              {
-                'id': 't-1',
-                'slug': 'orbit-zero',
-                'title': 'Orbit Zero',
-                'type': 'movie',
-                'maturityRating': 'PG-13',
-                'releaseYear': 2026,
-                'posterUrl': 'https://cdn.example.com/orbit.jpg',
-              },
-            ],
-          },
-        ],
-      });
+    if (options.path == '/api/v1/experience/bootstrap') {
+      bootstrapPlatforms.add(
+        options.queryParameters['platform']?.toString() ?? '',
+      );
+      final pageSlug = options.queryParameters['pageSlug']?.toString() ?? 'home';
+      bootstrapPageSlugs.add(pageSlug);
+      return _json(
+        bootstrapJson(
+          pageSlug: pageSlug,
+          sections: [
+            {
+              'id': 'sec-showcase',
+              'type': 'collection_rail',
+              'title': 'Desktop 4K Showcase',
+              'items': [
+                titleJson(
+                  slug: 'orbit-zero',
+                  title: 'Orbit Zero',
+                  maturityRating: 'PG-13',
+                  synopsis: 'Orbital recovery crew reaches Station 9.',
+                ),
+              ],
+            },
+          ],
+        ),
+      );
     }
     if (options.path == '/api/v1/catalog/titles/orbit-zero') {
       return _json({
@@ -186,11 +194,14 @@ void main() {
 
     await _signInDesktop(tester);
     expect(tester.takeException(), isNull);
+    expect(stub.bootstrapPlatforms, isNotEmpty);
+    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.controlLeft, platform: 'windows');
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(stub.bootstrapPageSlugs, contains('browse'));
 
     // Resize dynamically upward to wide multi-monitor bounds.
     tester.view.physicalSize = const Size(1600, 900);
@@ -215,6 +226,8 @@ void main() {
     );
 
     await _signInDesktop(tester);
+    expect(stub.bootstrapPlatforms, isNotEmpty);
+    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Orbit Zero'));
