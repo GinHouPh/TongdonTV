@@ -376,6 +376,27 @@ Recommended: A
 Decision: Human project owner approved the proposed plan in chat on 2026-12-15, Option A.
 Outcome: Plan contracts and dependency updates prepared on branch agent/cx-20261215-171005; integrate the plan update and record baseline/v3 per change-control protocol. No application code or contract changes are included in CR-020.
 
+## CR-022: Native Desktop App Experience Shell, Pages and Widget Renderers (TASK-077)
+Status: approved
+Class: scope
+Proposed by: orchestrator/xx-20261217-001916   Date: 2026-12-17   Raised from: human direction (`"implement the Desktop (Flutter) UI/UX redesign per the design brief"`)
+Change:
+1. Add follow-on slice S-009 for Flutter Desktop consumption of the existing App Experience bootstrap contract, scoped only to `applications/flutter/desktop/**`.
+2. Add TASK-077 for the custom borderless rounded Desktop window shell, three-area Admin-driven header (logo / navigation / actions + window controls), bootstrap-driven navigation and pages, native Desktop renderers for all 12 existing App Experience widget types, and Desktop-native Mix/Movies/TV Shows/Videos/Shorts/Live TV/Genres/Dramas page layouts with graceful fallback when Admin data is not published for desktop.
+3. Preserve the frozen `GET /api/v1/experience/bootstrap` contract, all shared Flutter packages (`design_system`, `networking`, `playback`), backend, Admin, Mobile and E2E scopes, and existing Desktop auth/profile/device/plans/playback/resume/shortcut behavior.
+4. Update `execution/milestones.md`, `execution/dependency_graph.md`, `state/traceability.md` and regenerate `coordination/task_board.md`.
+Why: Admin authors multi-page App Experience structures and exposes them through the bootstrap endpoint, but the Flutter Desktop client still uses the legacy `NavigationRail` shell with `getHomeExperience` rails and renders none of the Admin-authored pages, navigation, appearance, or 12 widget types natively.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002, DR-005, DR-006
+  Slices and tasks: Adds S-009 (M3 follow-on) with TASK-077; depends on completed TASK-013, TASK-020, TASK-073, TASK-075. Does not depend on proposed contract CR-021 (Desktop uses existing section `artworkUrl`/placeholders).
+  Contracts and ADRs: No contract change; preserves ADR-010, `contracts/api_contracts.md`, `contracts/ui_contracts.md` and current module boundaries.
+  Tests: Desktop Flutter widget tests for bootstrap loading (`platform=desktop`), header/navigation/window controls, all 12 section renderers, page templates and fallbacks, hover-zoom card behavior, and preserved auth/playback/resume/shortcut flows.
+  Effort / schedule / risk: ~6-9 active hours in one task; medium risk because the frameless rounded shell touches the native Windows/macOS/Linux runners while preserving existing behavior.
+Options: A (consume the frozen bootstrap contract and render native Desktop UI in `applications/flutter/desktop/**`) | B (limit work to visual restyling of the existing rail shell without Admin-driven pages)
+Recommended: A
+Decision: Human project owner requested the Desktop UI/UX redesign in chat on 2026-12-17, Option A approved.
+Outcome: Scope and task registered on `agent/xx-20261217-001916`; no contract or shared-package changes included.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

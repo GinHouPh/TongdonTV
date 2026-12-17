@@ -1410,3 +1410,21 @@ updated: 2026-12-15
 **Budget:** Active effort 4-6h (confidence: medium) · max_iterations: 3 · escalate_if: the live test environment cannot publish a deterministic Mobile page without modifying frozen contracts or using production credentials.
 **Review required:** yes   **Risk:** medium
 
+
+### TASK-077: Redesign Flutter Desktop Shell and Render Admin-authored App Experience Pages (CR-022)
+**Slice:** S-009   **Lane:** flutter-desktop   **Complexity:** L
+**Governs:** CAP-006, US-008, DR-002, DR-005, DR-006
+**Objective:** Replace the legacy Desktop NavigationRail shell in applications/flutter/desktop with a custom borderless rounded window shell whose three-area header carries the Admin-configured logo, navigation menus loaded from App Experience bootstrap data (filtered for platform=desktop/all and active items, sorted and nested), header action buttons (search, library, playlist, account) and minimize/restore/close window controls. Render every Admin-authored page either dynamically from ExperienceBootstrapDto or through native Desktop templates for Mix, Movies, TV Shows, Videos, Shorts, Live TV, Genres and Dramas (with separate genre and drama regional classifications) when a page is unpublished for desktop. Hero banners fill the available width; section titles are centered without container chrome; title cards are rounded portrait posters with title and hover actions, slight hover zoom and neighboring-card push; all 12 existing section widget types render natively. Preserve existing auth, profile, device registration, search, plans/checkout, playback, resume, codec redaction and keyboard shortcut flows. Do not modify shared Flutter packages, backend, Admin, Mobile or contracts; consume existing DTO fields (section artworkUrl or placeholders) without CR-021.
+**Depends on:** TASK-013, TASK-020, TASK-073, TASK-075
+**Required capabilities:** desktop, flutter, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** contracts/api_contracts.md, contracts/ui_contracts.md, contracts/design_system.md, docs/platform-plans/client-desktop/EXECUTION_PLAN.md, implementation/frontend_guide.md, implementation/testing_strategy.md, state/decisions_log.md (ADR-010)
+**Context pack:** Native Flutter owns all Desktop layout, hover motion and chrome; Admin supplies typed structure/content only. Fully rounded outer window and header, no native title bar, dark cinematic surface, 64px+ hit targets and keyboard focus cues. Keep existing test flow keys (desktop-login-*, desktop-nav-browse, desktop-nav-plans, desktop-search-input, desktop-watch-now, desktop-resume-banner, desktop-codec-matrix-banner, desktop-register-device, desktop-subscribe-*) working while migrating fixtures from /experience/home to /experience/bootstrap with platform=desktop. The design brief's full category lists are Admin data; Desktop renders published Admin data and provides sensible built-in template navigation/pages as fallback without hardcoding operator content in shared packages.
+**Scope boundary:**
+  - INCLUDED: applications/flutter/desktop/**
+  - EXCLUDED: packages/**, applications/backend/**, applications/web/**, applications/flutter/mobile/**, e2e/**, .specs/**, design-evidence/**
+**Tests first:** Failing-first Flutter widget tests for bootstrap request with platform=desktop, navigation filtering/sorting/nesting, three-area header and window controls, all 12 widget renderers, native template pages and classification, centered section titles, hover zoom/push, and migrated auth/playback/resume/shortcut/vertical-slice tests.
+**Verification target:** dart analyze --fatal-infos and flutter test pass in applications/flutter/desktop; flutter build windows --debug succeeds for the native frame changes.
+**Done when:** Desktop shell, header, Admin-driven pages, 12 widget renderers and native page templates pass analysis and tests, and .specs/state/completed/TASK-077.md is merged.
+**Budget:** Active effort 6-9h (confidence: medium) · max_iterations: 3 · escalate_if: a native window capability requires changing a shared package or frozen contract.
+**Review required:** yes   **Risk:** medium
