@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_catalog.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
@@ -35,9 +36,17 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
     switch (options.path) {
       case '/api/v1/auth/login':
         return _json({
-          'user': {'id': 'u-1', 'email': 'desk@tongdontv.local', 'status': 'active'},
+          'user': {
+            'id': 'u-1',
+            'email': 'desk@tongdontv.local',
+            'status': 'active'
+          },
           'mfaRequired': false,
-          'tokens': {'accessToken': 'at-d', 'refreshToken': 'rt-d', 'expiresIn': 900},
+          'tokens': {
+            'accessToken': 'at-d',
+            'refreshToken': 'rt-d',
+            'expiresIn': 900
+          },
         }, 200);
       case '/api/v1/profiles':
         return _json({
@@ -67,7 +76,8 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
         bootstrapPlatforms.add(
           options.queryParameters['platform']?.toString() ?? '',
         );
-        final pageSlug = options.queryParameters['pageSlug']?.toString() ?? 'home';
+        final pageSlug =
+            options.queryParameters['pageSlug']?.toString() ?? 'home';
         bootstrapPageSlugs.add(pageSlug);
         return _json(
           bootstrapJson(
@@ -141,7 +151,8 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
         return _json({
           'sessionId': 'sess-desk-1',
           'protocol': 'hls',
-          'streamUrl': 'http://localhost:8888/packaged/t-1/master.m3u8?token=secret',
+          'streamUrl':
+              'http://localhost:8888/packaged/t-1/master.m3u8?token=secret',
           'expiresAt': '2026-12-12T19:00:00Z',
           'heartbeatIntervalSec': 30,
           'captions': [],
@@ -170,12 +181,17 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [tongdonClientProvider.overrideWithValue(client)],
+        overrides: [
+          tongdonClientProvider.overrideWithValue(client),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
+        ],
         child: const TongdonDesktopApp(),
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
+    await tester.enterText(
+        find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
     await tester.enterText(
       find.byKey(const Key('desktop-login-password')),
       'VeryStrongPassword!123',
@@ -184,7 +200,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(adapter.bootstrapPlatforms, isNotEmpty);
-    expect(adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
 
     // Switch to Browse via the library header action
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
@@ -199,7 +217,8 @@ void main() {
     // Negative: geo-block denial
     await tester.tap(find.byKey(const Key('desktop-watch-now')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Geo-blocked in current region'), findsOneWidget);
+    expect(
+        find.textContaining('Geo-blocked in current region'), findsOneWidget);
 
     // Positive: authorized clear HLS playback
     adapter.playbackAllowed = true;

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_catalog.dart';
 import 'package:tongdon_desktop/src/desktop_hardening.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -40,9 +41,17 @@ class _DesktopHardeningStubAdapter implements HttpClientAdapter {
   ) async {
     if (options.path == '/api/v1/auth/login') {
       return _json({
-        'user': {'id': 'u-1', 'email': 'desk@tongdontv.local', 'status': 'active'},
+        'user': {
+          'id': 'u-1',
+          'email': 'desk@tongdontv.local',
+          'status': 'active'
+        },
         'mfaRequired': false,
-        'tokens': {'accessToken': 'at-desk', 'refreshToken': 'rt-desk', 'expiresIn': 900},
+        'tokens': {
+          'accessToken': 'at-desk',
+          'refreshToken': 'rt-desk',
+          'expiresIn': 900
+        },
       });
     }
     if (options.path == '/api/v1/profiles') {
@@ -75,7 +84,8 @@ class _DesktopHardeningStubAdapter implements HttpClientAdapter {
       bootstrapPlatforms.add(
         options.queryParameters['platform']?.toString() ?? '',
       );
-      final pageSlug = options.queryParameters['pageSlug']?.toString() ?? 'home';
+      final pageSlug =
+          options.queryParameters['pageSlug']?.toString() ?? 'home';
       bootstrapPageSlugs.add(pageSlug);
       return _json(
         bootstrapJson(
@@ -128,11 +138,16 @@ class _DesktopHardeningStubAdapter implements HttpClientAdapter {
       return _json({
         'sessionId': 'sess-desk-1',
         'protocol': lastPreferredProtocol ?? 'hls',
-        'streamUrl': 'https://cdn.example.com/hls/orbit/master.m3u8?token=topsecret999',
+        'streamUrl':
+            'https://cdn.example.com/hls/orbit/master.m3u8?token=topsecret999',
         'expiresAt': '2026-12-14T12:00:00Z',
         'heartbeatIntervalSec': 30,
         'captions': [
-          {'language': 'en', 'label': 'English', 'url': 'https://cdn.example.com/en.vtt'},
+          {
+            'language': 'en',
+            'label': 'English',
+            'url': 'https://cdn.example.com/en.vtt'
+          },
         ],
       });
     }
@@ -146,14 +161,17 @@ class _DesktopHardeningStubAdapter implements HttpClientAdapter {
 }
 
 Future<void> _signInDesktop(WidgetTester tester) async {
-  await tester.enterText(find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
-  await tester.enterText(find.byKey(const Key('desktop-login-password')), 'StrongPass!123');
+  await tester.enterText(
+      find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
+  await tester.enterText(
+      find.byKey(const Key('desktop-login-password')), 'StrongPass!123');
   await tester.tap(find.byKey(const Key('desktop-login-submit')));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  test('Per-OS codec/DRM fallback matrix (SPK-002) and window bounds clamping behave deterministically',
+  test(
+      'Per-OS codec/DRM fallback matrix (SPK-002) and window bounds clamping behave deterministically',
       () {
     final win = DesktopCodecMatrix.forOs(DesktopOsTarget.windows);
     final mac = DesktopCodecMatrix.forOs(DesktopOsTarget.macos);
@@ -173,10 +191,12 @@ void main() {
     expect(DesktopWindowPolicy.isCompactLayout(const Size(1280, 800)), isFalse);
   });
 
-  testWidgets('Window resize & 1.5x multi-monitor DPI scaling render without layout overflow',
+  testWidgets(
+      'Window resize & 1.5x multi-monitor DPI scaling render without layout overflow',
       (tester) async {
     final stub = _DesktopHardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     tester.view.physicalSize = const Size(520, 480);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -185,7 +205,11 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
         child: ProviderScope(
-          overrides: [tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio))],
+          overrides: [
+            tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+            desktopCatalogSourceProvider
+                .overrideWithValue(const StaticDesktopCatalogSource([])),
+          ],
           child: const TongdonDesktopApp(),
         ),
       ),
@@ -195,9 +219,11 @@ void main() {
     await _signInDesktop(tester);
     expect(tester.takeException(), isNull);
     expect(stub.bootstrapPlatforms, isNotEmpty);
-    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
+    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.controlLeft, platform: 'windows');
+    await tester.sendKeyEvent(LogicalKeyboardKey.controlLeft,
+        platform: 'windows');
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -213,13 +239,17 @@ void main() {
       'Keyboard-only shortcuts control playback seek/captions/audio and Escape restores Browse focus',
       (tester) async {
     final stub = _DesktopHardeningStubAdapter();
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
-          desktopResumeStoreProvider.overrideWithValue(InMemoryDesktopResumeStore()),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopResumeStoreProvider
+              .overrideWithValue(InMemoryDesktopResumeStore()),
         ],
         child: const TongdonDesktopApp(),
       ),
@@ -227,7 +257,8 @@ void main() {
 
     await _signInDesktop(tester);
     expect(stub.bootstrapPlatforms, isNotEmpty);
-    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'), isTrue);
+    expect(stub.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Orbit Zero'));
@@ -260,8 +291,10 @@ void main() {
   testWidgets(
       'Unsupported codec/DRM failure redacts signed URLs (DR-005) and resume persists across restart',
       (tester) async {
-    final stub = _DesktopHardeningStubAdapter()..failAuthorizeWithSecretUrl = true;
-    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))..httpClientAdapter = stub;
+    final stub = _DesktopHardeningStubAdapter()
+      ..failAuthorizeWithSecretUrl = true;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = stub;
     final resumeStore = InMemoryDesktopResumeStore();
 
     // First session: Linux OS uses DASH preferred protocol and redacts leaked signed query URL.
@@ -269,6 +302,8 @@ void main() {
       ProviderScope(
         overrides: [
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
           desktopOsTargetProvider.overrideWithValue(DesktopOsTarget.linux),
           desktopResumeStoreProvider.overrideWithValue(resumeStore),
         ],
@@ -305,6 +340,8 @@ void main() {
         key: UniqueKey(),
         overrides: [
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
           desktopResumeStoreProvider.overrideWithValue(resumeStore),
         ],
         child: const TongdonDesktopApp(),

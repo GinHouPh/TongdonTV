@@ -413,11 +413,16 @@ List<TitleSummaryDto> _limit(List<TitleSummaryDto> items, int max) =>
 bool _isMovie(TitleSummaryDto t) => t.type.toLowerCase() == 'movie';
 bool _isSeries(TitleSummaryDto t) {
   final type = t.type.toLowerCase();
-  return type == 'series' ||
-      type == 'season' ||
-      type == 'episode' ||
-      type == 'show';
+  return type == 'series' || type == 'show';
 }
+
+bool _isSeriesChild(TitleSummaryDto t) {
+  final type = t.type.toLowerCase();
+  return type == 'season' || type == 'episode';
+}
+
+bool _isTopLevel(TitleSummaryDto t) =>
+    !_isSeriesChild(t) && t.type.toLowerCase() != 'season';
 
 bool _isShort(TitleSummaryDto t) {
   final type = t.type.toLowerCase();
@@ -444,8 +449,11 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
   final kind = desktopPageKindFor(target.pageSlug);
   final movies = catalog.where(_isMovie).toList();
   final series = catalog.where(_isSeries).toList();
+  final seriesChildren = catalog.where(_isSeriesChild).toList();
   final shorts = catalog.where(_isShort).toList();
   final videos = catalog.where(_isVideo).toList();
+  final topLevel = catalog.where(_isTopLevel).toList();
+  final browseCatalog = topLevel.isNotEmpty ? topLevel : catalog;
   final title = desktopPageDisplayName(target);
 
   final mixSections = <ExperienceSectionDto>[
@@ -482,7 +490,7 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
       title: 'Upcoming',
       cardStyle: 'portrait',
       maxItems: 12,
-      items: _limit(catalog, 12),
+      items: _limit(browseCatalog, 12),
     ),
     ExperienceSectionDto(
       id: 'fallback-trending-mix',
@@ -490,7 +498,7 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
       title: 'Trending Now',
       cardStyle: 'portrait',
       maxItems: 12,
-      items: _limit(catalog.reversed.toList(), 12),
+      items: _limit(browseCatalog.reversed.toList(), 12),
     ),
     const ExperienceSectionDto(
       id: 'fallback-mix-categories',
@@ -604,7 +612,8 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
           type: 'tvshow_season',
           title: 'Seasons & Episodes',
           maxItems: 12,
-          items: _limit(series.isNotEmpty ? series : catalog, 12),
+          items:
+              _limit(seriesChildren.isNotEmpty ? seriesChildren : series, 12),
         ),
         ExperienceSectionDto(
           id: 'fallback-tv-binge',
@@ -612,7 +621,11 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
           title: 'Binge-Worthy Shows',
           cardStyle: 'portrait',
           maxItems: 12,
-          items: _limit(catalog.reversed.toList(), 12),
+          items: _limit(
+              series.isNotEmpty
+                  ? series.reversed.toList()
+                  : browseCatalog.reversed.toList(),
+              12),
         ),
       ];
     case DesktopPageKind.videos:
@@ -741,7 +754,7 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
               ? 'Explore Titles'
               : 'Selected Genre: $selectedGenre',
           cardStyle: 'portrait',
-          items: catalog,
+          items: browseCatalog,
         ),
       ];
     case DesktopPageKind.dramas:
@@ -770,7 +783,7 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
           title: region == null ? 'Popular Dramas' : '${region.label} Dramas',
           cardStyle: 'portrait',
           maxItems: 12,
-          items: _limit(catalog, 12),
+          items: _limit(browseCatalog, 12),
         ),
         ExperienceSectionDto(
           id: 'fallback-dramas-grid',
@@ -779,7 +792,7 @@ List<ExperienceSectionDto> buildDesktopFallbackSections({
               ? 'All Dramas'
               : '${region.label} Drama Collection',
           cardStyle: 'portrait',
-          items: catalog,
+          items: browseCatalog,
         ),
       ];
     case DesktopPageKind.custom:

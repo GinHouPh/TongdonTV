@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_catalog.dart';
 import 'package:tongdon_desktop/src/desktop_experience.dart';
 import 'package:tongdon_desktop/src/desktop_renderer.dart';
 import 'package:tongdon_desktop/src/desktop_window.dart';
@@ -125,6 +126,7 @@ Future<void> _pumpAndSignIn(
   WidgetTester tester,
   HttpClientAdapter adapter, {
   DesktopWindowBridge? windowBridge,
+  List<TitleSummaryDto> catalog = const [],
 }) async {
   final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
     ..httpClientAdapter = adapter;
@@ -133,6 +135,8 @@ Future<void> _pumpAndSignIn(
     ProviderScope(
       overrides: [
         tongdonClientProvider.overrideWithValue(client),
+        desktopCatalogSourceProvider
+            .overrideWithValue(StaticDesktopCatalogSource(catalog)),
         if (windowBridge != null)
           desktopWindowBridgeProvider.overrideWithValue(windowBridge),
       ],
@@ -675,6 +679,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final bridge = _FakeWindowBridge();
+    final catalog = [
+      TitleSummaryDto.fromJson(
+          titleJson(id: 'cat-1', slug: 'cat-movie', title: 'Catalog Movie')),
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-2',
+          slug: 'cat-series',
+          title: 'Catalog Series',
+          type: 'series')),
+    ];
     final adapter = _ExperienceStubAdapter(
       bootstrapBuilder: (pageSlug) => bootstrapJson(
         pageSlug: pageSlug,
@@ -775,7 +788,8 @@ void main() {
       ),
     );
 
-    await _pumpAndSignIn(tester, adapter, windowBridge: bridge);
+    await _pumpAndSignIn(tester, adapter,
+        windowBridge: bridge, catalog: catalog);
     expect(
         adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
         isTrue);
@@ -806,10 +820,13 @@ void main() {
         .dx;
     expect(homeX < moviesX && moviesX < dramasX, isTrue);
 
-    // Fallback Mix template is rendered before any Admin page exists.
+    // Fallback Mix template is rendered before any Admin page exists and is
+    // populated from the published catalog.
     expect(find.text('Top 10 Movies'), findsOneWidget);
     expect(find.text('Upcoming'), findsOneWidget);
     expect(find.text('Continue Watching'), findsOneWidget);
+    expect(find.text('Catalog Movie'), findsWidgets);
+    expect(find.text('Catalog Series'), findsWidgets);
 
     // Header actions are enabled-filtered and sorted; disabled action is hidden.
     expect(find.byTooltip('Hidden Action'), findsNothing);
@@ -934,5 +951,112 @@ void main() {
           .first,
     );
     expect(resetTransform.transform.getTranslation().x, 0);
+  });
+
+  testWidgets(
+      'banner-only Admin pages append catalog-backed Desktop template sections',
+      (tester) async {
+    tester.view.physicalSize = const Size(1700, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final catalog = [
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-1',
+          slug: 'cat-movie',
+          title: 'Catalog Movie',
+          synopsis: 'A catalog movie synopsis.')),
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-2',
+          slug: 'cat-series',
+          title: 'Catalog Series',
+          type: 'series')),
+    ];
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'home') {
+          return bootstrapJson(
+            pageSlug: 'home',
+            sections: [
+              {
+                'id': 'authored-hero',
+                'type': 'main_banner',
+                'title': 'Mix',
+                'headline': 'Mix',
+                'subheadline': 'Admin hero only',
+                'ctaLabel': 'Watch Now',
+                'ctaHref': '/p/movies',
+                'items': [],
+              },
+            ],
+          );
+        }
+        if (pageSlug == 'live-tv') {
+          return bootstrapJson(
+            pageSlug: 'live-tv',
+            sections: [
+              {
+                'id': 'authored-live-banner',
+                'type': 'main_banner',
+                'title': 'Live TV',
+                'headline': 'Live TV',
+                'items': [],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+
+    await _pumpAndSignIn(tester, adapter, catalog: catalog);
+
+    // Authored banner stays, template sections fill the page below it.
+    expect(find.byKey(const ValueKey('desktop-hero-authored-hero')),
+        findsOneWidget);
+    expect(find.text('Admin hero only'), findsOneWidget);
+    expect(find.text('Top 10 Movies'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-fallback-top-ten-cat-1')),
+        findsOneWidget);
+
+    // Built-in Movies fallback template is populated from the catalog.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-movies')));
+    await tester.pumpAndSettle();
+    expect(find.text('All Movies'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-fallback-movies-all-cat-1')),
+        findsOneWidget);
+
+    // Live TV authored banner does not suppress the 22 category chips.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+    expect(find.text('Live TV Categories'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-chip-fallback-live-categories-0')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-chip-fallback-live-categories-21')),
+        findsOneWidget);
+
+    // Genres and Dramas remain separate classification templates.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-genres')));
+    await tester.pumpAndSettle();
+    expect(find.text('Browse by Genre'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-genres-tags-0')),
+        findsOneWidget);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-dramas')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const ValueKey('desktop-nav-child-builtin-dramas-thai')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thai Dramas'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
+        findsOneWidget);
   });
 }

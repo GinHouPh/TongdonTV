@@ -7,6 +7,7 @@ import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
+import 'desktop_catalog.dart';
 import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
@@ -52,6 +53,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   final Map<String, ExperienceBootstrapDto> _bootstrapCache = {};
   final Set<String> _shownPopupIds = {};
   List<ContinueWatchingItemDto> _continueWatching = const [];
+  List<TitleSummaryDto> _catalog = const [];
+  bool _catalogLoading = false;
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
   List<PlanDto> _plans = const [];
@@ -247,10 +250,28 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     setState(() => _selectedGenre = genre);
   }
 
+  Future<void> _ensureCatalogLoaded() async {
+    if (_catalogLoading || _catalog.isNotEmpty) return;
+    _catalogLoading = true;
+    try {
+      final titles =
+          await ref.read(desktopCatalogSourceProvider).listPublishedTitles();
+      if (!mounted) return;
+      if (titles.isNotEmpty) {
+        setState(() => _catalog = titles);
+      }
+    } catch (_) {
+      // Catalog is best-effort; authored sections still render on their own.
+    } finally {
+      _catalogLoading = false;
+    }
+  }
+
   Future<void> _loadPage(DesktopPageTarget target) async {
     final seq = ++_pageRequestSeq;
     final client = ref.read(tongdonClientProvider);
     final profileId = ref.read(sessionControllerProvider).activeProfile?.id;
+    unawaited(_ensureCatalogLoaded());
     if (mounted) {
       setState(() {
         _flowError = null;
@@ -358,19 +379,23 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     });
     try {
       final plans = await client.listPlans(currency: 'USD');
-      final ents = await client.listMyEntitlements();
       if (!mounted) return;
-      setState(() {
-        _plans = plans;
-        _entitlements = ents;
-        _loadingFlow = false;
-      });
+      setState(() => _plans = plans);
     } on ApiException catch (err) {
       if (!mounted) return;
-      setState(() {
-        _flowError = sanitizeDesktopError(err.message);
-        _loadingFlow = false;
-      });
+      setState(() => _flowError = sanitizeDesktopError(err.message));
+    }
+    // Entitlements are secondary: keep plans usable even if this call fails.
+    try {
+      final ents = await client.listMyEntitlements();
+      if (!mounted) return;
+      setState(() => _entitlements = ents);
+    } on ApiException {
+      // Non-blocking; plans remain available for checkout.
+    } finally {
+      if (mounted) {
+        setState(() => _loadingFlow = false);
+      }
     }
   }
 
@@ -597,6 +622,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _bootstrapCache.clear();
       _shownPopupIds.clear();
       _continueWatching = const [];
+      _catalog = const [];
+      _catalogLoading = false;
       _searchResults = const [];
       _selectedTitle = null;
       _plans = const [];
@@ -610,6 +637,18 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     });
   }
 
+  List<TitleSummaryDto> _fallbackCatalog() {
+    final catalog = <TitleSummaryDto>[];
+    final seen = <String>{};
+    for (final title in _catalog) {
+      if (seen.add(title.slug)) catalog.add(title);
+    }
+    for (final item in _continueWatching) {
+      if (seen.add(item.title.slug)) catalog.add(item.title);
+    }
+    return catalog;
+  }
+
   List<ExperienceSectionDto> _resolveSections(
       ExperienceBootstrapDto? bootstrap) {
     final authored = bootstrap == null
@@ -617,18 +656,41 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         : (bootstrap.page.sections.isNotEmpty
             ? bootstrap.page.sections
             : desktopSectionsFromRails(bootstrap.page.rails));
-    if (authored.isNotEmpty) return authored;
-    final catalog = <TitleSummaryDto>[];
-    final seen = <String>{};
-    for (final item in _continueWatching) {
-      if (seen.add(item.title.slug)) catalog.add(item.title);
-    }
-    return buildDesktopFallbackSections(
+    final template = buildDesktopFallbackSections(
       target: _target,
-      catalog: catalog,
+      catalog: _fallbackCatalog(),
       continueWatching: _continueWatching,
       selectedGenre: _selectedGenre,
     );
+    if (authored.isEmpty) return template;
+    final authoredHasContent = authored.any((section) =>
+        section.items.isNotEmpty ||
+        section.genres.isNotEmpty ||
+        section.tags.isNotEmpty ||
+        section.persons.isNotEmpty);
+    if (authoredHasContent) return authored;
+    // Admin published only placeholder banner(s) without content: keep those
+    // and append the built-in Desktop template sections below them.
+    const bannerTypes = {
+      'main_banner',
+      'hero_banner',
+      'simple_banner',
+      'promo_banner'
+    };
+    final merged = <ExperienceSectionDto>[...authored];
+    final seen =
+        authored.map((s) => '${s.type}:${s.title.toLowerCase()}').toSet();
+    for (final section in template) {
+      if (bannerTypes.contains(section.type)) continue;
+      final hasContent = section.items.isNotEmpty ||
+          section.genres.isNotEmpty ||
+          section.tags.isNotEmpty ||
+          section.persons.isNotEmpty;
+      if (!hasContent && section.type != 'continue_watching') continue;
+      if (!seen.add('${section.type}:${section.title.toLowerCase()}')) continue;
+      merged.add(section);
+    }
+    return merged;
   }
 
   @override
@@ -744,103 +806,145 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           colors: [Color(0xFF1C0A0E), Color(0xFF0C0C0C), Color(0xFF07070A)],
         ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Keep the sign-in form fully reachable on small windows and at
-          // elevated OS text scaling without clipping the submit action.
-          final compact = constraints.maxHeight < 640 || textScale > 1.2;
-          return SingleChildScrollView(
-            padding: EdgeInsets.all(compact ? 12 : TongdonDesignTokens.space5),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - (compact ? 24 : 48))
-                    .clamp(0, double.infinity),
-              ),
-              child: Center(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const _DesktopAmbientGlow(),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep the sign-in form fully reachable on small windows and at
+              // elevated OS text scaling without clipping the submit action.
+              final compact = constraints.maxHeight < 640 || textScale > 1.2;
+              final form = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!compact) ...[
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: TongdonDesignTokens.accent,
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x66D90429),
+                                blurRadius: 18,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.play_arrow_rounded,
+                            color: TongdonDesignTokens.onAccent,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'TongdonTV Desktop',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: TongdonDesignTokens.space4),
+                  ],
+                  Text(
+                    'Sign in to TongdonTV Desktop',
+                    style: compact
+                        ? Theme.of(context).textTheme.titleLarge
+                        : Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Continue to your library, playlists and downloads.',
+                      style: TextStyle(
+                        color: TongdonDesignTokens.mutedAa,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                  SizedBox(height: compact ? 8 : TongdonDesignTokens.space4),
+                  TextField(
+                    key: const Key('desktop-login-email'),
+                    controller: _emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 6 : TongdonDesignTokens.space3),
+                  TextField(
+                    key: const Key('desktop-login-password'),
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 8 : TongdonDesignTokens.space4),
+                  TongdonButton(
+                    key: const Key('desktop-login-submit'),
+                    label: 'Sign in',
+                    loading: session.busy,
+                    onPressed: () => controller.login(
+                      email: _emailController.text.trim(),
+                      password: _passwordController.text,
+                    ),
+                  ),
+                  if (session.errorMessage != null) ...[
+                    SizedBox(height: compact ? 6 : TongdonDesignTokens.space3),
+                    TongdonStateBanner(
+                        message: session.errorMessage!, isError: true),
+                  ],
+                ],
+              );
+              final formBody = compact
+                  ? form
+                  : Container(
+                      padding: const EdgeInsets.all(28),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC141414),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: TongdonDesignTokens.line),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x88000000),
+                            blurRadius: 40,
+                            offset: Offset(0, 18),
+                          ),
+                        ],
+                      ),
+                      child: form,
+                    );
+              return SingleChildScrollView(
+                padding:
+                    EdgeInsets.all(compact ? 12 : TongdonDesignTokens.space5),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!compact) ...[
-                        Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: TongdonDesignTokens.accent,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: TongdonDesignTokens.onAccent,
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'TongdonTV Desktop',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: TongdonDesignTokens.space4),
-                      ],
-                      Text(
-                        'Sign in to TongdonTV Desktop',
-                        style: compact
-                            ? Theme.of(context).textTheme.titleLarge
-                            : Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      SizedBox(
-                          height: compact ? 8 : TongdonDesignTokens.space4),
-                      TextField(
-                        key: const Key('desktop-login-email'),
-                        controller: _emailController,
-                        decoration: const InputDecoration(labelText: 'Email'),
-                      ),
-                      SizedBox(
-                          height: compact ? 6 : TongdonDesignTokens.space3),
-                      TextField(
-                        key: const Key('desktop-login-password'),
-                        controller: _passwordController,
-                        obscureText: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Password'),
-                      ),
-                      SizedBox(
-                          height: compact ? 8 : TongdonDesignTokens.space4),
-                      TongdonButton(
-                        key: const Key('desktop-login-submit'),
-                        label: 'Sign in',
-                        loading: session.busy,
-                        onPressed: () => controller.login(
-                          email: _emailController.text.trim(),
-                          password: _passwordController.text,
-                        ),
-                      ),
-                      if (session.errorMessage != null) ...[
-                        SizedBox(
-                            height: compact ? 6 : TongdonDesignTokens.space3),
-                        TongdonStateBanner(
-                            message: session.errorMessage!, isError: true),
-                      ],
-                    ],
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - (compact ? 24 : 48))
+                        .clamp(0, double.infinity),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: formBody,
+                    ),
                   ),
                 ),
-              ),
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -913,126 +1017,231 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final title = _selectedTitle!;
     return SingleChildScrollView(
       key: const Key('desktop-title-scroll'),
-      padding: const EdgeInsets.all(TongdonDesignTokens.space5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: TongdonDesignTokens.space2,
-            runSpacing: TongdonDesignTokens.space2,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextButton.icon(
-                key: const Key('desktop-title-back'),
-                onPressed: _handleEscape,
-                icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                label: const Text('Back to Browse'),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TongdonDesignTokens.space2,
+                runSpacing: TongdonDesignTokens.space2,
+                children: [
+                  TextButton.icon(
+                    key: const Key('desktop-title-back'),
+                    onPressed: _handleEscape,
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Back to Browse'),
+                  ),
+                  _MetaChip(label: '${title.type} | ${title.maturityRating}'),
+                ],
               ),
-              Text('${title.type} | ${title.maturityRating}'),
+              const SizedBox(height: TongdonDesignTokens.space3),
+              _DesktopSurfaceCard(
+                padding: const EdgeInsets.all(26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title.title,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    if (title.synopsis != null) ...[
+                      const SizedBox(height: TongdonDesignTokens.space2),
+                      Text(
+                        title.synopsis!,
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.body,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                    if (_savedResumeSeconds != null) ...[
+                      const SizedBox(height: TongdonDesignTokens.space3),
+                      TongdonStateBanner(
+                        key: const Key('desktop-resume-banner'),
+                        message:
+                            'Saved progress from previous session: ${_savedResumeSeconds}s.',
+                      ),
+                    ],
+                    const SizedBox(height: TongdonDesignTokens.space4),
+                    Wrap(
+                      spacing: TongdonDesignTokens.space3,
+                      runSpacing: TongdonDesignTokens.space2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TongdonButton(
+                          key: const Key('desktop-watch-now'),
+                          label: 'Watch Now',
+                          loading: _loadingFlow,
+                          onPressed: () => unawaited(_startPlayback(title)),
+                        ),
+                        if (_playbackController.value.sessionId != null)
+                          TongdonButton(
+                            label: 'Stop Playback',
+                            onPressed: () =>
+                                unawaited(_playbackController.stop()),
+                          ),
+                      ],
+                    ),
+                    if (_playbackController.value.sessionId != null) ...[
+                      const SizedBox(height: TongdonDesignTokens.space4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child:
+                            TongdonVideoPlayer(controller: _playbackController),
+                      ),
+                    ],
+                    if (_flowError != null) ...[
+                      const SizedBox(height: TongdonDesignTokens.space3),
+                      TongdonStateBanner(message: _flowError!, isError: true),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: TongdonDesignTokens.space4),
+              const TongdonStateBanner(
+                message:
+                    'Space/K Play or Pause | Left/Right Seek | C Captions | A Audio | Esc Back.',
+              ),
+              const SizedBox(height: TongdonDesignTokens.space2),
+              const Text(
+                'Playback shortcuts stay active while a session is running.',
+                style: TextStyle(
+                  color: TongdonDesignTokens.mutedAa,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: TongdonDesignTokens.space2),
-          Text(title.title, style: Theme.of(context).textTheme.headlineSmall),
-          if (title.synopsis != null) ...[
-            const SizedBox(height: TongdonDesignTokens.space2),
-            Text(title.synopsis!),
-          ],
-          if (_savedResumeSeconds != null) ...[
-            const SizedBox(height: TongdonDesignTokens.space2),
-            TongdonStateBanner(
-              key: const Key('desktop-resume-banner'),
-              message:
-                  'Saved progress from previous session: ${_savedResumeSeconds}s.',
-            ),
-          ],
-          const SizedBox(height: TongdonDesignTokens.space3),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TongdonButton(
-              key: const Key('desktop-watch-now'),
-              label: 'Watch Now',
-              loading: _loadingFlow,
-              onPressed: () => unawaited(_startPlayback(title)),
-            ),
-          ),
-          const SizedBox(height: TongdonDesignTokens.space3),
-          if (_playbackController.value.sessionId != null) ...[
-            TongdonVideoPlayer(controller: _playbackController),
-            const SizedBox(height: TongdonDesignTokens.space2),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TongdonButton(
-                label: 'Stop Playback',
-                onPressed: () => unawaited(_playbackController.stop()),
-              ),
-            ),
-          ],
-          if (_flowError != null) ...[
-            const SizedBox(height: TongdonDesignTokens.space3),
-            TongdonStateBanner(message: _flowError!, isError: true),
-          ],
-          const SizedBox(height: TongdonDesignTokens.space3),
-          const TongdonStateBanner(
-            message:
-                'Space/K Play or Pause | Left/Right Seek | C Captions | A Audio | Esc Back.',
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildSearchView() {
-    return ListView(
+    final accent = desktopAccentColor(_bootstrap?.appearance);
+    return SingleChildScrollView(
       key: const Key('desktop-search-scroll'),
-      padding: const EdgeInsets.all(TongdonDesignTokens.space5),
-      children: [
-        Text('Search Catalog',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        Wrap(
-          spacing: TongdonDesignTokens.space2,
-          runSpacing: TongdonDesignTokens.space2,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 320,
-              child: TextField(
-                key: const Key('desktop-search-input'),
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => unawaited(_runSearch()),
-                decoration: const InputDecoration(
-                  labelText: 'Search movies and series (Ctrl+K)',
-                  prefixIcon: Icon(Icons.search),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Search Catalog',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Find movies, series and episodes across the TongdonTV catalog.',
+                style: TextStyle(color: TongdonDesignTokens.mutedAa),
+              ),
+              const SizedBox(height: TongdonDesignTokens.space4),
+              _DesktopSurfaceCard(
+                padding: const EdgeInsets.all(16),
+                child: Wrap(
+                  spacing: TongdonDesignTokens.space2,
+                  runSpacing: TongdonDesignTokens.space2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 360,
+                      child: TextField(
+                        key: const Key('desktop-search-input'),
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => unawaited(_runSearch()),
+                        decoration: const InputDecoration(
+                          labelText: 'Search movies and series (Ctrl+K)',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                      ),
+                    ),
+                    TongdonButton(
+                      label: 'Search',
+                      loading: _loadingFlow,
+                      onPressed: () => unawaited(_runSearch()),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            TongdonButton(
-              label: 'Search',
-              loading: _loadingFlow,
-              onPressed: () => unawaited(_runSearch()),
-            ),
-          ],
-        ),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        for (final item in _searchResults)
-          ListTile(
-            title: Text(item.title),
-            subtitle: Text('${item.type} | ${item.maturityRating}'),
-            onTap: () => unawaited(_openTitle(item.slug)),
+              const SizedBox(height: TongdonDesignTokens.space4),
+              if (_searchResults.isNotEmpty)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns =
+                        (constraints.maxWidth / 190).floor().clamp(2, 6);
+                    const gap = 18.0;
+                    final width =
+                        ((constraints.maxWidth - gap * (columns - 1)) / columns)
+                            .clamp(130.0, 180.0);
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: 22,
+                      children: [
+                        for (final item in _searchResults)
+                          DesktopTitleCard(
+                            sectionId: 'search',
+                            item: item,
+                            width: width,
+                            accentColor: accent,
+                            onTap: () => unawaited(_openTitle(item.slug)),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else if (!_loadingFlow)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  decoration: BoxDecoration(
+                    color: TongdonDesignTokens.surfaceDarkBadge
+                        .withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: TongdonDesignTokens.line.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.manage_search_rounded,
+                          size: 34, color: TongdonDesignTokens.mutedAa),
+                      SizedBox(height: 10),
+                      Text(
+                        'Start typing to search the catalog.',
+                        style: TextStyle(color: TongdonDesignTokens.mutedAa),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_flowError != null) ...[
+                const SizedBox(height: TongdonDesignTokens.space3),
+                TongdonStateBanner(message: _flowError!, isError: true),
+              ],
+              const SizedBox(height: TongdonDesignTokens.space4),
+              const TongdonStateBanner(
+                message:
+                    'Ctrl+1 Mix | Ctrl+2/Ctrl+K Search | Ctrl+3 Account | Ctrl+4 Library | Ctrl+5 Playlist.',
+              ),
+            ],
           ),
-        if (_flowError != null) ...[
-          const SizedBox(height: TongdonDesignTokens.space3),
-          TongdonStateBanner(message: _flowError!, isError: true),
-        ],
-        const SizedBox(height: TongdonDesignTokens.space4),
-        const TongdonStateBanner(
-          message:
-              'Ctrl+1 Mix | Ctrl+2/Ctrl+K Search | Ctrl+3 Account | Ctrl+4 Library | Ctrl+5 Playlist.',
         ),
-      ],
+      ),
     );
   }
 
@@ -1041,140 +1250,345 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     SessionController controller,
     DesktopCodecMatrix codecMatrix,
   ) {
-    return ListView(
+    return SingleChildScrollView(
       key: const Key('desktop-account-scroll'),
-      padding: const EdgeInsets.all(TongdonDesignTokens.space5),
-      children: [
-        Text('Profiles', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        for (final profile in session.profiles)
-          ListTile(
-            title: Text(profile.displayName),
-            subtitle: Text(
-                '${profile.maturityRating}${profile.isKids ? ' | Kids' : ''}'),
-            selected: session.activeProfile?.id == profile.id,
-            onTap: () => controller.selectProfile(profile),
-          ),
-        if (session.activeProfile != null) ...[
-          const SizedBox(height: TongdonDesignTokens.space2),
-          Text(
-              'Active profile rating: ${session.activeProfile!.maturityRating}'),
-        ],
-        const SizedBox(height: TongdonDesignTokens.space4),
-        Text(
-          'Registered Devices & Media Matrix',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        if (session.registeredDevice != null)
-          ListTile(
-            leading: const Icon(Icons.desktop_windows),
-            title: Text(
-              session.registeredDevice!.displayName ??
-                  session.registeredDevice!.fingerprint,
-            ),
-            subtitle: Text(
-              '${session.registeredDevice!.platform} | ${session.registeredDevice!.fingerprint}',
-            ),
-          )
-        else
-          const TongdonStateBanner(
-              message: 'No desktop device registered in this session yet.'),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        TongdonStateBanner(
-          key: const Key('desktop-codec-matrix-banner'),
-          message:
-              '${codecMatrix.os.name.toUpperCase()}: Preferred ${codecMatrix.preferredProtocol.toUpperCase()} (fallback ${codecMatrix.fallbackProtocols.join(', ')}) | ${codecMatrix.hardwareDecode} | Codecs: ${codecMatrix.supportedCodecs.join(', ')}. ${codecMatrix.drmNote}',
-        ),
-        const SizedBox(height: TongdonDesignTokens.space4),
-        Wrap(
-          spacing: TongdonDesignTokens.space3,
-          runSpacing: TongdonDesignTokens.space2,
-          children: [
-            TongdonButton(
-              key: const Key('desktop-register-device'),
-              label: 'Register workstation',
-              loading: session.busy,
-              onPressed: () => controller.registerDevice(
-                DeviceRegistrationDto(
-                  fingerprint: 'desktop-${codecMatrix.os.name}-1',
-                  platform: codecMatrix.os.name,
-                  displayName: 'Workstation',
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Account',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 10),
+              Text('Profiles', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              _DesktopSurfaceCard(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  children: [
+                    for (final profile in session.profiles)
+                      ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundColor:
+                              session.activeProfile?.id == profile.id
+                                  ? TongdonDesignTokens.accent
+                                  : TongdonDesignTokens.surfaceDarkBadge,
+                          child: Text(
+                            initialsFor(profile.displayName),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: TongdonDesignTokens.headline,
+                            ),
+                          ),
+                        ),
+                        title: Text(profile.displayName),
+                        subtitle: Text(
+                          '${profile.maturityRating}${profile.isKids ? ' | Kids' : ''}',
+                        ),
+                        selected: session.activeProfile?.id == profile.id,
+                        onTap: () => controller.selectProfile(profile),
+                      ),
+                    if (session.activeProfile != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Active profile rating: ${session.activeProfile!.maturityRating}',
+                            style: const TextStyle(
+                              color: TongdonDesignTokens.mutedAa,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            TongdonButton(
-              key: const Key('desktop-sign-out'),
-              label: 'Sign out',
-              onPressed: controller.signOut,
-            ),
-          ],
+              const SizedBox(height: 14),
+              Text(
+                'Registered Devices & Media Matrix',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              _DesktopSurfaceCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (session.registeredDevice != null)
+                      ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.desktop_windows_rounded),
+                        title: Text(
+                          session.registeredDevice!.displayName ??
+                              session.registeredDevice!.fingerprint,
+                        ),
+                        subtitle: Text(
+                          '${session.registeredDevice!.platform} | ${session.registeredDevice!.fingerprint}',
+                        ),
+                      )
+                    else
+                      const TongdonStateBanner(
+                          message:
+                              'No desktop device registered in this session yet.'),
+                    const SizedBox(height: 8),
+                    TongdonStateBanner(
+                      key: const Key('desktop-codec-matrix-banner'),
+                      message:
+                          '${codecMatrix.os.name.toUpperCase()}: Preferred ${codecMatrix.preferredProtocol.toUpperCase()} (fallback ${codecMatrix.fallbackProtocols.join(', ')}) | ${codecMatrix.hardwareDecode} | Codecs: ${codecMatrix.supportedCodecs.join(', ')}. ${codecMatrix.drmNote}',
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: TongdonDesignTokens.space3,
+                      runSpacing: TongdonDesignTokens.space2,
+                      children: [
+                        TongdonButton(
+                          key: const Key('desktop-register-device'),
+                          label: 'Register workstation',
+                          loading: session.busy,
+                          onPressed: () => controller.registerDevice(
+                            DeviceRegistrationDto(
+                              fingerprint: 'desktop-${codecMatrix.os.name}-1',
+                              platform: codecMatrix.os.name,
+                              displayName: 'Workstation',
+                            ),
+                          ),
+                        ),
+                        TongdonButton(
+                          key: const Key('desktop-sign-out'),
+                          label: 'Sign out',
+                          onPressed: controller.signOut,
+                        ),
+                      ],
+                    ),
+                    if (session.errorMessage != null) ...[
+                      const SizedBox(height: TongdonDesignTokens.space3),
+                      TongdonStateBanner(
+                          message: session.errorMessage!, isError: true),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        if (session.errorMessage != null) ...[
-          const SizedBox(height: TongdonDesignTokens.space3),
-          TongdonStateBanner(message: session.errorMessage!, isError: true),
-        ],
-      ],
+      ),
     );
   }
 
   Widget _buildPlaylistView() {
     final activeEnt = _entitlements.any((e) => e.status == 'active');
-    return ListView(
+    return SingleChildScrollView(
       key: const Key('desktop-playlist-scroll'),
-      padding: const EdgeInsets.all(TongdonDesignTokens.space5),
-      children: [
-        Text('My Playlist', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        const TongdonStateBanner(
-          message:
-              'Use the add button on any title card to build your Desktop playlist.',
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'My Playlist',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Saved titles and subscription plans for this account.',
+                style: TextStyle(color: TongdonDesignTokens.mutedAa),
+              ),
+              const SizedBox(height: TongdonDesignTokens.space4),
+              const TongdonStateBanner(
+                message:
+                    'Use the add button on any title card to build your Desktop playlist.',
+              ),
+              const SizedBox(height: TongdonDesignTokens.space5),
+              Text('Subscription Plans',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: TongdonDesignTokens.space3),
+              if (_pendingCheckout != null && !activeEnt) ...[
+                TongdonStateBanner(
+                  message:
+                      'Pending webhook confirmation for ${_pendingCheckout!.checkoutSessionId} (${_pendingCheckout!.provider}).',
+                ),
+                const SizedBox(height: TongdonDesignTokens.space3),
+              ],
+              if (activeEnt) ...[
+                const TongdonStateBanner(message: 'Subscription active.'),
+                const SizedBox(height: TongdonDesignTokens.space3),
+              ],
+              if (_loadingFlow && _plans.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_plans.isNotEmpty)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cardWidth = constraints.maxWidth < 700
+                        ? constraints.maxWidth
+                        : ((constraints.maxWidth - 36) / 3).clamp(220.0, 320.0);
+                    return Wrap(
+                      spacing: 18,
+                      runSpacing: 18,
+                      children: [
+                        for (final plan in _plans)
+                          Container(
+                            width: cardWidth,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: TongdonDesignTokens.surfaceDarkSubtle,
+                              borderRadius: BorderRadius.circular(18),
+                              border:
+                                  Border.all(color: TongdonDesignTokens.line),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  plan.name,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  '\$${(plan.priceMinor / 100).toStringAsFixed(2)} ${plan.currency} / ${plan.billingInterval}',
+                                  style: const TextStyle(
+                                    color: TongdonDesignTokens.headline,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                TongdonButton(
+                                  key: Key('desktop-subscribe-${plan.id}'),
+                                  label: 'Subscribe ${plan.name}',
+                                  loading: _loadingFlow,
+                                  onPressed: () =>
+                                      unawaited(_startCheckout(plan)),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              if (_flowError != null) ...[
+                const SizedBox(height: TongdonDesignTokens.space3),
+                TongdonStateBanner(message: _flowError!, isError: true),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: TongdonDesignTokens.space4),
-        Text('Subscription Plans',
-            style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        if (_pendingCheckout != null && !activeEnt)
-          TongdonStateBanner(
-            message:
-                'Pending webhook confirmation for ${_pendingCheckout!.checkoutSessionId} (${_pendingCheckout!.provider}).',
-          ),
-        if (activeEnt)
-          const TongdonStateBanner(message: 'Subscription active.'),
-        const SizedBox(height: TongdonDesignTokens.space3),
-        if (_loadingFlow && _plans.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        for (final plan in _plans)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(TongdonDesignTokens.space3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(plan.name,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Text(
-                    '\$${(plan.priceMinor / 100).toStringAsFixed(2)} ${plan.currency} / ${plan.billingInterval}',
-                  ),
-                  const SizedBox(height: TongdonDesignTokens.space2),
-                  TongdonButton(
-                    key: Key('desktop-subscribe-${plan.id}'),
-                    label: 'Subscribe ${plan.name}',
-                    loading: _loadingFlow,
-                    onPressed: () => unawaited(_startCheckout(plan)),
-                  ),
-                ],
+      ),
+    );
+  }
+}
+
+class _DesktopAmbientGlow extends StatelessWidget {
+  const _DesktopAmbientGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(-0.85, -0.7),
+                radius: 1.2,
+                colors: [Color(0x59D90429), Color(0x00000000)],
               ),
             ),
           ),
-        if (_flowError != null) ...[
-          const SizedBox(height: TongdonDesignTokens.space3),
-          TongdonStateBanner(message: _flowError!, isError: true),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0.9, 0.85),
+                radius: 1.0,
+                colors: [Color(0x332B1B4D), Color(0x00000000)],
+              ),
+            ),
+          ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+class _DesktopSurfaceCard extends StatelessWidget {
+  const _DesktopSurfaceCard({required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: const Color(0xCC141414),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TongdonDesignTokens.line),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
+}
+
+class _MetaChip extends StatelessWidget {
+  const _MetaChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: TongdonDesignTokens.line),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: TongdonDesignTokens.body,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

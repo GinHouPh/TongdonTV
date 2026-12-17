@@ -74,122 +74,136 @@ class DesktopHeader extends StatelessWidget {
           key: const Key('desktop-header'),
           behavior: HitTestBehavior.translucent,
           onPanStart: (_) => onDragStart(),
-          child: Container(
-            height: compact ? 60 : 68,
-            decoration: BoxDecoration(
-              color: TongdonDesignTokens.surfaceDarkElevated
-                  .withValues(alpha: 0.96),
-              border: const Border(
-                  bottom: BorderSide(color: TongdonDesignTokens.line)),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: logoWidth,
-                  child: InkWell(
-                    key: const Key('desktop-header-logo'),
-                    onTap: onHome,
-                    child: Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: compact ? 10 : 18),
-                      child: Row(
-                        children: [
-                          _DesktopLogoMark(
-                            logoUrl: logoUrl,
-                            logoShape: header?.logoShape ?? 'rectangle',
-                            accentColor: accentColor,
-                            compact: compact,
-                          ),
-                          if (!compact || constraints.maxWidth >= 560) ...[
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                logoText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: TongdonDesignTokens.headline,
-                                  fontSize: compact ? 15 : 19,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            child: Container(
+              height: compact ? 56 : 62,
+              decoration: BoxDecoration(
+                color: TongdonDesignTokens.surfaceDarkElevated
+                    .withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: TongdonDesignTokens.line.withValues(alpha: 0.9),
                 ),
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      key: const Key('desktop-header-nav'),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final entry in navigation)
-                            _DesktopNavButton(
-                              entry: entry,
-                              activeTarget: activeTarget,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: logoWidth,
+                    child: InkWell(
+                      key: const Key('desktop-header-logo'),
+                      onTap: onHome,
+                      child: Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: compact ? 10 : 18),
+                        child: Row(
+                          children: [
+                            _DesktopLogoMark(
+                              logoUrl: logoUrl,
+                              logoShape: header?.logoShape ?? 'rectangle',
                               accentColor: accentColor,
                               compact: compact,
-                              onSelected: onNavSelected,
                             ),
-                        ],
+                            if (!compact || constraints.maxWidth >= 560) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  logoText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: TongdonDesignTokens.headline,
+                                    fontSize: compact ? 15 : 19,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Row(
-                  key: const Key('desktop-header-actions'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final action in actions)
-                      _HeaderActionButton(
-                        key: _legacyActionKeys[action.kind] ??
-                            ValueKey('desktop-action-${action.kind}'),
-                        icon: _actionIcon(action.kind),
-                        label: action.label,
-                        compact: compact,
-                        onTap: () => onActionSelected(action.kind),
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        key: const Key('desktop-header-nav'),
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final entry in navigation)
+                              _DesktopNavButton(
+                                entry: entry,
+                                activeTarget: activeTarget,
+                                accentColor: accentColor,
+                                compact: compact,
+                                onSelected: onNavSelected,
+                              ),
+                          ],
+                        ),
                       ),
-                    Container(
-                      width: 1,
-                      height: 24,
-                      margin: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
-                      color: TongdonDesignTokens.line,
                     ),
-                    _WindowControlButton(
-                      key: const Key('desktop-window-minimize'),
-                      icon: Icons.remove_rounded,
-                      tooltip: 'Minimize',
-                      compact: compact,
-                      onTap: onMinimize,
-                    ),
-                    _WindowControlButton(
-                      key: const Key('desktop-window-maximize'),
-                      icon: maximized
-                          ? Icons.filter_none_rounded
-                          : Icons.crop_square_rounded,
-                      tooltip: maximized ? 'Restore' : 'Maximize',
-                      compact: compact,
-                      onTap: onToggleMaximize,
-                    ),
-                    _WindowControlButton(
-                      key: const Key('desktop-window-close'),
-                      icon: Icons.close_rounded,
-                      tooltip: 'Close',
-                      compact: compact,
-                      danger: true,
-                      onTap: onClose,
-                    ),
-                    SizedBox(width: compact ? 4 : 8),
-                  ],
-                ),
-              ],
+                  ),
+                  Row(
+                    key: const Key('desktop-header-actions'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final action in actions)
+                        _HeaderActionButton(
+                          key: _legacyActionKeys[action.kind] ??
+                              ValueKey('desktop-action-${action.kind}'),
+                          icon: _actionIcon(action.kind),
+                          label: action.label,
+                          compact: compact,
+                          onTap: () => onActionSelected(action.kind),
+                        ),
+                      Container(
+                        width: 1,
+                        height: 24,
+                        margin:
+                            EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
+                        color: TongdonDesignTokens.line,
+                      ),
+                      _WindowControlButton(
+                        key: const Key('desktop-window-minimize'),
+                        icon: Icons.remove_rounded,
+                        tooltip: 'Minimize',
+                        compact: compact,
+                        onTap: onMinimize,
+                      ),
+                      _WindowControlButton(
+                        key: const Key('desktop-window-maximize'),
+                        icon: maximized
+                            ? Icons.filter_none_rounded
+                            : Icons.crop_square_rounded,
+                        tooltip: maximized ? 'Restore' : 'Maximize',
+                        compact: compact,
+                        onTap: onToggleMaximize,
+                      ),
+                      _WindowControlButton(
+                        key: const Key('desktop-window-close'),
+                        icon: Icons.close_rounded,
+                        tooltip: 'Close',
+                        compact: compact,
+                        danger: true,
+                        onTap: onClose,
+                      ),
+                      SizedBox(width: compact ? 4 : 8),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -279,10 +293,16 @@ class _DesktopNavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = _active;
-    final label = Padding(
+    final label = AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 10 : 14,
-        vertical: 8,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color:
+            active ? accentColor.withValues(alpha: 0.12) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -327,6 +347,14 @@ class _DesktopNavButton extends StatelessWidget {
       key: ValueKey('desktop-nav-item-${entry.id}'),
       tooltip: entry.label,
       color: TongdonDesignTokens.surfaceDarkCanvas,
+      elevation: 16,
+      offset: const Offset(0, 8),
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 220),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: TongdonDesignTokens.line),
+      ),
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final child in entry.children)
