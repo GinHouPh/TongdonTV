@@ -376,6 +376,23 @@ Recommended: A
 Decision: Human project owner approved the proposed plan in chat on 2026-12-15, Option A.
 Outcome: Plan contracts and dependency updates prepared on branch agent/cx-20261215-171005; integrate the plan update and record baseline/v3 per change-control protocol. No application code or contract changes are included in CR-020.
 
+## CR-021: Add optional per-title artwork URLs to consumer title summaries
+Status: proposed
+Class: contract
+Proposed by: builder/cx-20261216-024803   Date: 2026-12-15   Raised from: TASK-074 and human-approved follow-up
+Change: Extend the frozen `TitleSummary` with optional nullable `posterUrl` and `backdropUrl` fields. Populate them from the existing public title artwork assets in consumer serializers; preserve `null` when an asset is absent. Update OpenAPI, backend DTOs/serializers and tests, Flutter and React shared DTOs/parsers and tests. Mobile renderers use the URLs when present and keep their current accessible fallback when absent. Do not change territory, publication, maturity, entitlement, or Admin authoring authority.
+Why: `TitleSummary` items feed App Experience rails, grids, ranked lists, seasons, and continue-watching cards, but the frozen schema has no per-title artwork binding. The prototype uses per-title posters and backdrops; section-level `artworkUrl` only covers a section and cannot identify each title's artwork.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002, DR-006
+  Slices and tasks: TASK-073 networking DTO is already merged; affects Mobile TASK-074/075/076 and requires a scoped cross-stack contract/serializer follow-up task before per-title artwork can be verified end-to-end.
+  Contracts and ADRs: `packages/shared/api_contracts/openapi.json`, `contracts/api_contracts.md`, consumer title summary DTOs and serializer boundary; ADR-010 remains unchanged.
+  Tests: OpenAPI/schema consistency; backend artwork serialization for present/missing assets; Flutter and React nullable parsing; Mobile image/fallback rendering and Admin-to-Mobile integration.
+  Effort / schedule / risk: small-to-medium, pending asset-source audit; medium risk because asset variants and access policy must be confirmed before serializer mapping.
+Options: A (add optional `posterUrl`/`backdropUrl` to the public summary contract and update clients) | B (preserve the frozen API and accept fallback icons on Mobile title cards)
+Recommended: A, after confirming the existing public asset source and URL policy; it enables the approved prototype's title artwork without copying prototype assets or changing Admin authority.
+Decision: Pending architect/contract review. Human project owner approved preparing this proposal in chat on 2026-12-15; implementation and contract mutation are not authorized by that approval.
+Outcome: Proposed only; pause per-title artwork binding. Other native renderer work continues with accessible fallbacks.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
