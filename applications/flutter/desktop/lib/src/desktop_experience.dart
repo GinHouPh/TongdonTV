@@ -330,6 +330,15 @@ List<DesktopNavEntry> buildDesktopNavigation(
   return fallback ?? defaultDesktopNavigation();
 }
 
+/// Whether the header shows Admin logo text beside the round logo mark.
+/// Admin's `rectangle` logoShape is the wide wordmark variant; `square` is the
+/// compact mark-only variant. Without Admin header data Desktop shows its
+/// default wordmark.
+bool desktopLogoShowsText(ExperienceHeaderConfigDto? header) {
+  if (header == null) return true;
+  return header.logoShape != 'square';
+}
+
 /// Header actions fall back to the standard Desktop actions when Admin has not
 /// supplied any enabled action.
 List<ExperienceHeaderActionDto> desktopHeaderActions(

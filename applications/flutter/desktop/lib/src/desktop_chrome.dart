@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
@@ -5,9 +7,10 @@ import 'package:tongdon_networking/tongdon_networking.dart';
 
 import 'desktop_experience.dart';
 
-/// Three-area Desktop header: logo (left), Admin-driven navigation (middle),
-/// header actions and window controls (right). The whole bar is a drag region
-/// for the frameless rounded window.
+/// Three-area Desktop header made of three independent rounded capsules:
+/// logo (left), Admin-driven icon navigation (middle), header actions and
+/// window controls (right). The header is the drag region for the frameless
+/// rounded window.
 class DesktopHeader extends StatelessWidget {
   const DesktopHeader({
     super.key,
@@ -65,65 +68,61 @@ class DesktopHeader extends StatelessWidget {
         ? header!.logoText
         : 'TongdonTV';
     final logoUrl = header?.logoUrl;
+    final showLogoText =
+        desktopLogoShowsText(header) && logoText.trim().isNotEmpty;
     final actions = desktopHeaderActions(header);
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 900;
-        final logoWidth = compact ? 120.0 : 232.0;
+        // About 20% shorter than the previous 56/62dp bar.
+        final headerHeight = compact ? 42.0 : 48.0;
+        final controlGap = compact ? 6.0 : 10.0;
         return GestureDetector(
           key: const Key('desktop-header'),
           behavior: HitTestBehavior.translucent,
           onPanStart: (_) => onDragStart(),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-            child: Container(
-              height: compact ? 56 : 62,
-              decoration: BoxDecoration(
-                color: TongdonDesignTokens.surfaceDarkElevated
-                    .withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: TongdonDesignTokens.line.withValues(alpha: 0.9),
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 18,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: SizedBox(
+              height: headerHeight,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: logoWidth,
+                  // Area 1: independent logo capsule.
+                  _HeaderPill(
+                    key: const Key('desktop-header-logo-pill'),
                     child: InkWell(
                       key: const Key('desktop-header-logo'),
                       onTap: onHome,
+                      borderRadius: BorderRadius.circular(999),
+                      hoverColor: TongdonDesignTokens.surfaceDarkBadge
+                          .withValues(alpha: 0.6),
                       child: Padding(
-                        padding:
-                            EdgeInsets.symmetric(horizontal: compact ? 10 : 18),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: showLogoText ? (compact ? 12 : 14) : 9,
+                        ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             _DesktopLogoMark(
                               logoUrl: logoUrl,
-                              logoShape: header?.logoShape ?? 'rectangle',
                               accentColor: accentColor,
                               compact: compact,
                             ),
-                            if (!compact || constraints.maxWidth >= 560) ...[
-                              const SizedBox(width: 10),
-                              Expanded(
+                            if (showLogoText) ...[
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 170),
                                 child: Text(
                                   logoText,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: TongdonDesignTokens.headline,
-                                    fontSize: compact ? 15 : 19,
+                                    fontSize: compact ? 14 : 16,
                                     fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.4,
+                                    letterSpacing: 0.3,
                                   ),
                                 ),
                               ),
@@ -133,74 +132,86 @@ class DesktopHeader extends StatelessWidget {
                       ),
                     ),
                   ),
+                  SizedBox(width: controlGap),
+                  // Area 2: independent navigation capsule, centered.
                   Expanded(
                     child: Center(
-                      child: SingleChildScrollView(
-                        key: const Key('desktop-header-nav'),
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final entry in navigation)
-                              _DesktopNavButton(
-                                entry: entry,
-                                activeTarget: activeTarget,
-                                accentColor: accentColor,
-                                compact: compact,
-                                onSelected: onNavSelected,
-                              ),
-                          ],
+                      child: _HeaderPill(
+                        key: const Key('desktop-header-nav-pill'),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 4 : 6,
+                        ),
+                        child: SingleChildScrollView(
+                          key: const Key('desktop-header-nav'),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final entry in navigation)
+                                _DesktopNavButton(
+                                  entry: entry,
+                                  activeTarget: activeTarget,
+                                  accentColor: accentColor,
+                                  compact: compact,
+                                  onSelected: onNavSelected,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  Row(
-                    key: const Key('desktop-header-actions'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final action in actions)
-                        _HeaderActionButton(
-                          key: _legacyActionKeys[action.kind] ??
-                              ValueKey('desktop-action-${action.kind}'),
-                          icon: _actionIcon(action.kind),
-                          label: action.label,
-                          compact: compact,
-                          onTap: () => onActionSelected(action.kind),
+                  SizedBox(width: controlGap),
+                  // Area 3: independent actions + window controls capsule.
+                  _HeaderPill(
+                    key: const Key('desktop-header-actions-pill'),
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 4),
+                    child: Row(
+                      key: const Key('desktop-header-actions'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final action in actions)
+                          _HeaderActionButton(
+                            key: _legacyActionKeys[action.kind] ??
+                                ValueKey('desktop-action-${action.kind}'),
+                            icon: _actionIcon(action.kind),
+                            label: action.label,
+                            compact: compact,
+                            onTap: () => onActionSelected(action.kind),
+                          ),
+                        Container(
+                          width: 1,
+                          height: 18,
+                          margin:
+                              EdgeInsets.symmetric(horizontal: compact ? 3 : 5),
+                          color: TongdonDesignTokens.line,
                         ),
-                      Container(
-                        width: 1,
-                        height: 24,
-                        margin:
-                            EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
-                        color: TongdonDesignTokens.line,
-                      ),
-                      _WindowControlButton(
-                        key: const Key('desktop-window-minimize'),
-                        icon: Icons.remove_rounded,
-                        tooltip: 'Minimize',
-                        compact: compact,
-                        onTap: onMinimize,
-                      ),
-                      _WindowControlButton(
-                        key: const Key('desktop-window-maximize'),
-                        icon: maximized
-                            ? Icons.filter_none_rounded
-                            : Icons.crop_square_rounded,
-                        tooltip: maximized ? 'Restore' : 'Maximize',
-                        compact: compact,
-                        onTap: onToggleMaximize,
-                      ),
-                      _WindowControlButton(
-                        key: const Key('desktop-window-close'),
-                        icon: Icons.close_rounded,
-                        tooltip: 'Close',
-                        compact: compact,
-                        danger: true,
-                        onTap: onClose,
-                      ),
-                      SizedBox(width: compact ? 4 : 8),
-                    ],
+                        _WindowControlButton(
+                          key: const Key('desktop-window-minimize'),
+                          icon: Icons.remove_rounded,
+                          tooltip: 'Minimize',
+                          compact: compact,
+                          onTap: onMinimize,
+                        ),
+                        _WindowControlButton(
+                          key: const Key('desktop-window-maximize'),
+                          icon: maximized
+                              ? Icons.filter_none_rounded
+                              : Icons.crop_square_rounded,
+                          tooltip: maximized ? 'Restore' : 'Maximize',
+                          compact: compact,
+                          onTap: onToggleMaximize,
+                        ),
+                        _WindowControlButton(
+                          key: const Key('desktop-window-close'),
+                          icon: Icons.close_rounded,
+                          tooltip: 'Close',
+                          compact: compact,
+                          danger: true,
+                          onTap: onClose,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -212,39 +223,75 @@ class DesktopHeader extends StatelessWidget {
   }
 }
 
+/// Fully rounded capsule used for each of the three header areas.
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({super.key, required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: TongdonDesignTokens.surfaceDarkElevated.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: TongdonDesignTokens.line.withValues(alpha: 0.85),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 16,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
+}
+
 class _DesktopLogoMark extends StatelessWidget {
   const _DesktopLogoMark({
     required this.logoUrl,
-    required this.logoShape,
     required this.accentColor,
     required this.compact,
   });
 
   final String? logoUrl;
-  final String logoShape;
   final Color accentColor;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final size = compact ? 28.0 : 34.0;
-    final radius = logoShape == 'circle' ? size : 9.0;
+    final size = compact ? 26.0 : 30.0;
     final fallback = Container(
+      key: const Key('desktop-header-logo-mark'),
       width: size,
       height: size,
       decoration: BoxDecoration(
+        shape: BoxShape.circle,
         color: accentColor,
-        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withValues(alpha: 0.45),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Icon(
         Icons.play_arrow_rounded,
-        size: compact ? 20 : 24,
+        size: compact ? 18 : 21,
         color: TongdonDesignTokens.onAccent,
       ),
     );
     if (logoUrl == null || logoUrl!.isEmpty) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+    return ClipOval(
+      key: const Key('desktop-header-logo-mark'),
       child: Image.network(
         logoUrl!,
         width: size,
@@ -256,7 +303,59 @@ class _DesktopLogoMark extends StatelessWidget {
   }
 }
 
-class _DesktopNavButton extends StatelessWidget {
+bool _isChildActive(DesktopNavEntry child, DesktopPageTarget activeTarget) {
+  final target = DesktopPageTarget.parse(child.targetPageSlug);
+  if (target.pageSlug != activeTarget.pageSlug) return false;
+  final childRegion = target.region;
+  if (childRegion == null) return true;
+  return childRegion.toLowerCase() == (activeTarget.region ?? '').toLowerCase();
+}
+
+bool _isEntryActive(DesktopNavEntry entry, DesktopPageTarget activeTarget) {
+  if (entry.children.any((c) => _isChildActive(c, activeTarget))) return true;
+  final target = DesktopPageTarget.parse(entry.targetPageSlug);
+  if (target.pageSlug != activeTarget.pageSlug) return false;
+  final entryRegion = target.region;
+  if (entryRegion == null) return true;
+  return entryRegion.toLowerCase() == (activeTarget.region ?? '').toLowerCase();
+}
+
+/// Client-owned icon design mapped from the Admin page target/label, because
+/// the frozen navigation DTO carries no icon field.
+IconData desktopNavIconFor(DesktopNavEntry entry) {
+  final target = DesktopPageTarget.parse(entry.targetPageSlug);
+  switch (desktopPageKindFor(target.pageSlug)) {
+    case DesktopPageKind.mix:
+      return Icons.home_rounded;
+    case DesktopPageKind.movies:
+      return Icons.movie_creation_outlined;
+    case DesktopPageKind.tvShows:
+      return Icons.tv_rounded;
+    case DesktopPageKind.videos:
+      return Icons.smart_display_outlined;
+    case DesktopPageKind.shorts:
+      return Icons.bolt_rounded;
+    case DesktopPageKind.liveTv:
+      return Icons.live_tv_rounded;
+    case DesktopPageKind.genres:
+      return Icons.category_rounded;
+    case DesktopPageKind.dramas:
+      return Icons.theater_comedy_rounded;
+    case DesktopPageKind.custom:
+      final label = entry.label.toLowerCase();
+      if (label.contains('kid')) return Icons.child_care_rounded;
+      if (label.contains('sport')) return Icons.sports_soccer_rounded;
+      if (label.contains('news')) return Icons.newspaper_rounded;
+      if (label.contains('music')) return Icons.music_note_rounded;
+      if (label.contains('search')) return Icons.search_rounded;
+      if (label.contains('profile') || label.contains('account')) {
+        return Icons.person_rounded;
+      }
+      return Icons.apps_rounded;
+  }
+}
+
+class _DesktopNavButton extends StatefulWidget {
   const _DesktopNavButton({
     required this.entry,
     required this.activeTarget,
@@ -271,126 +370,510 @@ class _DesktopNavButton extends StatelessWidget {
   final bool compact;
   final ValueChanged<DesktopNavEntry> onSelected;
 
-  bool _childActive(DesktopNavEntry child) {
-    final target = DesktopPageTarget.parse(child.targetPageSlug);
-    if (target.pageSlug != activeTarget.pageSlug) return false;
-    final childRegion = target.region;
-    if (childRegion == null) return true;
-    return childRegion.toLowerCase() ==
-        (activeTarget.region ?? '').toLowerCase();
-  }
+  @override
+  State<_DesktopNavButton> createState() => _DesktopNavButtonState();
+}
 
-  bool get _active {
-    if (entry.children.any(_childActive)) return true;
-    final target = DesktopPageTarget.parse(entry.targetPageSlug);
-    if (target.pageSlug != activeTarget.pageSlug) return false;
-    final entryRegion = target.region;
-    if (entryRegion == null) return true;
-    return entryRegion.toLowerCase() ==
-        (activeTarget.region ?? '').toLowerCase();
+class _DesktopNavButtonState extends State<_DesktopNavButton> {
+  bool _hovered = false;
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final active = _active;
-    final label = AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 14,
-        vertical: 7,
-      ),
-      decoration: BoxDecoration(
-        color:
-            active ? accentColor.withValues(alpha: 0.12) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            entry.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: active
-                  ? TongdonDesignTokens.headline
-                  : TongdonDesignTokens.body,
-              fontSize: compact ? 12.5 : 14,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 3),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: active ? 18 : 0,
-            height: 2.5,
-            decoration: BoxDecoration(
-              color: accentColor,
-              borderRadius: BorderRadius.circular(99),
-            ),
-          ),
-        ],
-      ),
+    final entry = widget.entry;
+    final active = _isEntryActive(entry, widget.activeTarget);
+    final accent = widget.accentColor;
+    final compact = widget.compact;
+    final icon = Icon(
+      desktopNavIconFor(entry),
+      size: compact ? 17 : 19,
+      color: active
+          ? accent
+          : (_hovered
+              ? TongdonDesignTokens.headline
+              : TongdonDesignTokens.body),
     );
 
-    if (!entry.hasChildren) {
-      return InkWell(
-        key: ValueKey('desktop-nav-item-${entry.id}'),
-        onTap: () => onSelected(entry),
-        borderRadius: BorderRadius.circular(10),
-        hoverColor: TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.7),
-        child: label,
+    final Widget pill;
+    if (active) {
+      // Active: icon + label inside a rounded accent-tinted box.
+      pill = Container(
+        height: compact ? 30 : 34,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            icon,
+            SizedBox(width: compact ? 5 : 6),
+            Text(
+              entry.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: TongdonDesignTokens.headline,
+                fontSize: compact ? 12 : 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // Inactive: icon only; hover reveals a round box around the icon.
+      pill = Container(
+        width: compact ? 32 : 36,
+        height: compact ? 32 : 36,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _hovered
+              ? TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.9)
+              : Colors.transparent,
+          border: Border.all(
+            color: _hovered
+                ? TongdonDesignTokens.line.withValues(alpha: 0.9)
+                : Colors.transparent,
+          ),
+        ),
+        child: Center(child: icon),
       );
     }
 
-    return PopupMenuButton<DesktopNavEntry>(
-      key: ValueKey('desktop-nav-item-${entry.id}'),
-      tooltip: entry.label,
-      color: TongdonDesignTokens.surfaceDarkCanvas,
-      elevation: 16,
-      offset: const Offset(0, 8),
-      position: PopupMenuPosition.under,
-      constraints: const BoxConstraints(minWidth: 220),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: TongdonDesignTokens.line),
+    final button = Tooltip(
+      message: entry.label,
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: entry.label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => _setHovered(true),
+          onExit: (_) => _setHovered(false),
+          child: GestureDetector(
+            key: ValueKey('desktop-nav-item-${entry.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: entry.hasChildren ? null : () => widget.onSelected(entry),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 3),
+              child: Center(child: pill),
+            ),
+          ),
+        ),
       ),
-      onSelected: onSelected,
-      itemBuilder: (context) => [
-        for (final child in entry.children)
-          PopupMenuItem<DesktopNavEntry>(
-            key: ValueKey('desktop-nav-child-${child.id}'),
-            value: child,
-            child: Row(
+    );
+
+    if (!entry.hasChildren) return button;
+    return _DesktopNavMenu(
+      entry: entry,
+      activeTarget: widget.activeTarget,
+      accentColor: accent,
+      compact: compact,
+      button: button,
+      childBuilder: _setHovered,
+      onSelected: widget.onSelected,
+      onTapButton: () {},
+    );
+  }
+}
+
+/// Mega menu host for navigation entries that have children.
+class _DesktopNavMenu extends StatefulWidget {
+  const _DesktopNavMenu({
+    required this.entry,
+    required this.activeTarget,
+    required this.accentColor,
+    required this.compact,
+    required this.button,
+    required this.childBuilder,
+    required this.onSelected,
+    required this.onTapButton,
+  });
+
+  final DesktopNavEntry entry;
+  final DesktopPageTarget activeTarget;
+  final Color accentColor;
+  final bool compact;
+  final Widget button;
+  final ValueChanged<bool> childBuilder;
+  final ValueChanged<DesktopNavEntry> onSelected;
+  final VoidCallback onTapButton;
+
+  @override
+  State<_DesktopNavMenu> createState() => _DesktopNavMenuState();
+}
+
+class _DesktopNavMenuState extends State<_DesktopNavMenu> {
+  final MenuController _menuController = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      controller: _menuController,
+      alignmentOffset: const Offset(0, 8),
+      consumeOutsideTap: true,
+      style: const MenuStyle(
+        backgroundColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
+        elevation: WidgetStatePropertyAll<double>(0),
+        padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.zero),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(
+          RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(20))),
+        ),
+      ),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+          child: _DesktopMegaMenu(
+            entry: widget.entry,
+            activeTarget: widget.activeTarget,
+            accentColor: widget.accentColor,
+            onSelected: (child) {
+              _menuController.close();
+              widget.onSelected(child);
+            },
+          ),
+        ),
+      ],
+      builder: (context, controller, child) {
+        return MouseRegion(
+          onEnter: (_) => widget.childBuilder(true),
+          onExit: (_) => widget.childBuilder(false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (controller.isOpen) {
+                controller.close();
+              } else {
+                controller.open();
+              }
+            },
+            child: widget.button,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Visual style of a Mega Menu. The frozen navigation DTO has no style field,
+/// so Desktop supports all three Admin-style variants and picks by content:
+/// region/country submenus get thumbnail-image tiles, compact lists get a
+/// solid surface, and larger submenus get the gradient surface.
+enum DesktopMegaMenuStyle { gradient, solid, thumbnailImage }
+
+DesktopMegaMenuStyle desktopMegaMenuStyleFor(DesktopNavEntry entry) {
+  final hasRegionCodes = entry.children
+      .any((child) => RegExp(r'\([A-Za-z]{2}\)$').hasMatch(child.label.trim()));
+  if (hasRegionCodes) return DesktopMegaMenuStyle.thumbnailImage;
+  if (entry.children.length <= 4) return DesktopMegaMenuStyle.solid;
+  return DesktopMegaMenuStyle.gradient;
+}
+
+/// Wide mega menu panel with gradient/solid/thumbnail-image surface and
+/// thumbnail-style child tiles.
+class _DesktopMegaMenu extends StatelessWidget {
+  const _DesktopMegaMenu({
+    required this.entry,
+    required this.activeTarget,
+    required this.accentColor,
+    required this.onSelected,
+  });
+
+  final DesktopNavEntry entry;
+  final DesktopPageTarget activeTarget;
+  final Color accentColor;
+  final ValueChanged<DesktopNavEntry> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = entry.children.length;
+    final columns = math.min(4, math.max(1, count));
+    const tileWidth = 136.0;
+    const gap = 12.0;
+    const padding = 16.0;
+    // Wrap accounts for a trailing spacing slot, so reserve `gap` after the
+    // last column plus a small epsilon to keep the grid from dropping a column.
+    final width = columns * (tileWidth + gap) + padding * 2 + 2;
+    final target = DesktopPageTarget.parse(entry.targetPageSlug);
+    final kind = desktopPageKindFor(target.pageSlug);
+    final noun = kind == DesktopPageKind.dramas
+        ? (count == 1 ? 'region' : 'regions')
+        : (count == 1 ? 'page' : 'pages');
+    final style = desktopMegaMenuStyleFor(entry);
+    final isSolid = style == DesktopMegaMenuStyle.solid;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        key: ValueKey('desktop-mega-menu-${entry.id}'),
+        width: width,
+        padding: const EdgeInsets.all(padding),
+        decoration: BoxDecoration(
+          color: isSolid ? TongdonDesignTokens.surfaceDarkElevated : null,
+          gradient: isSolid
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    const Color(0xFF17171E),
+                    Color.alphaBlend(
+                      accentColor.withValues(
+                        alpha: style == DesktopMegaMenuStyle.thumbnailImage
+                            ? 0.30
+                            : 0.22,
+                      ),
+                      const Color(0xFF120F15),
+                    ),
+                  ],
+                ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: TongdonDesignTokens.line),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              blurRadius: 32,
+              offset: Offset(0, 16),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Icon(
-                  Icons.public_rounded,
-                  size: 16,
-                  color: _childActive(child)
-                      ? accentColor
-                      : TongdonDesignTokens.mutedAa,
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accentColor.withValues(alpha: 0.18),
+                    border:
+                        Border.all(color: accentColor.withValues(alpha: 0.45)),
+                  ),
+                  child: Icon(
+                    desktopNavIconFor(entry),
+                    size: 17,
+                    color: accentColor,
+                  ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  child.label,
-                  style: TextStyle(
-                    color: _childActive(child)
-                        ? TongdonDesignTokens.headline
-                        : TongdonDesignTokens.body,
-                    fontWeight:
-                        _childActive(child) ? FontWeight.w700 : FontWeight.w500,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        entry.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.headline,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '$count $noun',
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.mutedAa,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final child in entry.children)
+                  _MegaMenuTile(
+                    key: ValueKey('desktop-nav-child-${child.id}'),
+                    entry: child,
+                    active: _isChildActive(child, activeTarget),
+                    accentColor: accentColor,
+                    width: tileWidth,
+                    style: style,
+                    onTap: () => onSelected(child),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MegaMenuTile extends StatefulWidget {
+  const _MegaMenuTile({
+    super.key,
+    required this.entry,
+    required this.active,
+    required this.accentColor,
+    required this.width,
+    required this.style,
+    required this.onTap,
+  });
+
+  final DesktopNavEntry entry;
+  final bool active;
+  final Color accentColor;
+  final double width;
+  final DesktopMegaMenuStyle style;
+  final VoidCallback onTap;
+
+  @override
+  State<_MegaMenuTile> createState() => _MegaMenuTileState();
+}
+
+class _MegaMenuTileState extends State<_MegaMenuTile> {
+  bool _hovered = false;
+
+  static const _palettes = <List<Color>>[
+    [Color(0xFF3A1C36), Color(0xFF16121E)],
+    [Color(0xFF1E3350), Color(0xFF10141F)],
+    [Color(0xFF173B3A), Color(0xFF0E1618)],
+    [Color(0xFF4A2416), Color(0xFF1A1110)],
+    [Color(0xFF2C2552), Color(0xFF12101D)],
+    [Color(0xFF4A1B28), Color(0xFF190F13)],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final label = entry.label;
+    final codeMatch = RegExp(r'\(([A-Za-z]{2})\)$').firstMatch(label.trim());
+    final countryCode = codeMatch?.group(1)?.toUpperCase();
+    final seed = (entry.id + label).hashCode.abs();
+    final palette = _palettes[seed % _palettes.length];
+    final accent = widget.accentColor;
+    final hovered = _hovered || widget.active;
+    final isSolid = widget.style == DesktopMegaMenuStyle.solid;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: widget.width,
+            height: 88,
+            decoration: BoxDecoration(
+              color: isSolid
+                  ? (hovered
+                      ? TongdonDesignTokens.surfaceDarkBadge
+                      : TongdonDesignTokens.surfaceDarkElevated)
+                  : null,
+              gradient: isSolid
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: palette,
+                    ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: hovered
+                    ? accent.withValues(alpha: 0.85)
+                    : TongdonDesignTokens.line.withValues(alpha: 0.7),
+                width: hovered ? 1.5 : 1,
+              ),
+              boxShadow: hovered
+                  ? [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned(
+                  right: -8,
+                  top: -10,
+                  child: Icon(
+                    countryCode != null
+                        ? Icons.public_rounded
+                        : desktopNavIconFor(entry),
+                    size: 64,
+                    color: Colors.white.withValues(alpha: 0.10),
+                  ),
+                ),
+                if (countryCode != null)
+                  Positioned(
+                    right: 10,
+                    top: 8,
+                    child: Text(
+                      countryCode,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00000000), Color(0xCC000000)],
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TongdonDesignTokens.headline,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-      ],
-      child: label,
+        ),
+      ),
     );
   }
 }
 
-class _HeaderActionButton extends StatelessWidget {
+class _HeaderActionButton extends StatefulWidget {
   const _HeaderActionButton({
     super.key,
     required this.icon,
@@ -405,25 +888,45 @@ class _HeaderActionButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_HeaderActionButton> createState() => _HeaderActionButtonState();
+}
+
+class _HeaderActionButtonState extends State<_HeaderActionButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final size = compact ? 34.0 : 40.0;
+    final size = widget.compact ? 30.0 : 34.0;
     return Tooltip(
-      message: label,
+      message: widget.label,
       child: Semantics(
         button: true,
-        label: label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          hoverColor:
-              TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.8),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Icon(
-              icon,
-              size: compact ? 19 : 21,
-              color: TongdonDesignTokens.body,
+        label: widget.label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _hovered
+                    ? TongdonDesignTokens.surfaceDarkBadge
+                        .withValues(alpha: 0.9)
+                    : Colors.transparent,
+              ),
+              child: Icon(
+                widget.icon,
+                size: widget.compact ? 17 : 19,
+                color: _hovered
+                    ? TongdonDesignTokens.headline
+                    : TongdonDesignTokens.body,
+              ),
             ),
           ),
         ),
@@ -432,7 +935,7 @@ class _HeaderActionButton extends StatelessWidget {
   }
 }
 
-class _WindowControlButton extends StatelessWidget {
+class _WindowControlButton extends StatefulWidget {
   const _WindowControlButton({
     super.key,
     required this.icon,
@@ -449,27 +952,46 @@ class _WindowControlButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_WindowControlButton> createState() => _WindowControlButtonState();
+}
+
+class _WindowControlButtonState extends State<_WindowControlButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final size = compact ? 30.0 : 34.0;
+    final size = widget.compact ? 26.0 : 28.0;
+    final hoverColor = widget.danger
+        ? TongdonDesignTokens.accent.withValues(alpha: 0.9)
+        : TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.9);
     return Tooltip(
-      message: tooltip,
+      message: widget.tooltip,
       child: Semantics(
         button: true,
-        label: tooltip,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            hoverColor: danger
-                ? TongdonDesignTokens.accent.withValues(alpha: 0.85)
-                : TongdonDesignTokens.surfaceDarkBadge,
-            child: SizedBox(
+        label: widget.tooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
               width: size,
               height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _hovered ? hoverColor : Colors.transparent,
+              ),
               child: Icon(
-                icon,
-                size: compact ? 15 : 17,
-                color: TongdonDesignTokens.body,
+                widget.icon,
+                size: widget.compact ? 13 : 15,
+                color: _hovered && widget.danger
+                    ? TongdonDesignTokens.onAccent
+                    : (_hovered
+                        ? TongdonDesignTokens.headline
+                        : TongdonDesignTokens.body),
               ),
             ),
           ),

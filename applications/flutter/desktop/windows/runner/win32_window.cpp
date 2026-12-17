@@ -2,6 +2,7 @@
 
 #include <dwmapi.h>
 #include <flutter_windows.h>
+#include <windowsx.h>
 
 #include "resource.h"
 
@@ -21,15 +22,34 @@ namespace {
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
 
+/// Window attribute that sets the DWM border color on Windows 11+.
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+
+/// Special color value that removes the DWM border (`DWMWA_COLOR_NONE`).
+constexpr COLORREF kDwmColorNone = 0xFFFFFFFE;
+
+/// Property marking windows whose rounded corners are handled by DWM (so the
+/// GDI region fallback is skipped and DWM can draw a clean shadow).
+constexpr const wchar_t kDwmCornersProperty[] = L"TongdonDwmCorners";
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 // Corner radius in logical pixels for the custom borderless shell (18dp).
 constexpr int kWindowCornerRadius = 36;
 
+// Invisible resize grip along each window edge/corner in logical pixels.
+constexpr int kResizeBorderThickness = 6;
+
+bool HasDwmRoundedCorners(HWND hwnd) {
+  return hwnd && GetPropW(hwnd, kDwmCornersProperty) != nullptr;
+}
+
 /// Applies a rounded window region on Windows versions without DWM rounded
 /// corner support and keeps the region square while maximized/minimized.
 void ApplyRoundedRegion(HWND hwnd) {
-  if (!hwnd) {
+  if (!hwnd || HasDwmRoundedCorners(hwnd)) {
     return;
   }
   if (IsZoomed(hwnd) || IsIconic(hwnd)) {
@@ -186,10 +206,18 @@ bool Win32Window::Create(const std::wstring& title,
 
   UpdateTheme(window);
 
-  // Prefer DWM rounded corners (Windows 11+); fall back to a window region.
+  // 0 visible border: hide the DWM frame border, prefer DWM rounded corners
+  // (Windows 11+) and fall back to a window region on older Windows builds.
+  COLORREF border_color = kDwmColorNone;
+  DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &border_color,
+                        sizeof(border_color));
   DWORD corner_preference = 2;  // DWMWCP_ROUND
-  DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
-                        &corner_preference, sizeof(corner_preference));
+  const HRESULT corner_result =
+      DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
+                            &corner_preference, sizeof(corner_preference));
+  if (SUCCEEDED(corner_result)) {
+    SetPropW(window, kDwmCornersProperty, reinterpret_cast<HANDLE>(1));
+  }
   ApplyRoundedRegion(window);
 
   return OnCreate();
@@ -234,6 +262,46 @@ Win32Window::MessageHandler(HWND hwnd,
         PostQuitMessage(0);
       }
       return 0;
+
+    case WM_NCCALCSIZE: {
+      // Client area covers the entire window: no native frame, no visible
+      // border. Resizing is provided by WM_NCHITTEST below.
+      if (wparam == TRUE) {
+        return 0;
+      }
+      return DefWindowProc(hwnd, message, wparam, lparam);
+    }
+
+    case WM_NCHITTEST: {
+      if (IsZoomed(hwnd) || IsIconic(hwnd)) {
+        return HTCLIENT;
+      }
+      const POINT cursor = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      RECT window_rect;
+      if (!GetWindowRect(hwnd, &window_rect)) {
+        return HTCLIENT;
+      }
+      const UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
+      const int grip =
+          Scale(kResizeBorderThickness, static_cast<double>(dpi) / 96.0);
+      const bool on_left = cursor.x >= window_rect.left &&
+                           cursor.x < window_rect.left + grip;
+      const bool on_right = cursor.x <= window_rect.right &&
+                            cursor.x > window_rect.right - grip;
+      const bool on_top = cursor.y >= window_rect.top &&
+                          cursor.y < window_rect.top + grip;
+      const bool on_bottom = cursor.y <= window_rect.bottom &&
+                             cursor.y > window_rect.bottom - grip;
+      if (on_top && on_left) return HTTOPLEFT;
+      if (on_top && on_right) return HTTOPRIGHT;
+      if (on_bottom && on_left) return HTBOTTOMLEFT;
+      if (on_bottom && on_right) return HTBOTTOMRIGHT;
+      if (on_left) return HTLEFT;
+      if (on_right) return HTRIGHT;
+      if (on_top) return HTTOP;
+      if (on_bottom) return HTBOTTOM;
+      return HTCLIENT;
+    }
 
     case WM_GETMINMAXINFO: {
       auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);

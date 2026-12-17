@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_chrome.dart';
 import 'package:tongdon_desktop/src/desktop_experience.dart';
 import 'package:tongdon_desktop/src/desktop_renderer.dart';
 import 'package:tongdon_desktop/src/desktop_window.dart';
@@ -803,12 +804,77 @@ void main() {
       findsOneWidget,
     );
 
-    // Navigation filtering, sorting and nesting.
+    // Header is three independent fully rounded capsules, about 20% shorter.
+    final logoPill =
+        tester.getRect(find.byKey(const Key('desktop-header-logo-pill')));
+    final navPill =
+        tester.getRect(find.byKey(const Key('desktop-header-nav-pill')));
+    final actionsPill =
+        tester.getRect(find.byKey(const Key('desktop-header-actions-pill')));
+    expect(logoPill.right < navPill.left, isTrue);
+    expect(navPill.right < actionsPill.left, isTrue);
+    for (final key in const [
+      Key('desktop-header-logo-pill'),
+      Key('desktop-header-nav-pill'),
+      Key('desktop-header-actions-pill'),
+    ]) {
+      final decoration = tester
+          .widget<Container>(find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byType(Container),
+              )
+              .first)
+          .decoration as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.circular(999));
+    }
+    expect(
+      tester.getSize(find.byKey(const Key('desktop-header'))).height,
+      lessThan(60),
+    );
+
+    // Navigation filtering, sorting and nesting: active item shows icon +
+    // label in a rounded box; inactive items are icon-only with tooltips.
     expect(find.text('Home Mix'), findsOneWidget);
-    expect(find.text('Movies'), findsOneWidget);
-    expect(find.text('Dramas'), findsOneWidget);
+    expect(find.text('Movies'), findsNothing);
+    expect(find.text('Dramas'), findsNothing);
+    expect(find.byTooltip('Movies'), findsOneWidget);
+    expect(find.byTooltip('Dramas'), findsOneWidget);
     expect(find.text('Mobile Only'), findsNothing);
+    expect(find.byTooltip('Mobile Only'), findsNothing);
     expect(find.text('Inactive Item'), findsNothing);
+    expect(find.byTooltip('Inactive Item'), findsNothing);
+    final homeDecoration = (tester
+        .widget<Container>(find
+            .descendant(
+              of: find.byKey(const ValueKey('desktop-nav-item-nav-home')),
+              matching: find.byType(Container),
+            )
+            .first)
+        .decoration as BoxDecoration);
+    expect(homeDecoration.borderRadius, BorderRadius.circular(999));
+    expect(homeDecoration.color, isNot(Colors.transparent));
+
+    // Hovering an inactive icon reveals a rounded box around it.
+    final navMouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await navMouse.addPointer(location: Offset.zero);
+    addTearDown(navMouse.removePointer);
+    await navMouse.moveTo(tester
+        .getCenter(find.byKey(const ValueKey('desktop-nav-item-nav-movies'))));
+    await tester.pump();
+    final hoveredDecoration = (tester
+        .widget<Container>(find
+            .descendant(
+              of: find.byKey(const ValueKey('desktop-nav-item-nav-movies')),
+              matching: find.byType(Container),
+            )
+            .first)
+        .decoration as BoxDecoration);
+    expect(hoveredDecoration.shape, BoxShape.circle);
+    expect(hoveredDecoration.color, isNot(Colors.transparent));
+    await navMouse.moveTo(Offset.zero);
+    await tester.pump();
+
     final homeX = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-home')))
         .dx;
@@ -837,11 +903,26 @@ void main() {
     expect(playlistX < searchX && searchX < libraryX && libraryX < accountX,
         isTrue);
 
-    // Nested drama region opens the dramas template for the selected region.
+    // Nested drama region opens a Mega Menu for the selected region.
     await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
     await tester.pumpAndSettle();
+    final megaMenu = tester.widget<Container>(
+        find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')));
+    final megaDecoration = megaMenu.decoration as BoxDecoration;
+    expect(megaDecoration.gradient, isNotNull);
+    expect(megaDecoration.borderRadius, BorderRadius.circular(20));
     expect(find.text('Korean (KR)'), findsOneWidget);
     expect(find.text('Japanese (JP)'), findsOneWidget);
+    expect(
+      tester
+          .getTopLeft(
+              find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')))
+          .dy,
+      tester
+          .getTopLeft(
+              find.byKey(const ValueKey('desktop-nav-child-nav-dramas-jp')))
+          .dy,
+    );
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
     await tester.pumpAndSettle();
@@ -1058,5 +1139,171 @@ void main() {
     expect(find.textContaining('Thai Dramas'), findsWidgets);
     expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
         findsOneWidget);
+  });
+
+  testWidgets(
+      'Desktop header square Admin logo hides text and mega menu selects child',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final headerJson = defaultHeaderJson(logoText: 'Mark Only');
+    headerJson['logoShape'] = 'square';
+    final header = ExperienceHeaderConfigDto.fromJson(headerJson);
+    DesktopPageTarget? selected;
+    final navigation = [
+      const DesktopNavEntry(
+        id: 'nav-movies',
+        label: 'Movies',
+        targetPageSlug: '/p/movies',
+      ),
+      const DesktopNavEntry(
+        id: 'nav-dramas',
+        label: 'Dramas',
+        targetPageSlug: '/p/dramas',
+        children: [
+          DesktopNavEntry(
+            id: 'nav-dramas-kr',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+          ),
+        ],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 200,
+            child: DesktopHeader(
+              header: header,
+              navigation: navigation,
+              activeTarget: DesktopPageTarget.parse('/p/movies'),
+              accentColor: TongdonDesignTokens.accent,
+              maximized: false,
+              onHome: () {},
+              onNavSelected: (entry) =>
+                  selected = DesktopPageTarget.parse(entry.targetPageSlug),
+              onActionSelected: (_) {},
+              onMinimize: () {},
+              onToggleMaximize: () {},
+              onClose: () {},
+              onDragStart: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Round mark only for Admin's square logo shape; rectangle shows text.
+    expect(find.byKey(const Key('desktop-header-logo-mark')), findsOneWidget);
+    expect(find.text('Mark Only'), findsNothing);
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('Dramas'), findsNothing);
+    expect(find.byTooltip('Dramas'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    await tester.pumpAndSettle();
+    expect(selected?.pageSlug, 'dramas');
+    expect(selected?.region, 'korean');
+  });
+
+  testWidgets('Desktop mega menu supports solid and gradient styles',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const navigation = [
+      DesktopNavEntry(
+        id: 'nav-compact',
+        label: 'More',
+        targetPageSlug: '/p/more',
+        children: [
+          DesktopNavEntry(
+            id: 'nav-about',
+            label: 'About',
+            targetPageSlug: '/p/about',
+          ),
+        ],
+      ),
+      DesktopNavEntry(
+        id: 'nav-wide',
+        label: 'Explore',
+        targetPageSlug: '/p/explore',
+        children: [
+          DesktopNavEntry(
+              id: 'nav-c1', label: 'Highlights', targetPageSlug: '/p/c1'),
+          DesktopNavEntry(
+              id: 'nav-c2', label: 'Collections', targetPageSlug: '/p/c2'),
+          DesktopNavEntry(
+              id: 'nav-c3', label: 'Trailers', targetPageSlug: '/p/c3'),
+          DesktopNavEntry(
+              id: 'nav-c4', label: 'Interviews', targetPageSlug: '/p/c4'),
+          DesktopNavEntry(
+              id: 'nav-c5', label: 'Clips', targetPageSlug: '/p/c5'),
+        ],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 200,
+            child: DesktopHeader(
+              header: null,
+              navigation: navigation,
+              activeTarget: DesktopPageTarget.home,
+              accentColor: TongdonDesignTokens.accent,
+              maximized: false,
+              onHome: () {},
+              onNavSelected: (_) {},
+              onActionSelected: (_) {},
+              onMinimize: () {},
+              onToggleMaximize: () {},
+              onClose: () {},
+              onDragStart: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-nav-compact')));
+    await tester.pumpAndSettle();
+    final solidMenu = (tester
+        .widget<Container>(
+            find.byKey(const ValueKey('desktop-mega-menu-nav-compact')))
+        .decoration as BoxDecoration);
+    expect(solidMenu.gradient, isNull);
+    expect(solidMenu.color, isNotNull);
+    expect(solidMenu.borderRadius, BorderRadius.circular(20));
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-nav-compact')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-wide')));
+    await tester.pumpAndSettle();
+    final gradientMenu = (tester
+        .widget<Container>(
+            find.byKey(const ValueKey('desktop-mega-menu-nav-wide')))
+        .decoration as BoxDecoration);
+    expect(gradientMenu.gradient, isNotNull);
+    expect(gradientMenu.color, isNull);
   });
 }
