@@ -16,7 +16,43 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+/// Window attribute that requests rounded corners on Windows 11+.
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+
+// Corner radius in logical pixels for the custom borderless shell (18dp).
+constexpr int kWindowCornerRadius = 36;
+
+/// Applies a rounded window region on Windows versions without DWM rounded
+/// corner support and keeps the region square while maximized/minimized.
+void ApplyRoundedRegion(HWND hwnd) {
+  if (!hwnd) {
+    return;
+  }
+  if (IsZoomed(hwnd) || IsIconic(hwnd)) {
+    SetWindowRgn(hwnd, nullptr, TRUE);
+    return;
+  }
+  RECT rect;
+  if (!GetWindowRect(hwnd, &rect)) {
+    return;
+  }
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  const UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
+  const double scale_factor = dpi / 96.0;
+  const int radius = static_cast<int>(kWindowCornerRadius * scale_factor);
+  HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
+  if (region != nullptr) {
+    SetWindowRgn(hwnd, region, TRUE);
+  }
+}
 
 /// Registry key for app theme preference.
 ///
@@ -91,7 +127,7 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     WNDCLASS window_class{};
     window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
     window_class.lpszClassName = kWindowClassName;
-    window_class.style = CS_HREDRAW | CS_VREDRAW;
+    window_class.style = CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
     window_class.hInstance = GetModuleHandle(nullptr);
@@ -134,8 +170,12 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // Frameless shell: no native title bar/caption, but keep thick-frame resize
+  // borders, minimize/maximize box behavior and the system menu.
+  const DWORD window_style = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX |
+                             WS_MAXIMIZEBOX | WS_SYSMENU;
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(), window_style,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -146,11 +186,19 @@ bool Win32Window::Create(const std::wstring& title,
 
   UpdateTheme(window);
 
+  // Prefer DWM rounded corners (Windows 11+); fall back to a window region.
+  DWORD corner_preference = 2;  // DWMWCP_ROUND
+  DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
+                        &corner_preference, sizeof(corner_preference));
+  ApplyRoundedRegion(window);
+
   return OnCreate();
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  const bool shown = ShowWindow(window_handle_, SW_SHOWNORMAL);
+  ApplyRoundedRegion(window_handle_);
+  return shown;
 }
 
 // static
@@ -193,6 +241,16 @@ Win32Window::MessageHandler(HWND hwnd,
       const double scale_factor = dpi / 96.0;
       mmi->ptMinTrackSize.x = Scale(800, scale_factor);
       mmi->ptMinTrackSize.y = Scale(600, scale_factor);
+      // Keep the borderless window inside the monitor work area when maximized.
+      HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO monitor_info{};
+      monitor_info.cbSize = sizeof(MONITORINFO);
+      if (GetMonitorInfo(monitor, &monitor_info)) {
+        mmi->ptMaxPosition.x = monitor_info.rcWork.left - monitor_info.rcMonitor.left;
+        mmi->ptMaxPosition.y = monitor_info.rcWork.top - monitor_info.rcMonitor.top;
+        mmi->ptMaxSize.x = monitor_info.rcWork.right - monitor_info.rcWork.left;
+        mmi->ptMaxSize.y = monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+      }
       return 0;
     }
 
@@ -203,6 +261,7 @@ Win32Window::MessageHandler(HWND hwnd,
 
       SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      ApplyRoundedRegion(hwnd);
 
       return 0;
     }
@@ -213,6 +272,7 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
+      ApplyRoundedRegion(hwnd);
       return 0;
     }
 
