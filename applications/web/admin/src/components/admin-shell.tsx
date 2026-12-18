@@ -66,7 +66,7 @@ function getContextAction(
     case "dashboard":
       return { label: "Analytics (7d)", href: "/dashboard?range=7d" };
     default:
-      return { label: "System Health", href: "/" };
+      return { label: "System Health", href: "/dashboard#system-health" };
   }
 }
 
@@ -292,7 +292,7 @@ export function AdminShell({
 
         <div className="admin-sidebar-footer">
           <Link
-            href="/"
+            href="/dashboard#system-health"
             className="admin-sidebar-health-link"
             title="Operational Health Check"
             data-hint="Operational Health Check"
