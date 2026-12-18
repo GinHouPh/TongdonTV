@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: 2026-12-19 01:55 IST
+updated: 2026-12-19 03:04 IST
 ---
 
 # Current State
@@ -21,9 +21,9 @@ updated: 2026-12-19 01:55 IST
 **Planning stage:** P7 complete — Gate G3 approved (`baseline/v1`); targeted replan `CR-002` (`baseline/v2`)  <!-- P0..P7; only meaningful while Phase = planning -->
 **Project profile:** `Deep`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `M2 (Platform Completion)` — `S-010` (`CR-023` Crimson-Obsidian Studio Web Design System: `TASK-078`–`TASK-082`) completed and merged on `main` (following `S-004` / `S-004A`–`S-004F` / `S-009`)  <!-- see execution/milestones.md -->
+**Active milestone:** `M2 (Platform Completion)` — `S-010` (`CR-023`–`CR-025`: Crimson-Obsidian Studio Web Design System, Root Dashboard Redirect, and Light Mode Across All 15 Themes: `TASK-078`–`TASK-087`) completed and merged on `main` (following `S-004` / `S-004A`–`S-004F` / `S-009`)  <!-- see execution/milestones.md -->
 **Baseline:** `baseline/v2`  <!-- latest git tag baseline/vN, set at Gate G3 -->
-**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`), `S-004A`–`S-004F` (`TASK-030`–`TASK-072`), `S-009` (`TASK-077`), and `S-010` (`TASK-078`–`TASK-082`: Crimson-Obsidian Studio tokens, React `CoverCard`/`ViewModeToggle`/`ThemeSwatchPicker` kit, Admin Console & Consumer Web frosted-glass theme, and live Playwright verification; Flutter apps intentionally excluded per user scope).
+**Trunk status:** `main` holds completed `M0` (`S-000`), `M1` (`S-001`–`S-003`), `M2` `S-004` (`TASK-023`–`TASK-029`), `S-004A`–`S-004F` (`TASK-030`–`TASK-072`), `S-009` (`TASK-077`), and `S-010` (`TASK-078`–`TASK-087`: Crimson-Obsidian Studio tokens, React `CoverCard`/`ViewModeToggle`/`ThemeSwatchPicker` kit with Dark/Light appearance toggle + `Pure Contrast` white swatch light activation, Admin `/` -> `/dashboard` routing, Admin & Consumer Web UI, and live Playwright verification; Flutter apps intentionally excluded per user scope).
 **Next recommended action:** Inspect Admin (`http://127.0.0.1:3101`) or Consumer Web (`http://127.0.0.1:3100`) under Crimson-Obsidian Studio, continue `S-008` mobile widgets (`TASK-073`–`TASK-076`), or proceed to M3 planning when directed by human owner.
 
 ---
