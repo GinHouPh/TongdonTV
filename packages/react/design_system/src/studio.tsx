@@ -2,10 +2,14 @@
 
 import { useState, type JSX, type ReactNode } from "react";
 import {
+  applyStudioMode,
   applyStudioSwatch,
+  getStudioMode,
   hashPaletteForId,
   initStudioTheme,
+  THEME_MODES,
   THEME_SWATCHES,
+  type StudioThemeMode,
   type ThemeSwatch,
 } from "./theme-engine.js";
 
@@ -215,25 +219,61 @@ export function ViewModeToggle({ value, onChange }: ViewModeToggleProps): JSX.El
 export interface ThemeSwatchPickerProps {
   compact?: boolean;
   storageKey?: string;
+  modeStorageKey?: string;
   onChange?: (swatch: ThemeSwatch) => void;
+  onModeChange?: (mode: StudioThemeMode) => void;
 }
 
 export function ThemeSwatchPicker({
   compact = false,
   storageKey = "tongdon_studio_theme_swatch",
+  modeStorageKey = "tongdon_studio_theme_mode",
   onChange,
+  onModeChange,
 }: ThemeSwatchPickerProps): JSX.Element {
-  const [active, setActive] = useState<ThemeSwatch>(() => initStudioTheme(storageKey));
+  const [active, setActive] = useState<ThemeSwatch>(() => initStudioTheme(storageKey, modeStorageKey));
+  const [mode, setMode] = useState<StudioThemeMode>(() => getStudioMode(modeStorageKey));
   const swatches = compact ? THEME_SWATCHES.slice(0, 10) : THEME_SWATCHES;
 
   function handleSelect(id: string) {
-    const next = applyStudioSwatch(id, storageKey);
+    const next = applyStudioSwatch(id, storageKey, modeStorageKey);
+    const updatedMode = getStudioMode(modeStorageKey);
     setActive(next);
+    setMode(updatedMode);
     onChange?.(next);
+  }
+
+  function handleModeSelect(nextMode: StudioThemeMode) {
+    const res = applyStudioMode(nextMode, storageKey, modeStorageKey);
+    setMode(res.mode);
+    setActive(res.swatch);
+    onModeChange?.(res.mode);
   }
 
   return (
     <div className="studio-swatch-picker">
+      <div className="studio-swatch-picker__mode-row">
+        <span className="studio-swatch-picker__label">Appearance</span>
+        <div role="tablist" aria-label="Appearance mode" className="studio-view-toggle">
+          {THEME_MODES.map((m) => {
+            const selected = m === mode;
+            const label = m === "dark" ? "Dark" : "Light";
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => handleModeSelect(m)}
+                className={`studio-view-toggle__btn${selected ? " is-active" : ""}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="studio-swatch-picker__header">
         <span className="studio-swatch-picker__label">Theme Accent</span>
         <span className="studio-swatch-picker__active">{active.name}</span>
@@ -248,6 +288,7 @@ export function ThemeSwatchPicker({
               type="button"
               aria-label={swatch.name}
               aria-pressed={selected}
+              data-light-swatch={swatch.isLightSwatch ? "true" : undefined}
               title={swatch.name}
               onClick={() => handleSelect(swatch.id)}
               className={`studio-swatch-btn${selected ? " is-selected" : ""}`}

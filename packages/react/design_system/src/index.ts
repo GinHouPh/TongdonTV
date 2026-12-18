@@ -42,11 +42,15 @@ export {
   type ViewModeToggleProps,
 } from "./studio.js";
 export {
+  applyStudioMode,
   applyStudioSwatch,
   COVER_PALETTES,
+  getStudioMode,
   hashPaletteForId,
   initStudioTheme,
   JEWEL_BADGES,
+  THEME_MODES,
   THEME_SWATCHES,
+  type StudioThemeMode,
   type ThemeSwatch,
 } from "./theme-engine.js";

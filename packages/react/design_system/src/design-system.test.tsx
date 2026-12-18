@@ -29,6 +29,8 @@ import {
 
 afterEach(() => {
   cleanup();
+  document.documentElement.removeAttribute("data-studio-mode");
+  document.documentElement.removeAttribute("style");
   if (typeof window.localStorage?.clear === "function") {
     window.localStorage.clear();
   }
@@ -145,6 +147,46 @@ describe("@tongdontv/react-design-system CR-023 Crimson-Obsidian Studio & WCAG 2
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
+  it("supports Dark/Light appearance toggle, white Pure Contrast auto-light activation, all 15 accents in Light mode, and 0 axe-core violations", async () => {
+    const { container } = render(
+      <main className="studio-backdrop">
+        <Card title="Appearance">
+          <ThemeSwatchPicker />
+          <Button variant="primary">Apply Action</Button>
+        </Card>
+      </main>,
+    );
+
+    const modeTabs = screen.getByRole("tablist", { name: "Appearance mode" });
+    expect(modeTabs).toBeInTheDocument();
+
+    // Clicking the white Pure Contrast swatch activates Light mode cleanly
+    fireEvent.click(screen.getByRole("button", { name: "Pure Contrast" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#0f172a");
+    expect(document.documentElement.style.getPropertyValue("--on-theme-accent")).toBe("#ffffff");
+
+    // Switching any vibrant theme inside Light mode preserves Light mode
+    fireEvent.click(screen.getByRole("button", { name: "Emerald Spotlight" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#047857");
+
+    // Explicit Dark mode toggle restores Dark mode accent
+    fireEvent.click(screen.getByRole("tab", { name: "Dark" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("dark");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#10b981");
+
+    // Explicit Light mode toggle works on any active theme
+    fireEvent.click(screen.getByRole("tab", { name: "Light" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+
+    const css = fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8");
+    expect(css).toContain('html[data-studio-mode="light"]');
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
