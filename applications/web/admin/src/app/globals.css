@@ -681,7 +681,7 @@ body {
   padding: 7px 14px;
   border-radius: var(--studio-radius-control, 12px);
   background: linear-gradient(135deg, var(--theme-accent-soft, #ff2d55), var(--theme-accent, #e11d48));
-  color: var(--action-fg);
+  color: var(--on-theme-accent, #ffffff);
   box-shadow: 0 10px 28px -6px var(--theme-glow, rgba(225, 29, 72, 0.44));
   font-family: var(--font-display-stack);
   font-size: 0.72rem;
@@ -2935,4 +2935,82 @@ dd {
 .admin-workspace .exp-section-card {
   padding: 8px 10px;
   gap: 6px;
+}
+
+/* CR-025 Light Appearance Mode bindings supporting all 15 runtime swatches */
+html[data-studio-mode="light"] {
+  color-scheme: light;
+  --studio-canvas: #f6f7fb;
+  --studio-login-canvas: #eef0f6;
+  --studio-surface: #ffffff;
+  --studio-surface-elevated: #f1f5f9;
+  --studio-glass-bg: rgba(255, 255, 255, 0.86);
+  --studio-glass-border: rgba(15, 23, 42, 0.11);
+  --surface: #ffffff;
+  --surface-raised: #f8fafc;
+  --surface-elevated: #eef2f7;
+  --surface-badge: #f1f5f9;
+  --surface-glass: rgba(255, 255, 255, 0.86);
+  --surface-input-well: rgba(255, 255, 255, 0.94);
+  --border: rgba(15, 23, 42, 0.11);
+  --text: #0f172a;
+  --text-body: #1e293b;
+  --text-muted: #475569;
+  --text-meta: #475569;
+  --action-fg: var(--on-theme-accent, #ffffff);
+  --accent-text: var(--theme-accent, #e11d48);
+  --info: #1d4ed8;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+}
+
+html[data-studio-mode="light"] body {
+  background:
+    radial-gradient(920px 560px at 82% -10%, var(--theme-ambient, rgba(225, 29, 72, 0.14)), transparent 62%),
+    radial-gradient(760px 520px at 14% 110%, var(--theme-ambient-mid, rgba(225, 29, 72, 0.05)), transparent 64%),
+    #f6f7fb;
+  color: #1e293b;
+}
+
+html[data-studio-mode="light"] .admin-hero-banner {
+  background:
+    linear-gradient(125deg, var(--theme-ambient, rgba(225, 29, 72, 0.12)) 0%, rgba(255, 255, 255, 0.96) 60%),
+    #ffffff;
+}
+
+html[data-studio-mode="light"] .admin-dock,
+html[data-studio-mode="light"] .admin-header,
+html[data-studio-mode="light"] .admin-sidebar,
+html[data-studio-mode="light"] .admin-popover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.14);
+}
+
+html[data-studio-mode="light"] .admin-subsidebar {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.11);
+}
+
+html[data-studio-mode="light"] .admin-media-thumb,
+html[data-studio-mode="light"] .exp-page-thumb {
+  background: linear-gradient(135deg, var(--theme-ambient, rgba(225, 29, 72, 0.14)), #e2e8f0);
+}
+
+html[data-studio-mode="light"] .exp-section-canvas {
+  background: rgba(241, 245, 249, 0.72);
+}
+
+html[data-studio-mode="light"] .exp-modal-backdrop {
+  background: rgba(15, 23, 42, 0.42);
+}
+
+html[data-studio-mode="light"] .exp-modal-card {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+html[data-studio-mode="light"] .exp-dr002-badge {
+  color: #9f1239;
 }
