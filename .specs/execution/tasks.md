@@ -1613,5 +1613,24 @@ updated: 2026-12-15
 **Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: CSP/test regression
 **Review required:** no   **Risk:** low
 
+### TASK-088: Enable Header Profile Click Routing to `/profile` Page (`CR-026`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-001 · CAP-002 · US-001 · US-003 · NFR-A11Y-001
+**Objective:** Make the operator profile area in `applications/web/admin/src/components/admin-shell.tsx` link to `/profile` (keeping `"Sign out"` icon button as a valid sibling), style `.admin-profile-link` in `src/app/globals.css`, and create `applications/web/admin/src/app/profile/page.tsx` displaying operator identity, assigned roles, MFA/session status, and `ThemeSwatchPicker`.
+**Depends on:** TASK-086
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-026`)
+**Context pack:** Accessible to any authenticated admin operator (`0` `axe-core` violations, clean link semantics).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add `applications/web/admin/tests/admin-cr026-profile.test.tsx` asserting Header contains `<Link href="/profile">` and `AdminProfilePage` renders operator metadata, roles, appearance picker, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin passes tests/typecheck/lint/build and `.specs/state/completed/TASK-088.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: shell test failure
+**Review required:** no   **Risk:** low
+
+
 
 

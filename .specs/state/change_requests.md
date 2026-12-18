@@ -464,6 +464,25 @@ Recommended: A
 Decision: Human project owner requested fixing white theme swatch & adding Light mode with existing themes on 2026-12-19 (`CR-025`).
 Outcome: Approved on `main`; queued for sequential execution.
 
+## CR-026: Clickable Admin Header Profile Routing to `/profile` (`TASK-088`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0430   Date: 2026-12-19   Raised from: human direction (`"enable routing to Profile page when the profile is clicked"`)
+Change:
+1. Update `.admin-profile-pill` in `applications/web/admin/src/components/admin-shell.tsx` so clicking the operator avatar/email/role link navigates cleanly to `/profile` (`<Link href="/profile">` sibling to the `"Sign out"` icon button), with hover zoom and hint tooltip in `globals.css`.
+2. Add `applications/web/admin/src/app/profile/page.tsx` rendering the signed-in operator's profile, assigned RBAC role badges, authentication/MFA status, and `ThemeSwatchPicker` inside `AdminShell` (`0` `axe-core` violations).
+Why: The Header profile pill previously displayed operator email and role as static unclickable text.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, US-001, US-003, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-088` to `S-010` (`applications/web/admin/**`)
+  Contracts and ADRs: `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Admin unit + `axe-core` test (`tests/admin-cr026-profile.test.tsx`) verifying header `<Link href="/profile">` and `/profile` page rendering
+  Effort / schedule / risk: < 30m in 1 task, low risk
+Options: A (make header profile pill link to `/profile` + add `/profile` page inside `AdminShell`) | B (route header profile click to `/settings/admins`)
+Recommended: A
+Decision: Human project owner requested routing to Profile page on profile click on 2026-12-19.
+Outcome: Approved on `main`; queued as `TASK-088`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
