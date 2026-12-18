@@ -2562,6 +2562,214 @@ dd {
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+/* App Experience Pages Hierarchy View */
+.exp-hierarchy {
+  display: grid;
+  gap: 10px;
+}
+
+.exp-tree-root,
+.exp-tree-branch,
+.exp-tree-props {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.exp-tree-root {
+  display: grid;
+  gap: 10px;
+}
+
+.exp-tree-page {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 10px;
+}
+
+.exp-tree-page-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.exp-tree-page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.exp-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.exp-tree-toggle:hover {
+  border-color: var(--accent);
+}
+
+.exp-tree-page-body {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.exp-tree-branch {
+  display: grid;
+  gap: 8px;
+  padding-left: 16px;
+  margin-left: 6px;
+  border-left: 1px dashed var(--border);
+}
+
+.exp-tree-item {
+  display: grid;
+  gap: 5px;
+}
+
+.exp-tree-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.exp-tree-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.exp-tree-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-body);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.exp-tree-id {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.exp-tree-muted {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.exp-tree-props {
+  display: grid;
+  gap: 3px;
+  margin-left: 26px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+.exp-tree-props > li {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.exp-tree-prop-label {
+  flex: 0 0 130px;
+  color: var(--text-muted);
+}
+
+.exp-tree-prop-value {
+  flex: 1 1 200px;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.exp-tree-empty {
+  margin-left: 16px;
+  padding: 4px 0 4px 10px;
+  border-left: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.exp-tree-components-wrap {
+  margin-left: 26px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  display: grid;
+  gap: 4px;
+}
+
+.exp-tree-components-title {
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.exp-tree-components {
+  padding-left: 0;
+  margin-left: 0;
+  border-left: none;
+  gap: 6px;
+}
+
+.exp-tree-component {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+.exp-tree-badge--component {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+.admin-workspace .exp-tree-page {
+  padding: 6px 8px;
+}
+
+.admin-workspace .exp-tree-node,
+.admin-workspace .exp-tree-props > li {
+  font-size: 11px;
+}
+
 .exp-modal-backdrop {
   position: fixed;
   inset: 0;

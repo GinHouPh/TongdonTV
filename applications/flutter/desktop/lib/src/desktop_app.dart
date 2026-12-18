@@ -11,6 +11,7 @@ import 'desktop_catalog.dart';
 import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
+import 'desktop_live_tv.dart';
 import 'desktop_renderer.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_detail.dart';
@@ -704,48 +705,30 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     return catalog;
   }
 
+  /// Sections published in Admin App Experience for this page/platform;
+  /// empty when no desktop layout is authored.
+  List<ExperienceSectionDto> _authoredSections(
+      ExperienceBootstrapDto? bootstrap) {
+    if (bootstrap == null) return const <ExperienceSectionDto>[];
+    return bootstrap.page.sections.isNotEmpty
+        ? bootstrap.page.sections
+        : desktopSectionsFromRails(bootstrap.page.rails);
+  }
+
   List<ExperienceSectionDto> _resolveSections(
       ExperienceBootstrapDto? bootstrap) {
-    final authored = bootstrap == null
-        ? const <ExperienceSectionDto>[]
-        : (bootstrap.page.sections.isNotEmpty
-            ? bootstrap.page.sections
-            : desktopSectionsFromRails(bootstrap.page.rails));
+    final authored = _authoredSections(bootstrap);
     final template = buildDesktopFallbackSections(
       target: _target,
       catalog: _fallbackCatalog(),
       continueWatching: _continueWatching,
       selectedGenre: _selectedGenre,
     );
-    if (authored.isEmpty) return template;
-    final authoredHasContent = authored.any((section) =>
-        section.items.isNotEmpty ||
-        section.genres.isNotEmpty ||
-        section.tags.isNotEmpty ||
-        section.persons.isNotEmpty);
-    if (authoredHasContent) return authored;
-    // Admin published only placeholder banner(s) without content: keep those
-    // and append the built-in Desktop template sections below them.
-    const bannerTypes = {
-      'main_banner',
-      'hero_banner',
-      'simple_banner',
-      'promo_banner'
-    };
-    final merged = <ExperienceSectionDto>[...authored];
-    final seen =
-        authored.map((s) => '${s.type}:${s.title.toLowerCase()}').toSet();
-    for (final section in template) {
-      if (bannerTypes.contains(section.type)) continue;
-      final hasContent = section.items.isNotEmpty ||
-          section.genres.isNotEmpty ||
-          section.tags.isNotEmpty ||
-          section.persons.isNotEmpty;
-      if (!hasContent && section.type != 'continue_watching') continue;
-      if (!seen.add('${section.type}:${section.title.toLowerCase()}')) continue;
-      merged.add(section);
-    }
-    return merged;
+    // A published Admin layout is authoritative: render exactly the sections
+    // configured in App Experience, even when they carry no bound content yet.
+    if (authored.isNotEmpty) return authored;
+    // No published layout for this platform: use the built-in native template.
+    return template;
   }
 
   @override
@@ -1080,12 +1063,16 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             sections.first.type == 'hero_banner' ||
             sections.first.type == 'simple_banner' ||
             sections.first.type == 'promo_banner');
+    // The built-in Live TV template is the dedicated schedule screen; an
+    // Admin-published desktop layout for the page stays authoritative.
+    final builtInLiveTv =
+        desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
+            _authoredSections(bootstrap).isEmpty;
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,
       accentColor: accent,
       selectedGenre: _selectedGenre,
-      showContinueWatchingFirst: _target.pageSlug == 'home',
       onTitleSelected: (item) => unawaited(_openTitle(item.slug)),
       onContinueWatching: (item) => unawaited(_openTitle(item.slug)),
       onCtaSelected: _handleCta,
@@ -1103,6 +1090,13 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
               Padding(
                 padding: EdgeInsets.only(top: topClearance + 56),
                 child: const Center(child: CircularProgressIndicator()),
+              )
+            else if (builtInLiveTv)
+              // Live TV template draws its own full-bleed hero behind the
+              // floating header.
+              DesktopLiveTvPage(
+                accentColor: accent,
+                headerClearance: _floatingHeaderClearance,
               )
             else if (leadsWithBanner)
               // Banner pages run full-bleed behind the floating header.

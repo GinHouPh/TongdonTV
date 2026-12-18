@@ -1140,7 +1140,7 @@ void main() {
   });
 
   testWidgets(
-      'banner-only Admin pages append catalog-backed Desktop template sections',
+      'Admin-published page layout renders verbatim; native templates only when unpublished',
       (tester) async {
     tester.view.physicalSize = const Size(1700, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -1198,16 +1198,25 @@ void main() {
 
     await _pumpAndSignIn(tester, adapter, catalog: catalog);
 
-    // Authored banner stays, template sections fill the page below it.
+    // The published Mix/home layout is rendered exactly as authored: the
+    // single placeholder hero stays and no template sections are appended,
+    // even though the desktop catalog and continue-watching data are loaded.
     expect(find.byKey(const ValueKey('desktop-hero-authored-hero')),
         findsOneWidget);
     expect(find.text('Admin hero only'), findsOneWidget);
-    expect(find.text('Top 10 Movies'), findsOneWidget);
-    expect(find.text('Upcoming'), findsOneWidget);
-    expect(find.byKey(const ValueKey('desktop-card-fallback-top-ten-cat-1')),
+    expect(find.byKey(const ValueKey('desktop-cta-authored-hero')),
         findsOneWidget);
+    final homeRenderer = tester.widget<DesktopExperienceRenderer>(
+        find.byType(DesktopExperienceRenderer));
+    expect(homeRenderer.sections.map((s) => s.id).toList(), ['authored-hero']);
+    expect(find.text('Top 10 Movies'), findsNothing);
+    expect(find.text('Upcoming'), findsNothing);
+    expect(find.text('Trending Now'), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-card-fallback-top-ten-cat-1')),
+        findsNothing);
 
-    // Built-in Movies fallback template is populated from the catalog.
+    // Built-in Movies fallback template is populated from the catalog when no
+    // Admin layout is published for that page/platform.
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-movies')));
     await tester.pumpAndSettle();
@@ -1215,17 +1224,17 @@ void main() {
     expect(find.byKey(const ValueKey('desktop-card-fallback-movies-all-cat-1')),
         findsOneWidget);
 
-    // Live TV authored banner does not suppress the 22 category chips.
+    // A published Live TV layout is authoritative too: its banner-only layout
+    // does not fall back to the 22 category chips.
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
     await tester.pumpAndSettle();
-    expect(find.text('Live TV Categories'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-hero-authored-live-banner')),
+        findsOneWidget);
+    expect(find.text('Live TV Categories'), findsNothing);
     expect(
         find.byKey(const ValueKey('desktop-chip-fallback-live-categories-0')),
-        findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('desktop-chip-fallback-live-categories-21')),
-        findsOneWidget);
+        findsNothing);
 
     // Genres and Dramas remain separate classification templates.
     await tester
@@ -1268,6 +1277,70 @@ void main() {
     expect(find.textContaining('Thai Dramas'), findsWidgets);
     expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
         findsOneWidget);
+  });
+
+  testWidgets(
+      'Mix/home renders Admin-authored sections in order without a forced Continue Watching rail',
+      (tester) async {
+    tester.view.physicalSize = const Size(1700, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      continueWatching: [
+        {
+          'title':
+              titleJson(id: 'cw-1', slug: 'in-progress', title: 'In Progress'),
+          'positionSeconds': 120,
+          'durationSeconds': 600,
+        },
+      ],
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        sections: [
+          {
+            'id': 'home-hero',
+            'type': 'main_banner',
+            'title': 'Mix',
+            'headline': 'Admin Mix Headline',
+            'subheadline': 'Admin Mix Subheadline',
+            'items': [
+              titleJson(id: 'cat-1', slug: 'cat-movie', title: 'Catalog Movie')
+            ],
+          },
+          {
+            'id': 'home-rail',
+            'type': 'collection_rail',
+            'title': 'Admin Curated Rail',
+            'cardStyle': 'portrait',
+            'items': [
+              titleJson(
+                  id: 'cat-2',
+                  slug: 'cat-series',
+                  title: 'Catalog Series',
+                  type: 'series'),
+            ],
+          },
+        ],
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter);
+
+    final renderer = tester.widget<DesktopExperienceRenderer>(
+        find.byType(DesktopExperienceRenderer));
+    expect(renderer.sections.map((s) => s.id).toList(),
+        ['home-hero', 'home-rail']);
+    expect(find.text('Admin Mix Headline'), findsOneWidget);
+    expect(find.text('Admin Curated Rail'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-home-rail-cat-2')),
+        findsOneWidget);
+    // Continue Watching data exists, but the Admin layout did not ask for it.
+    expect(find.text('Continue Watching'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('desktop-section-desktop-continue-watching')),
+        findsNothing);
   });
 
   testWidgets(
@@ -1451,5 +1524,44 @@ void main() {
     expect(c1.width, closeTo(c4.width, 0.01));
     expect(c5.width, closeTo(menuRect.width - 34, 0.01));
     expect(c5.top, greaterThan(c1.bottom));
+  });
+
+  testWidgets(
+      'built-in Live TV template renders the dedicated mock schedule screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // No desktop layout is authored for any page: every page uses its
+    // built-in template.
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    // The dedicated Live TV screen replaces the generic section renderer for
+    // the built-in template only.
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-live-hero')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-live-epg-grid')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-hero-fallback-live-hero')),
+        findsNothing);
+    expect(find.byType(DesktopExperienceRenderer), findsNothing);
+
+    // The floating header still overlays the hero at the top of the window.
+    final header = tester.getRect(find.byKey(const Key('desktop-header')));
+    final hero = tester.getRect(find.byKey(const Key('desktop-live-hero')));
+    expect(hero.top, 0);
+    expect(header.top, lessThan(hero.bottom));
+
+    // Dispose the real-time ticker before the test ends.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 }

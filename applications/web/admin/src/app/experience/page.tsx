@@ -2,26 +2,367 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
   ExperiencePageSummaryDto,
   ExperiencePlatform,
+  ExperienceSectionDto,
   ExperienceStarterWidgetType,
+  HomeExperienceDto,
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import {
+  CARD_STYLE_LABELS,
   DEFAULT_STARTER_PAGES,
   EXPERIENCE_PLATFORMS,
+  SECTION_TYPE_META,
   asPlatformTarget,
   sanitizePageSlug,
 } from "@/lib/experience-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 type PageSortKey = "updated_desc" | "name_asc" | "slug_asc" | "version_desc";
-type ViewMode = "grid" | "list";
+type ViewMode = "grid" | "list" | "hierarchy";
+
+type PageLayoutState =
+  | { status: "loading" }
+  | { status: "ready"; data: HomeExperienceDto }
+  | { status: "error"; message: string };
+
+function pageLayoutKey(page: Pick<ExperiencePageSummaryDto, "pageSlug" | "platform">): string {
+  return `${page.pageSlug}::${page.platform}`;
+}
+
+function sectionTypeLabel(type: string): string {
+  const meta = SECTION_TYPE_META[type as keyof typeof SECTION_TYPE_META];
+  return meta ? `${meta.label} (${type})` : type;
+}
+
+type MetaRow = { label: string; value: string };
+
+interface SectionComponentNode {
+  key: string;
+  badge: string;
+  label: string;
+  meta: MetaRow[];
+}
+
+/** Card component name for a bound title type (Movie Card, TV Show Card, ...). */
+function cardComponentBadge(type: string): string {
+  const normalized = type.trim().toLowerCase();
+  switch (normalized) {
+    case "movie":
+      return "Movie Card";
+    case "series":
+      return "TV Show Card";
+    case "season":
+      return "Season Card";
+    case "episode":
+      return "Episode Card";
+    case "short":
+    case "clip":
+      return "Short Card";
+    case "video":
+    case "trailer":
+      return "Video Card";
+    case "audio":
+    case "music":
+      return "Audio Card";
+    default: {
+      const label = normalized ? normalized[0]!.toUpperCase() + normalized.slice(1) : "Title";
+      return `${label} Card`;
+    }
+  }
+}
+
+function titleMetadataRows(item: ExperienceSectionDto["items"][number]): MetaRow[] {
+  const rows: MetaRow[] = [
+    { label: "Title", value: item.title },
+    { label: "Type", value: item.type },
+    { label: "Maturity rating", value: item.maturityRating || "Not rated" },
+    { label: "Slug", value: `/${item.slug}` },
+    { label: "Title ID", value: item.id },
+  ];
+  if (item.genres && item.genres.length > 0) rows.push({ label: "Genres", value: item.genres.join(", ") });
+  if (item.castCrew && item.castCrew.length > 0) rows.push({ label: "Cast & crew", value: `${item.castCrew.length} credit(s)` });
+  if (item.synopsis) rows.push({ label: "Synopsis", value: item.synopsis });
+  return rows;
+}
+
+function isBannerSectionType(type: string): boolean {
+  return (
+    type === "main_banner" ||
+    type === "hero_banner" ||
+    type === "simple_banner" ||
+    type === "promo_banner"
+  );
+}
+
+/** Expands a section widget into its concrete child components + metadata. */
+function describeSectionComponents(section: ExperienceSectionDto): SectionComponentNode[] {
+  const items = section.items ?? [];
+  const components: SectionComponentNode[] = [];
+
+  if (isBannerSectionType(section.type)) {
+    const isPromo = section.type === "simple_banner" || section.type === "promo_banner";
+    const badge = isPromo
+      ? "Banner"
+      : section.type === "hero_banner"
+        ? "Hero"
+        : SECTION_TYPE_META[section.type]?.badge ?? "Hero";
+    const meta: MetaRow[] = [];
+    if (section.layoutVariant) meta.push({ label: "Layout variant", value: section.layoutVariant });
+    if (section.headline) meta.push({ label: "Headline", value: section.headline });
+    if (section.subheadline) meta.push({ label: "Subheadline", value: section.subheadline });
+    if (section.ctaLabel || section.ctaHref) {
+      meta.push({
+        label: "CTA",
+        value: `${section.ctaLabel ?? "Action"}${section.ctaHref ? ` → ${section.ctaHref}` : ""}`,
+      });
+    }
+    if (section.artworkUrl) meta.push({ label: "Artwork URL", value: section.artworkUrl });
+    if (items[0]) {
+      meta.push({ label: "Featured title", value: items[0].title });
+      meta.push({ label: "Featured type", value: items[0].type });
+      meta.push({ label: "Featured rating", value: items[0].maturityRating || "Not rated" });
+      meta.push({ label: "Featured slug", value: `/${items[0].slug}` });
+    } else {
+      meta.push({ label: "Bound title", value: "None bound (placeholder hero/banner)" });
+    }
+    components.push({
+      key: `${section.id}-banner`,
+      badge,
+      label: `${badge} component`,
+      meta,
+    });
+    return components;
+  }
+
+  if (section.type === "genre_tag_widget" || section.type === "category_filter_bar") {
+    const genres = section.genres ?? [];
+    const tags = section.tags ?? [];
+    for (const genre of genres) {
+      components.push({
+        key: `${section.id}-genre-${genre}`,
+        badge: "Genre Chip",
+        label: genre,
+        meta: [{ label: "Filter kind", value: "Genre" }],
+      });
+    }
+    for (const tag of tags) {
+      components.push({
+        key: `${section.id}-tag-${tag}`,
+        badge: "Tag Chip",
+        label: tag,
+        meta: [{ label: "Filter kind", value: "Tag" }],
+      });
+    }
+    return components;
+  }
+
+  if (section.type === "persons_card_rail") {
+    for (const person of section.persons ?? []) {
+      components.push({
+        key: `${section.id}-person-${person.name}`,
+        badge: "Person Card",
+        label: person.name,
+        meta: [
+          { label: "Name", value: person.name },
+          ...(person.role ? [{ label: "Role", value: person.role }] : []),
+          ...(person.avatarUrl ? [{ label: "Avatar URL", value: person.avatarUrl }] : []),
+        ],
+      });
+    }
+    return components;
+  }
+
+  // Card-based widgets: one component node per bound item, typed as Movie Card,
+  // TV Show Card, Season Card, Episode Card, etc.
+  const ranked = section.type === "top_ten_slider";
+  const isContinue = section.type === "continue_watching";
+  items.forEach((item, itemIndex) => {
+    const badge = isContinue ? "Continue Watching Card" : cardComponentBadge(item.type);
+    const meta = titleMetadataRows(item);
+    if (ranked && section.showRankNumbers !== false) {
+      meta.unshift({ label: "Rank", value: `#${itemIndex + 1}` });
+    }
+    components.push({
+      key: `${section.id}-item-${item.id}`,
+      badge,
+      label: item.title,
+      meta,
+    });
+  });
+  return components;
+}
+
+function SectionHierarchyNode({
+  section,
+  index,
+}: {
+  section: ExperienceSectionDto;
+  index: number;
+}): JSX.Element {
+  const items = section.items ?? [];
+  const titleIds = section.titleIds ?? [];
+  const genres = section.genres ?? [];
+  const tags = section.tags ?? [];
+  const persons = section.persons ?? [];
+  const components = describeSectionComponents(section);
+  const props: Array<{ label: string; value: string }> = [
+    { label: "Widget type", value: sectionTypeLabel(section.type) },
+  ];
+  if (section.headline) props.push({ label: "Headline", value: section.headline });
+  if (section.subheadline) props.push({ label: "Subheadline", value: section.subheadline });
+  if (section.ctaLabel || section.ctaHref) {
+    props.push({
+      label: "CTA",
+      value: `${section.ctaLabel ?? "Action"}${section.ctaHref ? ` → ${section.ctaHref}` : ""}`,
+    });
+  }
+  if (section.collectionId) props.push({ label: "Collection binding", value: section.collectionId });
+  if (items.length > 0) {
+    props.push({ label: "Bound titles", value: `${items.length} title(s)` });
+  } else if (titleIds.length > 0) {
+    props.push({ label: "Bound title IDs", value: `${titleIds.length} id(s): ${titleIds.join(", ")}` });
+  } else if (
+    section.type !== "continue_watching" &&
+    section.type !== "genre_tag_widget" &&
+    section.type !== "category_filter_bar" &&
+    section.type !== "persons_card_rail"
+  ) {
+    props.push({ label: "Bound content", value: "None bound (uses page defaults)" });
+  }
+  if (genres.length > 0) props.push({ label: "Genres", value: genres.join(", ") });
+  if (tags.length > 0) props.push({ label: "Tags", value: tags.join(", ") });
+  if (persons.length > 0) {
+    props.push({ label: "Persons", value: persons.map((p) => (p.role ? `${p.name} (${p.role})` : p.name)).join(", ") });
+  }
+  if (section.cardStyle) {
+    props.push({ label: "Card style", value: CARD_STYLE_LABELS[section.cardStyle] ?? section.cardStyle });
+  }
+  if (typeof section.maxItems === "number") props.push({ label: "Max items", value: String(section.maxItems) });
+  if (typeof section.showRankNumbers === "boolean") {
+    props.push({ label: "Rank numbers", value: section.showRankNumbers ? "On" : "Off" });
+  }
+  if (typeof section.autoForSignedIn === "boolean") {
+    props.push({ label: "Auto for signed-in", value: section.autoForSignedIn ? "On" : "Off" });
+  }
+  if (section.displayMode) props.push({ label: "Display mode", value: section.displayMode });
+  if (section.artworkUrl) props.push({ label: "Artwork URL", value: section.artworkUrl });
+
+  return (
+    <li className="exp-tree-item">
+      <div className="exp-tree-node">
+        <span className="exp-tree-order">{index + 1}</span>
+        <span className="exp-tree-badge">{SECTION_TYPE_META[section.type]?.badge ?? section.type}</span>
+        <strong>{section.title || "(untitled section)"}</strong>
+        <code className="exp-tree-id">{section.id}</code>
+      </div>
+      <ul className="exp-tree-props">
+        {props.map((prop) => (
+          <li key={prop.label}>
+            <span className="exp-tree-prop-label">{prop.label}</span>
+            <span className="exp-tree-prop-value">{prop.value}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="exp-tree-components-wrap">
+        <div className="exp-tree-components-title">
+          Components ({components.length})
+        </div>
+        {components.length > 0 ? (
+          <ul className="exp-tree-branch exp-tree-components">
+            {components.map((component) => (
+              <li key={component.key} className="exp-tree-item exp-tree-component">
+                <div className="exp-tree-node">
+                  <span className="exp-tree-badge exp-tree-badge--component">{component.badge}</span>
+                  <strong>{component.label}</strong>
+                </div>
+                <ul className="exp-tree-props">
+                  {component.meta.map((row) => (
+                    <li key={row.label}>
+                      <span className="exp-tree-prop-label">{row.label}</span>
+                      <span className="exp-tree-prop-value">{row.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="exp-tree-empty">
+            No {section.type === "continue_watching"
+              ? "continue-watching items (auto-populated for signed-in viewers)"
+              : "cards bound to this section yet."}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function PageLayoutHierarchy({ layout }: { layout: HomeExperienceDto }): JSX.Element {
+  const meta = layout.pageMeta;
+  const sections = layout.sections ?? [];
+  const rails = layout.rails ?? [];
+  return (
+    <ul className="exp-tree-branch">
+      {meta ? (
+        <li className="exp-tree-item">
+          <div className="exp-tree-node">
+            <span className="exp-tree-badge">Meta</span>
+            <strong>{meta.pageName || "Untitled page"}</strong>
+            {meta.description ? <span className="exp-tree-muted">{meta.description}</span> : null}
+          </div>
+        </li>
+      ) : null}
+      {layout.hero ? (
+        <li className="exp-tree-item">
+          <div className="exp-tree-node">
+            <span className="exp-tree-badge">Hero</span>
+            <strong>Hero title binding</strong>
+            <span className="exp-tree-muted">{JSON.stringify(layout.hero)}</span>
+          </div>
+        </li>
+      ) : null}
+      <li className="exp-tree-item">
+        <div className="exp-tree-node">
+          <span className="exp-tree-badge">Sections</span>
+          <strong>{sections.length} widget section(s) in render order</strong>
+        </div>
+        {sections.length > 0 ? (
+          <ul className="exp-tree-branch">
+            {sections.map((section, index) => (
+              <SectionHierarchyNode key={section.id} section={section} index={index} />
+            ))}
+          </ul>
+        ) : (
+          <div className="exp-tree-empty">No sections configured for this page.</div>
+        )}
+      </li>
+      {rails.length > 0 ? (
+        <li className="exp-tree-item">
+          <div className="exp-tree-node">
+            <span className="exp-tree-badge">Rails</span>
+            <strong>{rails.length} legacy rail(s)</strong>
+          </div>
+          <ul className="exp-tree-props">
+            {rails.map((rail) => (
+              <li key={rail.id}>
+                <span className="exp-tree-prop-label">{rail.title}</span>
+                <span className="exp-tree-prop-value">{rail.items.length} item(s)</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
 
 function formatPageDisplayName(page: ExperiencePageSummaryDto): string {
   if (page.pageName && page.pageName.trim()) return page.pageName.trim();
@@ -54,6 +395,9 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
   const [platformFilter, setPlatformFilter] = useState<string>("all_filter");
   const [sortBy, setSortBy] = useState<PageSortKey>("updated_desc");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [hierarchyLayouts, setHierarchyLayouts] = useState<Record<string, PageLayoutState>>({});
+  const [collapsedPages, setCollapsedPages] = useState<Record<string, boolean>>({});
+  const requestedLayoutKeys = useRef<Set<string>>(new Set());
 
   // Create Page Modal State
   const [createOpen, setCreateOpen] = useState(false);
@@ -120,6 +464,39 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
     });
     return sorted;
   }, [pages, searchQuery, statusFilter, platformFilter, sortBy]);
+
+  const loadPageLayout = useCallback(
+    async (page: Pick<ExperiencePageSummaryDto, "pageSlug" | "platform">, force = false) => {
+      const key = pageLayoutKey(page);
+      if (!force && requestedLayoutKeys.current.has(key)) return;
+      requestedLayoutKeys.current.add(key);
+      setHierarchyLayouts((prev) => ({ ...prev, [key]: { status: "loading" } }));
+      try {
+        const data = await createAdminApiClient().adminGetExperience({
+          platform: asPlatformTarget(page.platform),
+          pageSlug: page.pageSlug,
+        });
+        setHierarchyLayouts((prev) => ({ ...prev, [key]: { status: "ready", data } }));
+      } catch (err) {
+        requestedLayoutKeys.current.delete(key);
+        setHierarchyLayouts((prev) => ({
+          ...prev,
+          [key]: {
+            status: "error",
+            message: err instanceof ApiClientError ? err.message : "Failed to load page layout.",
+          },
+        }));
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (viewMode !== "hierarchy") return;
+    for (const page of filteredPages) {
+      void loadPageLayout(page);
+    }
+  }, [viewMode, filteredPages, loadPageLayout]);
 
   function openCreateModal() {
     setNewPageName("");
@@ -310,6 +687,14 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
                 >
                   List View
                 </Button>
+                <Button
+                  type="button"
+                  variant={viewMode === "hierarchy" ? "primary" : "secondary"}
+                  aria-pressed={viewMode === "hierarchy"}
+                  onClick={() => setViewMode("hierarchy")}
+                >
+                  Hierarchy View
+                </Button>
               </div>
 
               <Button type="button" onClick={openCreateModal}>
@@ -375,6 +760,80 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
                   </Button>
                 )}
               </div>
+            </div>
+          </Card>
+        ) : viewMode === "hierarchy" ? (
+          <Card title={`Page Hierarchy (${filteredPages.length})`}>
+            <div data-testid="exp-pages-hierarchy" className="exp-hierarchy">
+              <ul className="exp-tree-root">
+                {filteredPages.map((pg) => {
+                  const displayName = formatPageDisplayName(pg);
+                  const key = pageLayoutKey(pg);
+                  const domId = `exp-tree-${pg.pageSlug}-${pg.platform}`.replace(/[^a-zA-Z0-9_-]/g, "-");
+                  const collapsed = collapsedPages[key] ?? false;
+                  const layoutState = hierarchyLayouts[key];
+                  const studioHref = `/experience/studio?pageSlug=${encodeURIComponent(pg.pageSlug)}&platform=${encodeURIComponent(pg.platform)}`;
+                  return (
+                    <li key={key} className="exp-tree-page" data-testid={`exp-hierarchy-page-${pg.pageSlug}-${pg.platform}`}>
+                      <div className="exp-tree-page-head">
+                        <button
+                          type="button"
+                          className="exp-tree-toggle"
+                          aria-expanded={!collapsed}
+                          aria-controls={domId}
+                          aria-label={`${collapsed ? "Expand" : "Collapse"} ${displayName} layout hierarchy`}
+                          onClick={() =>
+                            setCollapsedPages((prev) => ({ ...prev, [key]: !collapsed }))
+                          }
+                        >
+                          {collapsed ? "▸" : "▾"}
+                        </button>
+                        <div className="exp-tree-page-title">
+                          <strong>{displayName}</strong>
+                          <code>/{pg.pageSlug}</code>
+                          <span className="exp-tree-badge">{pg.platform.toUpperCase()}</span>
+                          <span
+                            className={`admin-status-pill admin-status-pill--${pg.status === "published" ? "live" : "partial"}`}
+                          >
+                            {pg.status.toUpperCase()} · v{pg.version}
+                          </span>
+                          <span className="exp-tree-muted">{pg.sectionCount} section(s)</span>
+                        </div>
+                        <Link
+                          href={studioHref}
+                          aria-label={`Edit ${displayName}`}
+                          className="admin-header-chip-btn"
+                        >
+                          Edit
+                        </Link>
+                      </div>
+                      {!collapsed ? (
+                        <div id={domId} className="exp-tree-page-body">
+                          {!layoutState || layoutState.status === "loading" ? (
+                            <div aria-busy="true" style={{ display: "grid", gap: "6px" }}>
+                              <Skeleton height={22} />
+                              <Skeleton height={22} />
+                            </div>
+                          ) : layoutState.status === "error" ? (
+                            <div style={{ display: "grid", gap: "8px", justifyItems: "start" }}>
+                              <Toast tone="danger" message={layoutState.message} />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => void loadPageLayout(pg, true)}
+                              >
+                                Retry layout
+                              </Button>
+                            </div>
+                          ) : (
+                            <PageLayoutHierarchy layout={layoutState.data} />
+                          )}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </Card>
         ) : viewMode === "grid" ? (
