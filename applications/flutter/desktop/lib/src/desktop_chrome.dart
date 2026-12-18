@@ -291,7 +291,9 @@ class _HeaderPill extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: const Color(0xFF0C0C0C),
+        // 90% transparent capsule fill so page artwork shows through behind the
+        // header; the logo, navigation labels and action items stay opaque.
+        color: const Color(0x1A0C0C0C),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: TongdonDesignTokens.line.withValues(alpha: 0.85),

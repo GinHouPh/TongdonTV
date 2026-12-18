@@ -860,7 +860,25 @@ void main() {
               .first)
           .decoration as BoxDecoration;
       expect(decoration.borderRadius, BorderRadius.circular(999));
+      // Header capsule backgrounds are 90% transparent so page artwork shows
+      // through behind the floating header.
+      expect(decoration.color!.a, closeTo(0.10, 0.01));
     }
+    // The items inside the capsules (logo, navigation labels) stay opaque.
+    final logoLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('desktop-header-logo')),
+        matching: find.text('Admin Studio Logo'),
+      ),
+    );
+    expect(logoLabel.style!.color!.a, 1.0);
+    final navLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('desktop-nav-item-nav-home')),
+        matching: find.text('Home Mix'),
+      ),
+    );
+    expect(navLabel.style!.color!.a, greaterThanOrEqualTo(0.9));
     expect(
       tester.getSize(find.byKey(const Key('desktop-header'))).height,
       lessThan(60),

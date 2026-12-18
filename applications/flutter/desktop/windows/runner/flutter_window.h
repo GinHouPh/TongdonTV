@@ -8,6 +8,7 @@
 #include <flutter/event_stream_handler_functions.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
+#include <flutter/method_result.h>
 
 #include <memory>
 
@@ -28,6 +29,11 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  // Identifier of the Win32 timer that drives the maximize/restore slide.
+  static constexpr UINT_PTR kWindowAnimationTimerId = 0x7A4D;
+  // Duration of the maximize/restore slide in milliseconds.
+  static constexpr UINT kWindowAnimationDurationMs = 220;
+
   // The project to run.
   flutter::DartProject project_;
 
@@ -45,7 +51,38 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> state_sink_;
   bool last_maximized_ = false;
 
+  // Smooth maximize/restore state: the window bounds slide from `from` to
+  // `to` with an ease-out curve instead of snapping in one frame.
+  bool animating_ = false;
+  bool animating_to_maximized_ = false;
+  // True while this window itself calls ShowWindow to enter/leave the
+  // maximized state, so the WM_SYSCOMMAND animation hook ignores its own
+  // state change.
+  bool applying_state_ = false;
+  RECT animation_from_ = {};
+  RECT animation_to_ = {};
+  ULONGLONG animation_started_at_ = 0;
+  // Last known normal (restored) window bounds, used as the restore target.
+  RECT normal_rect_ = {};
+  bool has_normal_rect_ = false;
+  // Method-channel result waiting for the toggleMaximize slide to finish so
+  // the Flutter shell receives the final maximized state.
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+      pending_toggle_result_;
+
   void EmitWindowState();
+
+  // Starts a maximize/restore slide toward the opposite of the current state.
+  // When `animating_` is true afterwards the slide is still running and the
+  // caller must resolve its result later.
+  void ToggleMaximizeAnimated();
+  void StartMaximizeAnimation(const RECT& target, bool maximize);
+  void StepMaximizeAnimation();
+  void FinishMaximizeAnimation(bool cancelled);
+  void CompletePendingToggle();
+  void CaptureNormalRect();
+  void SyncRestorePlacement(const RECT& rect);
+  RECT MaximizedWorkArea();
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
