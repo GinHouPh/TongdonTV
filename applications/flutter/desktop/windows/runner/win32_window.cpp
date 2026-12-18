@@ -163,8 +163,12 @@ bool Win32Window::Create(const std::wstring& title,
   // menu working. Resizing is handled by WM_NCHITTEST below.
   const DWORD window_style = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX |
                              WS_MAXIMIZEBOX | WS_SYSMENU;
-  HWND window = CreateWindow(
-      window_class, title.c_str(), window_style,
+  // WS_EX_APPWINDOW keeps the frameless popup a first-class app window: it
+  // stays in the taskbar and in the Alt+Tab switcher even if the shell treats
+  // an unowned popup as a tool window. The app itself never sets topmost.
+  const DWORD extended_style = WS_EX_APPWINDOW;
+  HWND window = CreateWindowEx(
+      extended_style, window_class, title.c_str(), window_style,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
