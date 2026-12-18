@@ -43,7 +43,7 @@ PointerScrollEvent _wheel(double dy) => PointerScrollEvent(
     );
 
 void main() {
-  testWidgets('mouse wheel glides with an ease-in-out curve instead of jumping',
+  testWidgets('mouse wheel slides with a soft ease-in and ease-out',
       (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
@@ -52,24 +52,29 @@ void main() {
     await tester.sendEventToBinding(_wheel(120));
     await tester.pump();
     // The default scrollable would already be at 120 here; the smooth view
-    // starts its glide from rest (ease-in).
+    // starts its slide from rest (ease-in).
     expect(controller.offset, lessThan(1));
 
     await tester.pump(const Duration(milliseconds: 40));
     final early = controller.offset;
     expect(early, greaterThan(0));
-    expect(early, lessThan(42), reason: 'ease-in should start slowly');
+    expect(early, lessThan(30), reason: 'ease-in should start slowly');
 
     await tester.pump(const Duration(milliseconds: 40));
     final middle = controller.offset;
     expect(middle, greaterThan(early));
-    expect(middle, greaterThan(45));
+    expect(middle, greaterThan(20));
+    expect(middle, lessThan(100), reason: 'still sliding, not a jump');
+
+    await tester.pump(const Duration(milliseconds: 40));
+    final late = controller.offset;
+    expect(late, greaterThan(middle));
 
     await tester.pumpAndSettle();
     expect(controller.offset, closeTo(120, 0.01));
   });
 
-  testWidgets('successive wheel ticks accumulate into one glide',
+  testWidgets('successive wheel ticks slide continuously into one motion',
       (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
@@ -77,22 +82,48 @@ void main() {
 
     await tester.sendEventToBinding(_wheel(100));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 40));
-    final partial = controller.offset;
-    expect(partial, greaterThan(0));
-    expect(partial, lessThan(100));
+    await tester.pump(const Duration(milliseconds: 48));
+    final before = controller.offset;
+    expect(before, greaterThan(0));
+    expect(before, lessThan(100));
 
-    // A second tick while still gliding targets 200 and keeps moving.
+    // A second tick while still sliding extends the same motion: the slide
+    // keeps moving forward with no stall or jump back.
     await tester.sendEventToBinding(_wheel(100));
     await tester.pump();
+    final afterTick = controller.offset;
+    expect(afterTick, greaterThanOrEqualTo(before));
+
     await tester.pump(const Duration(milliseconds: 16));
-    expect(controller.offset, greaterThan(partial));
+    final after = controller.offset;
+    expect(after, greaterThan(afterTick));
+
+    await tester.pump(const Duration(milliseconds: 48));
+    expect(controller.offset, greaterThan(after));
 
     await tester.pumpAndSettle();
     expect(controller.offset, closeTo(200, 0.01));
   });
 
-  testWidgets('wheel glide clamps at the scroll extent', (tester) async {
+  testWidgets('rapid wheel ticks stay monotonic and settle at the total',
+      (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await _pumpView(tester, controller: controller);
+
+    var previous = controller.offset;
+    for (var i = 0; i < 4; i++) {
+      await tester.sendEventToBinding(_wheel(100));
+      await tester.pump(const Duration(milliseconds: 24));
+      expect(controller.offset, greaterThanOrEqualTo(previous));
+      expect(controller.offset, lessThanOrEqualTo(100.0 * (i + 1)));
+      previous = controller.offset;
+    }
+    await tester.pumpAndSettle();
+    expect(controller.offset, closeTo(400, 0.01));
+  });
+
+  testWidgets('wheel slide clamps at the scroll extent', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
     await _pumpView(tester, controller: controller);
@@ -115,6 +146,26 @@ void main() {
     await tester.sendEventToBinding(_wheel(150));
     await tester.pumpAndSettle();
     expect(controller.offset, closeTo(150, 0.01));
+  });
+
+  testWidgets('pointer press stops an in-flight slide', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await _pumpView(tester, controller: controller);
+
+    await tester.sendEventToBinding(_wheel(400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 48));
+    final mid = controller.offset;
+    expect(mid, greaterThan(0));
+    expect(mid, lessThan(400));
+
+    final gesture = await tester.startGesture(const Offset(200, 150));
+    await tester.pump(const Duration(milliseconds: 240));
+    final stopped = controller.offset;
+    expect((stopped - mid).abs(), lessThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('touch/drag scrolling still moves the view', (tester) async {
