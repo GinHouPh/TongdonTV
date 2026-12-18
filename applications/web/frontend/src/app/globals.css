@@ -278,3 +278,51 @@ nav.consumer-nav {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* CR-025 Light Appearance Mode bindings supporting all 15 runtime swatches */
+html[data-studio-mode="light"] {
+  color-scheme: light;
+  --studio-canvas: #f6f7fb;
+  --studio-login-canvas: #eef0f6;
+  --studio-surface: #ffffff;
+  --studio-surface-elevated: #f1f5f9;
+  --studio-glass-bg: rgba(255, 255, 255, 0.86);
+  --studio-glass-border: rgba(15, 23, 42, 0.11);
+  --line: rgba(15, 23, 42, 0.11);
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
+}
+
+html[data-studio-mode="light"] body {
+  background:
+    radial-gradient(920px 560px at 82% -10%, var(--theme-ambient, rgba(225, 29, 72, 0.14)), transparent 62%),
+    radial-gradient(760px 520px at 14% 110%, var(--theme-ambient-mid, rgba(225, 29, 72, 0.05)), transparent 64%),
+    #f6f7fb;
+  color: #0f172a;
+}
+
+html[data-studio-mode="light"] nav.consumer-nav,
+html[data-studio-mode="light"] .consumer-popover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.14);
+}
+
+html[data-studio-mode="light"] .consumer-swatch-btn {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+html[data-studio-mode="light"] .consumer-swatch-btn:hover {
+  background: rgba(15, 23, 42, 0.09);
+}
+
+html[data-studio-mode="light"] .status-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.1);
+}
