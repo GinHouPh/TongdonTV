@@ -32,3 +32,21 @@ export {
   type MediaRailProps,
   type TitleCardProps,
 } from "./media.js";
+export {
+  CoverCard,
+  ThemeSwatchPicker,
+  ViewModeToggle,
+  type CoverCardProps,
+  type StudioViewMode,
+  type ThemeSwatchPickerProps,
+  type ViewModeToggleProps,
+} from "./studio.js";
+export {
+  applyStudioSwatch,
+  COVER_PALETTES,
+  hashPaletteForId,
+  initStudioTheme,
+  JEWEL_BADGES,
+  THEME_SWATCHES,
+  type ThemeSwatch,
+} from "./theme-engine.js";
