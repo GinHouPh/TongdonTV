@@ -1523,3 +1523,22 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 3 · escalate_if: flaky headless glass/scroll assertion
 **Review required:** yes   **Risk:** low
 
+### TASK-083: Route Admin Root (`/`) Directly to `/dashboard` and Consolidate System Health (`CR-024`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** XS
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008
+**Objective:** Replace the M0 walking-skeleton page at `applications/web/admin/src/app/page.tsx` with a direct Next.js redirect to `/dashboard`, update `"System Health"` links in `src/components/admin-shell.tsx` to target `/dashboard#system-health`, anchor `id="system-health"` in `src/app/dashboard/page.tsx`, and update `tests/smoke.spec.ts`.
+**Depends on:** TASK-080
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-024`)
+**Context pack:** Preserve `AdminShell` auth gate and Readiness/SystemHealth panels on `/dashboard`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add `applications/web/admin/tests/admin-cr024-root-redirect.test.tsx` asserting `/` invokes `redirect("/dashboard")` and `AdminShell` `"System Health"` points to `/dashboard#system-health`.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin passes test/typecheck/lint/build and `.specs/state/completed/TASK-083.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: redirect breaks SSR build
+**Review required:** no   **Risk:** low
+
+

@@ -425,6 +425,25 @@ Recommended: A
 Decision: Human project owner approved Web Only + preserved 3-level Admin shell on 2026-12-19 (`CR-023`).
 Outcome: Approved on `main`; queued for sequential worktree execution.
 
+## CR-024: Route Admin Console Root (`/`) Directly to `/dashboard` (`TASK-083`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0300   Date: 2026-12-19   Raised from: human direction (`"after login i see weired UI at the first step, can we route directly to the Dashboard"`)
+Change:
+1. Update `applications/web/admin/src/app/page.tsx` (`/`) to redirect directly to `/dashboard` instead of rendering the unstyled M0 walking-skeleton `"Operational health"` page.
+2. Update `"System Health"` links in `applications/web/admin/src/components/admin-shell.tsx` to target `/dashboard#system-health`, add `id="system-health"` to the readiness/health section on `applications/web/admin/src/app/dashboard/page.tsx`, and align `applications/web/admin/tests/smoke.spec.ts`.
+Why: Opening `http://localhost:3101/` (or clicking `"System Health"`) rendered an unstyled M0 walking-skeleton page outside `AdminShell` instead of routing straight to the Admin Dashboard.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008
+  Slices and tasks: Adds `TASK-083` to `S-010` (`applications/web/admin/**`)
+  Contracts and ADRs: `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Admin Vitest redirect & shell link unit test + updated Playwright smoke check
+  Effort / schedule / risk: < 30m in 1 task, low risk
+Options: A (redirect `/` -> `/dashboard` and point `System Health` to `/dashboard#system-health`) | B (keep M0 walking-skeleton page on `/`)
+Recommended: A
+Decision: Human project owner requested direct Dashboard routing on 2026-12-19.
+Outcome: Approved on `main`; queued as `TASK-083`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
