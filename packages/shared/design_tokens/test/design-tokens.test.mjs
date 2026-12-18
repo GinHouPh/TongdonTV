@@ -132,6 +132,45 @@ test("all Crimson-Obsidian foreground/surface pairs meet WCAG 2.2 AA (>= 4.5:1)"
   }
 });
 
+test("CR-025 Light mode tokens, ivory-contrast light activation, and WCAG contrast >= 4.5:1", async () => {
+  const mod = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
+  const { tokens, THEME_SWATCHES, THEME_MODES } = mod;
+
+  assert.deepEqual(THEME_MODES, ["dark", "light"]);
+  assert.equal(tokens.color.surface.light.canvas, "#f6f7fb");
+  assert.equal(tokens.color.surface.light.elevated, "#ffffff");
+  assert.equal(tokens.color.surface.light.subtle, "#f1f5f9");
+  assert.equal(tokens.color.text.light.primary, "#0f172a");
+  assert.equal(tokens.color.text.light.muted, "#475569");
+
+  const pureContrast = THEME_SWATCHES.find((s) => s.id === "ivory-contrast");
+  assert.ok(pureContrast, "ivory-contrast swatch must exist");
+  assert.equal(pureContrast.defaultMode, "light");
+  assert.equal(pureContrast.isLightSwatch, true);
+
+  for (const s of THEME_SWATCHES) {
+    assert.ok(s.onAccent && s.lightAccent && s.lightAmbient, `${s.id} must define Light mode & onAccent metadata`);
+  }
+
+  for (const bg of [tokens.color.surface.light.canvas, tokens.color.surface.light.elevated, tokens.color.surface.light.subtle]) {
+    for (const fg of [
+      tokens.color.text.light.primary,
+      tokens.color.text.light.secondary,
+      tokens.color.text.light.muted,
+      tokens.color.semantic.light.danger,
+      tokens.color.semantic.light.success,
+      tokens.color.semantic.light.info,
+    ]) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg} light contrast < 4.5`);
+    }
+  }
+
+  const css = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.css"), "utf8");
+  assert.match(css, /html\[data-studio-mode="light"\]/);
+  assert.match(css, /--studio-canvas:\s*#f6f7fb;/);
+  assert.match(css, /--on-theme-accent:/);
+});
+
 test("generated CSS and Dart snapshots match CR-023 Crimson-Obsidian tokens and pass DR-006 clean-room check", () => {
   const css = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.css"), "utf8");
   const dart = fs.readFileSync(path.join(PKG_DIR, "dist/design_tokens.dart"), "utf8");
