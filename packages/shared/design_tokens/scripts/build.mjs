@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { COVER_PALETTES, JEWEL_BADGES, THEME_SWATCHES, tokens } from "../src/tokens.mjs";
+import { COVER_PALETTES, JEWEL_BADGES, THEME_MODES, THEME_SWATCHES, tokens } from "../src/tokens.mjs";
 
 const PKG_DIR = path.resolve(import.meta.dirname, "..");
 const DIST_DIR = path.join(PKG_DIR, "dist");
@@ -65,6 +65,7 @@ function buildSchemaAliases() {
     `  /* Clean-room CR-023 Crimson-Obsidian Studio Schema Variables */`,
     `  --theme-accent: ${palette.accent};`,
     `  --theme-accent-soft: ${palette.accentSoftToken};`,
+    `  --on-theme-accent: ${palette.onAccent};`,
     `  --theme-glow: ${palette.themeGlow};`,
     `  --theme-ambient: ${palette.themeAmbient};`,
     `  --theme-ambient-mid: ${palette.themeAmbientMid};`,
@@ -145,15 +146,31 @@ function buildSchemaAliases() {
     `  color-scheme: dark;`,
     `}`,
     ``,
-    `html.light {`,
+    `html[data-studio-mode="light"], html.light {`,
+    `  --studio-canvas: ${surface.light.canvas};`,
+    `  --studio-canvas-deep: #eef0f6;`,
+    `  --studio-surface: ${surface.light.elevated};`,
+    `  --studio-surface-elevated: ${surface.light.subtle};`,
+    `  --studio-glass-bg: ${surface.light.glassBg};`,
+    `  --studio-border: ${surface.light.border};`,
+    `  --studio-input-bg: rgba(15, 23, 42, 0.045);`,
+    `  --studio-input-border: rgba(15, 23, 42, 0.14);`,
+    `  --studio-cover-bottom-rim: rgba(15, 23, 42, 0.12);`,
+    `  --td-color-text-dark-primary: ${text.light.primary};`,
+    `  --td-color-text-dark-secondary: ${text.light.secondary};`,
+    `  --td-color-text-dark-muted: ${text.light.muted};`,
     `  --color-ink: ${surface.light.canvas};`,
     `  --color-surface: ${surface.light.elevated};`,
     `  --color-box: ${surface.light.subtle};`,
     `  --color-line: ${surface.light.border};`,
     `  --color-muted: ${text.light.muted};`,
+    `  --color-muted-aa: ${text.light.muted};`,
     `  --color-body: ${text.light.secondary};`,
     `  --color-headline: ${text.light.primary};`,
-    `  --color-accent-soft: rgba(225, 29, 72, 0.09);`,
+    `  --color-white: ${text.light.primary};`,
+    `  --color-accent-soft: rgba(225, 29, 72, 0.1);`,
+    `  --shadow-modal: 0 20px 50px -15px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);`,
+    `  --shadow-dock: 0 16px 40px -10px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8);`,
     `  color-scheme: light;`,
   ];
 }
@@ -229,17 +246,28 @@ function renderDtsType(val, indent = "  ") {
 
 function buildDts() {
   return [
+    `export type StudioThemeMode = "dark" | "light";`,
     "export interface ThemeSwatch {",
     "  readonly id: string;",
     "  readonly name: string;",
     "  readonly accent: string;",
     "  readonly accentSoft: string;",
+    "  readonly onAccent: string;",
     "  readonly glow: string;",
     "  readonly ambient: string;",
     "  readonly ambientMid: string;",
+    "  readonly lightAccent: string;",
+    "  readonly lightAccentSoft: string;",
+    "  readonly lightOnAccent: string;",
+    "  readonly lightGlow: string;",
+    "  readonly lightAmbient: string;",
+    "  readonly lightAmbientMid: string;",
     "  readonly swatchBg: string;",
+    "  readonly defaultMode?: StudioThemeMode;",
+    "  readonly isLightSwatch?: boolean;",
     "  readonly premium?: boolean;",
     "}",
+    `export declare const THEME_MODES: readonly StudioThemeMode[];`,
     `export declare const THEME_SWATCHES: readonly ThemeSwatch[];`,
     `export declare const COVER_PALETTES: readonly string[];`,
     `export declare const JEWEL_BADGES: ${renderDtsType(JEWEL_BADGES, "")};`,
@@ -251,6 +279,7 @@ function buildDts() {
 function buildEsm() {
   return [
     "// Generated clean-room ESM token bundle for TongdonTV (CR-023).",
+    `export const THEME_MODES = ${JSON.stringify(THEME_MODES)};`,
     `export const THEME_SWATCHES = ${JSON.stringify(THEME_SWATCHES, null, 2)};`,
     `export const COVER_PALETTES = ${JSON.stringify(COVER_PALETTES, null, 2)};`,
     `export const JEWEL_BADGES = ${JSON.stringify(JEWEL_BADGES, null, 2)};`,
@@ -264,7 +293,7 @@ const outputs = {
   "index.d.ts": buildDts(),
   "tokens.css": buildCss(),
   "design_tokens.dart": buildDart(),
-  "tokens.json": `${JSON.stringify({ tokens, THEME_SWATCHES, COVER_PALETTES, JEWEL_BADGES }, null, 2)}\n`,
+  "tokens.json": `${JSON.stringify({ tokens, THEME_MODES, THEME_SWATCHES, COVER_PALETTES, JEWEL_BADGES }, null, 2)}\n`,
 };
 
 if (checkOnly) {
