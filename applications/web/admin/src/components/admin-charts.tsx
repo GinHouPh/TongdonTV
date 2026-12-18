@@ -6,11 +6,11 @@ import { BadgeTag, CircularIconContainer, type BadgeTone } from "@tongdontv/reac
 export type ChartTone = "coral" | "info" | "success" | "warning" | "ash";
 
 const TONE_HEX: Record<ChartTone, string> = {
-  coral: "#d90429",
-  info: "#56c2ff",
-  success: "#59d499",
-  warning: "#fbbf24",
-  ash: "#d8d8d8",
+  coral: "var(--theme-accent, #e11d48)",
+  info: "#38bdf8",
+  success: "#10b981",
+  warning: "#f59e0b",
+  ash: "#f4f4f6",
 };
 
 export interface SparklineSvgProps {
@@ -202,13 +202,13 @@ export function RevenueAreaChart({ points }: { points: readonly TrendPoint[] }):
   return (
     <div className="admin-chart-frame" data-testid="business-trend-chart">
       <svg viewBox={`0 0 ${width} ${height}`} className="admin-chart-svg" role="img" aria-label="Revenue trend chart">
-        <line x1={padX} y1={padY} x2={width - padX} y2={padY} stroke="#2c2c2c" strokeWidth="1" />
-        <line x1={padX} y1={height / 2} x2={width - padX} y2={height / 2} stroke="#2c2c2c" strokeWidth="1" />
-        <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="#383838" strokeWidth="1" />
-        <path d={areaPath} fill="#d90429" fillOpacity="0.18" />
-        <path d={linePath} fill="none" stroke="#d90429" strokeWidth="2.4" strokeLinecap="square" />
+        <line x1={padX} y1={padY} x2={width - padX} y2={padY} stroke="#17171d" strokeWidth="1" />
+        <line x1={padX} y1={height / 2} x2={width - padX} y2={height / 2} stroke="#17171d" strokeWidth="1" />
+        <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="rgba(255,255,255,0.09)" strokeWidth="1" />
+        <path d={areaPath} fill="var(--theme-accent, #e11d48)" fillOpacity="0.18" />
+        <path d={linePath} fill="none" stroke="var(--theme-accent, #e11d48)" strokeWidth="2.4" strokeLinecap="round" />
         {coords.map((c) => (
-          <circle key={c.label} cx={c.x} cy={c.y} r="3.5" fill="#ffffff" stroke="#d90429" strokeWidth="1.5" />
+          <circle key={c.label} cx={c.x} cy={c.y} r="3.5" fill="#ffffff" stroke="var(--theme-accent, #e11d48)" strokeWidth="1.5" />
         ))}
       </svg>
       <div className="admin-chart-axis-labels">
