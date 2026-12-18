@@ -1,0 +1,163 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// One cast or crew credit parsed from the catalog title payload.
+class DesktopCastMember {
+  const DesktopCastMember({required this.name, required this.role});
+
+  final String name;
+  final String role;
+}
+
+/// Rich presentation metadata for the Desktop title detail page.
+///
+/// The frozen shared Flutter DTO only carries summary fields, so the Desktop
+/// app reads the additional public catalog fields directly and degrades to an
+/// empty value set whenever a field or the request itself is unavailable.
+class DesktopTitleExtras {
+  const DesktopTitleExtras({
+    this.tagline,
+    this.genres = const [],
+    this.publishAt,
+    this.runtimeMinutes,
+    this.spokenLanguages = const [],
+    this.productionCountries = const [],
+    this.productionCompanies = const [],
+    this.cast = const [],
+    this.relatedTitleIds = const [],
+  });
+
+  final String? tagline;
+  final List<String> genres;
+  final DateTime? publishAt;
+  final int? runtimeMinutes;
+  final List<String> spokenLanguages;
+  final List<String> productionCountries;
+  final List<String> productionCompanies;
+  final List<DesktopCastMember> cast;
+  final List<String> relatedTitleIds;
+
+  static const empty = DesktopTitleExtras();
+
+  factory DesktopTitleExtras.fromApiData(Map<String, dynamic> data) {
+    return DesktopTitleExtras(
+      tagline: _optionalText(data['tagline']),
+      genres: _stringList(data['genres']),
+      publishAt: _optionalDate(data['publishAt']),
+      runtimeMinutes: _optionalInt(data['runtimeMinutes'] ?? data['runtime']),
+      spokenLanguages: _stringList(data['spokenLanguages']),
+      productionCountries: _stringList(data['productionCountries']),
+      productionCompanies: _stringList(data['productionCompanies']),
+      cast: _castList(data['castCrew']),
+      relatedTitleIds: _stringList(data['relatedTitleIds']),
+    );
+  }
+
+  static String? _optionalText(dynamic raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static List<String> _stringList(dynamic raw) {
+    if (raw is! List<dynamic>) return const [];
+    return raw
+        .whereType<String>()
+        .map((entry) => entry.trim())
+        .where((entry) => entry.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  static DateTime? _optionalDate(dynamic raw) {
+    if (raw is! String) return null;
+    return DateTime.tryParse(raw)?.toLocal();
+  }
+
+  static int? _optionalInt(dynamic raw) {
+    if (raw is int) return raw > 0 ? raw : null;
+    if (raw is num) {
+      final value = raw.round();
+      return value > 0 ? value : null;
+    }
+    if (raw is String) {
+      final parsed = int.tryParse(raw.trim());
+      return (parsed != null && parsed > 0) ? parsed : null;
+    }
+    return null;
+  }
+
+  static List<DesktopCastMember> _castList(dynamic raw) {
+    if (raw is! List<dynamic>) return const [];
+    final members = <DesktopCastMember>[];
+    for (final entry in raw) {
+      if (entry is! Map<String, dynamic>) continue;
+      final name = _optionalText(entry['name']);
+      if (name == null) continue;
+      members.add(
+        DesktopCastMember(
+          name: name,
+          role: _optionalText(entry['role']) ?? '',
+        ),
+      );
+    }
+    return List.unmodifiable(members);
+  }
+}
+
+/// Supplies presentation extras for a catalog title on the Desktop app.
+abstract interface class DesktopTitleExtrasSource {
+  Future<DesktopTitleExtras> fetchExtras(String slug);
+}
+
+/// Default Desktop extras loader hitting the public catalog detail endpoint.
+/// Failures degrade to [DesktopTitleExtras.empty] so the detail page still
+/// renders summary fields and honest metadata fallbacks.
+class DesktopHttpTitleExtrasSource implements DesktopTitleExtrasSource {
+  DesktopHttpTitleExtrasSource({Dio? dio, String? baseUrl})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: baseUrl ??
+                    const String.fromEnvironment(
+                      'TONGDON_API_BASE_URL',
+                      defaultValue: 'http://127.0.0.1:4000',
+                    ),
+                connectTimeout: const Duration(seconds: 4),
+                receiveTimeout: const Duration(seconds: 6),
+              ),
+            );
+
+  final Dio _dio;
+
+  @override
+  Future<DesktopTitleExtras> fetchExtras(String slug) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/api/v1/catalog/titles/${Uri.encodeComponent(slug)}',
+      );
+      final body = res.data;
+      if (body is! Map<String, dynamic>) return DesktopTitleExtras.empty;
+      final data = body['data'];
+      if (data is! Map<String, dynamic>) return DesktopTitleExtras.empty;
+      return DesktopTitleExtras.fromApiData(data);
+    } catch (_) {
+      return DesktopTitleExtras.empty;
+    }
+  }
+}
+
+/// Static extras source used by tests and offline fallbacks.
+class StaticDesktopTitleExtrasSource implements DesktopTitleExtrasSource {
+  const StaticDesktopTitleExtrasSource(
+      [this.extras = DesktopTitleExtras.empty]);
+
+  final DesktopTitleExtras extras;
+
+  @override
+  Future<DesktopTitleExtras> fetchExtras(String slug) async => extras;
+}
+
+final desktopTitleExtrasSourceProvider =
+    Provider<DesktopTitleExtrasSource>((ref) {
+  return DesktopHttpTitleExtrasSource();
+});

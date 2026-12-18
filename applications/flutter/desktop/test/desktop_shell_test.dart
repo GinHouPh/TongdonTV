@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
 import 'desktop_test_fixtures.dart';
@@ -110,6 +111,8 @@ void main() {
           tongdonClientProvider.overrideWithValue(client),
           desktopCatalogSourceProvider
               .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
         ],
         child: const TongdonDesktopApp(),
       ),

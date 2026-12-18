@@ -12,6 +12,8 @@ import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
 import 'desktop_renderer.dart';
+import 'desktop_title_detail.dart';
+import 'desktop_title_extras.dart';
 import 'desktop_window.dart';
 
 enum _DesktopPanel { search, playlist, account }
@@ -63,6 +65,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   bool _catalogLoading = false;
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
+  DesktopTitleExtras _selectedTitleExtras = DesktopTitleExtras.empty;
+  int _titleExtrasSeq = 0;
   List<PlanDto> _plans = const [];
   List<EntitlementDto> _entitlements = const [];
   CheckoutResponseDto? _pendingCheckout;
@@ -455,13 +459,25 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       final detail = await client.getTitleDetail(slug, profileId: profileId);
       final saved = await resumeStore.load(detail.slug);
       if (!mounted) return;
+      final extrasSeq = ++_titleExtrasSeq;
       setState(() {
         _selectedTitle = detail;
+        _selectedTitleExtras = DesktopTitleExtras.empty;
         _savedResumeSeconds = (saved != null && saved.positionSeconds > 0)
             ? saved.positionSeconds
             : null;
         _loadingFlow = false;
       });
+      // Enrich the detail page with catalog metadata best-effort; summary
+      // fields already render immediately while this resolves.
+      final extras =
+          await ref.read(desktopTitleExtrasSourceProvider).fetchExtras(slug);
+      if (!mounted ||
+          extrasSeq != _titleExtrasSeq ||
+          _selectedTitle?.slug != slug) {
+        return;
+      }
+      setState(() => _selectedTitleExtras = extras);
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
@@ -599,8 +615,10 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   void _handleEscape() {
     if (_selectedTitle != null) {
+      _titleExtrasSeq++;
       setState(() {
         _selectedTitle = null;
+        _selectedTitleExtras = DesktopTitleExtras.empty;
         _savedResumeSeconds = null;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -650,6 +668,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _entitlements = const [];
       _pendingCheckout = null;
       _savedResumeSeconds = null;
+      _selectedTitleExtras = DesktopTitleExtras.empty;
+      _titleExtrasSeq++;
       _flowError = null;
       _loadingFlow = false;
       _bannerDismissed = false;
@@ -1013,7 +1033,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     if (_selectedTitle != null) {
       return Padding(
         padding: EdgeInsets.only(top: topClearance),
-        child: _buildTitleView(),
+        child: _buildTitleView(accent),
       );
     }
     switch (_panel) {
@@ -1093,116 +1113,30 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
   }
 
-  Widget _buildTitleView() {
+  Widget _buildTitleView(Color accent) {
     final title = _selectedTitle!;
-    return SingleChildScrollView(
-      key: const Key('desktop-title-scroll'),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: TongdonDesignTokens.space2,
-                runSpacing: TongdonDesignTokens.space2,
-                children: [
-                  TextButton.icon(
-                    key: const Key('desktop-title-back'),
-                    onPressed: _handleEscape,
-                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    label: const Text('Back to Browse'),
-                  ),
-                  _MetaChip(label: '${title.type} | ${title.maturityRating}'),
-                ],
-              ),
-              const SizedBox(height: TongdonDesignTokens.space3),
-              _DesktopSurfaceCard(
-                padding: const EdgeInsets.all(26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title.title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w900),
-                    ),
-                    if (title.synopsis != null) ...[
-                      const SizedBox(height: TongdonDesignTokens.space2),
-                      Text(
-                        title.synopsis!,
-                        style: const TextStyle(
-                          color: TongdonDesignTokens.body,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                    if (_savedResumeSeconds != null) ...[
-                      const SizedBox(height: TongdonDesignTokens.space3),
-                      TongdonStateBanner(
-                        key: const Key('desktop-resume-banner'),
-                        message:
-                            'Saved progress from previous session: ${_savedResumeSeconds}s.',
-                      ),
-                    ],
-                    const SizedBox(height: TongdonDesignTokens.space4),
-                    Wrap(
-                      spacing: TongdonDesignTokens.space3,
-                      runSpacing: TongdonDesignTokens.space2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TongdonButton(
-                          key: const Key('desktop-watch-now'),
-                          label: 'Watch Now',
-                          loading: _loadingFlow,
-                          onPressed: () => unawaited(_startPlayback(title)),
-                        ),
-                        if (_playbackController.value.sessionId != null)
-                          TongdonButton(
-                            label: 'Stop Playback',
-                            onPressed: () =>
-                                unawaited(_playbackController.stop()),
-                          ),
-                      ],
-                    ),
-                    if (_playbackController.value.sessionId != null) ...[
-                      const SizedBox(height: TongdonDesignTokens.space4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child:
-                            TongdonVideoPlayer(controller: _playbackController),
-                      ),
-                    ],
-                    if (_flowError != null) ...[
-                      const SizedBox(height: TongdonDesignTokens.space3),
-                      TongdonStateBanner(message: _flowError!, isError: true),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: TongdonDesignTokens.space4),
-              const TongdonStateBanner(
-                message:
-                    'Space/K Play or Pause | Left/Right Seek | C Captions | A Audio | Esc Back.',
-              ),
-              const SizedBox(height: TongdonDesignTokens.space2),
-              const Text(
-                'Playback shortcuts stay active while a session is running.',
-                style: TextStyle(
-                  color: TongdonDesignTokens.mutedAa,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final related = <TitleSummaryDto>[];
+    for (final id in _selectedTitleExtras.relatedTitleIds) {
+      for (final item in _catalog) {
+        if (item.id == id && item.slug != title.slug) {
+          related.add(item);
+          break;
+        }
+      }
+    }
+    return DesktopTitleDetailPage(
+      title: title,
+      extras: _selectedTitleExtras,
+      accentColor: accent,
+      loadingFlow: _loadingFlow,
+      flowError: _flowError,
+      savedResumeSeconds: _savedResumeSeconds,
+      playbackController: _playbackController,
+      relatedTitles: related,
+      onBack: _handleEscape,
+      onWatch: () => unawaited(_startPlayback(title)),
+      onStopPlayback: () => unawaited(_playbackController.stop()),
+      onOpenRelated: (item) => unawaited(_openTitle(item.slug)),
     );
   }
 
@@ -1643,32 +1577,6 @@ class _DesktopSurfaceCard extends StatelessWidget {
         ],
       ),
       child: Material(type: MaterialType.transparency, child: child),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: TongdonDesignTokens.surfaceDarkBadge.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: TongdonDesignTokens.line),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: TongdonDesignTokens.body,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
     );
   }
 }

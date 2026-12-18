@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_desktop/src/desktop_hardening.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -209,6 +210,8 @@ void main() {
             tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
             desktopCatalogSourceProvider
                 .overrideWithValue(const StaticDesktopCatalogSource([])),
+            desktopTitleExtrasSourceProvider
+                .overrideWithValue(const StaticDesktopTitleExtrasSource()),
           ],
           child: const TongdonDesktopApp(),
         ),
@@ -248,6 +251,8 @@ void main() {
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
           desktopCatalogSourceProvider
               .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
           desktopResumeStoreProvider
               .overrideWithValue(InMemoryDesktopResumeStore()),
         ],
@@ -304,6 +309,8 @@ void main() {
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
           desktopCatalogSourceProvider
               .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
           desktopOsTargetProvider.overrideWithValue(DesktopOsTarget.linux),
           desktopResumeStoreProvider.overrideWithValue(resumeStore),
         ],
@@ -342,6 +349,8 @@ void main() {
           tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
           desktopCatalogSourceProvider
               .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
           desktopResumeStoreProvider.overrideWithValue(resumeStore),
         ],
         child: const TongdonDesktopApp(),

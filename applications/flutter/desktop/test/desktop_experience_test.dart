@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_desktop/src/desktop_chrome.dart';
 import 'package:tongdon_desktop/src/desktop_experience.dart';
 import 'package:tongdon_desktop/src/desktop_renderer.dart';
@@ -150,6 +151,8 @@ Future<void> _pumpAndSignIn(
         tongdonClientProvider.overrideWithValue(client),
         desktopCatalogSourceProvider
             .overrideWithValue(StaticDesktopCatalogSource(catalog)),
+        desktopTitleExtrasSourceProvider
+            .overrideWithValue(const StaticDesktopTitleExtrasSource()),
         if (windowBridge != null)
           desktopWindowBridgeProvider.overrideWithValue(windowBridge),
       ],
