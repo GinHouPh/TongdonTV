@@ -7,6 +7,7 @@ import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
+import 'desktop_mock_artwork.dart';
 import 'desktop_title_extras.dart';
 
 /// Sections shown in the transparent detail panel.
@@ -417,6 +418,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     final seed = title.id.hashCode ^ title.title.hashCode;
     final palette = _palettes[seed.abs() % _palettes.length];
     final initials = _initialsFor(title.title);
+    final bannerAsset = DesktopMockArtwork.bannerFor(title);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -455,6 +457,13 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
               ),
             ),
           ),
+          if (bannerAsset != null)
+            Image.asset(
+              bannerAsset,
+              key: const Key('desktop-detail-banner-artwork'),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
           // Bottom + left scrims keep the title block legible; the right side
           // gets a gentle darkening so the transparent panel's text reads over
           // the banner artwork.
@@ -990,19 +999,35 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                 Container(
                   width: 36,
                   height: 36,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.black.withValues(alpha: 0.5),
                     border: Border.all(color: Colors.white24),
                   ),
                   alignment: Alignment.center,
-                  child: Text(
-                    _initialsFor(members[i].name),
-                    style: const TextStyle(
-                      color: TongdonDesignTokens.pureWhite,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Text(
+                        _initialsFor(members[i].name),
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.pureWhite,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (DesktopMockArtwork.castPortraitFor(members[i].name)
+                          case final portrait?)
+                        Positioned.fill(
+                          child: Image.asset(
+                            portrait,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1071,6 +1096,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                   Container(
                     width: 46,
                     height: 62,
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       gradient: LinearGradient(
@@ -1084,13 +1110,28 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                       border: Border.all(color: Colors.white12),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      _initialsFor(items[i].title),
-                      style: const TextStyle(
-                        color: TongdonDesignTokens.pureWhite,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Center(
+                          child: Text(
+                            _initialsFor(items[i].title),
+                            style: const TextStyle(
+                              color: TongdonDesignTokens.pureWhite,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        if (DesktopMockArtwork.listThumbFor(items[i])
+                            case final thumb?)
+                          Image.asset(
+                            thumb,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),

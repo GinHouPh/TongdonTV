@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tongdon_desktop/src/desktop_mock_artwork.dart';
 import 'package:tongdon_desktop/src/desktop_title_detail.dart';
 import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
@@ -217,6 +218,14 @@ void main() {
       ),
       findsNothing,
     );
+    // The mock title's bundled sample banner backs the full-bleed artwork.
+    final bannerImage = tester.widget<Image>(
+      find.byKey(const Key('desktop-detail-banner-artwork')),
+    );
+    expect(
+      (bannerImage.image as AssetImage).assetName,
+      'assets/mock/banner_horizon_signal.webp',
+    );
 
     // Banner title block.
     expect(find.byKey(const Key('desktop-detail-genres')), findsOneWidget);
@@ -324,6 +333,17 @@ void main() {
     expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-tagline')), findsNothing);
     expect(find.byKey(const Key('desktop-detail-cast-0')), findsOneWidget);
+    // Cast rows show the bundled sample portrait for the member.
+    final castImage = tester
+        .widgetList<Image>(
+          find.descendant(
+            of: find.byKey(const Key('desktop-detail-cast-0')),
+            matching: find.byType(Image),
+          ),
+        )
+        .map((image) => (image.image as AssetImage).assetName)
+        .toList();
+    expect(castImage, [DesktopMockArtwork.castPortraitFor('Ada Lovelace')]);
 
     await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-crew')));
     await tester.pumpAndSettle();

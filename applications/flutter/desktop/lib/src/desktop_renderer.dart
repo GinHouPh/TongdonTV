@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_mock_artwork.dart';
+
 /// Renders Admin-authored App Experience sections with Desktop-native Flutter
 /// layout, centred section titles, hero banners and hover-zooming poster cards.
 class DesktopExperienceRenderer extends StatelessWidget {
@@ -733,7 +735,10 @@ class _DesktopTitleCardState extends State<DesktopTitleCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _PosterPlaceholder.forTitle(widget.item),
+              _PosterPlaceholder.forTitle(
+                widget.item,
+                landscape: widget.landscape,
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -934,9 +939,10 @@ class _PosterAction extends StatelessWidget {
 }
 
 class _PosterPlaceholder extends StatelessWidget {
-  const _PosterPlaceholder.forTitle(this.item);
+  const _PosterPlaceholder.forTitle(this.item, {this.landscape = false});
 
   final TitleSummaryDto? item;
+  final bool landscape;
 
   static const _palettes = [
     [Color(0xFF3A0D16), Color(0xFF12070A)],
@@ -952,7 +958,7 @@ class _PosterPlaceholder extends StatelessWidget {
     final seed = (item?.id ?? '').hashCode ^ (item?.title ?? '').hashCode;
     final palette = _palettes[seed.abs() % _palettes.length];
     final initials = initialsFor(item?.title ?? '');
-    return DecoratedBox(
+    final placeholder = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1002,6 +1008,26 @@ class _PosterPlaceholder extends StatelessWidget {
         ],
       ),
     );
+    final asset = landscape
+        ? DesktopMockArtwork.stillFor(item)
+        : DesktopMockArtwork.posterFor(item);
+    if (asset == null) return placeholder;
+    // Sample mock artwork sits on top of the deterministic gradient
+    // placeholder, which stays visible if the asset fails to load.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        placeholder,
+        Image.asset(
+          asset,
+          key: item == null
+              ? null
+              : ValueKey('desktop-artwork-${item!.type}-${item!.slug}'),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ],
+    );
   }
 }
 
@@ -1012,7 +1038,7 @@ class _PersonPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    final initials = ColoredBox(
       color: TongdonDesignTokens.surfaceDarkBadge,
       child: Center(
         child: Text(
@@ -1024,6 +1050,19 @@ class _PersonPlaceholder extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final asset = DesktopMockArtwork.castPortraitFor(name);
+    if (asset == null) return initials;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        initials,
+        Image.asset(
+          asset,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }
@@ -1125,13 +1164,30 @@ class _DesktopHeroBanner extends StatelessWidget {
           ),
         ],
       );
-      if (artwork == null || artwork.isEmpty) return placeholder;
-      return Image.network(
-        artwork,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : placeholder,
+      if (artwork != null && artwork.isNotEmpty) {
+        return Image.network(
+          artwork,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+          loadingBuilder: (context, child, progress) =>
+              progress == null ? child : placeholder,
+        );
+      }
+      // No Admin artwork URL: dress mock/fallback banners with a bundled
+      // sample banner, keeping the gradient placeholder as the backstop.
+      final mockAsset = DesktopMockArtwork.bannerForSection(section);
+      if (mockAsset == null) return placeholder;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          placeholder,
+          Image.asset(
+            mockAsset,
+            key: ValueKey('desktop-hero-artwork-${section.id}'),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        ],
       );
     }
 
@@ -1410,6 +1466,14 @@ class _DesktopPromoBanner extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.08),
               ),
             ),
+            if (DesktopMockArtwork.bannerForSection(section)
+                case final mockAsset?)
+              Image.asset(
+                mockAsset,
+                key: ValueKey('desktop-promo-artwork-${section.id}'),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
