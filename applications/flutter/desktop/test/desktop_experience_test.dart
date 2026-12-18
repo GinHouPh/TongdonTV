@@ -973,10 +973,24 @@ void main() {
       (dramasMenuRect.center.dx - screenWidth / 2).abs(),
       lessThan(1.0),
     );
+    // The navigation capsule is centred on the whole screen as well, so the
+    // menu and the header share the same centre line.
+    final navPillRect =
+        tester.getRect(find.byKey(const Key('desktop-header-nav-pill')));
+    expect(
+      (navPillRect.center.dx - screenWidth / 2).abs(),
+      lessThan(1.0),
+      reason: 'navigation capsule should be screen-centred',
+    );
+    expect(
+      (dramasMenuRect.center.dx - navPillRect.center.dx).abs(),
+      lessThan(1.0),
+      reason: 'mega menu centre should match the navigation capsule centre',
+    );
     expect(
       (dramasMenuRect.center.dx - dramasNavRect.center.dx).abs(),
       greaterThan(1.0),
-      reason: 'mega menu is screen-centred rather than nav-centred',
+      reason: 'mega menu is screen-centred rather than under its nav item',
     );
     expect(dramasMenuRect.top, greaterThan(dramasNavRect.bottom));
     expect(dramasMenuRect.left, greaterThan(0));

@@ -85,132 +85,139 @@ class DesktopHeader extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: SizedBox(
               height: headerHeight,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              // Custom layout so the navigation capsule is centred on the
+              // whole window (not merely between the differently sized logo
+              // and actions capsules), matching the screen-centred Mega Menu.
+              child: CustomMultiChildLayout(
+                delegate: _DesktopHeaderLayout(gap: controlGap),
                 children: [
                   // Area 1: independent logo capsule.
-                  _HeaderPill(
-                    key: const Key('desktop-header-logo-pill'),
-                    child: InkWell(
-                      key: const Key('desktop-header-logo'),
-                      onTap: onHome,
-                      borderRadius: BorderRadius.circular(999),
-                      hoverColor: TongdonDesignTokens.surfaceDarkBadge
-                          .withValues(alpha: 0.6),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: showLogoText ? (compact ? 12 : 14) : 9,
+                  LayoutId(
+                    id: _DesktopHeaderSlot.logo,
+                    child: _HeaderPill(
+                      key: const Key('desktop-header-logo-pill'),
+                      child: InkWell(
+                        key: const Key('desktop-header-logo'),
+                        onTap: onHome,
+                        borderRadius: BorderRadius.circular(999),
+                        hoverColor: TongdonDesignTokens.surfaceDarkBadge
+                            .withValues(alpha: 0.6),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: showLogoText ? (compact ? 12 : 14) : 9,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _DesktopLogoMark(
+                                logoUrl: logoUrl,
+                                accentColor: accentColor,
+                                compact: compact,
+                              ),
+                              if (showLogoText) ...[
+                                const SizedBox(width: 8),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 170),
+                                  child: Text(
+                                    logoText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: TongdonDesignTokens.headline,
+                                      fontSize: compact ? 14 : 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
+                      ),
+                    ),
+                  ),
+                  // Area 2: independent navigation capsule, screen-centred.
+                  LayoutId(
+                    id: _DesktopHeaderSlot.nav,
+                    child: _HeaderPill(
+                      key: const Key('desktop-header-nav-pill'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 4 : 6,
+                      ),
+                      child: SingleChildScrollView(
+                        key: const Key('desktop-header-nav'),
+                        scrollDirection: Axis.horizontal,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _DesktopLogoMark(
-                              logoUrl: logoUrl,
-                              accentColor: accentColor,
-                              compact: compact,
-                            ),
-                            if (showLogoText) ...[
-                              const SizedBox(width: 8),
-                              ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 170),
-                                child: Text(
-                                  logoText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: TongdonDesignTokens.headline,
-                                    fontSize: compact ? 14 : 16,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
+                            for (final entry in navigation)
+                              _DesktopNavButton(
+                                entry: entry,
+                                activeTarget: activeTarget,
+                                accentColor: accentColor,
+                                compact: compact,
+                                onSelected: onNavSelected,
                               ),
-                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(width: controlGap),
-                  // Area 2: independent navigation capsule, centered.
-                  Expanded(
-                    child: Center(
-                      child: _HeaderPill(
-                        key: const Key('desktop-header-nav-pill'),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: compact ? 4 : 6,
-                        ),
-                        child: SingleChildScrollView(
-                          key: const Key('desktop-header-nav'),
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final entry in navigation)
-                                _DesktopNavButton(
-                                  entry: entry,
-                                  activeTarget: activeTarget,
-                                  accentColor: accentColor,
-                                  compact: compact,
-                                  onSelected: onNavSelected,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: controlGap),
                   // Area 3: independent actions + window controls capsule.
-                  _HeaderPill(
-                    key: const Key('desktop-header-actions-pill'),
-                    padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 4),
-                    child: Row(
-                      key: const Key('desktop-header-actions'),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final action in actions)
-                          _HeaderActionButton(
-                            key: _legacyActionKeys[action.kind] ??
-                                ValueKey('desktop-action-${action.kind}'),
-                            icon: _actionIcon(action.kind),
-                            label: action.label,
-                            compact: compact,
-                            onTap: () => onActionSelected(action.kind),
+                  LayoutId(
+                    id: _DesktopHeaderSlot.actions,
+                    child: _HeaderPill(
+                      key: const Key('desktop-header-actions-pill'),
+                      padding:
+                          EdgeInsets.symmetric(horizontal: compact ? 3 : 4),
+                      child: Row(
+                        key: const Key('desktop-header-actions'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final action in actions)
+                            _HeaderActionButton(
+                              key: _legacyActionKeys[action.kind] ??
+                                  ValueKey('desktop-action-${action.kind}'),
+                              icon: _actionIcon(action.kind),
+                              label: action.label,
+                              compact: compact,
+                              onTap: () => onActionSelected(action.kind),
+                            ),
+                          Container(
+                            width: 1,
+                            height: 18,
+                            margin: EdgeInsets.symmetric(
+                                horizontal: compact ? 3 : 5),
+                            color: TongdonDesignTokens.line,
                           ),
-                        Container(
-                          width: 1,
-                          height: 18,
-                          margin:
-                              EdgeInsets.symmetric(horizontal: compact ? 3 : 5),
-                          color: TongdonDesignTokens.line,
-                        ),
-                        _WindowControlButton(
-                          key: const Key('desktop-window-minimize'),
-                          icon: Icons.remove_rounded,
-                          tooltip: 'Minimize',
-                          compact: compact,
-                          onTap: onMinimize,
-                        ),
-                        _WindowControlButton(
-                          key: const Key('desktop-window-maximize'),
-                          icon: maximized
-                              ? Icons.filter_none_rounded
-                              : Icons.crop_square_rounded,
-                          tooltip: maximized ? 'Restore' : 'Maximize',
-                          compact: compact,
-                          onTap: onToggleMaximize,
-                        ),
-                        _WindowControlButton(
-                          key: const Key('desktop-window-close'),
-                          icon: Icons.close_rounded,
-                          tooltip: 'Close',
-                          compact: compact,
-                          danger: true,
-                          onTap: onClose,
-                        ),
-                      ],
+                          _WindowControlButton(
+                            key: const Key('desktop-window-minimize'),
+                            icon: Icons.remove_rounded,
+                            tooltip: 'Minimize',
+                            compact: compact,
+                            onTap: onMinimize,
+                          ),
+                          _WindowControlButton(
+                            key: const Key('desktop-window-maximize'),
+                            icon: maximized
+                                ? Icons.filter_none_rounded
+                                : Icons.crop_square_rounded,
+                            tooltip: maximized ? 'Restore' : 'Maximize',
+                            compact: compact,
+                            onTap: onToggleMaximize,
+                          ),
+                          _WindowControlButton(
+                            key: const Key('desktop-window-close'),
+                            icon: Icons.close_rounded,
+                            tooltip: 'Close',
+                            compact: compact,
+                            danger: true,
+                            onTap: onClose,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -221,6 +228,49 @@ class DesktopHeader extends StatelessWidget {
       },
     );
   }
+}
+
+enum _DesktopHeaderSlot { logo, nav, actions }
+
+/// Places the logo capsule left, the actions capsule right and the navigation
+/// capsule at the horizontal centre of the whole header. The navigation
+/// capsule shrinks (and scrolls horizontally) only if the centred position
+/// would collide with either side capsule.
+class _DesktopHeaderLayout extends MultiChildLayoutDelegate {
+  _DesktopHeaderLayout({required this.gap});
+
+  final double gap;
+
+  @override
+  void performLayout(Size size) {
+    final loose = BoxConstraints(maxHeight: size.height);
+    final logo = layoutChild(_DesktopHeaderSlot.logo, loose);
+    final actions = layoutChild(_DesktopHeaderSlot.actions, loose);
+    final sideInset = math.max(logo.width, actions.width) + gap;
+    final maxNavWidth = math.max(0.0, size.width - sideInset * 2);
+    final nav = layoutChild(
+      _DesktopHeaderSlot.nav,
+      BoxConstraints(maxWidth: maxNavWidth, maxHeight: size.height),
+    );
+    var navX = (size.width - nav.width) / 2;
+    final minX = logo.width + gap;
+    final maxX = size.width - actions.width - gap - nav.width;
+    if (maxX >= minX) {
+      navX = navX.clamp(minX, maxX);
+    } else {
+      navX = minX;
+    }
+    positionChild(_DesktopHeaderSlot.logo, Offset.zero);
+    positionChild(
+      _DesktopHeaderSlot.actions,
+      Offset(size.width - actions.width, 0),
+    );
+    positionChild(_DesktopHeaderSlot.nav, Offset(navX, 0));
+  }
+
+  @override
+  bool shouldRelayout(_DesktopHeaderLayout oldDelegate) =>
+      oldDelegate.gap != gap;
 }
 
 /// Fully rounded capsule used for each of the three header areas.
