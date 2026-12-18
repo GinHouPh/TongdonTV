@@ -1631,6 +1631,24 @@ updated: 2026-12-15
 **Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: shell test failure
 **Review required:** no   **Risk:** low
 
+### TASK-089: Build Reusable Main Hero Banner Component for Web (`main_banner`/`hero_banner`) with Consumer Web SDUI Renderer & Admin Preview (`CR-027`)
+**Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** Add a reusable `MainHeroBanner` component to `packages/react/design_system/**` rendering a typed `main_banner`/`hero_banner` `ExperienceSectionDto` (artwork or deterministic gradient placeholder, eyebrow, headline, type/maturity pills, synopsis, curated CTA + contextual More Info) per the Crimson-Obsidian Studio design system and the Flutter Desktop hero pattern. Add a Consumer Web SDUI section renderer in `applications/web/frontend/**` mapping Admin-authored `main_banner`/`hero_banner` sections from `getHomeExperience` (with legacy `hero.titleId` fallback) to `MainHeroBanner`, rendered at the top of `/browse`. Update the Admin Studio device preview in `applications/web/admin/**` to render the same component for hero sections. Preserve frozen contracts (`main_banner` toolbox/backend types, OpenAPI), Flutter renderers, and Consumer Web auth/playback behavior.
+**Depends on:** TASK-079, TASK-081, TASK-085
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-027`)
+**Context pack:** `main_banner` already exists in Admin toolbox, backend `SECTION_TYPES`, shared models/OpenAPI, and Flutter Desktop `_DesktopHeroBanner`; Consumer Web `/browse` currently ignores `sections` and consumes only legacy `rails`. Hero copy rules mirror Desktop: headline = section `headline` ?? first item title ?? section title; subheadline = `subheadline` ?? first item synopsis; eyebrow shown when section title differs from headline; CTA from `ctaLabel`/`ctaHref`; artwork from `artworkUrl` with gradient fallback.
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`, `applications/web/frontend/**`, `applications/web/admin/**`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/shared/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add design-system Vitest + `axe-core` coverage for `MainHeroBanner` (populated/placeholder/CTA/More-Info states) and Consumer Web Vitest for the SDUI renderer (`main_banner`, `hero_banner`, legacy `hero.titleId` fallback, non-hero passthrough) with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system test && pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` (plus Admin build) exits 0.
+**Done when:** Design-system + Consumer Web tests/typecheck/lint/build pass, Admin builds, a live preview shows the hero rendering Admin content, and `.specs/state/completed/TASK-089.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
+**Review required:** no   **Risk:** low
+
 
 
 

@@ -483,6 +483,28 @@ Recommended: A
 Decision: Human project owner requested routing to Profile page on profile click on 2026-12-19.
 Outcome: Approved on `main`; queued as `TASK-088`.
 
+## CR-027: Reusable App Experience Widget Components for Web — Main Hero Banner First (`TASK-089`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"Lets start building reusable components so when a page loads its contents from the Admin panel it loads targeted components render on the pages ... First lets create the Main Hero Banner Component if not available, or update if already created. We need to Design based on the App Experience Widgets"`)
+Change:
+1. Add a reusable `MainHeroBanner` React component in `packages/react/design_system/**` that renders a typed `main_banner`/`hero_banner` `ExperienceSectionDto` (artwork or deterministic gradient placeholder, eyebrow, headline, type/maturity pills, synopsis, CTA + More Info) following the Crimson-Obsidian Studio design system and the existing Flutter Desktop hero pattern.
+2. Wire a Consumer Web SDUI section renderer in `applications/web/frontend/**` that maps Admin-authored `main_banner`/`hero_banner` sections (from `getHomeExperience`, with legacy `hero.titleId` fallback synthesis) to `MainHeroBanner`, and render it at the top of `/browse`.
+3. Update the Admin App Experience Studio preview in `applications/web/admin/**` to render the same `MainHeroBanner` component for `main_banner`/`hero_banner` sections so operators preview exactly what consumers see.
+4. Preserve the frozen Admin widget type contract (`main_banner` in toolbox/README/backend), existing Flutter Desktop/Mobile renderers, and Consumer Web auth/playback flows. No backend, contract, or OpenAPI change.
+Why: Admin authors `main_banner` sections and Flutter Desktop renders them natively, but Consumer Web consumes only legacy `rails` and has no reusable hero component, so Admin-published heroes never appear on Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-089` in `S-010` (Web component rollout; later widgets follow as separate tasks)
+  Contracts and ADRs: none; `contracts/ui_contracts.md` App Experience widget list already covers `main_banner`
+  Tests: Design-system Vitest + axe-core for `MainHeroBanner`; Consumer Web Vitest for the SDUI renderer mapping `main_banner`/`hero_banner` (incl. legacy hero fallback) with `0` axe-core violations
+  Effort / schedule / risk: < 1h in 1 task, low risk (additive component + renderer; Flutter untouched)
+Options: A (shared design-system component consumed by Consumer Web + Admin preview) | B (Consumer-Web-only component copied into Admin preview)
+Recommended: A
+Decision: Human project owner requested building the Main Hero Banner component next (`"First lets create the Main Hero Banner Component..."` on 2026-12-19).
+Outcome: Approved on `main`; queued as `TASK-089`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
