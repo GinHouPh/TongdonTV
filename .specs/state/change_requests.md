@@ -444,6 +444,26 @@ Recommended: A
 Decision: Human project owner requested direct Dashboard routing on 2026-12-19.
 Outcome: Approved on `main`; queued as `TASK-083`.
 
+## CR-025: Light Appearance Mode Across All 15 Themes & White "Pure Contrast" Fix (`TASK-084`–`TASK-087`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0330   Date: 2026-12-19   Raised from: human direction (`"also the themes white item is seems to not work. can we add Light mode with different themes or the existing themes too?"`)
+Change:
+1. Update `contracts/design_system.md` & `@tongdontv/design-tokens` (`TASK-084`) to define **Light Appearance Mode** (`data-studio-mode="light"` / `.light`) alongside Dark Mode with `#f6f7fb` paper canvas, `#ffffff` cards, `rgba(255, 255, 255, 0.86)` frosted glass, `#0f172a`/`#475569` slate typography, dynamic `--on-theme-accent` (`#09090b` for light swatches such as silver/white, `#ffffff` otherwise), and `defaultMode: "light"` on the white `Pure Contrast` (`ivory-contrast`) swatch so selecting it activates crisp Light Mode instead of looking unchanged.
+2. Update `@tongdontv/react-design-system` (`TASK-085`): add `applyStudioMode`, `getStudioMode`, Dark/Light segmented mode toggle inside `ThemeSwatchPicker` supporting **all 15 existing accent themes** in both Dark and Light modes, visible dark borders & contrast-safe checkmarks on light swatches, and `html[data-studio-mode="light"]` styles in `styles.css`.
+3. Update `@tongdontv/admin` (`TASK-086`) and `@tongdontv/web-consumer` (`TASK-087`) stylesheets and Vitest suites to support Dark/Light mode + all 15 themes with `0` `axe-core` contrast violations.
+Why: Clicking the white `Pure Contrast` swatch only shifted accent rose tones while leaving the `#060608` dark canvas unchanged, and no surface Light mode existed to pair with the 15 theme accents.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-005, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-084` -> `TASK-085` -> (`TASK-086`, `TASK-087`) in `S-010`
+  Contracts and ADRs: `contracts/design_system.md`, `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Token contrast/build tests, React `ThemeSwatchPicker` Dark/Light & swatch tests (`axe-core`), Admin & Consumer Web Dark/Light + `Pure Contrast` UI tests
+  Effort / schedule / risk: ~2h across 4 tasks, low risk (additive `data-studio-mode="light"` overrides; Dark default preserved)
+Options: A (add Dark/Light mode toggle + `Pure Contrast` light activation + all 15 accents in both modes) | B (replace white swatch without Light mode)
+Recommended: A
+Decision: Human project owner requested fixing white theme swatch & adding Light mode with existing themes on 2026-12-19 (`CR-025`).
+Outcome: Approved on `main`; queued for sequential execution.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

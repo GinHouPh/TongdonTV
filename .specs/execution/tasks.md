@@ -1541,4 +1541,77 @@ updated: 2026-12-15
 **Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: redirect breaks SSR build
 **Review required:** no   **Risk:** low
 
+### TASK-084: Add Light Mode Tokens & Swatch Metadata to Shared Design Tokens (`CR-025`)
+**Slice:** S-010   **Lane:** design-tokens   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · DR-006 · NFR-A11Y-001
+**Objective:** Extend `packages/shared/design_tokens` (`src/tokens.mjs`, `scripts/build.mjs`, `dist/*`, `test/design-tokens.test.mjs`) with `THEME_MODES` (`dark`, `light`), `defaultMode`/`onAccent`/`isLightSwatch` metadata on `THEME_SWATCHES` (setting `defaultMode: "light"` on `ivory-contrast` Pure Contrast and `#09090b` `onAccent` where WCAG contrast requires it), and complete `html[data-studio-mode="light"]` CSS variable overrides in `tokens.css` so all 15 themes work in both Dark and Light modes.
+**Depends on:** TASK-078
+**Required capabilities:** frontend, design-system, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve all existing Dart `TongdonDesignTokens` constants and `DR-006` clean-room IP isolation.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`
+  - EXCLUDED: `packages/react/**`, `applications/**`, `e2e/**`, `.specs/**`
+**Tests first:** Expand `packages/shared/design_tokens/test/design-tokens.test.mjs` for Light mode WCAG >= 4.5:1 contrast, `ivory-contrast` `defaultMode: "light"`, `onAccent` contrast, and `tokens.css` `data-studio-mode="light"` overrides.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && lint && test` exits 0.
+**Done when:** Token build/lint/tests pass and `.specs/state/completed/TASK-084.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: contrast check failure
+**Review required:** no   **Risk:** low
+
+### TASK-085: Add Dark/Light Mode Switcher & All-Theme Light Styles to React Design System (`CR-025`)
+**Slice:** S-010   **Lane:** design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Update `packages/react/design_system` (`src/theme-engine.ts`, `src/studio.tsx`, `src/styles.css`, `src/index.ts`, `src/design-system.test.tsx`) to support `applyStudioMode`, `getStudioMode`, Dark/Light segmented mode buttons in `ThemeSwatchPicker`, automatic `"light"` activation on `"Pure Contrast"` selection, contrast-safe checkmarks & `--on-theme-accent`, and full `html[data-studio-mode="light"]` styles across all Studio and `.td-*` components.
+**Depends on:** TASK-084, TASK-079
+**Required capabilities:** frontend, design-system, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Guard `localStorage` access cleanly for SSR and Node 26 test environments; preserve zero auth token persistence (`DR-005`).
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`
+  - EXCLUDED: `packages/shared/**`, `applications/**`, `e2e/**`, `.specs/**`
+**Tests first:** Expand `packages/react/design_system/src/design-system.test.tsx` to verify Dark/Light toggle, `Pure Contrast` white swatch switching `data-studio-mode="light"`, switching any of the 15 swatches inside Light mode, and `0` `axe-core` violations in Light mode.
+**Verification target:** `pnpm --filter "@tongdontv/react-design-system..." build && pnpm --filter @tongdontv/react-design-system typecheck && lint && test` exits 0.
+**Done when:** Build/typecheck/lint/tests pass cleanly and `.specs/state/completed/TASK-085.md` is merged.
+**Budget:** Active effort 0.75h (confidence: high) · max_iterations: 2 · escalate_if: contrast regression in axe-core
+**Review required:** no   **Risk:** low
+
+### TASK-086: Apply Light Mode Support to Admin Console (`CR-025`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/admin/src/app/globals.css` with complete `html[data-studio-mode="light"]` semantic and surface styles for Admin Sidebar, Sub-Sidebar, Header, Dock, Popovers, Cards, Tables, Hero Banners, Inputs, and Accent CTAs, and add Vitest + `axe-core` verification in `applications/web/admin/tests/admin-cr023-studio.test.tsx`.
+**Depends on:** TASK-085, TASK-083
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve 3-level Dock/Sidebar/Sub-Sidebar shell geometry, hover zoom/hints, and existing Dark default.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `applications/web/admin/tests/admin-cr023-studio.test.tsx` to verify Light toggle & `"Pure Contrast"` white swatch + Light mode accent switching with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin tests/typecheck/lint/build pass and `.specs/state/completed/TASK-086.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: Next CSS build error
+**Review required:** no   **Risk:** low
+
+### TASK-087: Apply Light Mode Support to Consumer Web (`CR-025`)
+**Slice:** S-010   **Lane:** web-consumer   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/frontend/src/app/globals.css` with complete `html[data-studio-mode="light"]` rules for frosted navbar, popovers, status cards, backdrop glows, and focus rings, and extend `applications/web/frontend/tests/consumer-cr023-studio.test.tsx` to test Light toggle & `"Pure Contrast"` white swatch with `0` `axe-core` violations.
+**Depends on:** TASK-085, TASK-081
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve `TASK-025` CSP/SEO/`no-store`/cross-tab sign-out and `DR-005` tokenless `localStorage`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `applications/web/frontend/tests/consumer-cr023-studio.test.tsx` for Light mode + `"Pure Contrast"` + accent switch in Light mode with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` exits 0.
+**Done when:** Consumer Web tests/typecheck/lint/build pass and `.specs/state/completed/TASK-087.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: CSP/test regression
+**Review required:** no   **Risk:** low
+
+
 

@@ -52,6 +52,7 @@ updated: 2026-12-19
   - `--theme-ambient`: `#690c1d`
   - `--theme-ambient-mid`: `#28040c`
 - **Supported 15 Swatches (`THEME_SWATCHES`):** `crimson-velvet`, `midnight-ocean`, `magenta-pulse`, `obsidian-noir`, `royal-amethyst`, `ruby-solid`, `ivory-contrast`, `graphite-studio`, `slate-stage`, `electric-cobalt`, `amber-ember`, `lime-pulse`, `emerald-choir`, `lagoon-teal`, `copper-warm`.
+- **Dark / Light Appearance Modes (`CR-025`, `html[data-studio-mode="light"]`):** All 15 accent themes operate in both `dark` (default Obsidian `#060608` canvas / `#121216` cards) and `light` (`#f6f7fb` paper canvas / `#ffffff` cards / `rgba(255, 255, 255, 0.86)` frosted glass / `#0f172a` & `#475569` slate ink, `color-scheme: light`). Selecting the white `ivory-contrast` (`Pure Contrast`) swatch sets `defaultMode: "light"` with `#0f172a` ink accent and `#ffffff` on-accent contrast (`--on-theme-accent`), while dark/light monochrome accents (`obsidian-noir`) adapt contrast safely across both modes.
 - **Jewel Badges (`--jewel-*`):** `ruby`, `emerald`, `amethyst`, `amber`, `cobalt` rich saturated linear-gradient pills.
 - **8 Cover Palettes (`COVER_PALETTES`):** Saturated full-bleed gradients assigned deterministically by `hashPaletteForId(seed)` when artwork is absent.
 
@@ -103,7 +104,7 @@ updated: 2026-12-19
 | **`Input` (`.td-input`, `.studio-input`)** | `12px` radius, `rgba(255,255,255,0.045)` fill, `1px solid rgba(255,255,255,0.09)` hairline, focus glow `var(--theme-accent)` | Accessible `role="alert"` validation errors in `#f43f5e` |
 | **`CoverCard`** | Borderless `20px` rounded card (`portrait` `3:4` or `landscape` `16:10`), full-bleed image or deterministic `hashPaletteForId(seed)` gradient with subtle SVG geometric arcs, top badges, centered foreground title/subtitle/caption, bottom translucent action slot | Zero bottom fade-to-black; crisp bottom inner rim |
 | **`ViewModeToggle`** | Glass `9999px` pill segmented tablist switching `list` (`List`), `thumbnail` (`Thumbnail`), and `grid` (`Square Grid`) with glowing active pill | Used in Admin Content Studio & Consumer Web Browse |
-| **`ThemeSwatchPicker`** | 15 circular color swatch buttons (`48px–54px`) with white active ring + checkmark badge calling `applyStudioSwatch()` & `localStorage` persistence | Live ambient + accent re-theming without reload |
+| **`ThemeSwatchPicker`** | Appearance mode toggle (`Dark` · `Light`) + 15 circular color swatch buttons (`44px–54px`) with contrast-safe border/checkmark badge calling `applyStudioMode()` / `applyStudioSwatch()` & `localStorage` persistence | Live Light/Dark + ambient accent re-theming across all 15 themes without reload |
 
 ---
 
