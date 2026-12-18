@@ -3,6 +3,9 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/encodable_value.h>
+#include <flutter/event_channel.h>
+#include <flutter/event_sink.h>
+#include <flutter/event_stream_handler_functions.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
 
@@ -34,6 +37,15 @@ class FlutterWindow : public Win32Window {
   // Channel backing the custom frameless title bar controls.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
+
+  // Event channel reporting native window state changes (maximize/restore)
+  // initiated by Windows itself (snap, double-click, Win+Up).
+  std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>>
+      state_channel_;
+  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> state_sink_;
+  bool last_maximized_ = false;
+
+  void EmitWindowState();
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

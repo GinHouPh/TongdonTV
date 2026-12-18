@@ -63,6 +63,30 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  state_channel_ =
+      std::make_unique<flutter::EventChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "tongdon/window/state",
+          &flutter::StandardMethodCodec::GetInstance());
+  state_channel_->SetStreamHandler(
+      std::make_unique<
+          flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
+          [this](const flutter::EncodableValue* arguments,
+                 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&&
+                     events)
+              -> std::unique_ptr<
+                  flutter::StreamHandlerError<flutter::EncodableValue>> {
+            state_sink_ = std::move(events);
+            last_maximized_ = IsZoomed(GetHandle()) != 0;
+            EmitWindowState();
+            return nullptr;
+          },
+          [this](const flutter::EncodableValue* arguments)
+              -> std::unique_ptr<
+                  flutter::StreamHandlerError<flutter::EncodableValue>> {
+            state_sink_ = nullptr;
+            return nullptr;
+          }));
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -75,7 +99,22 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::EmitWindowState() {
+  if (!state_sink_) {
+    return;
+  }
+  flutter::EncodableMap event;
+  event[flutter::EncodableValue("maximized")] =
+      flutter::EncodableValue(last_maximized_);
+  state_sink_->Success(flutter::EncodableValue(event));
+}
+
 void FlutterWindow::OnDestroy() {
+  if (state_channel_) {
+    state_channel_->SetStreamHandler(nullptr);
+  }
+  state_channel_ = nullptr;
+  state_sink_ = nullptr;
   window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -104,5 +143,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
   }
 
-  return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  const LRESULT result =
+      Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+
+  // Keep the Flutter shell in sync when Windows maximizes or restores the
+  // window (double-click caption, Win+Up, snap, taskbar menu).
+  if (message == WM_SIZE) {
+    const bool maximized = IsZoomed(hwnd) != 0;
+    if (maximized != last_maximized_) {
+      last_maximized_ = maximized;
+      EmitWindowState();
+    }
+  }
+
+  return result;
 }

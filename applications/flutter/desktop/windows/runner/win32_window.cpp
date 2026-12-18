@@ -17,7 +17,7 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-/// Window attribute that requests rounded corners on Windows 11+.
+/// Window attribute that controls corner rounding on Windows 11+.
 #ifndef DWMWA_WINDOW_CORNER_PREFERENCE
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
@@ -27,52 +27,16 @@ namespace {
 #define DWMWA_BORDER_COLOR 34
 #endif
 
+/// Corner preference value that keeps the window corners square.
+constexpr DWORD kDwmCornerDoNotRound = 1;
+
 /// Special color value that removes the DWM border (`DWMWA_COLOR_NONE`).
 constexpr COLORREF kDwmColorNone = 0xFFFFFFFE;
 
-/// Property marking windows whose rounded corners are handled by DWM (so the
-/// GDI region fallback is skipped and DWM can draw a clean shadow).
-constexpr const wchar_t kDwmCornersProperty[] = L"TongdonDwmCorners";
-
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
-
-// Corner radius in logical pixels for the custom borderless shell (18dp).
-constexpr int kWindowCornerRadius = 36;
 
 // Invisible resize grip along each window edge/corner in logical pixels.
 constexpr int kResizeBorderThickness = 6;
-
-bool HasDwmRoundedCorners(HWND hwnd) {
-  return hwnd && GetPropW(hwnd, kDwmCornersProperty) != nullptr;
-}
-
-/// Applies a rounded window region on Windows versions without DWM rounded
-/// corner support and keeps the region square while maximized/minimized.
-void ApplyRoundedRegion(HWND hwnd) {
-  if (!hwnd || HasDwmRoundedCorners(hwnd)) {
-    return;
-  }
-  if (IsZoomed(hwnd) || IsIconic(hwnd)) {
-    SetWindowRgn(hwnd, nullptr, TRUE);
-    return;
-  }
-  RECT rect;
-  if (!GetWindowRect(hwnd, &rect)) {
-    return;
-  }
-  const int width = rect.right - rect.left;
-  const int height = rect.bottom - rect.top;
-  if (width <= 0 || height <= 0) {
-    return;
-  }
-  const UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
-  const double scale_factor = dpi / 96.0;
-  const int radius = static_cast<int>(kWindowCornerRadius * scale_factor);
-  HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
-  if (region != nullptr) {
-    SetWindowRgn(hwnd, region, TRUE);
-  }
-}
 
 /// Registry key for app theme preference.
 ///
@@ -153,7 +117,10 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     window_class.hInstance = GetModuleHandle(nullptr);
     window_class.hIcon =
         LoadIcon(window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON));
-    window_class.hbrBackground = 0;
+    // Paint a dark client background so uncovered areas never show the
+    // desktop while the window is resized or repainted.
+    window_class.hbrBackground =
+        static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
     RegisterClass(&window_class);
@@ -190,8 +157,10 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
-  // Frameless shell: no native title bar/caption, but keep thick-frame resize
-  // borders, minimize/maximize box behavior and the system menu.
+  // Frameless shell: WS_POPUP removes the native caption/frame entirely (an
+  // overlapped style would keep a caption even with WM_NCCALCSIZE handled),
+  // while thick-frame + min/max/sysmenu keep maximize, snap and the system
+  // menu working. Resizing is handled by WM_NCHITTEST below.
   const DWORD window_style = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX |
                              WS_MAXIMIZEBOX | WS_SYSMENU;
   HWND window = CreateWindow(
@@ -206,27 +175,20 @@ bool Win32Window::Create(const std::wstring& title,
 
   UpdateTheme(window);
 
-  // 0 visible border: hide the DWM frame border, prefer DWM rounded corners
-  // (Windows 11+) and fall back to a window region on older Windows builds.
+  // Square shell with 0 visible border: hide the DWM border and explicitly
+  // disable corner rounding on Windows 11+.
   COLORREF border_color = kDwmColorNone;
   DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &border_color,
                         sizeof(border_color));
-  DWORD corner_preference = 2;  // DWMWCP_ROUND
-  const HRESULT corner_result =
-      DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
-                            &corner_preference, sizeof(corner_preference));
-  if (SUCCEEDED(corner_result)) {
-    SetPropW(window, kDwmCornersProperty, reinterpret_cast<HANDLE>(1));
-  }
-  ApplyRoundedRegion(window);
+  DWORD corner_preference = kDwmCornerDoNotRound;
+  DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
+                        &corner_preference, sizeof(corner_preference));
 
   return OnCreate();
 }
 
 bool Win32Window::Show() {
-  const bool shown = ShowWindow(window_handle_, SW_SHOWNORMAL);
-  ApplyRoundedRegion(window_handle_);
-  return shown;
+  return ShowWindow(window_handle_, SW_SHOWNORMAL);
 }
 
 // static
@@ -329,7 +291,6 @@ Win32Window::MessageHandler(HWND hwnd,
 
       SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-      ApplyRoundedRegion(hwnd);
 
       return 0;
     }
@@ -340,7 +301,6 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
-      ApplyRoundedRegion(hwnd);
       return 0;
     }
 

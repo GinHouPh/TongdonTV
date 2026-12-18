@@ -14,12 +14,18 @@ abstract class DesktopWindowBridge {
 
   /// Returns `true` when the window is maximized, or `null` when unsupported.
   Future<bool?> isMaximized();
+
+  /// Emits the maximized state whenever Windows itself maximizes or restores
+  /// the window (double-click caption, Win+Up, snap, taskbar menu).
+  Stream<bool> get maximizedChanges;
 }
 
 class MethodChannelDesktopWindowBridge implements DesktopWindowBridge {
   const MethodChannelDesktopWindowBridge();
 
   static const MethodChannel _channel = MethodChannel('tongdon/window');
+  static const EventChannel _stateChannel =
+      EventChannel('tongdon/window/state');
 
   Future<T?> _invoke<T>(String method) async {
     try {
@@ -57,6 +63,18 @@ class MethodChannelDesktopWindowBridge implements DesktopWindowBridge {
   Future<bool?> isMaximized() async {
     if (kIsWeb) return null;
     return _invoke<bool>('isMaximized');
+  }
+
+  @override
+  Stream<bool> get maximizedChanges {
+    if (kIsWeb) return const Stream<bool>.empty();
+    return _stateChannel
+        .receiveBroadcastStream()
+        .handleError((Object _) {})
+        .where((event) =>
+            event is Map &&
+            (event['maximized'] == true || event['maximized'] == false))
+        .map((event) => (event as Map)['maximized'] as bool);
   }
 }
 

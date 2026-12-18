@@ -44,7 +44,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _browseReturnFocusNode = FocusNode();
+  final _pageScrollController = ScrollController();
   late final PlaybackController _playbackController;
+  StreamSubscription<bool>? _windowStateSubscription;
 
   DesktopPageTarget _target = DesktopPageTarget.home;
   _DesktopPanel? _panel;
@@ -104,6 +106,10 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             sessionId: sessionId, positionSeconds: positionSeconds);
       },
     );
+    _windowStateSubscription = ref
+        .read(desktopWindowBridgeProvider)
+        .maximizedChanges
+        .listen(_onNativeWindowState);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_syncWindowState());
     });
@@ -111,13 +117,20 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   @override
   void dispose() {
+    _windowStateSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _browseReturnFocusNode.dispose();
+    _pageScrollController.dispose();
     _playbackController.dispose();
     super.dispose();
+  }
+
+  void _onNativeWindowState(bool maximized) {
+    if (!mounted || maximized == _maximized) return;
+    setState(() => _maximized = maximized);
   }
 
   Future<void> _syncWindowState() async {
@@ -212,6 +225,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   void _navigateTo(DesktopPageTarget target) {
     final cached = _bootstrapCache[target.pageSlug];
+    if (_pageScrollController.hasClients) {
+      _pageScrollController.jumpTo(0);
+    }
     setState(() {
       _panel = null;
       _selectedTitle = null;
@@ -702,7 +718,6 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final codecMatrix = DesktopCodecMatrix.forOs(osTarget);
     final accent = desktopAccentColor(_bootstrap?.appearance);
     final bannerText = _bootstrap?.appearance.theme.bannerText.trim() ?? '';
-    final shellRadius = _maximized ? 0.0 : 18.0;
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -734,12 +749,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           autofocus: true,
           child: Container(
             key: const Key('desktop-shell-frame'),
-            decoration: BoxDecoration(
-              color: TongdonDesignTokens.ink,
-              borderRadius: BorderRadius.circular(shellRadius),
-              border: Border.all(color: TongdonDesignTokens.line),
-            ),
-            clipBehavior: Clip.antiAlias,
+            color: TongdonDesignTokens.ink,
             child: Scaffold(
               backgroundColor: Colors.transparent,
               body: session.isAuthenticated
@@ -779,11 +789,14 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                                 setState(() => _bannerDismissed = true),
                           ),
                         Expanded(
-                          child: _buildAuthenticatedBody(
-                            session,
-                            controller,
-                            codecMatrix,
-                            accent,
+                          child: _DesktopPageTransition(
+                            transitionKey: _bodyTransitionKey(),
+                            child: _buildAuthenticatedBody(
+                              session,
+                              controller,
+                              codecMatrix,
+                              accent,
+                            ),
                           ),
                         ),
                       ],
@@ -949,6 +962,24 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
   }
 
+  /// Identifies the active page/panel/title so the body can replay a short
+  /// transition when navigation changes.
+  String _bodyTransitionKey() {
+    if (_selectedTitle != null) {
+      return 'title:${_selectedTitle!.slug}';
+    }
+    switch (_panel) {
+      case _DesktopPanel.search:
+        return 'panel:search';
+      case _DesktopPanel.account:
+        return 'panel:account';
+      case _DesktopPanel.playlist:
+        return 'panel:playlist';
+      case null:
+        return 'page:${_target.pageSlug}:${_target.region ?? ''}';
+    }
+  }
+
   Widget _buildAuthenticatedBody(
     SessionState session,
     SessionController controller,
@@ -978,6 +1009,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       focusNode: _browseReturnFocusNode,
       child: SingleChildScrollView(
         key: const Key('desktop-page-scroll'),
+        controller: _pageScrollController,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1588,6 +1620,69 @@ class _MetaChip extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+}
+
+/// Plays a short fade + rise transition whenever the active page, panel or
+/// title changes. Keeps a single child so navigation state is never duplicated
+/// in the widget tree while animating.
+class _DesktopPageTransition extends StatefulWidget {
+  const _DesktopPageTransition({
+    required this.transitionKey,
+    required this.child,
+  });
+
+  final String transitionKey;
+  final Widget child;
+
+  @override
+  State<_DesktopPageTransition> createState() => _DesktopPageTransitionState();
+}
+
+class _DesktopPageTransitionState extends State<_DesktopPageTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 14),
+      end: Offset.zero,
+    ).animate(_curve);
+    _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DesktopPageTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transitionKey != widget.transitionKey) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(
+        position: _slide,
+        child: widget.child,
       ),
     );
   }

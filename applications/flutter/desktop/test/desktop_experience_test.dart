@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show PointerDeviceKind;
@@ -24,6 +25,17 @@ class _FakeWindowBridge implements DesktopWindowBridge {
   int closeCalls = 0;
   int dragCalls = 0;
   bool maximized = false;
+  final StreamController<bool> _maximizedChanges =
+      StreamController<bool>.broadcast();
+
+  /// Simulates Windows maximizing/restoring the window on its own.
+  void emitNativeMaximized(bool value) {
+    maximized = value;
+    _maximizedChanges.add(value);
+  }
+
+  @override
+  Stream<bool> get maximizedChanges => _maximizedChanges.stream;
 
   @override
   Future<void> minimize() async {
@@ -655,6 +667,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(bridge.toggleMaximizeCalls, 1);
     expect(find.byTooltip('Restore'), findsOneWidget);
+
+    // Native maximize/restore changes (Win+Up, snap, double-click caption)
+    // keep the shell controls in sync.
+    bridge.emitNativeMaximized(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Maximize'), findsOneWidget);
+    bridge.emitNativeMaximized(true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Restore'), findsOneWidget);
+
+    // Shell frame is square (no rounded corners on the Windows shell).
+    final shellFrame =
+        tester.widget<Container>(find.byKey(const Key('desktop-shell-frame')));
+    expect(shellFrame.decoration, isNull);
 
     // Dragging the header starts a native window drag.
     final headerTopLeft =

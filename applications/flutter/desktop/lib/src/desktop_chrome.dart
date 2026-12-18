@@ -463,7 +463,19 @@ class _DesktopNavButtonState extends State<_DesktopNavButton> {
             onTap: entry.hasChildren ? null : () => widget.onSelected(entry),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 3),
-              child: Center(child: pill),
+              child: Center(
+                child: AnimatedScale(
+                  scale: _hovered && !active ? 1.08 : 1.0,
+                  duration: const Duration(milliseconds: 140),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.center,
+                    child: pill,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -611,108 +623,124 @@ class _DesktopMegaMenu extends StatelessWidget {
     final isSolid = style == DesktopMegaMenuStyle.solid;
     return Material(
       type: MaterialType.transparency,
-      child: Container(
-        key: ValueKey('desktop-mega-menu-${entry.id}'),
-        width: width,
-        padding: const EdgeInsets.all(padding),
-        decoration: BoxDecoration(
-          color: isSolid ? TongdonDesignTokens.surfaceDarkElevated : null,
-          gradient: isSolid
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    const Color(0xFF17171E),
-                    Color.alphaBlend(
-                      accentColor.withValues(
-                        alpha: style == DesktopMegaMenuStyle.thumbnailImage
-                            ? 0.30
-                            : 0.22,
-                      ),
-                      const Color(0xFF120F15),
-                    ),
-                  ],
-                ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: TongdonDesignTokens.line),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x99000000),
-              blurRadius: 32,
-              offset: Offset(0, 16),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, -10 * (1 - t)),
+            child: Transform.scale(
+              scale: 0.97 + 0.03 * t,
+              alignment: Alignment.topCenter,
+              child: child,
             ),
-          ],
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accentColor.withValues(alpha: 0.18),
-                    border:
-                        Border.all(color: accentColor.withValues(alpha: 0.45)),
-                  ),
-                  child: Icon(
-                    desktopNavIconFor(entry),
-                    size: 17,
-                    color: accentColor,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        entry.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: TongdonDesignTokens.headline,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
+        child: Container(
+          key: ValueKey('desktop-mega-menu-${entry.id}'),
+          width: width,
+          padding: const EdgeInsets.all(padding),
+          decoration: BoxDecoration(
+            color: isSolid ? TongdonDesignTokens.surfaceDarkElevated : null,
+            gradient: isSolid
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      const Color(0xFF17171E),
+                      Color.alphaBlend(
+                        accentColor.withValues(
+                          alpha: style == DesktopMegaMenuStyle.thumbnailImage
+                              ? 0.30
+                              : 0.22,
                         ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        '$count $noun',
-                        style: const TextStyle(
-                          color: TongdonDesignTokens.mutedAa,
-                          fontSize: 11.5,
-                        ),
+                        const Color(0xFF120F15),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final child in entry.children)
-                  _MegaMenuTile(
-                    key: ValueKey('desktop-nav-child-${child.id}'),
-                    entry: child,
-                    active: _isChildActive(child, activeTarget),
-                    accentColor: accentColor,
-                    width: tileWidth,
-                    style: style,
-                    onTap: () => onSelected(child),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: TongdonDesignTokens.line),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x99000000),
+                blurRadius: 32,
+                offset: Offset(0, 16),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: accentColor.withValues(alpha: 0.18),
+                      border: Border.all(
+                          color: accentColor.withValues(alpha: 0.45)),
+                    ),
+                    child: Icon(
+                      desktopNavIconFor(entry),
+                      size: 17,
+                      color: accentColor,
+                    ),
                   ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          entry.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: TongdonDesignTokens.headline,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          '$count $noun',
+                          style: const TextStyle(
+                            color: TongdonDesignTokens.mutedAa,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final child in entry.children)
+                    _MegaMenuTile(
+                      key: ValueKey('desktop-nav-child-${child.id}'),
+                      entry: child,
+                      active: _isChildActive(child, activeTarget),
+                      accentColor: accentColor,
+                      width: tileWidth,
+                      style: style,
+                      onTap: () => onSelected(child),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -774,97 +802,102 @@ class _MegaMenuTileState extends State<_MegaMenuTile> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            width: widget.width,
-            height: 88,
-            decoration: BoxDecoration(
-              color: isSolid
-                  ? (hovered
-                      ? TongdonDesignTokens.surfaceDarkBadge
-                      : TongdonDesignTokens.surfaceDarkElevated)
-                  : null,
-              gradient: isSolid
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: palette,
-                    ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: hovered
-                    ? accent.withValues(alpha: 0.85)
-                    : TongdonDesignTokens.line.withValues(alpha: 0.7),
-                width: hovered ? 1.5 : 1,
+          child: AnimatedScale(
+            scale: _hovered && !widget.active ? 1.04 : 1.0,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: widget.width,
+              height: 88,
+              decoration: BoxDecoration(
+                color: isSolid
+                    ? (hovered
+                        ? TongdonDesignTokens.surfaceDarkBadge
+                        : TongdonDesignTokens.surfaceDarkElevated)
+                    : null,
+                gradient: isSolid
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: palette,
+                      ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: hovered
+                      ? accent.withValues(alpha: 0.85)
+                      : TongdonDesignTokens.line.withValues(alpha: 0.7),
+                  width: hovered ? 1.5 : 1,
+                ),
+                boxShadow: hovered
+                    ? [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.28),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
               ),
-              boxShadow: hovered
-                  ? [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.28),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ]
-                  : null,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned(
-                  right: -8,
-                  top: -10,
-                  child: Icon(
-                    countryCode != null
-                        ? Icons.public_rounded
-                        : desktopNavIconFor(entry),
-                    size: 64,
-                    color: Colors.white.withValues(alpha: 0.10),
-                  ),
-                ),
-                if (countryCode != null)
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
                   Positioned(
-                    right: 10,
-                    top: 8,
-                    child: Text(
-                      countryCode,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                        height: 1,
+                    right: -8,
+                    top: -10,
+                    child: Icon(
+                      countryCode != null
+                          ? Icons.public_rounded
+                          : desktopNavIconFor(entry),
+                      size: 64,
+                      color: Colors.white.withValues(alpha: 0.10),
+                    ),
+                  ),
+                  if (countryCode != null)
+                    Positioned(
+                      right: 10,
+                      top: 8,
+                      child: Text(
+                        countryCode,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0xCC000000)],
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.headline,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                        ),
                       ),
                     ),
                   ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), Color(0xCC000000)],
-                      ),
-                    ),
-                    child: Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TongdonDesignTokens.headline,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -909,23 +942,28 @@ class _HeaderActionButtonState extends State<_HeaderActionButton> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _hovered
-                    ? TongdonDesignTokens.surfaceDarkBadge
-                        .withValues(alpha: 0.9)
-                    : Colors.transparent,
-              ),
-              child: Icon(
-                widget.icon,
-                size: widget.compact ? 17 : 19,
-                color: _hovered
-                    ? TongdonDesignTokens.headline
-                    : TongdonDesignTokens.body,
+            child: AnimatedScale(
+              scale: _hovered ? 1.08 : 1.0,
+              duration: const Duration(milliseconds: 130),
+              curve: Curves.easeOutCubic,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _hovered
+                      ? TongdonDesignTokens.surfaceDarkBadge
+                          .withValues(alpha: 0.9)
+                      : Colors.transparent,
+                ),
+                child: Icon(
+                  widget.icon,
+                  size: widget.compact ? 17 : 19,
+                  color: _hovered
+                      ? TongdonDesignTokens.headline
+                      : TongdonDesignTokens.body,
+                ),
               ),
             ),
           ),
@@ -976,22 +1014,27 @@ class _WindowControlButtonState extends State<_WindowControlButton> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _hovered ? hoverColor : Colors.transparent,
-              ),
-              child: Icon(
-                widget.icon,
-                size: widget.compact ? 13 : 15,
-                color: _hovered && widget.danger
-                    ? TongdonDesignTokens.onAccent
-                    : (_hovered
-                        ? TongdonDesignTokens.headline
-                        : TongdonDesignTokens.body),
+            child: AnimatedScale(
+              scale: _hovered ? 1.08 : 1.0,
+              duration: const Duration(milliseconds: 130),
+              curve: Curves.easeOutCubic,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _hovered ? hoverColor : Colors.transparent,
+                ),
+                child: Icon(
+                  widget.icon,
+                  size: widget.compact ? 13 : 15,
+                  color: _hovered && widget.danger
+                      ? TongdonDesignTokens.onAccent
+                      : (_hovered
+                          ? TongdonDesignTokens.headline
+                          : TongdonDesignTokens.body),
+                ),
               ),
             ),
           ),
