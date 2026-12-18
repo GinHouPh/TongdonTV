@@ -397,6 +397,34 @@ Recommended: A
 Decision: Human project owner requested the Desktop UI/UX redesign in chat on 2026-12-17, Option A approved.
 Outcome: Scope and task registered on `agent/xx-20261217-001916`; no contract or shared-package changes included.
 
+## CR-023: Adopt Crimson-Obsidian Studio Design Schema Across Web Tokens, React UI Kit, Admin Console & Consumer Web (`TASK-078`–`TASK-082`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0045   Date: 2026-12-19   Raised from: human direction (`"I am still not satisfied with the design system, lets change once more time; review D:\PROJECTS\TongdonTV\design-evidence\design-schema and apply"` + confirmed Web Only scope & preserved 3-level Admin shell)
+Change:
+1. Update `contracts/design_system.md` to replace `CR-014` Editorial Crimson Dark sharp `0px` architectural tokens with the clean-room `DR-006` **Crimson-Obsidian Studio** design system from `design-evidence/design-schema`:
+   - Deep obsidian canvas (`#060608` base, `#050507` pitch auth canvas) lit by ambient radial glow stages (`--theme-ambient` -> `--theme-ambient-mid`), frosted obsidian glass (`rgba(13, 13, 17, 0.82)` + `backdrop-filter: blur(24px)`), `#121216` / `#17171d` surfaces, and `1px solid rgba(255, 255, 255, 0.075)` hairlines.
+   - Default `Crimson Velvet` accent (`#e11d48` / `#ff2d55` / glow `rgba(225, 29, 72, 0.44)`) + all 15 runtime selectable theme swatches persisted via `localStorage`, 8 full-bleed cover gradients (`COVER_PALETTES`), and 5 jewel badge gradients.
+   - `Plus Jakarta Sans` UI sans (`400`–`800`) + `JetBrains Mono` technical metadata mono (`400`, `500`).
+   - Rounded studio geometry (`28px` studio cards, `20px` borderless full-bleed cover cards with `inset 0 -1px 0 rgba(255, 255, 255, 0.18)` rim highlight & foreground centered titles, `12px` inputs/controls, `9999px` pills) and auto-fill portrait (`3:4`, `minmax(170px, 1fr)`) / landscape (`16:10`, `minmax(250px, 1fr)`) grids.
+2. Add Slice `S-010` (`TASK-078`–`TASK-082`) scoped strictly to Web packages & apps (leaving Flutter packages/apps untouched per owner decision; preserving Dart `TongdonDesignTokens` backward compatibility):
+   - `TASK-078`: Shared Design Tokens (`packages/shared/design_tokens/**`)
+   - `TASK-079`: React Design System (`packages/react/design_system/**`) — add clean-room `theme-engine`, `CoverCard`, `ViewModeToggle`, `ThemeSwatchPicker`, studio CSS utilities
+   - `TASK-080`: Admin Console (`applications/web/admin/**`) — keep the 3-level Dock/Sidebar/Sub-Sidebar shell while applying Crimson-Obsidian glass/glow surfaces, `28px`/`20px`/`12px` radii, live `ThemeSwatchPicker`, and `ViewModeToggle` + `CoverCard` Content Library modes
+   - `TASK-081`: Consumer Web (`applications/web/frontend/**`) — migrate `--night`/`#7b6bff` legacy tokens to Crimson-Obsidian Studio backdrop, cards, accent buttons, `CoverCard` browse grids, `ViewModeToggle`, and `ThemeSwatchPicker`
+   - `TASK-082`: Live Stack E2E Verification (`e2e/**`)
+Why: Owner replaced `design-evidence/design-schema` with Crimson-Obsidian Studio and approved rolling it out across Web tokens, React UI kit, Admin Console (preserving 3-level nav shell), and Consumer Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-006, NFR-A11Y-001, NFR-A11Y-002
+  Slices and tasks: Adds `TASK-078` -> `TASK-079` -> (`TASK-080`, `TASK-081`) -> `TASK-082`
+  Contracts and ADRs: `contracts/design_system.md`, `execution/tasks.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Design-token unit suite, React `axe-core` UI kit tests, Admin & Consumer Web unit tests, live Docker PG/Redis Playwright E2E suite, `scan:secrets`, `scan:cleanroom`
+  Effort / schedule / risk: ~3–4h across 5 tasks; low/medium risk (Dart tokens preserved compatible; zero backend/API changes)
+Options: A (update `design_system.md` + `TASK-078`–`TASK-082` Web Only with preserved 3-level Admin shell) | B (replace Admin 3-level shell with single rail or include Flutter)
+Recommended: A
+Decision: Human project owner approved Web Only + preserved 3-level Admin shell on 2026-12-19 (`CR-023`).
+Outcome: Approved on `main`; queued for sequential worktree execution.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

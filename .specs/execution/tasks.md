@@ -1428,3 +1428,98 @@ updated: 2026-12-15
 **Done when:** Desktop shell, header, Admin-driven pages, 12 widget renderers and native page templates pass analysis and tests, and .specs/state/completed/TASK-077.md is merged.
 **Budget:** Active effort 6-9h (confidence: medium) · max_iterations: 3 · escalate_if: a native window capability requires changing a shared package or frozen contract.
 **Review required:** yes   **Risk:** medium
+
+---
+
+## Slice S-010 — Crimson-Obsidian Studio Design System Web Rollout (`CR-023`)
+
+### TASK-078: Sync Shared Design Tokens to Crimson-Obsidian Studio Schema (`CR-023`)
+**Slice:** S-010   **Lane:** design-tokens   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008 · DR-006
+**Objective:** Update `packages/shared/design_tokens/**` to emit the canonical `CR-023` Crimson-Obsidian Studio palette (`#060608` canvas, `#050507` deep, `rgba(13,13,17,0.82)` glass, `#121216`/`#17171d` surfaces, `rgba(255,255,255,0.075)` borders), `Plus Jakarta Sans` + `JetBrains Mono` font tokens, `28px`/`20px`/`12px`/`9999px` radii, shadows, grid track tokens, 15 `THEME_SWATCHES`, 8 `COVER_PALETTES`, and 5 `jewelBadges` across ESM, JSON, and `tokens.css` while preserving existing Dart `TongdonDesignTokens` symbols cleanly for Flutter packages.
+**Depends on:** TASK-050
+**Required capabilities:** design, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Clean-room tokens only (`DR-006`); preserve Dart token field signatures so Flutter packages continue compiling untouched.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`
+  - EXCLUDED: `applications/**`, `packages/react/**`, `packages/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `packages/shared/design_tokens/test/design-tokens.test.mjs` to assert Crimson-Obsidian palette hexes, 15 swatches, 8 cover palettes, radii, font stacks, and CSS custom property emission.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && pnpm --filter @tongdontv/design-tokens lint && pnpm --filter @tongdontv/design-tokens test` exits 0.
+**Done when:** Shared tokens build/test cleanly and `.specs/state/completed/TASK-078.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 3 · escalate_if: Dart token break
+**Review required:** yes   **Risk:** low
+
+### TASK-079: Upgrade React Design System to Crimson-Obsidian Studio (`CR-023`)
+**Slice:** S-010   **Lane:** react-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-006 · NFR-A11Y-001
+**Objective:** Update `packages/react/design_system/**` with clean-room Crimson-Obsidian Studio utilities (`studio-backdrop`, `login-backdrop`, `studio-card`, `studio-glass`, `studio-input`, `accent-btn`, `studio-grid-portrait`, `studio-grid-landscape`), dynamic `theme-engine` (`THEME_SWATCHES`, `COVER_PALETTES`, `applyStudioSwatch`, `initStudioTheme`, `hashPaletteForId`), and accessible React components `CoverCard`, `ViewModeToggle`, and `ThemeSwatchPicker`, while restyling existing `Button`, `Card`, `Input`, `Badge`, `Toast`, `Skeleton`, `TitleCard`, and `MediaRail`.
+**Depends on:** TASK-078, TASK-052
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Zero third-party brand strings (`DR-006`), WCAG AA focus rings, `0` `axe-core` violations.
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`
+  - EXCLUDED: `applications/**`, `packages/shared/**`, `packages/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Expand `packages/react/design_system/src/design-system.test.tsx` to cover `CoverCard` (portrait/landscape & artwork/seed fallback), `ViewModeToggle`, `ThemeSwatchPicker` (15 swatches + `localStorage` persistence), and `axe-core` a11y checks.
+**Verification target:** `pnpm --filter @tongdontv/design-system build && typecheck && lint && test` exits 0.
+**Done when:** React UI kit compiles, passes tests with `0` a11y violations, and `.specs/state/completed/TASK-079.md` is merged.
+**Budget:** Active effort 1.5h (confidence: high) · max_iterations: 3 · escalate_if: downstream React API breakage
+**Review required:** yes   **Risk:** low
+
+### TASK-080: Apply Crimson-Obsidian Studio Schema to Admin Console While Preserving 3-Level Shell (`CR-023`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-006 · NFR-A11Y-001
+**Objective:** Apply the `CR-023` Crimson-Obsidian Studio visual system to `applications/web/admin/**` while preserving the 3-level Dock/Sidebar/Sub-Sidebar + compact Header architecture: load `Plus Jakarta Sans` + `JetBrains Mono` in `layout.tsx`, initialize `initStudioTheme()` client-side, update `globals.css` & shell/cards/tables/modals/inputs to obsidian glass (`rgba(13,13,17,0.82)` + ambient radial `.studio-backdrop` / `.login-backdrop`, `28px`/`20px`/`12px` radii, `.accent-btn`), integrate `ThemeSwatchPicker` (15 live swatches) in Header/Experience Appearance, and integrate `ViewModeToggle` (`List` · `Thumbnail` · `Square Grid`) + `CoverCard` cards in Content Studio (`/content`).
+**Depends on:** TASK-079, TASK-055
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Keep existing 3-level Dock/Sidebar/Sub-Sidebar structure, direct `/dashboard` redirect on sign-in, 6-box MFA OTP, compact header, and `/content/[id]` workflow working cleanly.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `applications/web/admin/tests/**` (`admin-cr010-theme.test.tsx`, `admin-cr009-shell.test.tsx`, `admin-cr016-content-library.test.tsx`) to verify Crimson-Obsidian tokens, 3-level frosted glass shell, live `ThemeSwatchPicker` switching, and Content Studio `ViewModeToggle` + `CoverCard` modes.
+**Verification target:** `pnpm --filter @tongdontv/web-admin build && typecheck && lint && test` exits 0.
+**Done when:** Admin Console passes build/typecheck/lint/unit tests and `.specs/state/completed/TASK-080.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: E2E/unit selector conflict
+**Review required:** yes   **Risk:** medium
+
+### TASK-081: Apply Crimson-Obsidian Studio Schema to Consumer Web (`CR-023`)
+**Slice:** S-010   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-006 · US-001 · US-008 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Upgrade `applications/web/frontend/**` from legacy `--night` / `#7b6bff` CSS tokens to `CR-023` Crimson-Obsidian Studio: load `Plus Jakarta Sans` + `JetBrains Mono`, apply `.studio-backdrop` / `.login-backdrop` / frosted navbar / `.studio-card` panels / `.accent-btn`, wire `initStudioTheme()` + `ThemeSwatchPicker` switcher in Account/Header, and render Browse / Search rails with borderless `CoverCard` + `ViewModeToggle` while preserving SEO, CSP/`no-store` headers, cross-tab sign-out, and playback recovery (`TASK-025`).
+**Depends on:** TASK-079, TASK-025
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Preserve all `/title/[slug]`, `/watch/[titleId]`, `/profiles`, `/plans`, `/account`, `/robots.txt`, CSP, and cross-tab auth behaviors (`DR-005`, `DR-006`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Expand `applications/web/frontend/tests/**` to verify Crimson-Obsidian styling/theme initialization, `CoverCard` browse/view-mode rendering, preserved cross-tab sign-out, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer build && typecheck && lint && test` exits 0.
+**Done when:** Consumer Web passes build/typecheck/lint/tests and `.specs/state/completed/TASK-081.md` is merged.
+**Budget:** Active effort 1.5h (confidence: high) · max_iterations: 3 · escalate_if: CSP/Next font conflict
+**Review required:** yes   **Risk:** low
+
+### TASK-082: Verify Crimson-Obsidian Web E2E Across Admin & Consumer Web (`CR-023`)
+**Slice:** S-010   **Lane:** e2e-tests   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-005 · DR-006
+**Objective:** Update and run live stack Playwright E2E tests (`e2e/**`) covering Admin Console 3-level Crimson-Obsidian shell, live 15-swatch `ThemeSwatchPicker` persistence, Content Studio `ViewModeToggle` (`List` / `Thumbnail` / `Square Grid`), and Consumer Web `CoverCard` + `S-003`/`S-004` flows against Docker PostgreSQL & Redis.
+**Depends on:** TASK-080, TASK-081, TASK-029
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `implementation/testing_strategy.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Zero changes to application source (`e2e/**` only).
+**Scope boundary:**
+  - INCLUDED: `e2e/**`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `e2e/tests/admin-live.spec.ts` and `e2e/tests/s004-hardening.spec.ts` for Crimson-Obsidian shell/swatch/view-mode verification.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0.
+**Done when:** Live Playwright suite passes cleanly and `.specs/state/completed/TASK-082.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 3 · escalate_if: flaky headless glass/scroll assertion
+**Review required:** yes   **Risk:** low
+

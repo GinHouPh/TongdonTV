@@ -31,6 +31,7 @@ updated: 2026-12-15
 | OBJ-001..004 | CAP-003, CAP-006 | US-004, US-005, US-008, DR-001, DR-002, DR-004, DR-006 | S-004E | TASK-062..TASK-066 | App Experience Remodel: 3-Pane Page Builder, 12 OTT Widgets, WP Header/Menu Studio, Footer Builder & Bootstrap Live E2E | ☑ |
 | OBJ-001..004 | CAP-003, CAP-006 | US-004, US-008, DR-002, DR-004, DR-006 | S-004F | TASK-067..TASK-072 | App Experience Pages Directory (search/filter/sort/view), New Page Creation Modal, Edit/Delete CRUD, `/experience/studio` & Compact Admin UI Scale | ☑ |
 | OBJ-003 | CAP-006 | US-008, DR-002, DR-006 | S-008 | TASK-073..TASK-076 | Flutter bootstrap models, 12 native widget renderers, Mobile route/navigation integration, and Admin-published-to-Mobile verification | ☐ |
-| OBJ-003 | CAP-006 | US-008, DR-002, DR-005, DR-006 | S-009 | TASK-077 | Desktop Flutter bootstrap (platform=desktop), header/navigation/window-control, 12 widget renderer, native page template and hover-zoom widget tests + native debug build | ? |
+| OBJ-003 | CAP-006 | US-008, DR-002, DR-005, DR-006 | S-009 | TASK-077 | Desktop Flutter bootstrap (platform=desktop), header/navigation/window-control, 12 widget renderer, native page template and hover-zoom widget tests + native debug build | ☑ |
+| OBJ-001, OBJ-003 | CAP-001, CAP-006 | US-001, US-008, DR-006, NFR-A11Y-001 | S-010 | TASK-078..TASK-082 | Crimson-Obsidian Studio design tokens, React UI kit, Admin & Consumer Web UI + live E2E | ☐ |
 | OBJ-003..005 | CAP-007..011 | US-005..008 | S-005..S-007 | Rolling wave (M3–M4) | Live/AVOD/Discovery/BI/Load/DR verification | ☐ |
 
