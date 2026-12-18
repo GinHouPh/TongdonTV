@@ -13,6 +13,11 @@ const FRONTEND_DIR = path.resolve(import.meta.dirname, "..");
 afterEach(() => {
   cleanup();
   useSessionStore.getState().clearSession();
+  document.documentElement.removeAttribute("data-studio-mode");
+  document.documentElement.removeAttribute("style");
+  if (typeof window.localStorage?.clear === "function") {
+    window.localStorage.clear();
+  }
   vi.restoreAllMocks();
 });
 
@@ -29,6 +34,7 @@ describe("TASK-081 CR-023 Consumer Web Crimson-Obsidian Studio Schema", () => {
     expect(css).toContain("'Plus Jakarta Sans'");
     expect(css).toContain("'JetBrains Mono'");
     expect(css).toContain("prefers-reduced-motion");
+    expect(css).toContain('html[data-studio-mode="light"]');
     expect(css).not.toMatch(/--night\b|#0b0e14|#7b6bff/i);
   });
 
@@ -118,6 +124,17 @@ describe("TASK-081 CR-023 Consumer Web Crimson-Obsidian Studio Schema", () => {
 
     fireEvent.click(within(tablist).getByRole("tab", { name: "List" }));
     expect(screen.queryByTestId("browse-cover-grid")).not.toBeInTheDocument();
+
+    // CR-025: Pure Contrast white swatch activates Light mode cleanly and preserves any swatch choice
+    fireEvent.click(screen.getByRole("button", { name: "Theme swatches" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Studio theme selector" })).getByRole("button", { name: "Pure Contrast" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#0f172a");
+
+    fireEvent.click(screen.getByRole("button", { name: "Theme swatches" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Studio theme selector" })).getByRole("button", { name: "Emerald Spotlight" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#047857");
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
