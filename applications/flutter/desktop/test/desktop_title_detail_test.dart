@@ -95,14 +95,16 @@ void main() {
       'Reviews',
     ]);
     expect(movieTabs.contains(DesktopDetailTab.episodes), isFalse);
+    expect(movieTabs.contains(DesktopDetailTab.seasons), isFalse);
 
-    // TV shows keep the same schema plus Episodes.
+    // TV shows keep the same schema plus Seasons and Episodes.
     for (final type in const ['series', 'season', 'episode', 'tv_show']) {
       final tvTabs = desktopDetailTabsForType(type);
       expect(
           tvTabs.map(desktopDetailTabLabel),
           [
             'Overview',
+            'Seasons',
             'Episodes',
             'Casts',
             'Crew',
@@ -110,7 +112,7 @@ void main() {
             'Related Movies',
             'Reviews',
           ],
-          reason: '$type should include Episodes');
+          reason: '$type should include Seasons and Episodes');
     }
   });
 
@@ -367,6 +369,7 @@ void main() {
     final controller = PlaybackController();
     addTearDown(controller.dispose);
     TitleSummaryDto? openedEpisode;
+    TitleSummaryDto? openedSeason;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -381,6 +384,15 @@ void main() {
             loadingFlow: false,
             flowError: null,
             playbackController: controller,
+            seasons: const [
+              TitleSummaryDto(
+                id: 't-3',
+                slug: 'neon-meridian-s1',
+                type: 'season',
+                title: 'Neon Meridian: Season 1',
+                maturityRating: 'TV14',
+              ),
+            ],
             episodes: const [
               TitleSummaryDto(
                 id: 't-4',
@@ -393,6 +405,7 @@ void main() {
             onBack: () {},
             onWatch: () {},
             onStopPlayback: () {},
+            onOpenSeason: (item) => openedSeason = item,
             onOpenEpisode: (item) => openedEpisode = item,
           ),
         ),
@@ -407,9 +420,12 @@ void main() {
     expect(find.byKey(const Key('desktop-detail-score')), findsNothing);
     expect(find.byKey(const Key('desktop-detail-imdb')), findsNothing);
 
-    // Episodes sits right below Overview for TV titles.
+    // Seasons and Episodes sit right below Overview for TV titles.
     final overviewY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-overview')))
+        .dy;
+    final seasonsY = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-seasons')))
         .dy;
     final episodesY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-episodes')))
@@ -417,7 +433,16 @@ void main() {
     final castsY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-casts')))
         .dy;
-    expect(overviewY < episodesY && episodesY < castsY, isTrue);
+    expect(overviewY < seasonsY && seasonsY < episodesY && episodesY < castsY,
+        isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-seasons')));
+    await tester.pumpAndSettle();
+    expect(find.text('Neon Meridian: Season 1'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-season-0')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desktop-detail-season-0')));
+    await tester.pump();
+    expect(openedSeason?.slug, 'neon-meridian-s1');
 
     await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-episodes')));
     await tester.pumpAndSettle();
@@ -466,6 +491,7 @@ void main() {
     expect(find.text('HORIZON SIGNAL'), findsOneWidget);
     expect(find.text('No synopsis available for this title.'), findsOneWidget);
     expect(find.text('Geo-blocked in current region.'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-tab-seasons')), findsOneWidget);
     expect(
         find.byKey(const Key('desktop-detail-tab-episodes')), findsOneWidget);
 
@@ -482,6 +508,9 @@ void main() {
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
+
+    await tapTab('seasons');
+    expect(find.text('No seasons listed yet.'), findsOneWidget);
 
     await tapTab('episodes');
     expect(find.text('No episodes listed yet.'), findsOneWidget);

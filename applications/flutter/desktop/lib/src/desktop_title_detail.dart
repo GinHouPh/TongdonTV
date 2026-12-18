@@ -12,6 +12,7 @@ import 'desktop_title_extras.dart';
 /// Sections shown in the transparent detail panel.
 enum DesktopDetailTab {
   overview,
+  seasons,
   episodes,
   casts,
   crew,
@@ -21,7 +22,8 @@ enum DesktopDetailTab {
 }
 
 /// Tab order for a title type. TV-style titles (series, seasons, episodes)
-/// add an Episodes section; movies and other videos use the shorter list.
+/// add Seasons and Episodes sections; movies and other videos use the shorter
+/// list.
 List<DesktopDetailTab> desktopDetailTabsForType(String type) {
   final normalized = type.toLowerCase();
   final tvLike = normalized.contains('series') ||
@@ -32,6 +34,7 @@ List<DesktopDetailTab> desktopDetailTabsForType(String type) {
   if (tvLike) {
     return const [
       DesktopDetailTab.overview,
+      DesktopDetailTab.seasons,
       DesktopDetailTab.episodes,
       DesktopDetailTab.casts,
       DesktopDetailTab.crew,
@@ -54,6 +57,8 @@ String desktopDetailTabLabel(DesktopDetailTab tab) {
   switch (tab) {
     case DesktopDetailTab.overview:
       return 'Overview';
+    case DesktopDetailTab.seasons:
+      return 'Seasons';
     case DesktopDetailTab.episodes:
       return 'Episodes';
     case DesktopDetailTab.casts:
@@ -151,9 +156,11 @@ class DesktopTitleDetailPage extends StatefulWidget {
     this.savedResumeSeconds,
     this.relatedTitles = const [],
     this.recommendedTitles = const [],
+    this.seasons = const [],
     this.episodes = const [],
     this.onOpenRelated,
     this.onOpenRecommended,
+    this.onOpenSeason,
     this.onOpenEpisode,
   });
 
@@ -169,9 +176,11 @@ class DesktopTitleDetailPage extends StatefulWidget {
   final VoidCallback onStopPlayback;
   final List<TitleSummaryDto> relatedTitles;
   final List<TitleSummaryDto> recommendedTitles;
+  final List<TitleSummaryDto> seasons;
   final List<TitleSummaryDto> episodes;
   final ValueChanged<TitleSummaryDto>? onOpenRelated;
   final ValueChanged<TitleSummaryDto>? onOpenRecommended;
+  final ValueChanged<TitleSummaryDto>? onOpenSeason;
   final ValueChanged<TitleSummaryDto>? onOpenEpisode;
 
   @override
@@ -729,6 +738,8 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     switch (tab) {
       case DesktopDetailTab.overview:
         return _buildOverview();
+      case DesktopDetailTab.seasons:
+        return _buildSeasons();
       case DesktopDetailTab.episodes:
         return _buildEpisodes();
       case DesktopDetailTab.casts:
@@ -836,6 +847,17 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSeasons() {
+    return _buildTitleList(
+      widget.seasons,
+      itemKeyPrefix: 'desktop-detail-season',
+      emptyTitle: 'No seasons listed yet.',
+      emptyMessage: 'Seasons for this title will appear here.',
+      onTap: widget.onOpenSeason ?? widget.onOpenRelated,
+      leadingIcon: Icons.video_library_outlined,
     );
   }
 

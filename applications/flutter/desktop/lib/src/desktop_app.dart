@@ -1126,6 +1126,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final recommended = _catalog
         .where((item) => item.slug != title.slug && item.type != 'episode')
         .toList(growable: false);
+    final seasons = _catalog
+        .where((item) => item.type == 'season' && item.slug != title.slug)
+        .toList(growable: false);
     final episodes = _catalog
         .where((item) => item.type == 'episode' && item.slug != title.slug)
         .toList(growable: false);
@@ -1139,12 +1142,14 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       playbackController: _playbackController,
       relatedTitles: related,
       recommendedTitles: recommended,
+      seasons: seasons,
       episodes: episodes,
       onBack: _handleEscape,
       onWatch: () => unawaited(_startPlayback(title)),
       onStopPlayback: () => unawaited(_playbackController.stop()),
       onOpenRelated: (item) => unawaited(_openTitle(item.slug)),
       onOpenRecommended: (item) => unawaited(_openTitle(item.slug)),
+      onOpenSeason: (item) => unawaited(_openTitle(item.slug)),
       onOpenEpisode: (item) => unawaited(_openTitle(item.slug)),
     );
   }
