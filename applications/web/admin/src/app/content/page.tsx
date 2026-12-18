@@ -8,10 +8,13 @@ import {
   BadgeTag,
   Button,
   Card,
+  CoverCard,
   FooterMetaStrip,
   Input,
   Skeleton,
   Toast,
+  ViewModeToggle,
+  type StudioViewMode,
 } from "@tongdontv/react-design-system";
 import {
   ArchiveTrashIcon,
@@ -51,6 +54,7 @@ export default function ContentStudioPage(): JSX.Element {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<StudioViewMode>("list");
   const [defaultAssetKind, setDefaultAssetKind] = useState<AssetKindOption>("video_source");
 
   const [slug, setSlug] = useState("");
@@ -506,6 +510,7 @@ export default function ContentStudioPage(): JSX.Element {
                   "Click a title or Edit to open /content/[id]",
                 ]}
               />
+              <ViewModeToggle value={viewMode} onChange={setViewMode} />
             </div>
 
             {loadingTitles ? (
@@ -520,6 +525,51 @@ export default function ContentStudioPage(): JSX.Element {
                     Clear title filters
                   </Button>
                 </div>
+              </div>
+            ) : viewMode !== "list" ? (
+              <div
+                data-testid="content-cover-grid"
+                className={viewMode === "thumbnail" ? "studio-grid-portrait" : "studio-grid-landscape"}
+              >
+                {filteredTitles.map((item) => (
+                  <CoverCard
+                    key={item.id}
+                    seed={item.id}
+                    orientation={viewMode === "thumbnail" ? "portrait" : "landscape"}
+                    title={item.title}
+                    subtitle={`${item.type} · ${item.maturityRating}`}
+                    caption={item.slug}
+                    topLeftBadge={
+                      <BadgeTag tone={statusBadgeTone(item.editorialStatus)}>
+                        {item.editorialStatus ?? "draft"}
+                      </BadgeTag>
+                    }
+                    topRightBadge={<BadgeTag tone="neutral">v{item.version ?? 1}</BadgeTag>}
+                    actions={
+                      <div className="admin-action-icons">
+                        <Link
+                          href={`/content/${item.id}`}
+                          className="admin-icon-btn"
+                          aria-label={`Edit ${item.title}`}
+                          title={`Edit ${item.title}`}
+                          data-hint="Edit media details"
+                        >
+                          <EditPencilIcon />
+                        </Link>
+                        <button
+                          type="button"
+                          className="admin-icon-btn"
+                          aria-label={`Preview ${item.title}`}
+                          title={`Preview ${item.title}`}
+                          data-hint="Preview stream"
+                          onClick={() => void handlePreview(item.id, item.title)}
+                        >
+                          <EyePreviewIcon />
+                        </button>
+                      </div>
+                    }
+                  />
+                ))}
               </div>
             ) : (
               <div className="admin-table-scroll">
