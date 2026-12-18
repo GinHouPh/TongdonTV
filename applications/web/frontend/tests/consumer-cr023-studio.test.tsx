@@ -105,7 +105,7 @@ describe("TASK-081 CR-023 Consumer Web Crimson-Obsidian Studio Schema", () => {
     fireEvent.click(swatchBtn);
     const picker = screen.getByRole("region", { name: "Studio theme selector" });
     expect(within(picker).getAllByRole("button")).toHaveLength(16); // 15 swatches + Close
-    fireEvent.click(within(picker).getByRole("button", { name: "Sapphire Night" }));
+    fireEvent.click(within(picker).getByRole("button", { name: "Midnight Ocean" }));
     expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#3b82f6");
 
     // ViewModeToggle switching Thumbnail (portrait) <-> Square Grid (landscape) <-> List
