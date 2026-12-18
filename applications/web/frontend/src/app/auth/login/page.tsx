@@ -56,7 +56,7 @@ export default function LoginPage(): JSX.Element {
   }
 
   return (
-    <main>
+    <main className="login-backdrop">
       <ConsumerNav />
       <h1>Sign in to TongdonTV</h1>
       <Card>
