@@ -235,7 +235,7 @@ class _HeaderPill extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: TongdonDesignTokens.surfaceDarkElevated.withValues(alpha: 0.92),
+        color: const Color(0xFF0C0C0C),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: TongdonDesignTokens.line.withValues(alpha: 0.85),
@@ -248,7 +248,6 @@ class _HeaderPill extends StatelessWidget {
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
       child: Material(type: MaterialType.transparency, child: child),
     );
   }
@@ -527,11 +526,20 @@ class _DesktopNavMenuState extends State<_DesktopNavMenu> {
 
   @override
   Widget build(BuildContext context) {
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final panelWidth = desktopMegaMenuWidth(
+      viewportWidth: viewportWidth,
+      count: widget.entry.children.length,
+    );
+    // MenuAnchor wraps the panel in 12px horizontal padding for the shadow, so
+    // centre the padded widget under the navigation item.
+    const menuSidePadding = 12.0;
     return MenuAnchor(
       controller: _menuController,
-      alignmentOffset: const Offset(0, 8),
+      alignmentOffset: Offset(-(panelWidth + menuSidePadding * 2) / 2, 8),
       consumeOutsideTap: true,
       style: const MenuStyle(
+        alignment: Alignment.bottomCenter,
         backgroundColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
         elevation: WidgetStatePropertyAll<double>(0),
         padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.zero),
@@ -589,6 +597,40 @@ DesktopMegaMenuStyle desktopMegaMenuStyleFor(DesktopNavEntry entry) {
   return DesktopMegaMenuStyle.gradient;
 }
 
+/// Shared measurements for the Mega Menu grid: minimum tile width, gaps and
+/// panel padding. Tiles stretch to fill the panel width row by row.
+const double _megaTileMinWidth = 136;
+const double _megaGap = 12;
+const double _megaPadding = 16;
+
+/// Number of columns for a Mega Menu with [count] entries in a viewport of
+/// [viewportWidth]. More entries may widen the panel (up to 5 columns on wide
+/// screens); additional entries wrap onto new rows and expand the panel down.
+int _megaMenuColumns(double viewportWidth, int count) {
+  final safeCount = count < 1 ? 1 : count;
+  int maxColumns;
+  if (viewportWidth < 700) {
+    maxColumns = 2;
+  } else if (viewportWidth < 1000) {
+    maxColumns = 3;
+  } else if (safeCount > 8 && viewportWidth >= 1400) {
+    maxColumns = 5;
+  } else {
+    maxColumns = 4;
+  }
+  return math.min(maxColumns, safeCount);
+}
+
+/// Panel width of a Mega Menu: columns of minimum-width tiles, gaps and
+/// padding. Cards then stretch so every row spans the full panel width.
+double desktopMegaMenuWidth({
+  required double viewportWidth,
+  required int count,
+}) {
+  final columns = _megaMenuColumns(viewportWidth, count);
+  return columns * (_megaTileMinWidth + _megaGap) - _megaGap + _megaPadding * 2;
+}
+
 /// Wide mega menu panel with gradient/solid/thumbnail-image surface and
 /// thumbnail-style child tiles.
 class _DesktopMegaMenu extends StatelessWidget {
@@ -607,13 +649,14 @@ class _DesktopMegaMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = entry.children.length;
-    final columns = math.min(4, math.max(1, count));
-    const tileWidth = 136.0;
-    const gap = 12.0;
-    const padding = 16.0;
-    // Wrap accounts for a trailing spacing slot, so reserve `gap` after the
-    // last column plus a small epsilon to keep the grid from dropping a column.
-    final width = columns * (tileWidth + gap) + padding * 2 + 2;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final columns = _megaMenuColumns(viewportWidth, count);
+    const gap = _megaGap;
+    const padding = _megaPadding;
+    final width = desktopMegaMenuWidth(
+      viewportWidth: viewportWidth,
+      count: count,
+    );
     final target = DesktopPageTarget.parse(entry.targetPageSlug);
     final kind = desktopPageKindFor(target.pageSlug);
     final noun = kind == DesktopPageKind.dramas
@@ -723,22 +766,35 @@ class _DesktopMegaMenu extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final child in entry.children)
-                    _MegaMenuTile(
-                      key: ValueKey('desktop-nav-child-${child.id}'),
-                      entry: child,
-                      active: _isChildActive(child, activeTarget),
-                      accentColor: accentColor,
-                      width: tileWidth,
-                      style: style,
-                      onTap: () => onSelected(child),
-                    ),
-                ],
-              ),
+              // Rows of equally stretched cards: every item shares the row
+              // width, so cards spread across the full panel width. More
+              // items wrap onto new rows and expand the panel downward; a
+              // partially filled last row still stretches to full width.
+              for (var start = 0; start < count; start += columns)
+                Padding(
+                  padding: EdgeInsets.only(top: start == 0 ? 0 : gap),
+                  child: Row(
+                    children: [
+                      for (var index = start;
+                          index < math.min(start + columns, count);
+                          index++) ...[
+                        if (index > start) SizedBox(width: gap),
+                        Expanded(
+                          child: _MegaMenuTile(
+                            key: ValueKey(
+                                'desktop-nav-child-${entry.children[index].id}'),
+                            entry: entry.children[index],
+                            active: _isChildActive(
+                                entry.children[index], activeTarget),
+                            accentColor: accentColor,
+                            style: style,
+                            onTap: () => onSelected(entry.children[index]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -753,7 +809,6 @@ class _MegaMenuTile extends StatefulWidget {
     required this.entry,
     required this.active,
     required this.accentColor,
-    required this.width,
     required this.style,
     required this.onTap,
   });
@@ -761,7 +816,6 @@ class _MegaMenuTile extends StatefulWidget {
   final DesktopNavEntry entry;
   final bool active;
   final Color accentColor;
-  final double width;
   final DesktopMegaMenuStyle style;
   final VoidCallback onTap;
 
@@ -808,7 +862,6 @@ class _MegaMenuTileState extends State<_MegaMenuTile> {
             curve: Curves.easeOutCubic,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              width: widget.width,
               height: 88,
               decoration: BoxDecoration(
                 color: isSolid

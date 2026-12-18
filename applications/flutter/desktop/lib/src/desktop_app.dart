@@ -16,6 +16,10 @@ import 'desktop_window.dart';
 
 enum _DesktopPanel { search, playlist, account }
 
+/// Space reserved below the floating header capsules for views that are not
+/// led by a full-screen banner.
+const double _floatingHeaderClearance = 64;
+
 /// Root Flutter desktop application shell for Windows, macOS, and Linux targets.
 class TongdonDesktopApp extends ConsumerWidget {
   const TongdonDesktopApp({super.key});
@@ -753,50 +757,64 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             child: Scaffold(
               backgroundColor: Colors.transparent,
               body: session.isAuthenticated
-                  ? Column(
+                  ? Stack(
+                      fit: StackFit.expand,
                       children: [
-                        DesktopHeader(
-                          header: _bootstrap?.navigation.header,
-                          navigation:
-                              buildDesktopNavigation(_bootstrap?.navigation),
-                          activeTarget: _target,
-                          accentColor: accent,
-                          maximized: _maximized,
-                          onHome: () => _navigateTo(DesktopPageTarget.home),
-                          onNavSelected: (entry) => _navigateTo(
-                              DesktopPageTarget.parse(entry.targetPageSlug)),
-                          onActionSelected: (kind) {
-                            final actions = desktopHeaderActions(
-                                _bootstrap?.navigation.header);
-                            final action =
-                                actions.where((a) => a.kind == kind).toList();
-                            _onHeaderActionSelected(
-                              kind,
-                              action.isEmpty ? null : action.first.href,
-                            );
-                          },
-                          onMinimize: _minimizeWindow,
-                          onToggleMaximize: () =>
-                              unawaited(_toggleMaximizeWindow()),
-                          onClose: _closeWindow,
-                          onDragStart: _startWindowDrag,
-                        ),
-                        if (bannerText.isNotEmpty && !_bannerDismissed)
-                          DesktopAnnouncementBar(
-                            text: bannerText,
-                            accentColor: accent,
-                            onDismiss: () =>
-                                setState(() => _bannerDismissed = true),
+                        // Content owns the full window; there is no full-width
+                        // header bar. The three header capsules float over it.
+                        _DesktopPageTransition(
+                          transitionKey: _bodyTransitionKey(),
+                          child: _buildAuthenticatedBody(
+                            session,
+                            controller,
+                            codecMatrix,
+                            accent,
                           ),
-                        Expanded(
-                          child: _DesktopPageTransition(
-                            transitionKey: _bodyTransitionKey(),
-                            child: _buildAuthenticatedBody(
-                              session,
-                              controller,
-                              codecMatrix,
-                              accent,
-                            ),
+                        ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              DesktopHeader(
+                                header: _bootstrap?.navigation.header,
+                                navigation: buildDesktopNavigation(
+                                    _bootstrap?.navigation),
+                                activeTarget: _target,
+                                accentColor: accent,
+                                maximized: _maximized,
+                                onHome: () =>
+                                    _navigateTo(DesktopPageTarget.home),
+                                onNavSelected: (entry) => _navigateTo(
+                                    DesktopPageTarget.parse(
+                                        entry.targetPageSlug)),
+                                onActionSelected: (kind) {
+                                  final actions = desktopHeaderActions(
+                                      _bootstrap?.navigation.header);
+                                  final action = actions
+                                      .where((a) => a.kind == kind)
+                                      .toList();
+                                  _onHeaderActionSelected(
+                                    kind,
+                                    action.isEmpty ? null : action.first.href,
+                                  );
+                                },
+                                onMinimize: _minimizeWindow,
+                                onToggleMaximize: () =>
+                                    unawaited(_toggleMaximizeWindow()),
+                                onClose: _closeWindow,
+                                onDragStart: _startWindowDrag,
+                              ),
+                              if (bannerText.isNotEmpty && !_bannerDismissed)
+                                DesktopAnnouncementBar(
+                                  text: bannerText,
+                                  accentColor: accent,
+                                  onDismiss: () =>
+                                      setState(() => _bannerDismissed = true),
+                                ),
+                            ],
                           ),
                         ),
                       ],
@@ -986,25 +1004,59 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     DesktopCodecMatrix codecMatrix,
     Color accent,
   ) {
+    // The header capsules and optional announcement bar float above content.
+    final topClearance = _floatingHeaderClearance +
+        ((_bootstrap?.appearance.theme.bannerText.trim().isNotEmpty ?? false) &&
+                !_bannerDismissed
+            ? 42.0
+            : 0.0);
     if (_selectedTitle != null) {
-      return _buildTitleView();
+      return Padding(
+        padding: EdgeInsets.only(top: topClearance),
+        child: _buildTitleView(),
+      );
     }
     switch (_panel) {
       case _DesktopPanel.search:
-        return _buildSearchView();
+        return Padding(
+          padding: EdgeInsets.only(top: topClearance),
+          child: _buildSearchView(),
+        );
       case _DesktopPanel.account:
-        return _buildAccountView(session, controller, codecMatrix);
+        return Padding(
+          padding: EdgeInsets.only(top: topClearance),
+          child: _buildAccountView(session, controller, codecMatrix),
+        );
       case _DesktopPanel.playlist:
-        return _buildPlaylistView();
+        return Padding(
+          padding: EdgeInsets.only(top: topClearance),
+          child: _buildPlaylistView(),
+        );
       case null:
-        return _buildPageView(accent);
+        return _buildPageView(accent, topClearance);
     }
   }
 
-  Widget _buildPageView(Color accent) {
+  Widget _buildPageView(Color accent, double topClearance) {
     final bootstrap = _pageBootstrap;
     final sections = _resolveSections(bootstrap);
     final footer = _bootstrap?.appearance.footer;
+    final leadsWithBanner = sections.isNotEmpty &&
+        (sections.first.type == 'main_banner' ||
+            sections.first.type == 'hero_banner' ||
+            sections.first.type == 'simple_banner' ||
+            sections.first.type == 'promo_banner');
+    final renderer = DesktopExperienceRenderer(
+      sections: sections,
+      continueWatching: _continueWatching,
+      accentColor: accent,
+      selectedGenre: _selectedGenre,
+      showContinueWatchingFirst: _target.pageSlug == 'home',
+      onTitleSelected: (item) => unawaited(_openTitle(item.slug)),
+      onContinueWatching: (item) => unawaited(_openTitle(item.slug)),
+      onCtaSelected: _handleCta,
+      onGenreSelected: _handleGenreSelected,
+    );
     return Focus(
       focusNode: _browseReturnFocusNode,
       child: SingleChildScrollView(
@@ -1014,21 +1066,17 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_target.pageSlug != 'home' && bootstrap == null && _loadingFlow)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 120),
-                child: Center(child: CircularProgressIndicator()),
+              Padding(
+                padding: EdgeInsets.only(top: topClearance + 56),
+                child: const Center(child: CircularProgressIndicator()),
               )
+            else if (leadsWithBanner)
+              // Banner pages run full-bleed behind the floating header.
+              renderer
             else
-              DesktopExperienceRenderer(
-                sections: sections,
-                continueWatching: _continueWatching,
-                accentColor: accent,
-                selectedGenre: _selectedGenre,
-                showContinueWatchingFirst: _target.pageSlug == 'home',
-                onTitleSelected: (item) => unawaited(_openTitle(item.slug)),
-                onContinueWatching: (item) => unawaited(_openTitle(item.slug)),
-                onCtaSelected: _handleCta,
-                onGenreSelected: _handleGenreSelected,
+              Padding(
+                padding: EdgeInsets.only(top: topClearance),
+                child: renderer,
               ),
             if (_flowError != null)
               Padding(

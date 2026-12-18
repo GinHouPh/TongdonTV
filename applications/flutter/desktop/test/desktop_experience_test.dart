@@ -859,6 +859,15 @@ void main() {
       lessThan(60),
     );
 
+    // No full-width header bar: the leading hero fills the screen behind the
+    // floating header capsules (full viewport height and width).
+    final heroRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-hero-fallback-mix-hero')));
+    expect(heroRect.top, 0);
+    expect(heroRect.width, 1400);
+    expect(heroRect.height, 900);
+    expect(logoPill.top, lessThan(heroRect.bottom));
+
     // Navigation filtering, sorting and nesting: active item shows icon +
     // label in a rounded box; inactive items are icon-only with tooltips.
     expect(find.text('Home Mix'), findsOneWidget);
@@ -949,6 +958,28 @@ void main() {
               find.byKey(const ValueKey('desktop-nav-child-nav-dramas-jp')))
           .dy,
     );
+
+    // The Dramas mega menu is centred under the navigation item and below it.
+    final dramasNavRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    final dramasMenuRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')));
+    expect(
+      (dramasMenuRect.center.dx - dramasNavRect.center.dx).abs(),
+      lessThan(1.0),
+    );
+    expect(dramasMenuRect.top, greaterThan(dramasNavRect.bottom));
+
+    // Cards stretch across the full panel width with even gaps.
+    final krRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    final jpRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-jp')));
+    // 1px panel border + 16px panel padding on each side.
+    expect((krRect.left - dramasMenuRect.left - 17).abs(), lessThan(0.5));
+    expect((dramasMenuRect.right - jpRect.right - 17).abs(), lessThan(0.5));
+    expect((jpRect.left - krRect.right - 12).abs(), lessThan(0.5));
+    expect(krRect.width, closeTo(jpRect.width, 0.01));
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
     await tester.pumpAndSettle();
@@ -1156,6 +1187,30 @@ void main() {
     expect(find.byKey(const ValueKey('desktop-chip-fallback-genres-tags-0')),
         findsOneWidget);
 
+    // A page that leads with a promo banner still fits the screen: the banner
+    // spans the full viewport behind the floating header.
+    final genresBanner = tester.getRect(
+        find.byKey(const ValueKey('desktop-promo-fallback-genres-banner')));
+    expect(genresBanner.top, 0);
+    expect(genresBanner.left, 0);
+    expect(genresBanner.width, 1700);
+    expect(genresBanner.height, 900);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-videos')));
+    await tester.pumpAndSettle();
+    final videosBanner = tester.getRect(
+        find.byKey(const ValueKey('desktop-promo-fallback-videos-banner')));
+    expect(videosBanner.top, 0);
+    expect(videosBanner.width, 1700);
+    expect(videosBanner.height, 900);
+    expect(find.byKey(const ValueKey('desktop-cta-fallback-videos-banner')),
+        findsOneWidget);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-genres')));
+    await tester.pumpAndSettle();
+
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-dramas')));
     await tester.pumpAndSettle();
@@ -1331,5 +1386,22 @@ void main() {
         .decoration as BoxDecoration);
     expect(gradientMenu.gradient, isNotNull);
     expect(gradientMenu.color, isNull);
+
+    // Five cards lay out as 4 + 1 rows; cards fill the full panel width and
+    // the extra row expands the panel downward.
+    final menuRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-mega-menu-nav-wide')));
+    final c1 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c1')));
+    final c4 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c4')));
+    final c5 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c5')));
+    expect((c1.left - menuRect.left - 17).abs(), lessThan(0.5));
+    expect((menuRect.right - c4.right - 17).abs(), lessThan(0.5));
+    expect(c1.top, closeTo(c4.top, 0.01));
+    expect(c1.width, closeTo(c4.width, 0.01));
+    expect(c5.width, closeTo(menuRect.width - 34, 0.01));
+    expect(c5.top, greaterThan(c1.bottom));
   });
 }

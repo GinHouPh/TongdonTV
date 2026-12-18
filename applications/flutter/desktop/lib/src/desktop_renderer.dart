@@ -58,11 +58,19 @@ class DesktopExperienceRenderer extends StatelessWidget {
           key: const Key('desktop-experience-renderer'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final section in ordered)
+            for (var index = 0; index < ordered.length; index++)
               Builder(
                 builder: (context) {
+                  final section = ordered[index];
                   final isPromo = section.type == 'simple_banner' ||
                       section.type == 'promo_banner';
+                  final isBanner = isPromo ||
+                      section.type == 'main_banner' ||
+                      section.type == 'hero_banner';
+                  // The leading banner fills the whole screen behind the
+                  // floating header, whatever banner type the page leads with.
+                  final fillViewport = index == 0 && isBanner;
+                  final framedPromo = isPromo && !fillViewport;
                   final child = _DesktopSection(
                     section: section,
                     continueWatching: continueWatching,
@@ -70,6 +78,7 @@ class DesktopExperienceRenderer extends StatelessWidget {
                     accentColor: accentColor,
                     compact: compact,
                     selectedGenre: selectedGenre,
+                    fillViewport: fillViewport,
                     onTitleSelected: onTitleSelected,
                     onContinueWatching: onContinueWatching,
                     onCtaSelected: onCtaSelected,
@@ -78,10 +87,10 @@ class DesktopExperienceRenderer extends StatelessWidget {
                   return Padding(
                     key: ValueKey('desktop-section-${section.id}'),
                     padding: EdgeInsets.only(
-                      left: isPromo ? horizontal : 0,
-                      right: isPromo ? horizontal : 0,
-                      top: isPromo ? 16 : 0,
-                      bottom: isPromo ? 8 : 0,
+                      left: framedPromo ? horizontal : 0,
+                      right: framedPromo ? horizontal : 0,
+                      top: framedPromo ? 16 : 0,
+                      bottom: framedPromo ? 8 : 0,
                     ),
                     child: child,
                   );
@@ -102,6 +111,7 @@ class _DesktopSection extends StatelessWidget {
     required this.accentColor,
     required this.compact,
     required this.selectedGenre,
+    this.fillViewport = false,
     this.onTitleSelected,
     this.onContinueWatching,
     this.onCtaSelected,
@@ -114,6 +124,7 @@ class _DesktopSection extends StatelessWidget {
   final Color accentColor;
   final bool compact;
   final String? selectedGenre;
+  final bool fillViewport;
   final ValueChanged<TitleSummaryDto>? onTitleSelected;
   final ValueChanged<TitleSummaryDto>? onContinueWatching;
   final ValueChanged<String>? onCtaSelected;
@@ -128,6 +139,7 @@ class _DesktopSection extends StatelessWidget {
           section: section,
           accentColor: accentColor,
           compact: compact,
+          fillViewport: fillViewport,
           onCtaSelected: onCtaSelected,
           onTitleSelected: onTitleSelected,
         );
@@ -137,6 +149,7 @@ class _DesktopSection extends StatelessWidget {
           section: section,
           accentColor: accentColor,
           compact: compact,
+          fillViewport: fillViewport,
           onCtaSelected: onCtaSelected,
         );
       case 'main_card_slider':
@@ -1020,6 +1033,7 @@ class _DesktopHeroBanner extends StatelessWidget {
     required this.section,
     required this.accentColor,
     required this.compact,
+    this.fillViewport = false,
     this.onCtaSelected,
     this.onTitleSelected,
   });
@@ -1027,6 +1041,7 @@ class _DesktopHeroBanner extends StatelessWidget {
   final ExperienceSectionDto section;
   final Color accentColor;
   final bool compact;
+  final bool fillViewport;
   final ValueChanged<String>? onCtaSelected;
   final ValueChanged<TitleSummaryDto>? onTitleSelected;
 
@@ -1039,7 +1054,11 @@ class _DesktopHeroBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewport = MediaQuery.sizeOf(context);
-    final height = (viewport.height * 0.5).clamp(320.0, 560.0);
+    // Leading page banners fit the screen (full window height and width) so
+    // the banner and its actions are visible without scrolling.
+    final height = fillViewport
+        ? viewport.height
+        : (viewport.height * 0.5).clamp(320.0, 560.0);
     final firstItem = section.items.isEmpty ? null : section.items.first;
     final headline = (section.headline?.isNotEmpty ?? false)
         ? section.headline!
@@ -1116,163 +1135,165 @@ class _DesktopHeroBanner extends StatelessWidget {
       );
     }
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-      child: SizedBox(
-        key: ValueKey('desktop-hero-${section.id}'),
-        width: double.infinity,
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            backdrop(),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Color(0xF20A0A0A),
-                    Color(0xA60A0A0A),
-                    Color(0x1F0A0A0A)
-                  ],
-                  stops: [0, 0.52, 1],
-                ),
+    final banner = SizedBox(
+      key: ValueKey('desktop-hero-${section.id}'),
+      width: double.infinity,
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          backdrop(),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xF20A0A0A),
+                  Color(0xA60A0A0A),
+                  Color(0x1F0A0A0A)
+                ],
+                stops: [0, 0.52, 1],
               ),
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x66000000),
-                    Color(0x00000000),
-                    Color(0xB3000000)
-                  ],
-                  stops: [0, 0.42, 1],
-                ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x66000000),
+                  Color(0x00000000),
+                  Color(0xB3000000)
+                ],
+                stops: [0, 0.42, 1],
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 20 : 44,
-                compact ? 20 : 32,
-                compact ? 20 : 44,
-                compact ? 24 : 42,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (showEyebrow)
-                    Text(
-                      section.title.toUpperCase(),
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2.2,
-                      ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              compact ? 20 : 44,
+              compact ? 20 : 32,
+              compact ? 20 : 44,
+              compact ? 24 : 42,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showEyebrow)
+                  Text(
+                    section.title.toUpperCase(),
+                    style: TextStyle(
+                      color: accentColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2.2,
                     ),
-                  if (showEyebrow) const SizedBox(height: 8),
-                  Flexible(
+                  ),
+                if (showEyebrow) const SizedBox(height: 8),
+                Flexible(
+                  child: Text(
+                    headline,
+                    maxLines: compact ? 3 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: TongdonDesignTokens.headline,
+                      fontSize: compact ? 30 : 46,
+                      height: 1.05,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                if (firstItem != null) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _HeroPill(label: _typeLabel(firstItem.type)),
+                      if (firstItem.maturityRating.trim().isNotEmpty)
+                        _HeroPill(
+                            label: firstItem.maturityRating.toUpperCase()),
+                    ],
+                  ),
+                ],
+                if (subheadline != null && subheadline.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
                     child: Text(
-                      headline,
-                      maxLines: compact ? 3 : 2,
+                      subheadline,
+                      maxLines: compact ? 2 : 3,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: TongdonDesignTokens.headline,
-                        fontSize: compact ? 30 : 46,
-                        height: 1.05,
-                        fontWeight: FontWeight.w900,
+                      style: const TextStyle(
+                        color: TongdonDesignTokens.body,
+                        fontSize: 14,
+                        height: 1.4,
                       ),
                     ),
                   ),
-                  if (firstItem != null) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        _HeroPill(label: _typeLabel(firstItem.type)),
-                        if (firstItem.maturityRating.trim().isNotEmpty)
-                          _HeroPill(
-                              label: firstItem.maturityRating.toUpperCase()),
-                      ],
-                    ),
-                  ],
-                  if (subheadline != null && subheadline.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 620),
-                      child: Text(
-                        subheadline,
-                        maxLines: compact ? 2 : 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: TongdonDesignTokens.body,
-                          fontSize: 14,
-                          height: 1.4,
+                ],
+                if (ctaLabel != null && ctaLabel.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        key: ValueKey('desktop-cta-${section.id}'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: TongdonDesignTokens.onAccent,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 22, vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999)),
+                        ),
+                        onPressed: onCtaSelected == null
+                            ? null
+                            : () => onCtaSelected!(section.ctaHref ?? ''),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(
+                          ctaLabel,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
-                    ),
-                  ],
-                  if (ctaLabel != null && ctaLabel.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        FilledButton.icon(
-                          key: ValueKey('desktop-cta-${section.id}'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accentColor,
-                            foregroundColor: TongdonDesignTokens.onAccent,
+                      if (firstItem != null && onTitleSelected != null)
+                        OutlinedButton.icon(
+                          key: ValueKey('desktop-hero-info-${section.id}'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: TongdonDesignTokens.headline,
+                            side: const BorderSide(color: Color(0x66FFFFFF)),
+                            backgroundColor: const Color(0x33000000),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 22, vertical: 14),
+                                horizontal: 20, vertical: 14),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(999)),
                           ),
-                          onPressed: onCtaSelected == null
-                              ? null
-                              : () => onCtaSelected!(section.ctaHref ?? ''),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text(
-                            ctaLabel,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          onPressed: () => onTitleSelected!(firstItem),
+                          icon:
+                              const Icon(Icons.info_outline_rounded, size: 18),
+                          label: const Text(
+                            'More Info',
+                            style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
-                        if (firstItem != null && onTitleSelected != null)
-                          OutlinedButton.icon(
-                            key: ValueKey('desktop-hero-info-${section.id}'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: TongdonDesignTokens.headline,
-                              side: const BorderSide(color: Color(0x66FFFFFF)),
-                              backgroundColor: const Color(0x33000000),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999)),
-                            ),
-                            onPressed: () => onTitleSelected!(firstItem),
-                            icon: const Icon(Icons.info_outline_rounded,
-                                size: 18),
-                            label: const Text(
-                              'More Info',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    if (fillViewport) return banner;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      child: banner,
     );
   }
 }
@@ -1309,13 +1330,34 @@ class _DesktopPromoBanner extends StatelessWidget {
     required this.section,
     required this.accentColor,
     required this.compact,
+    this.fillViewport = false,
     this.onCtaSelected,
   });
 
   final ExperienceSectionDto section;
   final Color accentColor;
   final bool compact;
+  final bool fillViewport;
   final ValueChanged<String>? onCtaSelected;
+
+  Widget _cta() {
+    final ctaLabel = section.ctaLabel;
+    if (ctaLabel == null || ctaLabel.isEmpty) return const SizedBox.shrink();
+    return FilledButton(
+      key: ValueKey('desktop-cta-${section.id}'),
+      style: FilledButton.styleFrom(
+        backgroundColor: accentColor,
+        foregroundColor: TongdonDesignTokens.onAccent,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
+      onPressed: onCtaSelected == null
+          ? null
+          : () => onCtaSelected!(section.ctaHref ?? ''),
+      child:
+          Text(ctaLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1324,6 +1366,129 @@ class _DesktopPromoBanner extends StatelessWidget {
         : section.title;
     final subheadline = section.subheadline;
     final ctaLabel = section.ctaLabel;
+    if (fillViewport) {
+      final viewport = MediaQuery.sizeOf(context);
+      // A leading promo banner owns the whole screen, like the hero banner.
+      return SizedBox(
+        key: ValueKey('desktop-promo-${section.id}'),
+        width: double.infinity,
+        height: viewport.height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    accentColor.withValues(alpha: 0.45),
+                    const Color(0xFF1A0C12),
+                    const Color(0xFF07070A),
+                  ],
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.62, -0.35),
+                  radius: 0.85,
+                  colors: [
+                    accentColor.withValues(alpha: 0.34),
+                    accentColor.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: compact ? -30 : 60,
+              top: compact ? 30 : 48,
+              child: Icon(
+                Icons.video_library_outlined,
+                size: compact ? 160 : 230,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Color(0xF20A0A0A),
+                    Color(0xA60A0A0A),
+                    Color(0x1F0A0A0A),
+                  ],
+                  stops: [0, 0.52, 1],
+                ),
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x66000000),
+                    Color(0x00000000),
+                    Color(0xB3000000),
+                  ],
+                  stops: [0, 0.42, 1],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                compact ? 20 : 44,
+                compact ? 20 : 32,
+                compact ? 20 : 44,
+                compact ? 24 : 42,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: Text(
+                      headline,
+                      maxLines: compact ? 3 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: TongdonDesignTokens.headline,
+                        fontSize: compact ? 30 : 46,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  if (subheadline != null && subheadline.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: Text(
+                        subheadline,
+                        maxLines: compact ? 2 : 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TongdonDesignTokens.body,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (ctaLabel != null && ctaLabel.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    _cta(),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       key: ValueKey('desktop-promo-${section.id}'),
       padding: EdgeInsets.all(compact ? 20 : 32),
@@ -1373,23 +1538,7 @@ class _DesktopPromoBanner extends StatelessWidget {
               ],
             ),
           ),
-          if (ctaLabel != null && ctaLabel.isNotEmpty)
-            FilledButton(
-              key: ValueKey('desktop-cta-${section.id}'),
-              style: FilledButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: TongdonDesignTokens.onAccent,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999)),
-              ),
-              onPressed: onCtaSelected == null
-                  ? null
-                  : () => onCtaSelected!(section.ctaHref ?? ''),
-              child: Text(ctaLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
+          if (ctaLabel != null && ctaLabel.isNotEmpty) _cta(),
         ],
       ),
     );
