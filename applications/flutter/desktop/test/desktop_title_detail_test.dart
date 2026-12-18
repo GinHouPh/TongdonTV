@@ -95,16 +95,18 @@ void main() {
       'Reviews',
     ]);
     expect(movieTabs.contains(DesktopDetailTab.episodes), isFalse);
-    expect(movieTabs.contains(DesktopDetailTab.seasons), isFalse);
+    expect(desktopIsTvLikeType('movie'), isFalse);
+    expect(desktopIsTvLikeType('video'), isFalse);
 
-    // TV shows keep the same schema plus Seasons and Episodes.
+    // TV shows keep the same schema plus Episodes (seasons are chosen inline
+    // through the season picker, not a separate side-panel section).
     for (final type in const ['series', 'season', 'episode', 'tv_show']) {
+      expect(desktopIsTvLikeType(type), isTrue);
       final tvTabs = desktopDetailTabsForType(type);
       expect(
           tvTabs.map(desktopDetailTabLabel),
           [
             'Overview',
-            'Seasons',
             'Episodes',
             'Casts',
             'Crew',
@@ -112,7 +114,7 @@ void main() {
             'Related Movies',
             'Reviews',
           ],
-          reason: '$type should include Seasons and Episodes');
+          reason: '$type should include Episodes');
     }
   });
 
@@ -359,7 +361,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('TV show detail adds Episodes section and lists episodes',
+  testWidgets(
+      'TV show detail picks a season inline and swaps episodes on the same screen',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -369,7 +372,7 @@ void main() {
     final controller = PlaybackController();
     addTearDown(controller.dispose);
     TitleSummaryDto? openedEpisode;
-    TitleSummaryDto? openedSeason;
+    var backCount = 0;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -389,23 +392,42 @@ void main() {
                 id: 't-3',
                 slug: 'neon-meridian-s1',
                 type: 'season',
-                title: 'Neon Meridian: Season 1',
+                title: 'Season 1',
                 maturityRating: 'TV14',
+                synopsis: 'The blackout begins.',
               ),
-            ],
-            episodes: const [
               TitleSummaryDto(
-                id: 't-4',
-                slug: 'neon-meridian-s1-e1',
-                type: 'episode',
-                title: 'Episode 1: Ghost Relay',
+                id: 't-5',
+                slug: 'neon-meridian-s2',
+                type: 'season',
+                title: 'Season 2',
                 maturityRating: 'TV14',
+                synopsis: 'The conspiracy deepens.',
               ),
             ],
-            onBack: () {},
+            episodesBySeason: const {
+              't-3': [
+                TitleSummaryDto(
+                  id: 't-4',
+                  slug: 'neon-meridian-s1-e1',
+                  type: 'episode',
+                  title: 'Episode 1: Ghost Relay',
+                  maturityRating: 'TV14',
+                ),
+              ],
+              't-5': [
+                TitleSummaryDto(
+                  id: 't-6',
+                  slug: 'neon-meridian-s2-e1',
+                  type: 'episode',
+                  title: 'Episode 1: Blackout',
+                  maturityRating: 'TV14',
+                ),
+              ],
+            },
+            onBack: () => backCount++,
             onWatch: () {},
             onStopPlayback: () {},
-            onOpenSeason: (item) => openedSeason = item,
             onOpenEpisode: (item) => openedEpisode = item,
           ),
         ),
@@ -420,12 +442,18 @@ void main() {
     expect(find.byKey(const Key('desktop-detail-score')), findsNothing);
     expect(find.byKey(const Key('desktop-detail-imdb')), findsNothing);
 
-    // Seasons and Episodes sit right below Overview for TV titles.
+    // Season picker is a banner item showing the first season by default.
+    final bannerSelector =
+        find.byKey(const Key('desktop-detail-season-selector'));
+    expect(bannerSelector, findsOneWidget);
+    expect(
+      find.descendant(of: bannerSelector, matching: find.text('Season 1')),
+      findsOneWidget,
+    );
+
+    // Episodes sits below Overview; there is no separate Seasons tab.
     final overviewY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-overview')))
-        .dy;
-    final seasonsY = tester
-        .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-seasons')))
         .dy;
     final episodesY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-episodes')))
@@ -433,24 +461,140 @@ void main() {
     final castsY = tester
         .getTopLeft(find.byKey(const ValueKey('desktop-detail-tab-casts')))
         .dy;
-    expect(overviewY < seasonsY && seasonsY < episodesY && episodesY < castsY,
-        isTrue);
+    expect(overviewY < episodesY && episodesY < castsY, isTrue);
+    expect(
+        find.byKey(const ValueKey('desktop-detail-tab-seasons')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-seasons')));
-    await tester.pumpAndSettle();
-    expect(find.text('Neon Meridian: Season 1'), findsOneWidget);
-    expect(find.byKey(const Key('desktop-detail-season-0')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('desktop-detail-season-0')));
-    await tester.pump();
-    expect(openedSeason?.slug, 'neon-meridian-s1');
-
+    // Episodes tab shows the chosen season's details inline.
     await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-episodes')));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('desktop-detail-episodes-season-selector')),
+      findsOneWidget,
+    );
+    expect(find.text('The blackout begins.'), findsOneWidget);
     expect(find.text('Episode 1: Ghost Relay'), findsOneWidget);
-    expect(find.byKey(const Key('desktop-detail-episode-0')), findsOneWidget);
+    expect(find.text('Episode 1: Blackout'), findsNothing);
+
+    // Choosing another season swaps the details on the same screen without
+    // navigating away.
+    await tester
+        .tap(find.byKey(const Key('desktop-detail-episodes-season-selector')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-detail-season-option-t-5')));
+    await tester.pumpAndSettle();
+    expect(find.text('The conspiracy deepens.'), findsOneWidget);
+    expect(find.text('The blackout begins.'), findsNothing);
+    expect(find.text('Episode 1: Blackout'), findsOneWidget);
+    expect(find.text('Episode 1: Ghost Relay'), findsNothing);
+    expect(backCount, 0);
+    expect(openedEpisode, isNull);
+    expect(
+      find.descendant(of: bannerSelector, matching: find.text('Season 2')),
+      findsOneWidget,
+    );
+
+    // The banner picker drives the same selection.
+    await tester.tap(bannerSelector);
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-detail-season-option-t-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('The blackout begins.'), findsOneWidget);
+    expect(find.text('Episode 1: Ghost Relay'), findsOneWidget);
+    expect(openedEpisode, isNull);
+
+    // Episodes still open the episode page.
     await tester.tap(find.byKey(const Key('desktop-detail-episode-0')));
     await tester.pump();
     expect(openedEpisode?.slug, 'neon-meridian-s1-e1');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('season page preselects itself and lists its own episodes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = PlaybackController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          backgroundColor: const Color(0xFF0C0C0C),
+          body: DesktopTitleDetailPage(
+            title: TitleDetailDto(
+              id: 't-5',
+              slug: 'neon-meridian-s2',
+              type: 'season',
+              title: 'Season 2',
+              maturityRating: 'TV14',
+              synopsis: 'The conspiracy deepens.',
+            ),
+            extras: DesktopTitleExtras.empty,
+            accentColor: const Color(0xFFD90429),
+            loadingFlow: false,
+            flowError: null,
+            playbackController: controller,
+            seasons: const [
+              TitleSummaryDto(
+                id: 't-3',
+                slug: 'neon-meridian-s1',
+                type: 'season',
+                title: 'Season 1',
+                maturityRating: 'TV14',
+              ),
+              TitleSummaryDto(
+                id: 't-5',
+                slug: 'neon-meridian-s2',
+                type: 'season',
+                title: 'Season 2',
+                maturityRating: 'TV14',
+              ),
+            ],
+            episodesBySeason: const {
+              't-3': [
+                TitleSummaryDto(
+                  id: 't-4',
+                  slug: 'neon-meridian-s1-e1',
+                  type: 'episode',
+                  title: 'Episode 1: Ghost Relay',
+                  maturityRating: 'TV14',
+                ),
+              ],
+              't-5': [
+                TitleSummaryDto(
+                  id: 't-6',
+                  slug: 'neon-meridian-s2-e1',
+                  type: 'episode',
+                  title: 'Episode 1: Blackout',
+                  maturityRating: 'TV14',
+                ),
+              ],
+            },
+            onBack: () {},
+            onWatch: () {},
+            onStopPlayback: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bannerSelector =
+        find.byKey(const Key('desktop-detail-season-selector'));
+    expect(
+      find.descendant(of: bannerSelector, matching: find.text('Season 2')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-episodes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Episode 1: Blackout'), findsOneWidget);
+    expect(find.text('Episode 1: Ghost Relay'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -491,7 +635,6 @@ void main() {
     expect(find.text('HORIZON SIGNAL'), findsOneWidget);
     expect(find.text('No synopsis available for this title.'), findsOneWidget);
     expect(find.text('Geo-blocked in current region.'), findsOneWidget);
-    expect(find.byKey(const Key('desktop-detail-tab-seasons')), findsOneWidget);
     expect(
         find.byKey(const Key('desktop-detail-tab-episodes')), findsOneWidget);
 
@@ -508,9 +651,6 @@ void main() {
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
-
-    await tapTab('seasons');
-    expect(find.text('No seasons listed yet.'), findsOneWidget);
 
     await tapTab('episodes');
     expect(find.text('No episodes listed yet.'), findsOneWidget);

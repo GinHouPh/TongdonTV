@@ -66,6 +66,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
   DesktopTitleExtras _selectedTitleExtras = DesktopTitleExtras.empty;
+  Map<String, String> _titleParentIds = const {};
   int _titleExtrasSeq = 0;
   List<PlanDto> _plans = const [];
   List<EntitlementDto> _entitlements = const [];
@@ -470,14 +471,26 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       });
       // Enrich the detail page with catalog metadata best-effort; summary
       // fields already render immediately while this resolves.
-      final extras =
-          await ref.read(desktopTitleExtrasSourceProvider).fetchExtras(slug);
+      final extrasSource = ref.read(desktopTitleExtrasSourceProvider);
+      final extras = await extrasSource.fetchExtras(slug);
+      Map<String, String>? parents;
+      if (extrasSource is DesktopTitleHierarchySource &&
+          _titleParentIds.isEmpty &&
+          desktopIsTvLikeType(detail.type)) {
+        parents = await (extrasSource as DesktopTitleHierarchySource)
+            .fetchParentTitleIds();
+      }
       if (!mounted ||
           extrasSeq != _titleExtrasSeq ||
           _selectedTitle?.slug != slug) {
         return;
       }
-      setState(() => _selectedTitleExtras = extras);
+      setState(() {
+        _selectedTitleExtras = extras;
+        if (parents != null && parents.isNotEmpty) {
+          _titleParentIds = parents;
+        }
+      });
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
@@ -669,6 +682,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _pendingCheckout = null;
       _savedResumeSeconds = null;
       _selectedTitleExtras = DesktopTitleExtras.empty;
+      _titleParentIds = const {};
       _titleExtrasSeq++;
       _flowError = null;
       _loadingFlow = false;
@@ -1126,12 +1140,48 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final recommended = _catalog
         .where((item) => item.slug != title.slug && item.type != 'episode')
         .toList(growable: false);
-    final seasons = _catalog
+    // Seasons and episodes are grouped from the catalog using the parent
+    // relationships resolved best-effort; an unknown parent is treated as a
+    // match so data still shows when the hierarchy is unavailable.
+    final parents = _titleParentIds;
+    final seasonItems = _catalog
         .where((item) => item.type == 'season' && item.slug != title.slug)
         .toList(growable: false);
-    final episodes = _catalog
+    final episodeItems = _catalog
         .where((item) => item.type == 'episode' && item.slug != title.slug)
         .toList(growable: false);
+    final titleType = title.type.toLowerCase();
+    String? seriesId;
+    if (titleType.contains('series')) {
+      seriesId = title.id;
+    } else if (titleType.contains('season')) {
+      seriesId = _selectedTitleExtras.parentTitleId ?? parents[title.id];
+    }
+    final seasons = <TitleSummaryDto>[];
+    if (desktopIsTvLikeType(title.type)) {
+      for (final season in seasonItems) {
+        final parent = parents[season.id];
+        if (seriesId == null || parent == null || parent == seriesId) {
+          seasons.add(season);
+        }
+      }
+    }
+    final episodesBySeason = <String, List<TitleSummaryDto>>{};
+    for (final season in seasons) {
+      episodesBySeason[season.id] = episodeItems.where((episode) {
+        final parent = parents[episode.id];
+        return parent == null || parent == season.id;
+      }).toList(growable: false);
+    }
+    final episodes = episodeItems.where((episode) {
+      final parent = parents[episode.id];
+      if (parent == null) return true;
+      if (titleType.contains('episode')) return parent == title.id;
+      if (seriesId != null) {
+        return seasons.any((season) => season.id == parent);
+      }
+      return true;
+    }).toList(growable: false);
     return DesktopTitleDetailPage(
       title: title,
       extras: _selectedTitleExtras,
@@ -1143,13 +1193,13 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       relatedTitles: related,
       recommendedTitles: recommended,
       seasons: seasons,
+      episodesBySeason: episodesBySeason,
       episodes: episodes,
       onBack: _handleEscape,
       onWatch: () => unawaited(_startPlayback(title)),
       onStopPlayback: () => unawaited(_playbackController.stop()),
       onOpenRelated: (item) => unawaited(_openTitle(item.slug)),
       onOpenRecommended: (item) => unawaited(_openTitle(item.slug)),
-      onOpenSeason: (item) => unawaited(_openTitle(item.slug)),
       onOpenEpisode: (item) => unawaited(_openTitle(item.slug)),
     );
   }

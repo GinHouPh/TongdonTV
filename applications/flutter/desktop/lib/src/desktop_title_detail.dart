@@ -12,7 +12,6 @@ import 'desktop_title_extras.dart';
 /// Sections shown in the transparent detail panel.
 enum DesktopDetailTab {
   overview,
-  seasons,
   episodes,
   casts,
   crew,
@@ -21,20 +20,23 @@ enum DesktopDetailTab {
   reviews,
 }
 
-/// Tab order for a title type. TV-style titles (series, seasons, episodes)
-/// add Seasons and Episodes sections; movies and other videos use the shorter
-/// list.
-List<DesktopDetailTab> desktopDetailTabsForType(String type) {
+/// Whether a title type is TV-like (series, season, episode, show) and should
+/// offer episodes and a season picker.
+bool desktopIsTvLikeType(String type) {
   final normalized = type.toLowerCase();
-  final tvLike = normalized.contains('series') ||
+  return normalized.contains('series') ||
       normalized.contains('season') ||
       normalized.contains('episode') ||
       normalized.contains('tv') ||
       normalized.contains('show');
-  if (tvLike) {
+}
+
+/// Tab order for a title type. TV-style titles add an Episodes section; movies
+/// and other videos use the shorter list.
+List<DesktopDetailTab> desktopDetailTabsForType(String type) {
+  if (desktopIsTvLikeType(type)) {
     return const [
       DesktopDetailTab.overview,
-      DesktopDetailTab.seasons,
       DesktopDetailTab.episodes,
       DesktopDetailTab.casts,
       DesktopDetailTab.crew,
@@ -57,8 +59,6 @@ String desktopDetailTabLabel(DesktopDetailTab tab) {
   switch (tab) {
     case DesktopDetailTab.overview:
       return 'Overview';
-    case DesktopDetailTab.seasons:
-      return 'Seasons';
     case DesktopDetailTab.episodes:
       return 'Episodes';
     case DesktopDetailTab.casts:
@@ -157,10 +157,10 @@ class DesktopTitleDetailPage extends StatefulWidget {
     this.relatedTitles = const [],
     this.recommendedTitles = const [],
     this.seasons = const [],
+    this.episodesBySeason = const {},
     this.episodes = const [],
     this.onOpenRelated,
     this.onOpenRecommended,
-    this.onOpenSeason,
     this.onOpenEpisode,
   });
 
@@ -176,11 +176,18 @@ class DesktopTitleDetailPage extends StatefulWidget {
   final VoidCallback onStopPlayback;
   final List<TitleSummaryDto> relatedTitles;
   final List<TitleSummaryDto> recommendedTitles;
+
+  /// Seasons of a TV title, offered in the banner and Episodes pickers.
   final List<TitleSummaryDto> seasons;
+
+  /// Episodes keyed by season id; the selected season's episodes are shown
+  /// inline on the same screen.
+  final Map<String, List<TitleSummaryDto>> episodesBySeason;
+
+  /// Episodes when no season information is available.
   final List<TitleSummaryDto> episodes;
   final ValueChanged<TitleSummaryDto>? onOpenRelated;
   final ValueChanged<TitleSummaryDto>? onOpenRecommended;
-  final ValueChanged<TitleSummaryDto>? onOpenSeason;
   final ValueChanged<TitleSummaryDto>? onOpenEpisode;
 
   @override
@@ -193,6 +200,68 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
   bool _favorite = false;
   bool _synopsisExpanded = false;
   String? _notice;
+  String? _selectedSeasonId;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSelectedSeason();
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopTitleDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seasons != widget.seasons ||
+        oldWidget.title.id != widget.title.id) {
+      _selectedSeasonId = null;
+      _syncSelectedSeason();
+    }
+  }
+
+  void _syncSelectedSeason() {
+    if (widget.seasons.isEmpty) {
+      _selectedSeasonId = null;
+      return;
+    }
+    final current = _selectedSeasonId;
+    if (current != null && widget.seasons.any((s) => s.id == current)) {
+      return;
+    }
+    // On a season's own page, preselect that season.
+    if (widget.title.type.toLowerCase().contains('season')) {
+      for (final season in widget.seasons) {
+        if (season.id == widget.title.id) {
+          _selectedSeasonId = season.id;
+          return;
+        }
+      }
+    }
+    _selectedSeasonId = widget.seasons.first.id;
+  }
+
+  TitleSummaryDto? get _selectedSeason {
+    if (widget.seasons.isEmpty) return null;
+    final id = _selectedSeasonId;
+    for (final season in widget.seasons) {
+      if (season.id == id) return season;
+    }
+    return widget.seasons.first;
+  }
+
+  /// Episodes shown for the chosen season (inline, same screen). Falls back
+  /// to the ungrouped episode list when season information is unavailable.
+  List<TitleSummaryDto> get _visibleEpisodes {
+    final season = _selectedSeason;
+    if (season != null) {
+      return widget.episodesBySeason[season.id] ?? const [];
+    }
+    return widget.episodes;
+  }
+
+  void _selectSeason(String seasonId) {
+    if (_selectedSeasonId == seasonId) return;
+    setState(() => _selectedSeasonId = seasonId);
+  }
 
   static const _palettes = [
     [Color(0xFF3A0D16), Color(0xFF12070A)],
@@ -534,6 +603,13 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
               const _ImdbBadge(),
             ],
             _RatingBadge(label: title.maturityRating),
+            if (_selectedSeason != null)
+              _SeasonSelector(
+                key: const Key('desktop-detail-season-selector'),
+                seasons: widget.seasons,
+                selected: _selectedSeason!,
+                onSelected: _selectSeason,
+              ),
           ],
         ),
         if (extras.spokenLanguages.isNotEmpty) ...[
@@ -738,8 +814,6 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     switch (tab) {
       case DesktopDetailTab.overview:
         return _buildOverview();
-      case DesktopDetailTab.seasons:
-        return _buildSeasons();
       case DesktopDetailTab.episodes:
         return _buildEpisodes();
       case DesktopDetailTab.casts:
@@ -850,25 +924,43 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     );
   }
 
-  Widget _buildSeasons() {
-    return _buildTitleList(
-      widget.seasons,
-      itemKeyPrefix: 'desktop-detail-season',
-      emptyTitle: 'No seasons listed yet.',
-      emptyMessage: 'Seasons for this title will appear here.',
-      onTap: widget.onOpenSeason ?? widget.onOpenRelated,
-      leadingIcon: Icons.video_library_outlined,
-    );
-  }
-
   Widget _buildEpisodes() {
-    return _buildTitleList(
-      widget.episodes,
-      itemKeyPrefix: 'desktop-detail-episode',
-      emptyTitle: 'No episodes listed yet.',
-      emptyMessage: 'Episodes for this title will appear here.',
-      onTap: widget.onOpenEpisode ?? widget.onOpenRelated,
-      leadingIcon: Icons.play_circle_outline_rounded,
+    final season = _selectedSeason;
+    final synopsis = season?.synopsis?.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (season != null) ...[
+          _SeasonSelector(
+            key: const Key('desktop-detail-episodes-season-selector'),
+            seasons: widget.seasons,
+            selected: season,
+            onSelected: _selectSeason,
+          ),
+          if (synopsis != null && synopsis.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              synopsis,
+              key: const Key('desktop-detail-season-synopsis'),
+              style: TextStyle(
+                color: TongdonDesignTokens.body.withValues(alpha: 0.85),
+                fontSize: 12.5,
+                height: 1.45,
+                shadows: _textShadow,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+        ],
+        _buildTitleList(
+          _visibleEpisodes,
+          itemKeyPrefix: 'desktop-detail-episode',
+          emptyTitle: 'No episodes listed yet.',
+          emptyMessage: 'Episodes for this title will appear here.',
+          onTap: widget.onOpenEpisode ?? widget.onOpenRelated,
+          leadingIcon: Icons.play_circle_outline_rounded,
+        ),
+      ],
     );
   }
 
@@ -1041,6 +1133,100 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Borderless pill listing the seasons of a TV title. Choosing a season swaps
+/// the episode details inline on the same screen.
+class _SeasonSelector extends StatelessWidget {
+  const _SeasonSelector({
+    super.key,
+    required this.seasons,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<TitleSummaryDto> seasons;
+  final TitleSummaryDto selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Choose season',
+      position: PopupMenuPosition.over,
+      color: const Color(0xF21A1A1A),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final season in seasons)
+          PopupMenuItem<String>(
+            key: ValueKey('desktop-detail-season-option-${season.id}'),
+            value: season.id,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  season.id == selected.id
+                      ? Icons.check_rounded
+                      : Icons.circle_outlined,
+                  size: 16,
+                  color: season.id == selected.id
+                      ? TongdonDesignTokens.infoBlue
+                      : TongdonDesignTokens.mutedAa,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  season.title,
+                  style: TextStyle(
+                    color: TongdonDesignTokens.pureWhite,
+                    fontSize: 13.5,
+                    fontWeight: season.id == selected.id
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.video_library_outlined,
+              size: 16,
+              color: TongdonDesignTokens.pureWhite,
+            ),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 190),
+              child: Text(
+                selected.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: TongdonDesignTokens.pureWhite,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 20,
+              color: TongdonDesignTokens.pureWhite,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

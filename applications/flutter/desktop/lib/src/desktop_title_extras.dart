@@ -157,10 +157,17 @@ abstract interface class DesktopTitleExtrasSource {
   Future<DesktopTitleExtras> fetchExtras(String slug);
 }
 
+/// Optional capability describing catalog parent relationships
+/// (`child title id -> parent title id`), used to group seasons and episodes.
+abstract interface class DesktopTitleHierarchySource {
+  Future<Map<String, String>> fetchParentTitleIds();
+}
+
 /// Default Desktop extras loader hitting the public catalog detail endpoint.
 /// Failures degrade to [DesktopTitleExtras.empty] so the detail page still
 /// renders summary fields and honest metadata fallbacks.
-class DesktopHttpTitleExtrasSource implements DesktopTitleExtrasSource {
+class DesktopHttpTitleExtrasSource
+    implements DesktopTitleExtrasSource, DesktopTitleHierarchySource {
   DesktopHttpTitleExtrasSource({Dio? dio, String? baseUrl})
       : _dio = dio ??
             Dio(
@@ -190,6 +197,35 @@ class DesktopHttpTitleExtrasSource implements DesktopTitleExtrasSource {
       return DesktopTitleExtras.fromApiData(data);
     } catch (_) {
       return DesktopTitleExtras.empty;
+    }
+  }
+
+  @override
+  Future<Map<String, String>> fetchParentTitleIds() async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/api/v1/catalog/titles',
+        queryParameters: {'page': 1, 'limit': 50},
+      );
+      final body = res.data;
+      if (body is! Map<String, dynamic>) return const {};
+      final list = body['data'];
+      if (list is! List<dynamic>) return const {};
+      final parents = <String, String>{};
+      for (final item in list) {
+        if (item is! Map<String, dynamic>) continue;
+        final id = item['id'];
+        final parent = item['parentTitleId'];
+        if (id is String &&
+            id.isNotEmpty &&
+            parent is String &&
+            parent.isNotEmpty) {
+          parents[id] = parent;
+        }
+      }
+      return parents;
+    } catch (_) {
+      return const {};
     }
   }
 }
