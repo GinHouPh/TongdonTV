@@ -134,6 +134,21 @@ void main() {
     expect(find.byKey(const Key('desktop-title-share')), findsOneWidget);
     expect(find.byKey(const Key('desktop-title-back')), findsOneWidget);
 
+    // Artwork takes 80% of the content width, the side panel 20%.
+    final artworkRect =
+        tester.getRect(find.byKey(const Key('desktop-detail-artwork')));
+    final panelRect =
+        tester.getRect(find.byKey(const Key('desktop-detail-panel')));
+    expect(artworkRect.right < panelRect.left, isTrue);
+    expect(
+      artworkRect.width / (artworkRect.width + panelRect.width),
+      closeTo(0.8, 0.01),
+    );
+    expect(
+      panelRect.width / (artworkRect.width + panelRect.width),
+      closeTo(0.2, 0.01),
+    );
+
     // Right panel: tabs, tagline, synopsis, metadata rows, resume banner.
     expect(find.byKey(const Key('desktop-detail-panel')), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);

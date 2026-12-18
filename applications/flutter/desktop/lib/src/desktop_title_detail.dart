@@ -162,20 +162,22 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 940;
+        // Artwork takes 80% of the width and the detail panel 20%; below a
+        // width where that would squeeze the panel, stack the two instead.
+        final wide = constraints.maxWidth >= 1180;
         if (wide) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 11, child: _buildArtwork(compact: false)),
+                Expanded(flex: 4, child: _buildArtwork(compact: false)),
                 const SizedBox(width: 18),
                 Expanded(
-                  flex: 12,
+                  flex: 1,
                   child: _buildPanel(
                     scrollable: true,
-                    padding: const EdgeInsets.fromLTRB(26, 16, 26, 26),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                   ),
                 ),
               ],
@@ -425,19 +427,27 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final tab in DesktopDetailTab.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 22),
-                  child: InkWell(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // The 20% side panel can be narrow; let tabs wrap onto a second
+            // row instead of scrolling out of reach.
+            final compactBar = constraints.maxWidth < 340;
+            final gap = compactBar ? 12.0 : 20.0;
+            final fontSize = compactBar ? 12.5 : 14.5;
+            return Wrap(
+              spacing: gap,
+              runSpacing: 4,
+              children: [
+                for (final tab in DesktopDetailTab.values)
+                  InkWell(
                     key: ValueKey('desktop-detail-tab-${tab.name}'),
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => setState(() => _tab = tab),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 2,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -447,7 +457,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                               color: _tab == tab
                                   ? TongdonDesignTokens.pureWhite
                                   : TongdonDesignTokens.mutedAa,
-                              fontSize: 15,
+                              fontSize: fontSize,
                               fontWeight: _tab == tab
                                   ? FontWeight.w800
                                   : FontWeight.w600,
@@ -467,9 +477,9 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
         Container(
           height: 1,

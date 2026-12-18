@@ -523,20 +523,46 @@ class _DesktopNavMenu extends StatefulWidget {
 
 class _DesktopNavMenuState extends State<_DesktopNavMenu> {
   final MenuController _menuController = MenuController();
+  final GlobalKey _anchorKey = GlobalKey();
+  Offset? _anchorCenter;
+
+  /// The whole-screen centred position depends on where the nav button sits,
+  /// which is only known after layout. Capture it after each frame and only
+  /// rebuild when it actually moved (e.g. first layout or window resize).
+  void _captureAnchorCenter(Duration _) {
+    if (!mounted) return;
+    final box = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final center = box.localToGlobal(box.size.center(Offset.zero));
+    final previous = _anchorCenter;
+    if (previous == null || (previous - center).distance > 0.5) {
+      setState(() => _anchorCenter = center);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback(_captureAnchorCenter);
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final panelWidth = desktopMegaMenuWidth(
       viewportWidth: viewportWidth,
       count: widget.entry.children.length,
     );
-    // MenuAnchor wraps the panel in 12px horizontal padding for the shadow, so
-    // centre the padded widget under the navigation item.
+    // MenuAnchor wraps the panel in 12px horizontal padding for the shadow;
+    // centre that padded panel horizontally on the whole screen, not under
+    // the navigation item. With `Alignment.bottomCenter` the offset origin is
+    // the anchor's horizontal centre.
     const menuSidePadding = 12.0;
+    final paddedWidth = panelWidth + menuSidePadding * 2;
+    final desiredLeft = (viewportWidth - paddedWidth) / 2;
+    final anchorCenterX = _anchorCenter?.dx;
+    final offset = Offset(
+      anchorCenterX == null ? 0 : desiredLeft - anchorCenterX,
+      8,
+    );
     return MenuAnchor(
       controller: _menuController,
-      alignmentOffset: Offset(-(panelWidth + menuSidePadding * 2) / 2, 8),
+      alignmentOffset: offset,
       consumeOutsideTap: true,
       style: const MenuStyle(
         alignment: Alignment.bottomCenter,
@@ -575,7 +601,7 @@ class _DesktopNavMenuState extends State<_DesktopNavMenu> {
                 controller.open();
               }
             },
-            child: widget.button,
+            child: KeyedSubtree(key: _anchorKey, child: widget.button),
           ),
         );
       },

@@ -962,16 +962,25 @@ void main() {
           .dy,
     );
 
-    // The Dramas mega menu is centred under the navigation item and below it.
+    // The Dramas mega menu is centred on the whole screen (not under its nav
+    // item) and sits below the navigation item.
     final dramasNavRect = tester
         .getRect(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
     final dramasMenuRect = tester
         .getRect(find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')));
+    final screenWidth = tester.getSize(find.byType(MaterialApp)).width;
     expect(
-      (dramasMenuRect.center.dx - dramasNavRect.center.dx).abs(),
+      (dramasMenuRect.center.dx - screenWidth / 2).abs(),
       lessThan(1.0),
     );
+    expect(
+      (dramasMenuRect.center.dx - dramasNavRect.center.dx).abs(),
+      greaterThan(1.0),
+      reason: 'mega menu is screen-centred rather than nav-centred',
+    );
     expect(dramasMenuRect.top, greaterThan(dramasNavRect.bottom));
+    expect(dramasMenuRect.left, greaterThan(0));
+    expect(dramasMenuRect.right, lessThan(screenWidth));
 
     // Cards stretch across the full panel width with even gaps.
     final krRect = tester
