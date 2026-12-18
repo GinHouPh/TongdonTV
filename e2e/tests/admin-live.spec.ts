@@ -62,7 +62,17 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   expect(Math.abs(subSidebarBox!.x - (sidebarBox!.x + sidebarBox!.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(dockBox!.x + dockBox!.width / 2 - 1366 / 2)).toBeLessThanOrEqual(4);
 
-  await expect(sidebar).toHaveCSS("border-top-left-radius", "20px");
+  await expect(sidebar).toHaveCSS("border-top-left-radius", "28px");
+
+  // CR-023 live 15-swatch ThemeSwatchPicker in Header
+  await header.getByRole("button", { name: "Theme swatches" }).click();
+  const swatchRegion = page.getByRole("region", { name: "Studio theme selector" });
+  await expect(swatchRegion).toBeVisible();
+  await swatchRegion.getByRole("button", { name: "Emerald Spotlight" }).click();
+  await expect(page.locator("html")).toHaveAttribute("style", /--theme-accent:\s*#10b981/i);
+  await swatchRegion.getByRole("button", { name: "Crimson Velvet" }).click();
+  await expect(page.locator("html")).toHaveAttribute("style", /--theme-accent:\s*#e11d48/i);
+  await swatchRegion.getByRole("button", { name: /Close/i }).click();
 
   await sidebar.getByRole("button", { name: /Collapse sidebar/i }).click();
   await expect
@@ -116,6 +126,15 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await sidebar.getByRole("link", { name: "Content Studio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Content Studio" })).toBeVisible();
   await expect(page.getByTestId("content-toolbar")).toBeVisible();
+
+  // CR-023 ViewModeToggle: List -> Thumbnail (3:4 portrait CoverCard) -> Square Grid (16:10) -> List
+  const viewTablist = page.getByRole("tablist", { name: "View mode" });
+  await viewTablist.getByRole("tab", { name: "Thumbnail" }).click();
+  await expect(page.getByTestId("content-cover-grid")).toHaveClass(/studio-grid-portrait/);
+  await viewTablist.getByRole("tab", { name: "Square Grid" }).click();
+  await expect(page.getByTestId("content-cover-grid")).toHaveClass(/studio-grid-landscape/);
+  await viewTablist.getByRole("tab", { name: "List" }).click();
+  await expect(page.getByTestId("content-catalog-table")).toBeVisible();
 
   // Verify Advanced Filter slide-over drawer opens and closes cleanly
   await page.getByRole("button", { name: /Advanced Filter/i }).click();
@@ -387,4 +406,14 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
+
+  // CR-023 swatch preference reload persistence (after authenticated E2E journey, since DR-005 auth is in-memory)
+  await header.getByRole("button", { name: "Theme swatches" }).click();
+  await page
+    .getByRole("region", { name: "Studio theme selector" })
+    .getByRole("button", { name: "Emerald Spotlight" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("style", /--theme-accent:\s*#10b981/i);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("style", /--theme-accent:\s*#10b981/i);
 });
