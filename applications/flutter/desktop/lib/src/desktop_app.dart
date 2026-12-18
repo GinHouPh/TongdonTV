@@ -1031,10 +1031,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             ? 42.0
             : 0.0);
     if (_selectedTitle != null) {
-      return Padding(
-        padding: EdgeInsets.only(top: topClearance),
-        child: _buildTitleView(accent),
-      );
+      // The detail page is a full-bleed banner; the floating header sits over
+      // it, so no top clearance padding is added here.
+      return _buildTitleView(accent);
     }
     switch (_panel) {
       case _DesktopPanel.search:
@@ -1124,6 +1123,12 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         }
       }
     }
+    final recommended = _catalog
+        .where((item) => item.slug != title.slug && item.type != 'episode')
+        .toList(growable: false);
+    final episodes = _catalog
+        .where((item) => item.type == 'episode' && item.slug != title.slug)
+        .toList(growable: false);
     return DesktopTitleDetailPage(
       title: title,
       extras: _selectedTitleExtras,
@@ -1133,10 +1138,14 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       savedResumeSeconds: _savedResumeSeconds,
       playbackController: _playbackController,
       relatedTitles: related,
+      recommendedTitles: recommended,
+      episodes: episodes,
       onBack: _handleEscape,
       onWatch: () => unawaited(_startPlayback(title)),
       onStopPlayback: () => unawaited(_playbackController.stop()),
       onOpenRelated: (item) => unawaited(_openTitle(item.slug)),
+      onOpenRecommended: (item) => unawaited(_openTitle(item.slug)),
+      onOpenEpisode: (item) => unawaited(_openTitle(item.slug)),
     );
   }
 

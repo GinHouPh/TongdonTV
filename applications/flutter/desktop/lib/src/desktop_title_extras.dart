@@ -20,24 +20,58 @@ class DesktopTitleExtras {
     this.genres = const [],
     this.publishAt,
     this.runtimeMinutes,
+    this.viewCount,
+    this.rating,
     this.spokenLanguages = const [],
     this.productionCountries = const [],
     this.productionCompanies = const [],
     this.cast = const [],
     this.relatedTitleIds = const [],
+    this.parentTitleId,
   });
 
   final String? tagline;
   final List<String> genres;
   final DateTime? publishAt;
   final int? runtimeMinutes;
+  final int? viewCount;
+
+  /// Numeric audience score (0-10 scale) when the API provides one.
+  final double? rating;
   final List<String> spokenLanguages;
   final List<String> productionCountries;
   final List<String> productionCompanies;
+
+  /// All `castCrew` credits from the catalog payload.
   final List<DesktopCastMember> cast;
   final List<String> relatedTitleIds;
+  final String? parentTitleId;
 
   static const empty = DesktopTitleExtras();
+
+  static const _castRoleHints = [
+    'actor',
+    'actress',
+    'cast',
+    'performer',
+    'voice',
+    'lead',
+    'supporting',
+  ];
+
+  static bool _isCastRole(String role) {
+    final lower = role.toLowerCase();
+    if (lower.trim().isEmpty) return true;
+    return _castRoleHints.any(lower.contains);
+  }
+
+  /// Credits whose role reads as on-screen cast (or is unspecified).
+  List<DesktopCastMember> get castMembers =>
+      cast.where((member) => _isCastRole(member.role)).toList(growable: false);
+
+  /// Credits whose role reads as crew (director, writer, producer...).
+  List<DesktopCastMember> get crewMembers =>
+      cast.where((member) => !_isCastRole(member.role)).toList(growable: false);
 
   factory DesktopTitleExtras.fromApiData(Map<String, dynamic> data) {
     return DesktopTitleExtras(
@@ -45,12 +79,26 @@ class DesktopTitleExtras {
       genres: _stringList(data['genres']),
       publishAt: _optionalDate(data['publishAt']),
       runtimeMinutes: _optionalInt(data['runtimeMinutes'] ?? data['runtime']),
+      viewCount: _optionalInt(data['viewCount'] ?? data['views']),
+      rating: _optionalRating(data['rating'] ?? data['imdbRating']),
       spokenLanguages: _stringList(data['spokenLanguages']),
       productionCountries: _stringList(data['productionCountries']),
       productionCompanies: _stringList(data['productionCompanies']),
       cast: _castList(data['castCrew']),
       relatedTitleIds: _stringList(data['relatedTitleIds']),
+      parentTitleId: _optionalText(data['parentTitleId']),
     );
+  }
+
+  static double? _optionalRating(dynamic raw) {
+    double? value;
+    if (raw is num) {
+      value = raw.toDouble();
+    } else if (raw is String) {
+      value = double.tryParse(raw.trim());
+    }
+    if (value == null || value <= 0 || value > 10) return null;
+    return value;
   }
 
   static String? _optionalText(dynamic raw) {
