@@ -8,6 +8,7 @@ import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
 import 'desktop_mock_artwork.dart';
+import 'desktop_smooth_scroll.dart';
 import 'desktop_title_extras.dart';
 
 /// Sections shown in the transparent detail panel.
@@ -339,7 +340,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
         final panelWidth =
             (constraints.maxWidth * 0.30).clamp(300.0, 430.0).toDouble();
         final body = compact
-            ? SingleChildScrollView(
+            ? DesktopSmoothScrollView(
                 key: const Key('desktop-title-scroll'),
                 padding: const EdgeInsets.only(top: 74, bottom: 24),
                 child: Column(
@@ -364,7 +365,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, left) {
-                          return SingleChildScrollView(
+                          return DesktopSmoothScrollView(
                             padding: const EdgeInsets.fromLTRB(56, 16, 28, 36),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -755,7 +756,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     return KeyedSubtree(
       key: const Key('desktop-detail-panel'),
       child: scrollable
-          ? SingleChildScrollView(
+          ? DesktopSmoothScrollView(
               key: const Key('desktop-title-scroll'),
               padding: const EdgeInsets.only(top: 0),
               child: padded,

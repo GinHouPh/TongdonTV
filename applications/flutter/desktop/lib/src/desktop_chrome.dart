@@ -243,14 +243,20 @@ class _DesktopHeaderLayout extends MultiChildLayoutDelegate {
 
   @override
   void performLayout(Size size) {
-    final loose = BoxConstraints(maxHeight: size.height);
-    final logo = layoutChild(_DesktopHeaderSlot.logo, loose);
-    final actions = layoutChild(_DesktopHeaderSlot.actions, loose);
+    // All three capsules share the header height, matching the earlier
+    // stretched Row schema, so the logo, navigation and actions areas always
+    // have the same height.
+    final pillHeight = BoxConstraints(
+      minHeight: size.height,
+      maxHeight: size.height,
+    );
+    final logo = layoutChild(_DesktopHeaderSlot.logo, pillHeight);
+    final actions = layoutChild(_DesktopHeaderSlot.actions, pillHeight);
     final sideInset = math.max(logo.width, actions.width) + gap;
     final maxNavWidth = math.max(0.0, size.width - sideInset * 2);
     final nav = layoutChild(
       _DesktopHeaderSlot.nav,
-      BoxConstraints(maxWidth: maxNavWidth, maxHeight: size.height),
+      pillHeight.copyWith(maxWidth: maxNavWidth),
     );
     var navX = (size.width - nav.width) / 2;
     final minX = logo.width + gap;

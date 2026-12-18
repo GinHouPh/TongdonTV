@@ -12,6 +12,7 @@ import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
 import 'desktop_renderer.dart';
+import 'desktop_smooth_scroll.dart';
 import 'desktop_title_detail.dart';
 import 'desktop_title_extras.dart';
 import 'desktop_window.dart';
@@ -991,7 +992,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                       ),
                       child: form,
                     );
-              return SingleChildScrollView(
+              return DesktopSmoothScrollView(
                 padding:
                     EdgeInsets.all(compact ? 12 : TongdonDesignTokens.space5),
                 child: ConstrainedBox(
@@ -1092,7 +1093,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
     return Focus(
       focusNode: _browseReturnFocusNode,
-      child: SingleChildScrollView(
+      child: DesktopSmoothScrollView(
         key: const Key('desktop-page-scroll'),
         controller: _pageScrollController,
         child: Column(
@@ -1206,7 +1207,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   Widget _buildSearchView() {
     final accent = desktopAccentColor(_bootstrap?.appearance);
-    return SingleChildScrollView(
+    return DesktopSmoothScrollView(
       key: const Key('desktop-search-scroll'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Center(
@@ -1328,7 +1329,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     SessionController controller,
     DesktopCodecMatrix codecMatrix,
   ) {
-    return SingleChildScrollView(
+    return DesktopSmoothScrollView(
       key: const Key('desktop-account-scroll'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Center(
@@ -1472,7 +1473,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   Widget _buildPlaylistView() {
     final activeEnt = _entitlements.any((e) => e.status == 'active');
-    return SingleChildScrollView(
+    return DesktopSmoothScrollView(
       key: const Key('desktop-playlist-scroll'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Center(

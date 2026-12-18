@@ -842,6 +842,10 @@ void main() {
         tester.getRect(find.byKey(const Key('desktop-header-actions-pill')));
     expect(logoPill.right < navPill.left, isTrue);
     expect(navPill.right < actionsPill.left, isTrue);
+    // All three capsules share the same height.
+    expect(logoPill.height, navPill.height);
+    expect(navPill.height, actionsPill.height);
+    expect(logoPill.height, 48);
     for (final key in const [
       Key('desktop-header-logo-pill'),
       Key('desktop-header-nav-pill'),
