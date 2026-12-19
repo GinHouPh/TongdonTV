@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -158,7 +159,13 @@ class _DesktopSection extends StatelessWidget {
       case 'hero_carousel':
         return _buildRailSection(context, landscape: true);
       case 'vertical_thumbnail_banner':
-        return _buildRailSection(context, posterWidth: 176);
+        return _DesktopVerticalThumbnailBanner(
+          section: section,
+          accentColor: accentColor,
+          compact: compact,
+          onCtaSelected: onCtaSelected,
+          onTitleSelected: onTitleSelected,
+        );
       case 'collection_rail':
         return _buildRailSection(
           context,
@@ -1605,6 +1612,476 @@ class _DesktopPromoBanner extends StatelessWidget {
           if (ctaLabel != null && ctaLabel.isNotEmpty) _cta(),
         ],
       ),
+    );
+  }
+}
+
+class _DesktopVerticalThumbnailBanner extends StatefulWidget {
+  const _DesktopVerticalThumbnailBanner({
+    required this.section,
+    required this.accentColor,
+    required this.compact,
+    this.onCtaSelected,
+    this.onTitleSelected,
+  });
+
+  final ExperienceSectionDto section;
+  final Color accentColor;
+  final bool compact;
+  final ValueChanged<String>? onCtaSelected;
+  final ValueChanged<TitleSummaryDto>? onTitleSelected;
+
+  @override
+  State<_DesktopVerticalThumbnailBanner> createState() =>
+      _DesktopVerticalThumbnailBannerState();
+}
+
+class _DesktopVerticalThumbnailBannerState
+    extends State<_DesktopVerticalThumbnailBanner> {
+  int _activeIndex = 0;
+
+  List<TitleSummaryDto> get _items {
+    final maxItems = widget.section.maxItems;
+    return maxItems == null
+        ? widget.section.items
+        : widget.section.items.take(maxItems).toList();
+  }
+
+  String _typeLabel(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return '';
+    return '${value[0].toUpperCase()}${value.substring(1).toLowerCase()}';
+  }
+
+  void _activate(int index) {
+    if (index < 0 || index >= _items.length || index == _activeIndex) return;
+    setState(() => _activeIndex = index);
+  }
+
+  void _move(int delta) {
+    final length = _items.length;
+    if (length == 0) return;
+    _activate((_activeIndex + delta).clamp(0, length - 1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    final section = widget.section;
+    if (items.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 30, bottom: 14),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                section.title,
+                key: ValueKey('desktop-section-title-${section.id}'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TongdonDesignTokens.headline,
+                  fontSize: widget.compact ? 20 : 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ),
+          const _DesktopEmptyMessage(message: 'No titles available yet.'),
+        ],
+      );
+    }
+    final index = _activeIndex.clamp(0, items.length - 1);
+    final active = items[index];
+    final hasAdminHeadline = section.headline != null && section.headline!.isNotEmpty;
+    final headline = hasAdminHeadline ? section.headline! : active.title;
+    final subheadline =
+        (section.subheadline ?? active.synopsis) ?? '';
+    final ctaLabel = section.ctaLabel?.isNotEmpty ?? false
+        ? section.ctaLabel!
+        : 'Watch ${active.title}';
+    final artwork = section.artworkUrl;
+    final mockAsset = DesktopMockArtwork.bannerFor(active);
+
+    final placeholder = Stack(
+      fit: StackFit.expand,
+      key: ValueKey('desktop-vertical-placeholder-${section.id}'),
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                widget.accentColor.withValues(alpha: 0.45),
+                const Color(0xFF1A0C12),
+                const Color(0xFF07070A),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          right: widget.compact ? 18 : 120,
+          bottom: widget.compact ? 24 : 44,
+          child: IgnorePointer(
+            child: Text(
+              initialsFor(active.title),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.07),
+                fontSize: widget.compact ? 84 : 130,
+                fontWeight: FontWeight.w900,
+                height: 1,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    Widget backdropArt() {
+      if (artwork != null && artwork.isNotEmpty && index == 0) {
+        return Image.network(
+          artwork,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+          loadingBuilder: (context, child, progress) =>
+              progress == null ? child : placeholder,
+        );
+      }
+      if (mockAsset != null) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            placeholder,
+            Image.asset(
+              mockAsset,
+              key: ValueKey(
+                  'desktop-vertical-artwork-${section.id}-${active.id}'),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ],
+        );
+      }
+      return placeholder;
+    }
+
+    Widget thumb(int i) {
+      final item = items[i];
+      final selected = i == index;
+      final poster = DesktopMockArtwork.posterFor(item);
+      final thumbArt = Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  widget.accentColor.withValues(alpha: 0.35),
+                  const Color(0xFF141419),
+                ],
+              ),
+            ),
+          ),
+          if (poster != null)
+            Image.asset(
+              poster,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          Positioned(
+            right: 6,
+            bottom: 2,
+            child: IgnorePointer(
+              child: Text(
+                initialsFor(item.title),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: selected ? 0.10 : 0.16),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      return Focus(
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+              _move(1);
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              _move(-1);
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        onFocusChange: (focused) {
+          if (focused) _activate(i);
+        },
+        child: Semantics(
+          key: ValueKey('desktop-vertical-thumb-${section.id}-${item.id}'),
+          button: true,
+          selected: selected,
+          label: item.title,
+          child: InkWell(
+            canRequestFocus: true,
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _activate(i),
+            child: Container(
+              width: widget.compact ? 96 : 118,
+              height: widget.compact ? 144 : 177,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected
+                      ? widget.accentColor
+                      : TongdonDesignTokens.line,
+                  width: selected ? 2.5 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: thumbArt),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      child: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? TongdonDesignTokens.headline
+                              : TongdonDesignTokens.mutedAa,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            left: widget.compact ? 16 : 32,
+            right: widget.compact ? 16 : 32,
+            top: 30,
+            bottom: 14,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              section.title,
+              key: ValueKey('desktop-section-title-${section.id}'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: TongdonDesignTokens.headline,
+                fontSize: widget.compact ? 20 : 24,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 16 : 32),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: SizedBox(
+                    key: ValueKey('desktop-vertical-banner-${section.id}'),
+                    height: widget.compact ? 300 : 420,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        backdropArt(),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0xF20A0A0A),
+                                Color(0xA60A0A0A),
+                                Color(0x1F0A0A0A)
+                              ],
+                              stops: [0, 0.52, 1],
+                            ),
+                          ),
+                        ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0x66000000),
+                                Color(0x00000000),
+                                Color(0xB3000000)
+                              ],
+                              stops: [0, 0.42, 1],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            widget.compact ? 20 : 36,
+                            widget.compact ? 20 : 28,
+                            widget.compact ? 20 : 36,
+                            widget.compact ? 24 : 32,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                headline,
+                                key: ValueKey(
+                                    'desktop-vertical-headline-${section.id}'),
+                                maxLines: widget.compact ? 3 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: TongdonDesignTokens.headline,
+                                  fontSize: widget.compact ? 28 : 40,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  _HeroPill(label: _typeLabel(active.type)),
+                                  if (active.maturityRating.trim().isNotEmpty)
+                                    _HeroPill(
+                                        label: active.maturityRating
+                                            .toUpperCase()),
+                                ],
+                              ),
+                              if (subheadline.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 620),
+                                  child: Text(
+                                    subheadline,
+                                    maxLines: widget.compact ? 2 : 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: TongdonDesignTokens.body,
+                                      fontSize: 14,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 18),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 10,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  FilledButton.icon(
+                                    key: ValueKey(
+                                        'desktop-vertical-cta-${section.id}'),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: widget.accentColor,
+                                      foregroundColor:
+                                          TongdonDesignTokens.onAccent,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 22, vertical: 14),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(999)),
+                                    ),
+                                    onPressed: widget.onCtaSelected == null
+                                        ? null
+                                        : () => widget.onCtaSelected!(
+                                            section.ctaHref ?? ''),
+                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    label: Text(
+                                      ctaLabel,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  if (widget.onTitleSelected != null)
+                                    OutlinedButton.icon(
+                                      key: ValueKey(
+                                          'desktop-vertical-info-${section.id}'),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor:
+                                            TongdonDesignTokens.headline,
+                                        side: const BorderSide(
+                                            color: Color(0x66FFFFFF)),
+                                        backgroundColor:
+                                            const Color(0x33000000),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 20, vertical: 14),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(999)),
+                                      ),
+                                      onPressed: () =>
+                                          widget.onTitleSelected!(active),
+                                      icon: const Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 18),
+                                      label: const Text(
+                                        'More Info',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: widget.compact ? 110 : 132,
+                height: widget.compact ? 300 : 420,
+                child: ListView.separated(
+                  key: ValueKey('desktop-vertical-rail-${section.id}'),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => thumb(i),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
