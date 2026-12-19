@@ -192,29 +192,12 @@ class DesktopHeader extends StatelessWidget {
                                 horizontal: compact ? 3 : 5),
                             color: TongdonDesignTokens.line,
                           ),
-                          _WindowControlButton(
-                            key: const Key('desktop-window-minimize'),
-                            icon: Icons.remove_rounded,
-                            tooltip: 'Minimize',
+                          DesktopWindowControls(
+                            maximized: maximized,
                             compact: compact,
-                            onTap: onMinimize,
-                          ),
-                          _WindowControlButton(
-                            key: const Key('desktop-window-maximize'),
-                            icon: maximized
-                                ? Icons.filter_none_rounded
-                                : Icons.crop_square_rounded,
-                            tooltip: maximized ? 'Restore' : 'Maximize',
-                            compact: compact,
-                            onTap: onToggleMaximize,
-                          ),
-                          _WindowControlButton(
-                            key: const Key('desktop-window-close'),
-                            icon: Icons.close_rounded,
-                            tooltip: 'Close',
-                            compact: compact,
-                            danger: true,
-                            onTap: onClose,
+                            onMinimize: onMinimize,
+                            onToggleMaximize: onToggleMaximize,
+                            onClose: onClose,
                           ),
                         ],
                       ),
@@ -1104,6 +1087,98 @@ class _HeaderActionButtonState extends State<_HeaderActionButton> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimize / maximize-restore / close buttons for the frameless window shell.
+///
+/// Shared by the authenticated header's actions capsule and by the floating
+/// capsule on the sign-in screen (which has no header).
+class DesktopWindowControls extends StatelessWidget {
+  const DesktopWindowControls({
+    super.key,
+    required this.maximized,
+    required this.compact,
+    required this.onMinimize,
+    required this.onToggleMaximize,
+    required this.onClose,
+  });
+
+  final bool maximized;
+  final bool compact;
+  final VoidCallback onMinimize;
+  final VoidCallback onToggleMaximize;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _WindowControlButton(
+          key: const Key('desktop-window-minimize'),
+          icon: Icons.remove_rounded,
+          tooltip: 'Minimize',
+          compact: compact,
+          onTap: onMinimize,
+        ),
+        _WindowControlButton(
+          key: const Key('desktop-window-maximize'),
+          icon:
+              maximized ? Icons.filter_none_rounded : Icons.crop_square_rounded,
+          tooltip: maximized ? 'Restore' : 'Maximize',
+          compact: compact,
+          onTap: onToggleMaximize,
+        ),
+        _WindowControlButton(
+          key: const Key('desktop-window-close'),
+          icon: Icons.close_rounded,
+          tooltip: 'Close',
+          compact: compact,
+          danger: true,
+          onTap: onClose,
+        ),
+      ],
+    );
+  }
+}
+
+/// Floating capsule with the window controls for surfaces without the main
+/// header (the sign-in screen), matching the header capsule styling.
+class DesktopWindowControlsPill extends StatelessWidget {
+  const DesktopWindowControlsPill({
+    super.key,
+    required this.maximized,
+    required this.compact,
+    required this.onMinimize,
+    required this.onToggleMaximize,
+    required this.onClose,
+  });
+
+  final bool maximized;
+  final bool compact;
+  final VoidCallback onMinimize;
+  final VoidCallback onToggleMaximize;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      // Same height as the header capsules so the controls sit in an
+      // identically sized pill.
+      height: compact ? 42 : 48,
+      child: _HeaderPill(
+        key: const Key('desktop-window-controls-pill'),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 8),
+        child: DesktopWindowControls(
+          maximized: maximized,
+          compact: compact,
+          onMinimize: onMinimize,
+          onToggleMaximize: onToggleMaximize,
+          onClose: onClose,
         ),
       ),
     );

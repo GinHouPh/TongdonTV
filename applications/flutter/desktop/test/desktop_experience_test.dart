@@ -705,6 +705,93 @@ void main() {
   });
 
   testWidgets(
+      'sign-in screen shows floating window controls that route to the native bridge',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bridge = _FakeWindowBridge();
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = _ExperienceStubAdapter(
+        bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
+          desktopWindowBridgeProvider.overrideWithValue(bridge),
+        ],
+        child: const TongdonDesktopApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Still on the sign-in screen (no header capsule present there).
+    expect(find.byKey(const Key('desktop-login-email')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-header')), findsNothing);
+
+    // Floating controls pill sits in the top-right corner of the window with
+    // the same height as the header capsules.
+    final pill =
+        tester.getRect(find.byKey(const Key('desktop-window-controls-pill')));
+    expect(pill.top, lessThan(20));
+    expect(pill.right, lessThanOrEqualTo(1280));
+    expect(pill.right, greaterThan(1280 - 40));
+    expect(pill.height, 48);
+    final pillDecoration = tester
+        .widget<Container>(find
+            .descendant(
+              of: find.byKey(const Key('desktop-window-controls-pill')),
+              matching: find.byType(Container),
+            )
+            .first)
+        .decoration as BoxDecoration;
+    expect(pillDecoration.color!.a, closeTo(0.10, 0.01));
+    expect(find.byKey(const Key('desktop-window-minimize')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-window-maximize')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-window-close')), findsOneWidget);
+
+    // Buttons route to the native window bridge and track maximized state.
+    await tester.tap(find.byKey(const Key('desktop-window-minimize')));
+    await tester.pumpAndSettle();
+    expect(bridge.minimizeCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-maximize')));
+    await tester.pumpAndSettle();
+    expect(bridge.toggleMaximizeCalls, 1);
+    expect(find.byTooltip('Restore'), findsOneWidget);
+
+    bridge.emitNativeMaximized(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Maximize'), findsOneWidget);
+
+    // Dragging the top bar moves the frameless window.
+    final bar = await tester.startGesture(const Offset(120, 24));
+    await bar.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await bar.up();
+    await tester.pumpAndSettle();
+    expect(bridge.dragCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-close')));
+    await tester.pumpAndSettle();
+    expect(bridge.closeCalls, 1);
+
+    // The login form beneath the floating bar is still usable.
+    await tester.enterText(
+      find.byKey(const Key('desktop-login-email')),
+      'desk@tongdontv.local',
+    );
+    expect(find.text('desk@tongdontv.local'), findsOneWidget);
+  });
+
+  testWidgets(
       'header renders Admin logo, filtered navigation with nested dramas and header actions',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 900);

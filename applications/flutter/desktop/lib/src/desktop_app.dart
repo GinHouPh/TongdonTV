@@ -993,6 +993,33 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
               );
             },
           ),
+          // The sign-in screen has no header, so the frameless window's
+          // controls and a drag strip float at the top (same top/right insets
+          // as the header capsules). Translucent hit testing keeps the login
+          // form and wheel scrolling beneath reachable.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: GestureDetector(
+              key: const Key('desktop-login-window-bar'),
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => _startWindowDrag(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: DesktopWindowControlsPill(
+                    maximized: _maximized,
+                    compact: MediaQuery.sizeOf(context).width < 900,
+                    onMinimize: _minimizeWindow,
+                    onToggleMaximize: () => unawaited(_toggleMaximizeWindow()),
+                    onClose: _closeWindow,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
