@@ -264,31 +264,42 @@ class _DesktopHeaderLayout extends MultiChildLayoutDelegate {
 
 /// Fully rounded capsule used for each of the three header areas.
 class _HeaderPill extends StatelessWidget {
-  const _HeaderPill({super.key, required this.child, this.padding});
+  const _HeaderPill({
+    super.key,
+    required this.child,
+    this.padding,
+    this.bare = false,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+
+  /// When true, draws no fill, border or shadow (only the child and padding).
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: padding,
-      decoration: BoxDecoration(
-        // 90% transparent capsule fill so page artwork shows through behind the
-        // header; the logo, navigation labels and action items stay opaque.
-        color: const Color(0x1A0C0C0C),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: TongdonDesignTokens.line.withValues(alpha: 0.85),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x59000000),
-            blurRadius: 16,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
+      decoration: bare
+          ? null
+          : BoxDecoration(
+              // 90% transparent capsule fill so page artwork shows through
+              // behind the header; the logo, navigation labels and action
+              // items stay opaque.
+              color: const Color(0x1A0C0C0C),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: TongdonDesignTokens.line.withValues(alpha: 0.85),
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x59000000),
+                  blurRadius: 16,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
       child: Material(type: MaterialType.transparency, child: child),
     );
   }
@@ -1146,8 +1157,8 @@ class DesktopWindowControls extends StatelessWidget {
   }
 }
 
-/// Floating capsule with the window controls for surfaces without the main
-/// header (the sign-in screen), matching the header capsule styling.
+/// Floating window controls for surfaces without the main header (the sign-in
+/// screen). Borderless and transparent so only the buttons themselves show.
 class DesktopWindowControlsPill extends StatelessWidget {
   const DesktopWindowControlsPill({
     super.key,
@@ -1167,11 +1178,12 @@ class DesktopWindowControlsPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      // Same height as the header capsules so the controls sit in an
-      // identically sized pill.
+      // Same height as the header capsules so the buttons line up with the
+      // header's controls on the authenticated screens.
       height: compact ? 42 : 48,
       child: _HeaderPill(
         key: const Key('desktop-window-controls-pill'),
+        bare: true,
         padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 8),
         child: DesktopWindowControls(
           maximized: maximized,

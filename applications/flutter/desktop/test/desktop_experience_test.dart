@@ -744,15 +744,15 @@ void main() {
     expect(pill.right, lessThanOrEqualTo(1280));
     expect(pill.right, greaterThan(1280 - 40));
     expect(pill.height, 48);
-    final pillDecoration = tester
-        .widget<Container>(find
-            .descendant(
-              of: find.byKey(const Key('desktop-window-controls-pill')),
-              matching: find.byType(Container),
-            )
-            .first)
-        .decoration as BoxDecoration;
-    expect(pillDecoration.color!.a, closeTo(0.10, 0.01));
+    // Borderless and background-free: only the control buttons are visible on
+    // the sign-in screen (no capsule fill, outline or shadow).
+    final pillContainer = tester.widget<Container>(find
+        .descendant(
+          of: find.byKey(const Key('desktop-window-controls-pill')),
+          matching: find.byType(Container),
+        )
+        .first);
+    expect(pillContainer.decoration, isNull);
     expect(find.byKey(const Key('desktop-window-minimize')), findsOneWidget);
     expect(find.byKey(const Key('desktop-window-maximize')), findsOneWidget);
     expect(find.byKey(const Key('desktop-window-close')), findsOneWidget);
