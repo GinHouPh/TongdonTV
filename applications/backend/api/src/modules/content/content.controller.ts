@@ -135,6 +135,7 @@ export class ContentController {
       source: body.source,
       query: body.query,
       year: body.year,
+      mediaType: body.mediaType,
       correlationId: request.id,
     });
     return reply.status(200).send(result);

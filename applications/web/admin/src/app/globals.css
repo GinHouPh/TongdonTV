@@ -1691,6 +1691,87 @@ section:not(.td-card) {
   background: rgba(255, 255, 255, 0.02);
 }
 
+/* Metadata import results (provider wizard): poster thumbs, view modes */
+.admin-poster-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.admin-poster-thumb--sm {
+  width: 36px;
+  height: 54px;
+  font-size: 0.9rem;
+}
+
+.admin-poster-thumb--lg {
+  width: 64px;
+  height: 96px;
+  font-size: 1.4rem;
+}
+
+.admin-muted-small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.admin-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.admin-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.admin-import-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.admin-import-cards .td-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.admin-import-cards .td-card.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.admin-import-card-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+}
+
+.admin-import-cards .admin-poster-thumb--lg {
+  width: 100%;
+  height: 180px;
+}
+
 .admin-code-preview {
   margin: 0;
   padding: 10px;
@@ -1905,6 +1986,14 @@ section:not(.td-card) {
 .admin-media-row:hover {
   border-color: var(--accent);
   transform: scale(1.008);
+}
+
+/* Import results "list" view: horizontal row (checkbox, poster, text, action) */
+li.admin-media-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  list-style: none;
 }
 
 .admin-media-row-head {

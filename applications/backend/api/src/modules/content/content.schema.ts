@@ -345,6 +345,9 @@ export const MetadataImportSearchSchema = z
     source: MetadataImportSourceSchema,
     query: z.string().trim().min(1).max(200),
     year: z.number().int().min(1900).max(2100).optional(),
+    // Optional media filter from the Movie/TV tab: restricts the upstream
+    // search (TMDb /search/movie|tv, OMDb type=movie|series) server-side.
+    mediaType: z.enum(["movie", "series"]).optional(),
   })
   .strict();
 

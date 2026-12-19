@@ -166,14 +166,25 @@ function normalizeMaturity(raw: string | undefined): string {
   }
 }
 
-/** Maps a TMDb `/search/multi` payload into normalized import search results. */
-export function mapTmdbSearchResults(payload: unknown): MetadataImportSearchResult[] {
+/**
+ * Maps a TMDb search payload into normalized import search results.
+ * `/search/multi` items carry `media_type`; the per-type endpoints
+ * (`/search/movie`, `/search/tv`) do not — pass `forcedMediaType` for those.
+ */
+export function mapTmdbSearchResults(
+  payload: unknown,
+  forcedMediaType?: MetadataImportMediaType,
+): MetadataImportSearchResult[] {
   const root = asRecord(payload);
   const rawResults = Array.isArray(root.results) ? root.results : [];
   const results: MetadataImportSearchResult[] = [];
   for (const entry of rawResults) {
     const item = asRecord(entry);
-    const mediaTypeRaw = asString(item.media_type);
+    const mediaTypeRaw = forcedMediaType
+      ? forcedMediaType === "movie"
+        ? "movie"
+        : "tv"
+      : asString(item.media_type);
     if (mediaTypeRaw !== "movie" && mediaTypeRaw !== "tv") continue;
     const id = item.id;
     if (typeof id !== "number" && typeof id !== "string") continue;

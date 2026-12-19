@@ -109,6 +109,7 @@ export class MetadataImportClient {
     source: MetadataImportSource;
     query: string;
     year?: number | undefined;
+    mediaType?: MetadataImportMediaType | undefined;
     apiKey: string;
   }): Promise<MetadataImportSearchResult[]> {
     if (input.source === "tmdb") {
@@ -118,20 +119,26 @@ export class MetadataImportClient {
       });
       if (!isTmdbV4Token(input.apiKey)) params.set("api_key", input.apiKey);
       if (input.year !== undefined) params.set("year", String(input.year));
+      // Movie/TV tab filter: dedicated endpoints instead of /search/multi
+      // (multi mixes both; the per-type endpoints return one media kind).
+      const segment = input.mediaType === "series" ? "tv" : input.mediaType === "movie" ? "movie" : null;
+      const path = segment ? `/search/${segment}` : "/search/multi";
       const payload = await this.fetchJson(
-        `${TMDB_BASE_URL}/search/multi?${params.toString()}`,
+        `${TMDB_BASE_URL}${path}?${params.toString()}`,
         "tmdb",
         input.apiKey,
       );
-      return mapTmdbSearchResults(payload);
+      return mapTmdbSearchResults(payload, input.mediaType);
     }
     const params = new URLSearchParams({
       apikey: input.apiKey,
       s: input.query,
-      type: "movie",
+      // Previously hard-coded to movies; the Movie/TV tab now drives this.
+      type: input.mediaType === "series" ? "series" : "movie",
     });
     const payload = await this.fetchJson(`${OMDB_BASE_URL}?${params.toString()}`, "omdb");
-    return mapOmdbSearchResults(payload);
+    const results = mapOmdbSearchResults(payload);
+    return input.mediaType ? results.filter((r) => r.mediaType === input.mediaType) : results;
   }
 
   async getDraft(input: {

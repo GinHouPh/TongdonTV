@@ -797,6 +797,7 @@ export class ContentService {
     source: MetadataImportSource;
     query: string;
     year?: number | undefined;
+    mediaType?: MetadataImportMediaType | undefined;
     correlationId: string;
   }) {
     await this.requireRole(input.claims, EDITOR_ROLES, {
@@ -811,6 +812,7 @@ export class ContentService {
       source: input.source,
       query: input.query,
       year: input.year,
+      mediaType: input.mediaType,
       apiKey,
     });
     return { data: results };

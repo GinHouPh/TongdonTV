@@ -536,6 +536,8 @@ export interface MetadataImportSearchRequestDto {
   source: MetadataImportSource;
   query: string;
   year?: number;
+  /** Restricts the upstream search to movies or series (Movie/TV tab). */
+  mediaType?: MetadataImportMediaType;
 }
 
 export interface MetadataImportRequestDto {

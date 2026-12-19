@@ -450,7 +450,7 @@ export default function ContentStudioPage(): JSX.Element {
           </h1>
           <p className="admin-page-subtitle">
             Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
-            switch libraries or open <Link href="/content/import">Import</Link>.
+            switch libraries or open <Link href="/content/import/tmdb">Import</Link>.
           </p>
         </section>
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
