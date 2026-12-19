@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
-import { generateEphemeralEd25519Keys, verifyAccessToken } from "@tongdontv/services/identity";
+import { verifyAccessToken } from "@tongdontv/services/identity";
 import type { PublishBlockerAsset } from "@tongdontv/services/content";
 import type { BackendModule } from "../../core/module_registry.js";
+import { resolveJwtPublicKey } from "../../core/jwt_keys.js";
 import { ContentController } from "./content.controller.js";
 import {
   createPostgresContentRepository,
@@ -22,12 +23,7 @@ export interface ContentRouterOptions {
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
-  const pub = explicit ?? process.env.JWT_PUBLIC_KEY;
-  if (pub) return pub;
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {
-    throw new Error("JWT_PUBLIC_KEY is required in staging/production");
-  }
-  return generateEphemeralEd25519Keys().publicKeyPem;
+  return resolveJwtPublicKey(explicit);
 }
 
 export function createInMemoryContentRepository(

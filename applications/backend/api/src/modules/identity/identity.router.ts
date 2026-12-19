@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
-import { generateEphemeralEd25519Keys } from "@tongdontv/services/identity";
 import type { BackendModule } from "../../core/module_registry.js";
+import { resolveJwtKeyPair } from "../../core/jwt_keys.js";
 import { IdentityController } from "./identity.controller.js";
 import { createPostgresIdentityRepository, type IdentityRepository } from "./identity.repository.js";
 import { IdentityService } from "./identity.service.js";
@@ -35,10 +35,12 @@ function resolveRuntimeSecrets(options: IdentityRouterOptions): {
     );
   }
 
-  const ephemeral = !envPriv || !envPub ? generateEphemeralEd25519Keys() : null;
+  // Shared process-wide pair: identity signs with the same keys every other
+  // module verifies against (see core/jwt_keys.ts).
+  const pair = resolveJwtKeyPair(envPriv, envPub);
   return {
-    privateKeyPem: envPriv ?? ephemeral!.privateKeyPem,
-    publicKeyPem: envPub ?? ephemeral!.publicKeyPem,
+    privateKeyPem: pair.privateKeyPem,
+    publicKeyPem: pair.publicKeyPem,
     appEncryptionKey: envEnc ?? crypto.randomBytes(32).toString("base64"),
   };
 }

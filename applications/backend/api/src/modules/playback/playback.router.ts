@@ -6,7 +6,8 @@ import {
   type PostgresClient,
   type RedisClient,
 } from "@tongdontv/services/core";
-import { generateEphemeralEd25519Keys, verifyAccessToken } from "@tongdontv/services/identity";
+import { verifyAccessToken } from "@tongdontv/services/identity";
+import { resolveJwtPublicKey } from "../../core/jwt_keys.js";
 import { MediaMtxStreamingAdapter, type StreamingProviderAdapter } from "@tongdontv/services/streaming";
 import type { BackendModule } from "../../core/module_registry.js";
 import { PlaybackController } from "./playback.controller.js";
@@ -34,12 +35,7 @@ export interface PlaybackRouterOptions {
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
-  const pub = explicit ?? process.env.JWT_PUBLIC_KEY;
-  if (pub) return pub;
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {
-    throw new Error("JWT_PUBLIC_KEY is required in staging/production");
-  }
-  return generateEphemeralEd25519Keys().publicKeyPem;
+  return resolveJwtPublicKey(explicit);
 }
 
 export function createInMemoryPlaybackRepository(

@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { SandboxStripeAdapter, type PaymentProviderAdapter } from "@tongdontv/services/commerce";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
-import { generateEphemeralEd25519Keys, verifyAccessToken } from "@tongdontv/services/identity";
+import { verifyAccessToken } from "@tongdontv/services/identity";
+import { resolveJwtPublicKey } from "../../core/jwt_keys.js";
 import { AppError } from "../../core/errors.js";
 import type { BackendModule } from "../../core/module_registry.js";
 import { CommerceController, RAW_WEBHOOK_BODY } from "./commerce.controller.js";
@@ -24,12 +25,7 @@ export interface CommerceRouterOptions {
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
-  const pub = explicit ?? process.env.JWT_PUBLIC_KEY;
-  if (pub) return pub;
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {
-    throw new Error("JWT_PUBLIC_KEY is required in staging/production");
-  }
-  return generateEphemeralEd25519Keys().publicKeyPem;
+  return resolveJwtPublicKey(explicit);
 }
 
 function resolveWebhookSecret(explicit?: string): string {
