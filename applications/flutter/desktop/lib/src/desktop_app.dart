@@ -12,6 +12,7 @@ import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
 import 'desktop_live_tv.dart';
+import 'desktop_login.dart';
 import 'desktop_renderer.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_detail.dart';
@@ -65,6 +66,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   List<ContinueWatchingItemDto> _continueWatching = const [];
   List<TitleSummaryDto> _catalog = const [];
   bool _catalogLoading = false;
+  List<DesktopLoginMedia> _loginMedia = const [];
+  bool _loginMediaLoading = false;
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
   DesktopTitleExtras _selectedTitleExtras = DesktopTitleExtras.empty;
@@ -124,6 +127,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_syncWindowState());
     });
+    // Auto-load the sign-in trailer carousel as soon as the app runs.
+    unawaited(_loadLoginMedia());
   }
 
   @override
@@ -275,6 +280,26 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       return;
     }
     setState(() => _selectedGenre = genre);
+  }
+
+  /// Loads the published catalog + App Experience tags/categories for the
+  /// sign-in trailer stage. Best-effort: the login screen keeps its default
+  /// backdrop when nothing is available.
+  Future<void> _loadLoginMedia({bool refresh = false}) async {
+    if (_loginMediaLoading || (_loginMedia.isNotEmpty && !refresh)) return;
+    _loginMediaLoading = true;
+    try {
+      final media =
+          await ref.read(desktopLoginMediaSourceProvider).fetchLoginMedia();
+      if (!mounted) return;
+      if (media.isNotEmpty || _loginMedia.isEmpty) {
+        setState(() => _loginMedia = media);
+      }
+    } catch (_) {
+      // Catalog/experience is best-effort on the sign-in screen.
+    } finally {
+      _loginMediaLoading = false;
+    }
   }
 
   Future<void> _ensureCatalogLoaded() async {
@@ -658,6 +683,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       });
     } else if (!next.isAuthenticated && wasAuthed) {
       _resetAuthenticatedState();
+      // Refresh the sign-in carousel so newly published media/tags appear
+      // without restarting the app.
+      unawaited(_loadLoginMedia(refresh: true));
     }
   }
 
@@ -846,182 +874,21 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   }
 
   Widget _buildLoginView(SessionState session, SessionController controller) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1C0A0E), Color(0xFF0C0C0C), Color(0xFF07070A)],
-        ),
+    return DesktopLoginView(
+      media: _loginMedia,
+      emailController: _emailController,
+      passwordController: _passwordController,
+      busy: session.busy,
+      errorMessage: session.errorMessage,
+      maximized: _maximized,
+      onLogin: () => controller.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const _DesktopAmbientGlow(),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Keep the sign-in form fully reachable on small windows and at
-              // elevated OS text scaling without clipping the submit action.
-              final compact = constraints.maxHeight < 640 || textScale > 1.2;
-              final form = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!compact) ...[
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: TongdonDesignTokens.accent,
-                            borderRadius: BorderRadius.circular(13),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x66D90429),
-                                blurRadius: 18,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: TongdonDesignTokens.onAccent,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'TongdonTV Desktop',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: TongdonDesignTokens.space4),
-                  ],
-                  Text(
-                    'Sign in to TongdonTV Desktop',
-                    style: compact
-                        ? Theme.of(context).textTheme.titleLarge
-                        : Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  if (!compact) ...[
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Continue to your library, playlists and downloads.',
-                      style: TextStyle(
-                        color: TongdonDesignTokens.mutedAa,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                  SizedBox(height: compact ? 8 : TongdonDesignTokens.space4),
-                  TextField(
-                    key: const Key('desktop-login-email'),
-                    controller: _emailController,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
-                    ),
-                  ),
-                  SizedBox(height: compact ? 6 : TongdonDesignTokens.space3),
-                  TextField(
-                    key: const Key('desktop-login-password'),
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
-                    ),
-                  ),
-                  SizedBox(height: compact ? 8 : TongdonDesignTokens.space4),
-                  TongdonButton(
-                    key: const Key('desktop-login-submit'),
-                    label: 'Sign in',
-                    loading: session.busy,
-                    onPressed: () => controller.login(
-                      email: _emailController.text.trim(),
-                      password: _passwordController.text,
-                    ),
-                  ),
-                  if (session.errorMessage != null) ...[
-                    SizedBox(height: compact ? 6 : TongdonDesignTokens.space3),
-                    TongdonStateBanner(
-                        message: session.errorMessage!, isError: true),
-                  ],
-                ],
-              );
-              final formBody = compact
-                  ? form
-                  : Container(
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        color: const Color(0xCC141414),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: TongdonDesignTokens.line),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x88000000),
-                            blurRadius: 40,
-                            offset: Offset(0, 18),
-                          ),
-                        ],
-                      ),
-                      child: form,
-                    );
-              return DesktopSmoothScrollView(
-                padding:
-                    EdgeInsets.all(compact ? 12 : TongdonDesignTokens.space5),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (constraints.maxHeight - (compact ? 24 : 48))
-                        .clamp(0, double.infinity),
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: formBody,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          // The sign-in screen has no header, so the frameless window's
-          // controls and a drag strip float at the top (same top/right insets
-          // as the header capsules). Translucent hit testing keeps the login
-          // form and wheel scrolling beneath reachable.
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: GestureDetector(
-              key: const Key('desktop-login-window-bar'),
-              behavior: HitTestBehavior.translucent,
-              onPanStart: (_) => _startWindowDrag(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Align(
-                  alignment: Alignment.topRight,
-                  child: DesktopWindowControlsPill(
-                    maximized: _maximized,
-                    compact: MediaQuery.sizeOf(context).width < 900,
-                    onMinimize: _minimizeWindow,
-                    onToggleMaximize: () => unawaited(_toggleMaximizeWindow()),
-                    onClose: _closeWindow,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      onMinimize: _minimizeWindow,
+      onToggleMaximize: () => unawaited(_toggleMaximizeWindow()),
+      onClose: _closeWindow,
+      onDragStart: _startWindowDrag,
     );
   }
 
@@ -1601,39 +1468,6 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DesktopAmbientGlow extends StatelessWidget {
-  const _DesktopAmbientGlow();
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(-0.85, -0.7),
-                radius: 1.2,
-                colors: [Color(0x59D90429), Color(0x00000000)],
-              ),
-            ),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0.9, 0.85),
-                radius: 1.0,
-                colors: [Color(0x332B1B4D), Color(0x00000000)],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
