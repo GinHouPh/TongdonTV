@@ -1685,6 +1685,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
 **Review required:** no   **Risk:** low
 
+### TASK-091: Build Dedicated Desktop Vertical Thumbnail Banner Renderer (`vertical_thumbnail_banner`) (`CR-029`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, replace the generic portrait-rail rendering of `vertical_thumbnail_banner` with a dedicated `_DesktopVerticalThumbnailBanner` in `desktop_renderer.dart`: landscape backdrop (section `artworkUrl`, else mock banner/gradient placeholder via existing Desktop artwork helpers) showing the active title's copy (section `headline`/`subheadline`/`ctaLabel`/`ctaHref` overrides, then bound title/synopsis), type/maturity pills, accent CTA and More Info actions wired to existing `onCtaSelected`/`onTitleSelected` callbacks, plus a vertical switcher rail of portrait thumbnails (selection activates that title's backdrop/copy; focusable/keyboard-friendly; `maxItems` honored; empty state when no items). Preserve every other Desktop section renderer, bootstrap fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
+**Depends on:** TASK-077
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-029`)
+**Context pack:** Desktop is the only target platform for this series (owner direction 2026-12-19); TASK-089/TASK-090 Web components stay parked. Current code: `desktop_renderer.dart` case `vertical_thumbnail_banner` → `_buildRailSection(context, posterWidth: 176)`; fallback pages in `desktop_experience.dart` already emit `vertical_thumbnail_banner` (TV Shows trending, Shorts spotlight, maxItems 12); Admin toolbox describes the widget as "Backdrop banner paired with a vertical switcher rail". Reuse `_DesktopHeroBanner` copy rules and `DesktopMockArtwork` placeholder behavior.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add Flutter widget tests for the vertical thumbnail banner (backdrop/copy of first item, thumbnail selection switching active title, CTA/More Info callbacks, `maxItems` cap, empty state) while keeping the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the banner + switcher rendering Admin content, and `.specs/state/completed/TASK-091.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: DTO/artwork gap or focus regression
+**Review required:** no   **Risk:** low
+
 
 
 
