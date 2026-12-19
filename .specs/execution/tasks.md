@@ -1796,3 +1796,38 @@ updated: 2026-12-15
 
 
 
+
+### TASK-098: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup (`CR-033`)
+**Slice:** S-011   **Lane:** platform (devops)   **Complexity:** S
+**Governs:** CAP-001 · DR-005 · DR-006
+**Objective:** Return `main` to a green CI baseline by (a) adding the missing `Depends on` edges for every pair of tasks whose `INCLUDED` scopes are identical (`TASK-077` → `TASK-027`; `TASK-080` → `TASK-060`, `TASK-065`, `TASK-070`, `TASK-072`), (b) deleting the unused `TITLE_COLUMNS` constant in `content.repository.ts`, (c) pinning `pnpm.overrides.postcss` to `>=8.5.23` in the root manifest and regenerating the lockfile so all four open `postcss` advisories resolve, and (d) removing the 13 `.specs/coordination/claims/*.claim.md` artifacts that were wrongly merged into `main` (protocol §3.3). No application behaviour may change.
+**Depends on:** —
+**Required capabilities:** devops, backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `coordination/protocol.md` (§3.3 claim branches, §4 scope enforcement, §7 merge authority), `implementation/infrastructure.md` (CI/CD gates), `state/change_requests.md` (`CR-033`)
+**Context pack:** Verified failing gates on trunk: `specs.sh check --strict` (17 identical-scope pairs), `pnpm run lint` (unused `TITLE_COLUMNS`), `pnpm audit --prod --audit-level=high` (2 high + 2 moderate `postcss` via `next`, patched at `>=8.5.23`). The two red admin harness tests are deliberately out of scope; they belong to `TASK-099` because `applications/web/admin/**` is claimed by `TASK-088`. Do not weaken or skip any check; do not touch `.specs/tools/specs.sh`.
+**Scope boundary:**
+  - INCLUDED: `.specs/execution/tasks.md`, `.specs/coordination/claims/**`, `applications/backend/api/src/modules/content/content.repository.ts`, `package.json`, `pnpm-lock.yaml`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `e2e/**`, `packages/**`, `design-evidence/**`, `.specs/tools/**`
+**Tests first:** Re-run `bash .specs/tools/specs.sh check --strict`, `pnpm run lint` and `pnpm audit --prod --audit-level=high` to capture the failures before editing, then prove each goes green after.
+**Verification target:** `bash .specs/tools/specs.sh check --strict`, `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run build`, `pnpm -r --filter '!@tongdontv/e2e' test` and `pnpm audit --prod --audit-level=high` all exit 0.
+**Done when:** Trunk gates above are green, `specs.sh scope TASK-098` shows no out-of-scope file, and `.specs/state/completed/TASK-098.md` is merged.
+**Budget:** Active effort 1–2h (confidence: high) · max_iterations: 3 · escalate_if: the `postcss` override breaks `next build`
+**Review required:** yes   **Risk:** low
+
+### TASK-099: Repair the Admin Console test harness — duplicate React instance in vitest (`CR-033`)
+**Slice:** S-011   **Lane:** web-admin   **Complexity:** S
+**Objective:** Fix the two failing `applications/web/admin` suites (`tests/admin-cr007-module2.test.tsx`, `tests/admin-cr017-experience.test.tsx`) which abort with `TypeError: Cannot read properties of null (reading 'useState')` inside `AdminProviders` because the vitest module graph loads two React instances for the aliased `packages/react/*` sources. Resolve it in the harness configuration (module dedupe / inlining) so the suites assert real behaviour again — never by relaxing, skipping or deleting the assertions.
+**Depends on:** TASK-088
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `implementation/testing_strategy.md`, `implementation/frontend_guide.md`, `state/change_requests.md` (`CR-033`)
+**Context pack:** Observed on trunk `a523b8b`: `pnpm -r test` = 2 failed / 59 passed in `@tongdontv/admin`, both failures raised at render time before any assertion runs. `applications/web/admin/vitest.config.mts` aliases the three `@tongdontv/react-*` packages to their `src/` entry points while `@tongdontv/react-design-system` declares `react`/`react-dom` as both peers and devDependencies. Ordering constraint: `applications/web/admin/**` is claimed by `TASK-088`, so this task must not start before that claim is released or its work merged.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/vitest.config.mts`, `applications/web/admin/tests/**`
+  - EXCLUDED: `applications/web/admin/src/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `design-evidence/**`
+**Tests first:** Both failing suites must fail for the documented reason before the change, and pass after it without any assertion being altered.
+**Verification target:** `pnpm --filter @tongdontv/admin test` exits 0 with the full suite (no `skip`, no `only`), and `pnpm --filter @tongdontv/admin typecheck` and `lint` stay green.
+**Done when:** The Admin suite is green with unchanged assertions and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 1–2h (confidence: medium) · max_iterations: 3 · escalate_if: the duplicate instance is caused by a dependency boundary rather than harness resolution
+**Review required:** yes   **Risk:** low
