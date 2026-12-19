@@ -15,7 +15,7 @@ import type {
   HomeExperienceDto,
   TitleDetailDto,
 } from "@tongdontv/react-shared-models";
-import { Button, Card, Input, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
+import { Button, Card, Input, MainCardSlider, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import {
@@ -880,6 +880,40 @@ export default function ExperienceStudioPage(): JSX.Element {
                           <strong>{heroCatalogTitle.title}</strong>
                         </div>
                       ) : null;
+                    })()}
+                    {(() => {
+                      const sliderSection = activePreviewSections.find(
+                        (s) => s.type === "main_card_slider" || s.type === "hero_carousel",
+                      );
+                      if (!sliderSection) return null;
+                      const previewItems = resolvePreviewItemsForSection(
+                        sliderSection,
+                        titlesById,
+                        collectionsById,
+                      );
+                      const previewSection: ExperienceSectionDto = {
+                        ...sliderSection,
+                        items:
+                          sliderSection.items.length > 0
+                            ? sliderSection.items
+                            : previewItems
+                                .map((item) => item.id)
+                                .map((id) => titlesById.get(id))
+                                .filter((t): t is TitleDetailDto => Boolean(t))
+                                .map((t) => ({
+                                  id: t.id,
+                                  slug: t.slug,
+                                  type: t.type,
+                                  title: t.title,
+                                  synopsis: t.synopsis ?? null,
+                                  maturityRating: t.maturityRating,
+                                })),
+                      };
+                      return (
+                        <div data-testid="exp-preview-card-slider">
+                          <MainCardSlider section={previewSection} />
+                        </div>
+                      );
                     })()}
                     {activePreviewSections.length === 0 ? (
                       <p style={{ margin: 0 }}>No sections configured yet.</p>
