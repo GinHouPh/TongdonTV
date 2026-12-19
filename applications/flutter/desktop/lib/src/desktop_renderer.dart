@@ -1111,7 +1111,18 @@ class _DesktopHeroBanner extends StatelessWidget {
         : firstItem?.title ?? section.title;
     final subheadline = section.subheadline ?? firstItem?.synopsis;
     final artwork = section.artworkUrl;
-    final ctaLabel = section.ctaLabel;
+    // Canonical widget rules (CR-030): Admin overrides win; otherwise the
+    // first bound title drives the CTA (`Watch {title}` → `/watch/{id}`).
+    final ctaHref = (section.ctaHref?.trim().isNotEmpty ?? false)
+        ? section.ctaHref!.trim()
+        : firstItem != null
+            ? '/watch/${firstItem.id}'
+            : '';
+    final ctaLabel = (section.ctaLabel?.trim().isNotEmpty ?? false)
+        ? section.ctaLabel!.trim()
+        : firstItem != null
+            ? 'Watch ${firstItem.title}'
+            : '';
     final seedTitle = firstItem?.title ?? headline;
     final showEyebrow = section.title.isNotEmpty &&
         section.title.toLowerCase() != headline.toLowerCase();
@@ -1298,7 +1309,7 @@ class _DesktopHeroBanner extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (ctaLabel != null && ctaLabel.isNotEmpty) ...[
+                if (ctaLabel.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 12,
@@ -1317,7 +1328,7 @@ class _DesktopHeroBanner extends StatelessWidget {
                         ),
                         onPressed: onCtaSelected == null
                             ? null
-                            : () => onCtaSelected!(section.ctaHref ?? ''),
+                            : () => onCtaSelected!(ctaHref),
                         icon: const Icon(Icons.play_arrow_rounded),
                         label: Text(
                           ctaLabel,
