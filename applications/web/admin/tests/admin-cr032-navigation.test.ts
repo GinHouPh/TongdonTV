@@ -23,8 +23,8 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
 
   it("removes the Content Library & Filters entry everywhere", () => {
     const allLabels: string[] = [];
-    for (const module of ADMIN_NAVIGATION_TREE) {
-      for (const level2 of module.level2) {
+    for (const dockModule of ADMIN_NAVIGATION_TREE) {
+      for (const level2 of dockModule.level2) {
         allLabels.push(level2.label);
         for (const level3 of level2.level3 ?? []) allLabels.push(level3.label);
       }
