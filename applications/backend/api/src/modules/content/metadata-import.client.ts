@@ -144,27 +144,18 @@ export class MetadataImportClient {
       const mediaType = input.mediaType ?? "movie";
       const segment = mediaType === "movie" ? "movie" : "tv";
       const base = `${TMDB_BASE_URL}/${segment}/${encodeURIComponent(input.externalId)}`;
-      const suffix = isTmdbV4Token(input.apiKey)
-        ? ""
-        : `?api_key=${encodeURIComponent(input.apiKey)}`;
-      const [detail, credits, externalIds, ratings] = await Promise.all([
-        this.fetchJson(`${base}${suffix}`, "tmdb", input.apiKey),
-        this.fetchJson(`${base}/credits${suffix}`, "tmdb", input.apiKey).catch(() => null),
-        this.fetchJson(`${base}/external_ids${suffix}`, "tmdb", input.apiKey).catch(() => null),
-        mediaType === "series"
-          ? this.fetchJson(`${base}/content_ratings${suffix}`, "tmdb", input.apiKey).catch(() => null)
-          : this.fetchJson(`${base}/release_dates${suffix}`, "tmdb", input.apiKey).catch(() => null),
-      ]);
-      const merged: Record<string, unknown> = {
-        ...(typeof detail === "object" && detail !== null ? (detail as Record<string, unknown>) : {}),
-      };
-      if (credits && typeof credits === "object") merged.credits = credits;
-      if (externalIds && typeof externalIds === "object") merged.external_ids = externalIds;
-      if (mediaType === "series") {
-        if (ratings && typeof ratings === "object") merged.content_ratings = ratings;
-      } else if (ratings && typeof ratings === "object") {
-        merged.release_dates = ratings;
-      }
+      // Per the TMDb reference, detail endpoints accept `append_to_response`
+      // (max 20 items): credits/external_ids/ratings ride along in one
+      // request instead of per-endpoint fan-out. v3 keys still ride api_key.
+      const params = new URLSearchParams({
+        append_to_response: `credits,external_ids,${mediaType === "series" ? "content_ratings" : "release_dates"}`,
+      });
+      if (!isTmdbV4Token(input.apiKey)) params.set("api_key", input.apiKey);
+      const detail = await this.fetchJson(`${base}?${params.toString()}`, "tmdb", input.apiKey);
+      const merged =
+        typeof detail === "object" && detail !== null
+          ? (detail as Record<string, unknown>)
+          : {};
       if (!merged.title && !merged.name) throw notFound("tmdb");
       return mapTmdbDetailToImportDraft(merged, mediaType);
     }

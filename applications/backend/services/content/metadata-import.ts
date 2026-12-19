@@ -38,6 +38,29 @@ export interface MetadataImportDraft {
   posterUrl?: string;
   backdropUrl?: string;
   rating?: number;
+  // ---- TMDb-aligned descriptive metadata (camelCased TMDb detail fields) ----
+  releaseDate?: string;
+  lastAirDate?: string;
+  voteCount?: number;
+  tmdbId?: string;
+  tagline?: string;
+  originalTitle?: string;
+  originalLanguage?: string;
+  releaseStatus?: string;
+  homepage?: string;
+  budget?: number;
+  revenue?: number;
+  popularity?: number;
+  originCountries?: string[];
+  languages?: string[];
+  productionCompanies?: string[];
+  productionCountries?: string[];
+  spokenLanguages?: string[];
+  collectionName?: string;
+  numberOfSeasons?: number;
+  numberOfEpisodes?: number;
+  inProduction?: boolean;
+  networks?: string[];
 }
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
@@ -75,6 +98,40 @@ function tmdbImage(path: unknown, size: "w500" | "w1280"): string | undefined {
   const value = asString(path);
   if (!value) return undefined;
   return `${TMDB_IMAGE_BASE}/${size}${value.startsWith("/") ? value : `/${value}`}`;
+}
+
+function asDateOnly(value: unknown): string | undefined {
+  const text = asString(value);
+  if (!text || !/^\d{4}-\d{2}-\d{2}/.test(text)) return undefined;
+  return text.slice(0, 10);
+}
+
+function asFiniteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function asPositiveInt(value: unknown): number | undefined {
+  const num = asFiniteNumber(value);
+  return num !== undefined && num > 0 ? Math.round(num) : undefined;
+}
+
+/** Extracts a named string field from each object in an array payload. */
+function tmdbNamedList(source: unknown, field: string): string[] {
+  if (!Array.isArray(source)) return [];
+  const names: string[] = [];
+  for (const entry of source) {
+    const name = asString(asRecord(entry)[field]);
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+/** Extracts plain string entries (TMDb `origin_country`, `languages`). */
+function tmdbStringList(source: unknown): string[] {
+  if (!Array.isArray(source)) return [];
+  return source
+    .map((entry) => asString(entry))
+    .filter((entry): entry is string => Boolean(entry));
 }
 
 function normalizeMaturity(raw: string | undefined): string {
@@ -154,11 +211,18 @@ function tmdbCastCrew(detail: Record<string, unknown>): Array<{ name: string; ro
   const cast = Array.isArray(credits.cast) ? credits.cast : [];
   const crew = Array.isArray(credits.crew) ? credits.crew : [];
   const members: Array<{ name: string; role: string }> = [];
+  const seen = new Set<string>();
+  const push = (name: string, role: string) => {
+    const key = `${name.toLowerCase()}|${role.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    members.push({ name, role });
+  };
   for (const entry of cast) {
     const person = asRecord(entry);
     const name = asString(person.name);
     if (!name) continue;
-    members.push({ name, role: asString(person.character) ?? "Cast" });
+    push(name, asString(person.character) ?? "Cast");
     if (members.length >= 20) break;
   }
   for (const entry of crew) {
@@ -166,7 +230,16 @@ function tmdbCastCrew(detail: Record<string, unknown>): Array<{ name: string; ro
     if (asString(person.job) !== "Director") continue;
     const name = asString(person.name);
     if (!name) continue;
-    members.push({ name, role: "Director" });
+    push(name, "Director");
+  }
+  // TV detail carries creators directly (`created_by`); they are the
+  // equivalent of directors for series and were previously dropped.
+  const createdBy = Array.isArray(detail.created_by) ? detail.created_by : [];
+  for (const entry of createdBy) {
+    const person = asRecord(entry);
+    const name = asString(person.name);
+    if (!name) continue;
+    push(name, "Creator");
   }
   return members;
 }
@@ -198,7 +271,13 @@ function tmdbMaturity(detail: Record<string, unknown>, mediaType: MetadataImport
   return FALLBACK_MATURITY;
 }
 
-/** Maps a TMDb movie/tv detail payload into a normalized import draft. */
+/**
+ * Maps a TMDb movie/tv detail payload into a normalized import draft.
+ * Field coverage follows the reference detail schemas
+ * (movie-details / tv-series-details): every top-level field that describes
+ * the work is mapped; nested episode/season listings are summarized into
+ * counts (the full season/episode tree belongs to separate import passes).
+ */
 export function mapTmdbDetailToImportDraft(
   payload: unknown,
   mediaType: MetadataImportMediaType,
@@ -206,27 +285,42 @@ export function mapTmdbDetailToImportDraft(
   const detail = asRecord(payload);
   const id = detail.id;
   const externalId = typeof id === "number" || typeof id === "string" ? String(id) : "";
+  const isMovie = mediaType === "movie";
   const title = asString(detail.title) ?? asString(detail.name) ?? "Untitled";
   const synopsis = asString(detail.overview);
   const year = asYear(detail.release_date) ?? asYear(detail.first_air_date);
-  const runtimeRaw = detail.runtime;
-  const runtimeMinutes =
-    typeof runtimeRaw === "number" && Number.isFinite(runtimeRaw) && runtimeRaw > 0
-      ? Math.round(runtimeRaw)
-      : undefined;
+  // Movie: scalar `runtime`. TV: `episode_run_time` array — first entry is
+  // the representative episode length (previously ignored entirely).
+  const episodeRunTime = Array.isArray(detail.episode_run_time)
+    ? detail.episode_run_time.map((entry) => asPositiveInt(entry)).find(Boolean)
+    : undefined;
+  const runtimeMinutes = asPositiveInt(detail.runtime) ?? episodeRunTime;
   const externalIds = asRecord(detail.external_ids);
-  const imdbId = asString(externalIds.imdb_id);
-  const voteAverage = detail.vote_average;
-  const rating =
-    typeof voteAverage === "number" && Number.isFinite(voteAverage) ? voteAverage : undefined;
+  // Movie detail carries `imdb_id` at top level; TV only via external_ids.
+  const imdbId = asString(detail.imdb_id) ?? asString(externalIds.imdb_id);
+  const rating = asFiniteNumber(detail.vote_average);
+  const voteCount = asPositiveInt(detail.vote_count);
   const posterUrl = tmdbImage(detail.poster_path, "w500");
   const backdropUrl = tmdbImage(detail.backdrop_path, "w1280");
+
+  const budget = isMovie ? asPositiveInt(detail.budget) : undefined;
+  const revenue = isMovie ? asPositiveInt(detail.revenue) : undefined;
+  const collection = asRecord(detail.belongs_to_collection);
+  const collectionName = isMovie ? asString(collection.name) : undefined;
+
+  const originCountries = tmdbStringList(detail.origin_country);
+  const languages = isMovie ? [] : tmdbStringList(detail.languages);
+  const productionCompanies = tmdbNamedList(detail.production_companies, "name");
+  const productionCountries = tmdbNamedList(detail.production_countries, "name");
+  const spokenLanguages = tmdbNamedList(detail.spoken_languages, "english_name");
+  const networks = isMovie ? [] : tmdbNamedList(detail.networks, "name");
 
   return {
     source: "tmdb",
     externalId,
+    ...(externalId ? { tmdbId: externalId } : {}),
     ...(imdbId ? { imdbId } : {}),
-    type: mediaType === "movie" ? "movie" : "series",
+    type: isMovie ? "movie" : "series",
     slug: slugifyImportTitle(title),
     title,
     ...(synopsis ? { synopsis } : {}),
@@ -238,7 +332,42 @@ export function mapTmdbDetailToImportDraft(
     ...(posterUrl ? { posterUrl } : {}),
     ...(backdropUrl ? { backdropUrl } : {}),
     ...(rating !== undefined ? { rating } : {}),
+    ...(voteCount !== undefined ? { voteCount } : {}),
+    ...spreadString("releaseDate", isMovie ? detail.release_date : detail.first_air_date),
+    ...spreadString("lastAirDate", detail.last_air_date),
+    ...spreadString("tagline", detail.tagline),
+    ...spreadString(
+      "originalTitle",
+      isMovie ? detail.original_title : detail.original_name,
+    ),
+    ...spreadString("originalLanguage", detail.original_language),
+    ...spreadString("releaseStatus", detail.status),
+    ...spreadString("homepage", detail.homepage),
+    ...(budget !== undefined ? { budget } : {}),
+    ...(revenue !== undefined ? { revenue } : {}),
+    ...spreadNumber("popularity", detail.popularity),
+    ...(originCountries.length > 0 ? { originCountries } : {}),
+    ...(languages.length > 0 ? { languages } : {}),
+    ...(productionCompanies.length > 0 ? { productionCompanies } : {}),
+    ...(productionCountries.length > 0 ? { productionCountries } : {}),
+    ...(spokenLanguages.length > 0 ? { spokenLanguages } : {}),
+    ...(collectionName ? { collectionName } : {}),
+    ...spreadNumber("numberOfSeasons", detail.number_of_seasons),
+    ...spreadNumber("numberOfEpisodes", detail.number_of_episodes),
+    ...(typeof detail.in_production === "boolean" ? { inProduction: detail.in_production } : {}),
+    ...(networks.length > 0 ? { networks } : {}),
   };
+}
+
+function spreadString(key: string, value: unknown): Record<string, string> {
+  const dateOnly = asDateOnly(value);
+  const text = dateOnly ?? asString(value);
+  return text ? { [key]: text } : {};
+}
+
+function spreadNumber(key: string, value: unknown): Record<string, number> {
+  const num = asFiniteNumber(value);
+  return num !== undefined ? { [key]: num } : {};
 }
 
 function omdbClean(value: unknown): string | undefined {
@@ -298,6 +427,13 @@ export function mapOmdbDetailToImportDraft(payload: unknown): MetadataImportDraf
   const ratingText = omdbClean(detail.imdbRating);
   const ratingValue = ratingText ? Number(ratingText) : Number.NaN;
   const posterUrl = omdbClean(detail.Poster);
+  // OMDb-only extras that align with the shared metadata model.
+  const votesText = omdbClean(detail.imdbVotes)?.replace(/[^0-9]/g, "");
+  const voteCount = votesText ? Number(votesText) : Number.NaN;
+  const boxOfficeText = omdbClean(detail.BoxOffice)?.replace(/[^0-9]/g, "");
+  const revenue = boxOfficeText ? Number(boxOfficeText) : Number.NaN;
+  const seasonsValue = Number(omdbClean(detail.totalSeasons));
+  const released = asDateOnly(omdbClean(detail.Released)) ?? omdbClean(detail.Released);
 
   const castCrew: Array<{ name: string; role: string }> = [];
   for (const name of omdbList(detail.Actors)) {
@@ -305,6 +441,9 @@ export function mapOmdbDetailToImportDraft(payload: unknown): MetadataImportDraf
   }
   for (const name of omdbList(detail.Director)) {
     castCrew.push({ name, role: "Director" });
+  }
+  for (const name of omdbList(detail.Writer)) {
+    castCrew.push({ name, role: "Writer" });
   }
 
   return {
@@ -324,5 +463,13 @@ export function mapOmdbDetailToImportDraft(payload: unknown): MetadataImportDraf
     castCrew,
     ...(posterUrl ? { posterUrl } : {}),
     ...(Number.isFinite(ratingValue) ? { rating: ratingValue } : {}),
+    ...(Number.isFinite(voteCount) && voteCount > 0 ? { voteCount } : {}),
+    ...(Number.isFinite(revenue) && revenue > 0 ? { revenue } : {}),
+    ...(Number.isFinite(seasonsValue) && seasonsValue > 0
+      ? { numberOfSeasons: seasonsValue }
+      : {}),
+    ...(released ? { releaseDate: released } : {}),
+    ...spreadString("originalLanguage", omdbClean(detail.Language)),
+    ...spreadString("homepage", omdbClean(detail.Website)),
   };
 }

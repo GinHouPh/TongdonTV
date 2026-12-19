@@ -31,7 +31,10 @@ import type {
   ExperienceNavItemRecord,
   ExperiencePopupRecord,
   ExperienceThemePresetRecord,
+  TitleMetadataFields,
 } from "./content.repository.js";
+
+export type { TitleMetadataFields } from "./content.repository.js";
 
 const EDITOR_ROLES = ["content_editor", "reviewer_publisher", "super_admin"];
 const PUBLISHER_ROLES = ["reviewer_publisher", "super_admin"];
@@ -137,6 +140,66 @@ function buildPagination(total: number, page: number, limit: number) {
   };
 }
 
+const TITLE_METADATA_KEYS = [
+  "year",
+  "releaseDate",
+  "lastAirDate",
+  "runtimeMinutes",
+  "rating",
+  "voteCount",
+  "tmdbId",
+  "imdbId",
+  "tagline",
+  "originalTitle",
+  "originalLanguage",
+  "releaseStatus",
+  "posterUrl",
+  "backdropUrl",
+  "homepage",
+  "budget",
+  "revenue",
+  "popularity",
+  "originCountries",
+  "languages",
+  "productionCompanies",
+  "productionCountries",
+  "spokenLanguages",
+  "collectionName",
+  "numberOfSeasons",
+  "numberOfEpisodes",
+  "inProduction",
+  "networks",
+] as const;
+
+/** Copies only the defined metadata fields from a write payload. */
+function pickTitleMetadata(input: TitleMetadataFields): TitleMetadataFields {
+  const out: TitleMetadataFields = {};
+  for (const key of TITLE_METADATA_KEYS) {
+    const value = input[key];
+    if (value !== undefined) (out as Record<string, unknown>)[key] = value;
+  }
+  return out;
+}
+
+/**
+ * Maps a provider import draft onto the structured metadata columns. The
+ * draft type (services package) carries the same TMDb field names; only
+ * defined values are forwarded so absent facts stay NULL rather than 0.
+ */
+function draftMetadataFields(draft: {
+  source: string;
+  externalId: string;
+}): TitleMetadataFields {
+  const source = draft as Record<string, unknown>;
+  const out: TitleMetadataFields = {};
+  for (const key of TITLE_METADATA_KEYS) {
+    const value = source[key];
+    if (value !== undefined) (out as Record<string, unknown>)[key] = value;
+  }
+  if (draft.source === "tmdb" && draft.externalId) out.tmdbId = draft.externalId;
+  return out;
+}
+
 function serializeTitleSummary(t: ContentTitleRecord) {
   return {
     id: t.id,
@@ -151,6 +214,36 @@ function serializeTitleSummary(t: ContentTitleRecord) {
     relatedTitleIds: t.relatedTitleIds,
     streamUrl: t.streamUrl,
     channelNumber: t.channelNumber,
+    metadata: {
+      year: t.year,
+      releaseDate: t.releaseDate,
+      lastAirDate: t.lastAirDate,
+      runtimeMinutes: t.runtimeMinutes,
+      rating: t.rating,
+      voteCount: t.voteCount,
+      tmdbId: t.tmdbId,
+      imdbId: t.imdbId,
+      tagline: t.tagline,
+      originalTitle: t.originalTitle,
+      originalLanguage: t.originalLanguage,
+      releaseStatus: t.releaseStatus,
+      posterUrl: t.posterUrl,
+      backdropUrl: t.backdropUrl,
+      homepage: t.homepage,
+      budget: t.budget,
+      revenue: t.revenue,
+      popularity: t.popularity,
+      originCountries: t.originCountries,
+      languages: t.languages,
+      productionCompanies: t.productionCompanies,
+      productionCountries: t.productionCountries,
+      spokenLanguages: t.spokenLanguages,
+      collectionName: t.collectionName,
+      numberOfSeasons: t.numberOfSeasons,
+      numberOfEpisodes: t.numberOfEpisodes,
+      inProduction: t.inProduction,
+      networks: t.networks,
+    },
   };
 }
 
@@ -579,6 +672,7 @@ export class ContentService {
           relatedTitleIds: row.relatedTitleIds,
           streamUrl: row.streamUrl ?? undefined,
           channelNumber: row.channelNumber ?? undefined,
+          ...pickTitleMetadata(row),
           correlationId: input.correlationId,
         });
         results.push({ index, slug: row.slug, status: "created", titleId: created.id });
@@ -604,21 +698,23 @@ export class ContentService {
     return this.repository.getTitleSummaryCounts();
   }
 
-  async adminCreateTitle(input: {
-    claims: AccessTokenClaims;
-    slug: string;
-    type: string;
-    parentTitleId?: string | null | undefined;
-    title: string;
-    synopsis?: string | null | undefined;
-    maturityRating: string;
-    genres?: string[] | undefined;
-    castCrew?: CastCrewMember[] | undefined;
-    relatedTitleIds?: string[] | undefined;
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
-    correlationId: string;
-  }) {
+  async adminCreateTitle(
+    input: {
+      claims: AccessTokenClaims;
+      slug: string;
+      type: string;
+      parentTitleId?: string | null | undefined;
+      title: string;
+      synopsis?: string | null | undefined;
+      maturityRating: string;
+      genres?: string[] | undefined;
+      castCrew?: CastCrewMember[] | undefined;
+      relatedTitleIds?: string[] | undefined;
+      streamUrl?: string | null | undefined;
+      channelNumber?: string | null | undefined;
+      correlationId: string;
+    } & TitleMetadataFields,
+  ) {
     const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
       action: "cms.title.create",
       targetType: "title",
@@ -639,6 +735,7 @@ export class ContentService {
         relatedTitleIds: input.relatedTitleIds ?? [],
         streamUrl: input.streamUrl ?? null,
         channelNumber: input.channelNumber ?? null,
+        ...pickTitleMetadata(input),
       });
 
       await this.repository.insertAuditEvent({
@@ -742,20 +839,10 @@ export class ContentService {
       apiKey,
     });
 
-    const synopsisParts: string[] = [];
-    if (draft.synopsis) synopsisParts.push(draft.synopsis);
-    const facts: string[] = [];
-    if (draft.year !== undefined) facts.push(`Year: ${draft.year}`);
-    if (draft.runtimeMinutes !== undefined) facts.push(`Runtime: ${draft.runtimeMinutes} min`);
-    if (draft.rating !== undefined) facts.push(`Rating: ${draft.rating}/10`);
-    if (draft.imdbId) facts.push(`IMDb: ${draft.imdbId}`);
-    if (draft.posterUrl) facts.push(`Poster: ${draft.posterUrl}`);
-    if (draft.backdropUrl) facts.push(`Backdrop: ${draft.backdropUrl}`);
-    if (facts.length > 0) {
-      synopsisParts.push(
-        `[Imported from ${draft.source.toUpperCase()} ${draft.externalId} on ${new Date().toISOString().slice(0, 10)}] ${facts.join(" · ")}`,
-      );
-    }
+    // Synopsis is the provider overview only; every other fact now lands in
+    // structured metadata columns instead of being buried in prose.
+    const synopsis = draft.synopsis ?? null;
+    const metadata = draftMetadataFields(draft);
 
     let slug = draft.slug;
     let created: ContentTitleRecord;
@@ -765,11 +852,12 @@ export class ContentService {
         type: draft.type,
         parentTitleId: null,
         title: draft.title,
-        synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+        synopsis,
         maturityRating: draft.maturityRating,
         genres: draft.genres,
         castCrew: draft.castCrew,
         relatedTitleIds: [],
+        ...metadata,
       });
     } catch (err) {
       if (!(err instanceof Error) || err.message !== "DUPLICATE_SLUG") throw err;
@@ -781,11 +869,12 @@ export class ContentService {
           type: draft.type,
           parentTitleId: null,
           title: draft.title,
-          synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+          synopsis,
           maturityRating: draft.maturityRating,
           genres: draft.genres,
           castCrew: draft.castCrew,
           relatedTitleIds: [],
+          ...metadata,
         });
       } catch (retryErr) {
         if (retryErr instanceof Error && retryErr.message === "DUPLICATE_SLUG") {
@@ -821,23 +910,85 @@ export class ContentService {
     };
   }
 
-  async adminUpdateTitle(input: {
+  /**
+   * Bulk provider-id import (textbox/CSV of TMDb or OMDb ids). Each id goes
+   * through the single-import path sequentially — upstream calls stay
+   * rate-friendly — and failures are reported per id instead of failing the
+   * whole batch, mirroring the CSV titles import. Provider/config errors
+   * (missing key) still fail fast before any import is attempted.
+   */
+  async adminBulkImportMetadataTitles(input: {
     claims: AccessTokenClaims;
-    id: string;
-    slug: string;
-    type: string;
-    parentTitleId?: string | null | undefined;
-    title: string;
-    synopsis?: string | null | undefined;
-    maturityRating: string;
-    genres?: string[] | undefined;
-    castCrew?: CastCrewMember[] | undefined;
-    relatedTitleIds?: string[] | undefined;
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
-    version: number;
+    source: MetadataImportSource;
+    items: Array<{ externalId: string; mediaType?: MetadataImportMediaType | undefined }>;
     correlationId: string;
   }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.metadata_import.bulk",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const apiKey = await this.resolveMetadataProviderKey(input.source);
+    if (!apiKey) throw this.metadataProviderNotConfigured(input.source);
+
+    const results: Array<{
+      externalId: string;
+      mediaType?: MetadataImportMediaType;
+      status: "created" | "error";
+      titleId?: string;
+      slug?: string;
+      title?: string;
+      error?: string;
+    }> = [];
+    for (const item of input.items) {
+      try {
+        const created = await this.adminImportMetadataTitle({
+          claims: input.claims,
+          source: input.source,
+          externalId: item.externalId,
+          mediaType: item.mediaType,
+          correlationId: input.correlationId,
+        });
+        results.push({
+          externalId: item.externalId,
+          ...(item.mediaType ? { mediaType: item.mediaType } : {}),
+          status: "created",
+          titleId: created.id,
+          slug: created.slug,
+          title: created.title,
+        });
+      } catch (err) {
+        results.push({
+          externalId: item.externalId,
+          ...(item.mediaType ? { mediaType: item.mediaType } : {}),
+          status: "error",
+          error: err instanceof AppError ? err.message : "Import failed",
+        });
+      }
+    }
+    return { data: results };
+  }
+
+  async adminUpdateTitle(
+    input: {
+      claims: AccessTokenClaims;
+      id: string;
+      slug: string;
+      type: string;
+      parentTitleId?: string | null | undefined;
+      title: string;
+      synopsis?: string | null | undefined;
+      maturityRating: string;
+      genres?: string[] | undefined;
+      castCrew?: CastCrewMember[] | undefined;
+      relatedTitleIds?: string[] | undefined;
+      streamUrl?: string | null | undefined;
+      channelNumber?: string | null | undefined;
+      version: number;
+      correlationId: string;
+    } & TitleMetadataFields,
+  ) {
     const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
       action: "cms.title.update",
       targetType: "title",
@@ -858,6 +1009,7 @@ export class ContentService {
       relatedTitleIds: input.relatedTitleIds ?? [],
       streamUrl: input.streamUrl ?? null,
       channelNumber: input.channelNumber ?? null,
+      ...pickTitleMetadata(input),
       expectedVersion: input.version,
     });
 

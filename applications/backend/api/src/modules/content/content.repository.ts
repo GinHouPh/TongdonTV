@@ -30,7 +30,82 @@ export interface ContentTitleRecord {
   /** Live TV only; null for other types. */
   streamUrl: string | null;
   channelNumber: string | null;
+  /** TMDb-aligned descriptive metadata; nulls/empties when unset. */
+  year: number | null;
+  releaseDate: string | null;
+  lastAirDate: string | null;
+  runtimeMinutes: number | null;
+  rating: number | null;
+  voteCount: number | null;
+  tmdbId: string | null;
+  imdbId: string | null;
+  tagline: string | null;
+  originalTitle: string | null;
+  originalLanguage: string | null;
+  releaseStatus: string | null;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  homepage: string | null;
+  budget: number | null;
+  revenue: number | null;
+  popularity: number | null;
+  originCountries: string[];
+  languages: string[];
+  productionCompanies: string[];
+  productionCountries: string[];
+  spokenLanguages: string[];
+  collectionName: string | null;
+  numberOfSeasons: number | null;
+  numberOfEpisodes: number | null;
+  inProduction: boolean | null;
+  networks: string[];
   createdAt: Date;
+}
+
+/** Write-side fields for the TMDb-aligned metadata columns (all optional). */
+export interface TitleMetadataFields {
+  year?: number | null | undefined;
+  releaseDate?: string | null | undefined;
+  lastAirDate?: string | null | undefined;
+  runtimeMinutes?: number | null | undefined;
+  rating?: number | null | undefined;
+  voteCount?: number | null | undefined;
+  tmdbId?: string | null | undefined;
+  imdbId?: string | null | undefined;
+  tagline?: string | null | undefined;
+  originalTitle?: string | null | undefined;
+  originalLanguage?: string | null | undefined;
+  releaseStatus?: string | null | undefined;
+  posterUrl?: string | null | undefined;
+  backdropUrl?: string | null | undefined;
+  homepage?: string | null | undefined;
+  budget?: number | null | undefined;
+  revenue?: number | null | undefined;
+  popularity?: number | null | undefined;
+  originCountries?: string[] | undefined;
+  languages?: string[] | undefined;
+  productionCompanies?: string[] | undefined;
+  productionCountries?: string[] | undefined;
+  spokenLanguages?: string[] | undefined;
+  collectionName?: string | null | undefined;
+  numberOfSeasons?: number | null | undefined;
+  numberOfEpisodes?: number | null | undefined;
+  inProduction?: boolean | null | undefined;
+  networks?: string[] | undefined;
+}
+
+export interface TitleWriteFields extends TitleMetadataFields {
+  slug: string;
+  type: string;
+  parentTitleId: string | null;
+  title: string;
+  synopsis: string | null;
+  maturityRating: string;
+  genres: string[];
+  castCrew: CastCrewMember[];
+  relatedTitleIds: string[];
+  streamUrl?: string | null | undefined;
+  channelNumber?: string | null | undefined;
 }
 
 export interface ContentCollectionRecord {
@@ -175,35 +250,11 @@ export interface ContentRepository {
     userId: string,
   ): Promise<{ id: string; maturityRating: string; isKids: boolean } | null>;
 
-  createTitle(input: {
-    slug: string;
-    type: string;
-    parentTitleId: string | null;
-    title: string;
-    synopsis: string | null;
-    maturityRating: string;
-    genres: string[];
-    castCrew: CastCrewMember[];
-    relatedTitleIds: string[];
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
-  }): Promise<ContentTitleRecord>;
+  createTitle(input: TitleWriteFields): Promise<ContentTitleRecord>;
 
-  updateTitle(input: {
-    id: string;
-    slug: string;
-    type: string;
-    parentTitleId: string | null;
-    title: string;
-    synopsis: string | null;
-    maturityRating: string;
-    genres: string[];
-    castCrew: CastCrewMember[];
-    relatedTitleIds: string[];
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
-    expectedVersion: number;
-  }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }>;
+  updateTitle(
+    input: TitleWriteFields & { id: string; expectedVersion: number },
+  ): Promise<{ title: ContentTitleRecord | null; conflict: boolean }>;
 
   getTitleById(id: string): Promise<ContentTitleRecord | null>;
   getTitleBySlug(slug: string): Promise<ContentTitleRecord | null>;
@@ -378,19 +429,7 @@ export class InMemoryContentRepository implements ContentRepository {
     return { id: profile.id, maturityRating: profile.maturityRating, isKids: profile.isKids };
   }
 
-  async createTitle(input: {
-    slug: string;
-    type: string;
-    parentTitleId: string | null;
-    title: string;
-    synopsis: string | null;
-    maturityRating: string;
-    genres: string[];
-    castCrew: CastCrewMember[];
-    relatedTitleIds: string[];
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
-  }): Promise<ContentTitleRecord> {
+  async createTitle(input: TitleWriteFields): Promise<ContentTitleRecord> {
     for (const existing of this.titles.values()) {
       if (existing.slug === input.slug) {
         throw new Error("DUPLICATE_SLUG");
@@ -412,25 +451,42 @@ export class InMemoryContentRepository implements ContentRepository {
       relatedTitleIds: input.relatedTitleIds,
       streamUrl: input.streamUrl ?? null,
       channelNumber: input.channelNumber ?? null,
+      year: input.year ?? null,
+      releaseDate: input.releaseDate ?? null,
+      lastAirDate: input.lastAirDate ?? null,
+      runtimeMinutes: input.runtimeMinutes ?? null,
+      rating: input.rating ?? null,
+      voteCount: input.voteCount ?? null,
+      tmdbId: input.tmdbId ?? null,
+      imdbId: input.imdbId ?? null,
+      tagline: input.tagline ?? null,
+      originalTitle: input.originalTitle ?? null,
+      originalLanguage: input.originalLanguage ?? null,
+      releaseStatus: input.releaseStatus ?? null,
+      posterUrl: input.posterUrl ?? null,
+      backdropUrl: input.backdropUrl ?? null,
+      homepage: input.homepage ?? null,
+      budget: input.budget ?? null,
+      revenue: input.revenue ?? null,
+      popularity: input.popularity ?? null,
+      originCountries: input.originCountries ?? [],
+      languages: input.languages ?? [],
+      productionCompanies: input.productionCompanies ?? [],
+      productionCountries: input.productionCountries ?? [],
+      spokenLanguages: input.spokenLanguages ?? [],
+      collectionName: input.collectionName ?? null,
+      numberOfSeasons: input.numberOfSeasons ?? null,
+      numberOfEpisodes: input.numberOfEpisodes ?? null,
+      inProduction: input.inProduction ?? null,
+      networks: input.networks ?? [],
       createdAt: new Date(),
     };
     this.titles.set(record.id, record);
     return record;
   }
 
-  async updateTitle(input: {
+  async updateTitle(input: TitleWriteFields & {
     id: string;
-    slug: string;
-    type: string;
-    parentTitleId: string | null;
-    title: string;
-    synopsis: string | null;
-    maturityRating: string;
-    genres: string[];
-    castCrew: CastCrewMember[];
-    relatedTitleIds: string[];
-    streamUrl?: string | null | undefined;
-    channelNumber?: string | null | undefined;
     expectedVersion: number;
   }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }> {
     const existing = this.titles.get(input.id);
@@ -453,6 +509,48 @@ export class InMemoryContentRepository implements ContentRepository {
       relatedTitleIds: input.relatedTitleIds,
       streamUrl: input.streamUrl ?? existing.streamUrl,
       channelNumber: input.channelNumber ?? existing.channelNumber,
+      // Metadata: undefined keeps the stored value; explicit null clears it
+      // (matches the streamUrl semantics above and the edit-page payload).
+      year: input.year === undefined ? existing.year : input.year,
+      releaseDate: input.releaseDate === undefined ? existing.releaseDate : input.releaseDate,
+      lastAirDate: input.lastAirDate === undefined ? existing.lastAirDate : input.lastAirDate,
+      runtimeMinutes:
+        input.runtimeMinutes === undefined ? existing.runtimeMinutes : input.runtimeMinutes,
+      rating: input.rating === undefined ? existing.rating : input.rating,
+      voteCount: input.voteCount === undefined ? existing.voteCount : input.voteCount,
+      tmdbId: input.tmdbId === undefined ? existing.tmdbId : input.tmdbId,
+      imdbId: input.imdbId === undefined ? existing.imdbId : input.imdbId,
+      tagline: input.tagline === undefined ? existing.tagline : input.tagline,
+      originalTitle:
+        input.originalTitle === undefined ? existing.originalTitle : input.originalTitle,
+      originalLanguage:
+        input.originalLanguage === undefined
+          ? existing.originalLanguage
+          : input.originalLanguage,
+      releaseStatus:
+        input.releaseStatus === undefined ? existing.releaseStatus : input.releaseStatus,
+      posterUrl: input.posterUrl === undefined ? existing.posterUrl : input.posterUrl,
+      backdropUrl: input.backdropUrl === undefined ? existing.backdropUrl : input.backdropUrl,
+      homepage: input.homepage === undefined ? existing.homepage : input.homepage,
+      budget: input.budget === undefined ? existing.budget : input.budget,
+      revenue: input.revenue === undefined ? existing.revenue : input.revenue,
+      popularity: input.popularity === undefined ? existing.popularity : input.popularity,
+      // JSON list fields are always sent by the edit page; undefined keeps.
+      originCountries: input.originCountries ?? existing.originCountries,
+      languages: input.languages ?? existing.languages,
+      productionCompanies: input.productionCompanies ?? existing.productionCompanies,
+      productionCountries: input.productionCountries ?? existing.productionCountries,
+      spokenLanguages: input.spokenLanguages ?? existing.spokenLanguages,
+      collectionName:
+        input.collectionName === undefined ? existing.collectionName : input.collectionName,
+      numberOfSeasons:
+        input.numberOfSeasons === undefined ? existing.numberOfSeasons : input.numberOfSeasons,
+      numberOfEpisodes:
+        input.numberOfEpisodes === undefined
+          ? existing.numberOfEpisodes
+          : input.numberOfEpisodes,
+      inProduction: input.inProduction === undefined ? existing.inProduction : input.inProduction,
+      networks: input.networks ?? existing.networks,
       version: existing.version + 1,
     };
     this.titles.set(existing.id, updated);
@@ -882,7 +980,98 @@ interface TitleRow {
   related_title_ids?: unknown;
   stream_url?: string | null;
   channel_number?: string | null;
+  year?: number | null;
+  release_date?: string | Date | null;
+  last_air_date?: string | Date | null;
+  runtime_minutes?: number | null;
+  rating?: string | number | null;
+  vote_count?: number | null;
+  tmdb_id?: string | null;
+  imdb_id?: string | null;
+  tagline?: string | null;
+  original_title?: string | null;
+  original_language?: string | null;
+  release_status?: string | null;
+  poster_url?: string | null;
+  backdrop_url?: string | null;
+  homepage?: string | null;
+  budget?: string | number | null;
+  revenue?: string | number | null;
+  popularity?: string | number | null;
+  origin_countries?: unknown;
+  languages?: unknown;
+  production_companies?: unknown;
+  production_countries?: unknown;
+  spoken_languages?: unknown;
+  collection_name?: string | null;
+  number_of_seasons?: number | null;
+  number_of_episodes?: number | null;
+  in_production?: boolean | null;
+  networks?: unknown;
   created_at: Date;
+}
+
+/** Full-column list for title selects (keeps the many queries in sync). */
+const TITLE_COLUMNS =
+  "id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at";
+
+function toDateOnly(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return value.slice(0, 10);
+}
+
+function toNumberOrNull(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Positional params for the metadata columns ($12–$38 on INSERT, $14–$40 on
+ * UPDATE where $13 is the expected version). On update, scalar fields use
+ * COALESCE semantics like stream_url (undefined/null keeps the stored
+ * value) while jsonb lists always serialize (empty = cleared).
+ */
+function metadataParams(
+  input: TitleMetadataFields,
+  existing?: ContentTitleRecord | null,
+): unknown[] {
+  const scalar = (value: unknown, current?: unknown) =>
+    value === undefined || value === null ? (existing ? current ?? null : null) : value;
+  const list = (value: string[] | undefined, current?: string[]) =>
+    JSON.stringify(value ?? (existing ? current ?? [] : []));
+  return [
+    scalar(input.year, existing?.year),
+    scalar(input.releaseDate, existing?.releaseDate),
+    scalar(input.lastAirDate, existing?.lastAirDate),
+    scalar(input.runtimeMinutes, existing?.runtimeMinutes),
+    scalar(input.rating, existing?.rating),
+    scalar(input.voteCount, existing?.voteCount),
+    scalar(input.tmdbId, existing?.tmdbId),
+    scalar(input.imdbId, existing?.imdbId),
+    scalar(input.tagline, existing?.tagline),
+    scalar(input.originalTitle, existing?.originalTitle),
+    scalar(input.originalLanguage, existing?.originalLanguage),
+    scalar(input.releaseStatus, existing?.releaseStatus),
+    scalar(input.posterUrl, existing?.posterUrl),
+    scalar(input.backdropUrl, existing?.backdropUrl),
+    scalar(input.homepage, existing?.homepage),
+    scalar(input.budget, existing?.budget),
+    scalar(input.revenue, existing?.revenue),
+    scalar(input.popularity, existing?.popularity),
+    list(input.originCountries, existing?.originCountries),
+    list(input.languages, existing?.languages),
+    list(input.productionCompanies, existing?.productionCompanies),
+    list(input.productionCountries, existing?.productionCountries),
+    list(input.spokenLanguages, existing?.spokenLanguages),
+    scalar(input.collectionName, existing?.collectionName),
+    scalar(input.numberOfSeasons, existing?.numberOfSeasons),
+    scalar(input.numberOfEpisodes, existing?.numberOfEpisodes),
+    // in_production: COALESCE keeps stored value when the caller omits it.
+    scalar(input.inProduction, existing?.inProduction),
+    list(input.networks, existing?.networks),
+  ];
 }
 
 function asStringArray(raw: unknown): string[] {
@@ -917,6 +1106,34 @@ function mapTitleRow(row: TitleRow): ContentTitleRecord {
     relatedTitleIds: asStringArray(row.related_title_ids),
     streamUrl: row.stream_url ?? null,
     channelNumber: row.channel_number ?? null,
+    year: row.year ?? null,
+    releaseDate: toDateOnly(row.release_date),
+    lastAirDate: toDateOnly(row.last_air_date),
+    runtimeMinutes: row.runtime_minutes ?? null,
+    rating: toNumberOrNull(row.rating),
+    voteCount: row.vote_count ?? null,
+    tmdbId: row.tmdb_id ?? null,
+    imdbId: row.imdb_id ?? null,
+    tagline: row.tagline ?? null,
+    originalTitle: row.original_title ?? null,
+    originalLanguage: row.original_language ?? null,
+    releaseStatus: row.release_status ?? null,
+    posterUrl: row.poster_url ?? null,
+    backdropUrl: row.backdrop_url ?? null,
+    homepage: row.homepage ?? null,
+    budget: toNumberOrNull(row.budget),
+    revenue: toNumberOrNull(row.revenue),
+    popularity: toNumberOrNull(row.popularity),
+    originCountries: asStringArray(row.origin_countries),
+    languages: asStringArray(row.languages),
+    productionCompanies: asStringArray(row.production_companies),
+    productionCountries: asStringArray(row.production_countries),
+    spokenLanguages: asStringArray(row.spoken_languages),
+    collectionName: row.collection_name ?? null,
+    numberOfSeasons: row.number_of_seasons ?? null,
+    numberOfEpisodes: row.number_of_episodes ?? null,
+    inProduction: row.in_production ?? null,
+    networks: asStringArray(row.networks),
     createdAt: row.created_at,
   };
 }
@@ -945,9 +1162,9 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       try {
         const res = await pool.query<TitleRow>(
           `
-          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number)
-          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11)
-          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29::jsonb, $30::jsonb, $31::jsonb, $32::jsonb, $33::jsonb, $34, $35, $36, $37, $38::jsonb)
+          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
           `,
           [
             input.slug,
@@ -961,6 +1178,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             JSON.stringify(input.relatedTitleIds),
             input.streamUrl ?? null,
             input.channelNumber ?? null,
+            ...metadataParams(input, undefined),
           ],
         );
         return mapTitleRow(res.rows[0]!);
@@ -987,10 +1205,38 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             related_title_ids = $10::jsonb,
             stream_url = COALESCE($11, stream_url),
             channel_number = COALESCE($12, channel_number),
+            year = COALESCE($14, year),
+            release_date = COALESCE($15, release_date),
+            last_air_date = COALESCE($16, last_air_date),
+            runtime_minutes = COALESCE($17, runtime_minutes),
+            rating = COALESCE($18, rating),
+            vote_count = COALESCE($19, vote_count),
+            tmdb_id = COALESCE($20, tmdb_id),
+            imdb_id = COALESCE($21, imdb_id),
+            tagline = COALESCE($22, tagline),
+            original_title = COALESCE($23, original_title),
+            original_language = COALESCE($24, original_language),
+            release_status = COALESCE($25, release_status),
+            poster_url = COALESCE($26, poster_url),
+            backdrop_url = COALESCE($27, backdrop_url),
+            homepage = COALESCE($28, homepage),
+            budget = COALESCE($29::bigint, budget),
+            revenue = COALESCE($30::bigint, revenue),
+            popularity = COALESCE($31::numeric, popularity),
+            origin_countries = $32::jsonb,
+            languages = $33::jsonb,
+            production_companies = $34::jsonb,
+            production_countries = $35::jsonb,
+            spoken_languages = $36::jsonb,
+            collection_name = COALESCE($37, collection_name),
+            number_of_seasons = COALESCE($38, number_of_seasons),
+            number_of_episodes = COALESCE($39, number_of_episodes),
+            in_production = COALESCE($40, in_production),
+            networks = $41::jsonb,
             version = version + 1,
             updated_at = now()
         WHERE id = $1 AND version = $13
-        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
         `,
         [
           input.id,
@@ -1006,6 +1252,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
           input.streamUrl ?? null,
           input.channelNumber ?? null,
           input.expectedVersion,
+          ...metadataParams(input, await this.getTitleById(input.id)),
         ],
       );
       if (updated.rows[0]) {
@@ -1022,7 +1269,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleById(id) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at FROM titles WHERE id = $1 LIMIT 1`,
         [id],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1030,7 +1277,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleBySlug(slug) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at FROM titles WHERE slug = $1 LIMIT 1`,
         [slug],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1056,7 +1303,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const offset = (options.page - 1) * options.limit;
       const rowsRes = await pool.query<TitleRow>(
         `
-        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
+        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
         FROM titles
         ${where}
         ORDER BY created_at DESC

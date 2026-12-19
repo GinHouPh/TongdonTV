@@ -20,6 +20,71 @@ export interface CastCrewMemberDto {
   role: string;
 }
 
+/**
+ * TMDb-aligned descriptive metadata for a title (movie/tv detail payloads,
+ * https://developer.themoviedb.org/reference/movie-details). All fields are
+ * optional — manual/CSV titles may carry any subset. Field names mirror the
+ * camelCased TMDb payload so CSV import columns line up 1:1.
+ */
+export interface TitleMetadataDto {
+  /** Release year (TMDb `release_date` / `first_air_date`). */
+  year?: number | null;
+  /** Full release/air date, ISO `YYYY-MM-DD`. */
+  releaseDate?: string | null;
+  /** TV only: last air date (TMDb `last_air_date`). */
+  lastAirDate?: string | null;
+  /** Movie `runtime`; TV `episode_run_time[0]`. */
+  runtimeMinutes?: number | null;
+  /** TMDb `vote_average` (0–10). */
+  rating?: number | null;
+  /** TMDb `vote_count`. */
+  voteCount?: number | null;
+  /** TMDb id as string (numeric upstream). */
+  tmdbId?: string | null;
+  /** IMDb id, e.g. `tt0076759`. */
+  imdbId?: string | null;
+  /** TMDb `tagline`. */
+  tagline?: string | null;
+  /** TMDb `original_title` / `original_name`. */
+  originalTitle?: string | null;
+  /** TMDb `original_language`, e.g. `en`. */
+  originalLanguage?: string | null;
+  /** TMDb `status`, e.g. `Released` / `Ended` / `Returning Series`. */
+  releaseStatus?: string | null;
+  /** Absolute poster URL (TMDb `poster_path` expanded to w500). */
+  posterUrl?: string | null;
+  /** Absolute backdrop URL (TMDb `backdrop_path` expanded to w1280). */
+  backdropUrl?: string | null;
+  /** TMDb `homepage`. */
+  homepage?: string | null;
+  /** Movie only: TMDb `budget` (USD, 0 = unknown upstream). */
+  budget?: number | null;
+  /** Movie only: TMDb `revenue` (USD, 0 = unknown upstream). */
+  revenue?: number | null;
+  /** TMDb `popularity` score. */
+  popularity?: number | null;
+  /** TMDb `origin_country`, e.g. `["US"]`. */
+  originCountries?: string[];
+  /** TV only: TMDb `languages`, e.g. `["en"]`. */
+  languages?: string[];
+  /** TMDb `production_companies[].name`. */
+  productionCompanies?: string[];
+  /** TMDb `production_countries[].name`. */
+  productionCountries?: string[];
+  /** TMDb `spoken_languages` english names, e.g. `["English"]`. */
+  spokenLanguages?: string[];
+  /** Movie only: TMDb `belongs_to_collection.name`. */
+  collectionName?: string | null;
+  /** TV only: TMDb `number_of_seasons`. */
+  numberOfSeasons?: number | null;
+  /** TV only: TMDb `number_of_episodes`. */
+  numberOfEpisodes?: number | null;
+  /** TV only: TMDb `in_production`. */
+  inProduction?: boolean | null;
+  /** TV only: TMDb `networks[].name`. */
+  networks?: string[];
+}
+
 export interface ErrorEnvelope {
   error: {
     code: string;
@@ -107,6 +172,8 @@ export interface TitleSummaryDto {
   relatedTitleIds?: string[];
   streamUrl?: string | null;
   channelNumber?: string | null;
+  /** TMDb-aligned descriptive metadata (see {@link TitleMetadataDto}). */
+  metadata?: TitleMetadataDto;
 }
 
 export interface TitleDetailDto extends TitleSummaryDto {
@@ -483,6 +550,28 @@ export interface MetadataImportTitleDetailDto extends TitleDetailDto {
     externalId: string;
     imdbId?: string;
   };
+}
+
+/** One TMDb/OMDb id in a bulk import request. `mediaType` is a hint for
+ * TMDb ids (movie vs series detail endpoint); OMDb `tt…` ids need none. */
+export interface MetadataImportBulkItemDto {
+  externalId: string;
+  mediaType?: MetadataImportMediaType;
+}
+
+export interface MetadataBulkImportRequestDto {
+  source: MetadataImportSource;
+  items: MetadataImportBulkItemDto[];
+}
+
+export interface MetadataBulkImportResultDto {
+  externalId: string;
+  mediaType?: MetadataImportMediaType;
+  status: "created" | "error";
+  titleId?: string;
+  slug?: string;
+  title?: string;
+  error?: string;
 }
 
 export interface TerritoryRightDto {

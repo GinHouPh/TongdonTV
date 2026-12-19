@@ -32,6 +32,8 @@ import type {
   LoginResponse,
   MediaAssetItemDto,
   MediaJobDto,
+  MetadataBulkImportRequestDto,
+  MetadataBulkImportResultDto,
   MetadataImportRequestDto,
   MetadataImportSearchRequestDto,
   MetadataImportSearchResultDto,
@@ -416,10 +418,41 @@ export class TongdonApiClient {
       synopsis?: string | null;
       maturityRating: string;
       genres?: string[];
-      castCrew?: CastCrewMemberDto[];
+      castCrew?: CastCrewMemberDto[] | undefined;
       relatedTitleIds?: string[];
-      streamUrl?: string | null;
-      channelNumber?: string | null;
+      streamUrl?: string | null | undefined;
+      channelNumber?: string | null | undefined;
+      // TMDb-aligned metadata (mirrors TitleMetadataDto) — the server
+      // validates each row against TitleWriteSchema, so CSV columns and
+      // provider imports share exactly one field set.
+      year?: number | undefined;
+      runtimeMinutes?: number | undefined;
+      rating?: number | undefined;
+      voteCount?: number | undefined;
+      tmdbId?: string | undefined;
+      imdbId?: string | undefined;
+      tagline?: string | undefined;
+      originalTitle?: string | undefined;
+      originalLanguage?: string | undefined;
+      releaseStatus?: string | undefined;
+      releaseDate?: string | undefined;
+      lastAirDate?: string | undefined;
+      posterUrl?: string | undefined;
+      backdropUrl?: string | undefined;
+      homepage?: string | undefined;
+      budget?: number | undefined;
+      revenue?: number | undefined;
+      popularity?: number | undefined;
+      originCountries?: string[] | undefined;
+      languages?: string[] | undefined;
+      productionCompanies?: string[] | undefined;
+      productionCountries?: string[] | undefined;
+      spokenLanguages?: string[] | undefined;
+      collectionName?: string | undefined;
+      numberOfSeasons?: number | undefined;
+      numberOfEpisodes?: number | undefined;
+      inProduction?: boolean | undefined;
+      networks?: string[] | undefined;
     }>;
   }): Promise<{
     data: Array<{ index: number; slug: string; status: "created" | "error"; titleId?: string; error?: string }>;
@@ -441,6 +474,12 @@ export class TongdonApiClient {
     input: MetadataImportRequestDto,
   ): Promise<{ data: MetadataImportTitleDetailDto }> {
     return this.request("POST", "/api/v1/admin/titles/import", { body: input });
+  }
+
+  adminBulkImportMetadataTitles(
+    input: MetadataBulkImportRequestDto,
+  ): Promise<{ data: MetadataBulkImportResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/titles/import/bulk", { body: input });
   }
 
   adminCreateTitle(input: {

@@ -19,6 +19,7 @@ import {
   ExperienceRollbackSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
+  MetadataBulkImportSchema,
   MetadataImportSchema,
   MetadataImportSearchSchema,
   SearchQuerySchema,
@@ -31,6 +32,24 @@ import {
   UuidParamSchema,
 } from "./content.schema.js";
 import type { ContentService } from "./content.service.js";
+
+const BODY_METADATA_KEYS = [
+  "year", "releaseDate", "lastAirDate", "runtimeMinutes", "rating", "voteCount",
+  "tmdbId", "imdbId", "tagline", "originalTitle", "originalLanguage",
+  "releaseStatus", "posterUrl", "backdropUrl", "homepage", "budget", "revenue",
+  "popularity", "originCountries", "languages", "productionCompanies",
+  "productionCountries", "spokenLanguages", "collectionName",
+  "numberOfSeasons", "numberOfEpisodes", "inProduction", "networks",
+] as const;
+
+/** Forwards only the defined TMDb-aligned metadata fields from a parsed body. */
+function pickBodyMetadata(body: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of BODY_METADATA_KEYS) {
+    if (body[key] !== undefined) out[key] = body[key];
+  }
+  return out;
+}
 
 function parseWithSchema<T extends z.ZodTypeAny>(schema: T, payload: unknown): z.infer<T> {
   const result = schema.safeParse(payload);
@@ -134,6 +153,18 @@ export class ContentController {
     return reply.status(201).send({ data: created });
   };
 
+  adminBulkImportMetadataTitles = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(MetadataBulkImportSchema, request.body);
+    const result = await this.getService().adminBulkImportMetadataTitles({
+      claims,
+      source: body.source,
+      items: body.items,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
   adminDeleteTitle = async (request: FastifyRequest, reply: FastifyReply) => {
     const claims = this.authenticate(request);
     const { id } = parseWithSchema(UuidParamSchema, request.params);
@@ -203,6 +234,7 @@ export class ContentController {
       relatedTitleIds: body.relatedTitleIds,
       streamUrl: body.streamUrl,
       channelNumber: body.channelNumber,
+      ...pickBodyMetadata(body),
       correlationId: request.id,
     });
     return reply.status(201).send({ data: created });
@@ -226,6 +258,7 @@ export class ContentController {
       relatedTitleIds: body.relatedTitleIds,
       streamUrl: body.streamUrl,
       channelNumber: body.channelNumber,
+      ...pickBodyMetadata(body),
       version: body.version,
       correlationId: request.id,
     });

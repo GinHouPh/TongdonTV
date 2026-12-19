@@ -133,7 +133,7 @@ describe("CR-032 import wizards on /content/import (TASK-097)", () => {
 
     fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
     const wizard = await screen.findByTestId("omdb-import-wizard");
-    fireEvent.change(within(wizard).getByLabelText(/IMDb ID/i), {
+    fireEvent.change(within(wizard).getByLabelText(/^IMDb ID$/i), {
       target: { value: "tt0133093" },
     });
     fireEvent.click(within(wizard).getByRole("button", { name: /Import by IMDb ID/i }));
@@ -145,6 +145,79 @@ describe("CR-032 import wizards on /content/import (TASK-097)", () => {
       source: "omdb",
       externalId: "tt0133093",
     });
+  });
+
+  it("bulk-imports TMDb ids from the textbox with per-id results", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          {
+            externalId: "603",
+            status: "created",
+            titleId: "55555555-5555-4555-8555-555555555555",
+            slug: "the-matrix",
+          },
+          { externalId: "999999", status: "error", error: "TMDb title not found" },
+        ],
+      }),
+    );
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    const wizard = await screen.findByTestId("tmdb-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/TMDb IDs/i), {
+      target: { value: "603\nmovie:603\ntv:1399\n999999" },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Import TMDb IDs/i }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/Bulk TMDB import complete: 1 created, 1 failed/i)).toBeInTheDocument(),
+    );
+    const results = within(wizard).getByTestId("tmdb-bulk-results");
+    expect(within(results).getByText(/Open draft/i)).toBeInTheDocument();
+    expect(within(results).getByText(/TMDb title not found/)).toBeInTheDocument();
+
+    const bulkCall = fetchSpy.mock.calls[0];
+    expect(String(bulkCall?.[0])).toContain("/api/v1/admin/titles/import/bulk");
+    // Deduped: the bare 603 and movie:603 collapse into one entry that
+    // keeps the explicit movie hint (603 ≠ tv:1399).
+    expect(JSON.parse(String((bulkCall?.[1] as RequestInit)?.body))).toEqual({
+      source: "tmdb",
+      items: [
+        { externalId: "603", mediaType: "movie" },
+        { externalId: "1399", mediaType: "series" },
+        { externalId: "999999" },
+      ],
+    });
+  });
+
+  it("bulk import rejects malformed IMDb ids before submitting", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
+    const wizard = await screen.findByTestId("omdb-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/IMDb IDs/i), {
+      target: { value: "tt0133093\nnot-an-id" },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Import IMDb IDs/i }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/is not an IMDb id/i)).toBeInTheDocument(),
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("CSV wizard: paste -> preview -> import sends normalized rows and shows per-row results", async () => {
@@ -288,7 +361,7 @@ describe("CR-032 import wizards on /content/import (TASK-097)", () => {
 
     fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
     const wizard = await screen.findByTestId("omdb-import-wizard");
-    fireEvent.change(within(wizard).getByLabelText(/IMDb ID/i), {
+    fireEvent.change(within(wizard).getByLabelText(/^IMDb ID$/i), {
       target: { value: "tt0133093" },
     });
     fireEvent.click(within(wizard).getByRole("button", { name: /Import by IMDb ID/i }));

@@ -113,22 +113,12 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
 
   it("imports a TMDb movie as a draft title via the create path", async () => {
     process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const seenUrls: string[] = [];
     const fetchStub = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.includes("/external_ids")) {
-        return jsonResponse({ imdb_id: "tt0133093" });
-      }
-      if (url.includes("/credits")) {
-        return jsonResponse({
-          cast: [{ name: "Keanu Reeves", character: "Neo" }],
-          crew: [{ name: "Lana Wachowski", job: "Director" }],
-        });
-      }
-      if (url.includes("/release_dates")) {
-        return jsonResponse({
-          results: [{ iso_3166_1: "US", release_dates: [{ certification: "R" }] }],
-        });
-      }
+      seenUrls.push(url);
+      // append_to_response shape: one detail request carrying the nested
+      // credits / external_ids / release_dates payloads.
       return jsonResponse({
         id: 603,
         title: "The Matrix",
@@ -139,6 +129,27 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
         backdrop_path: "/matrix-bg.jpg",
         genres: [{ id: 28, name: "Action" }],
         vote_average: 8.7,
+        vote_count: 24000,
+        imdb_id: "tt0133093",
+        tagline: "Welcome to the Real World.",
+        original_title: "The Matrix",
+        original_language: "en",
+        status: "Released",
+        budget: 63000000,
+        revenue: 467222728,
+        popularity: 90.5,
+        origin_country: ["US"],
+        production_companies: [{ id: 79, name: "Village Roadshow Pictures", origin_country: "US" }],
+        production_countries: [{ iso_3166_1: "US", name: "United States of America" }],
+        spoken_languages: [{ english_name: "English", iso_639_1: "en", name: "English" }],
+        credits: {
+          cast: [{ name: "Keanu Reeves", character: "Neo" }],
+          crew: [{ name: "Lana Wachowski", job: "Director" }],
+        },
+        external_ids: { imdb_id: "tt0133093" },
+        release_dates: {
+          results: [{ iso_3166_1: "US", release_dates: [{ certification: "R" }] }],
+        },
       });
     }) as unknown as typeof fetch;
 
@@ -151,6 +162,9 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
     });
 
     expect(res.statusCode).toBe(201);
+    // Single append_to_response detail call (no per-endpoint fan-out).
+    expect(seenUrls).toHaveLength(1);
+    expect(seenUrls[0]).toContain("append_to_response=credits%2Cexternal_ids%2Crelease_dates");
     const body = res.json() as { data: Record<string, unknown> };
     expect(body.data).toMatchObject({
       slug: "the-matrix",
@@ -160,8 +174,97 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
       editorialStatus: "draft",
       genres: ["Action"],
     });
+    // Structured TMDb metadata lands on the title (not buried in synopsis).
+    expect(body.data.metadata).toMatchObject({
+      year: 1999,
+      releaseDate: "1999-03-31",
+      runtimeMinutes: 136,
+      rating: 8.7,
+      voteCount: 24000,
+      tmdbId: "603",
+      imdbId: "tt0133093",
+      tagline: "Welcome to the Real World.",
+      originalTitle: "The Matrix",
+      originalLanguage: "en",
+      releaseStatus: "Released",
+      budget: 63000000,
+      revenue: 467222728,
+      popularity: 90.5,
+      originCountries: ["US"],
+      productionCompanies: ["Village Roadshow Pictures"],
+      spokenLanguages: ["English"],
+      posterUrl: "https://image.tmdb.org/t/p/w500/matrix.jpg",
+      backdropUrl: "https://image.tmdb.org/t/p/w1280/matrix-bg.jpg",
+    });
+    expect(body.data.synopsis).toBe("A hacker learns the truth.");
+    expect(body.data.castCrew).toEqual([
+      { name: "Keanu Reeves", role: "Neo" },
+      { name: "Lana Wachowski", role: "Director" },
+    ]);
     const listed = await repo.listTitles({ page: 1, limit: 10 });
     expect(listed.total).toBe(1);
+    await app.close();
+  });
+
+  it("bulk-imports TMDb ids with per-id results (one failure does not fail the batch)", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const fetchStub = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("/movie/603")) {
+        return jsonResponse({ id: 603, title: "The Matrix", overview: "Neo.", release_date: "1999-03-31", runtime: 136 });
+      }
+      if (url.includes("/tv/1399")) {
+        return jsonResponse({
+          id: 1399,
+          name: "Game of Thrones",
+          overview: "Westeros.",
+          first_air_date: "2011-04-17",
+          episode_run_time: [60],
+          number_of_seasons: 8,
+          number_of_episodes: 73,
+          in_production: false,
+          created_by: [{ id: 9813, name: "David Benioff" }],
+          networks: [{ id: 49, name: "HBO" }],
+          content_ratings: { results: [{ iso_3166_1: "US", rating: "TV-MA" }] },
+        });
+      }
+      return jsonResponse({ success: false, status_message: "Not found" }, 404);
+    }) as unknown as typeof fetch;
+
+    const { app, repo, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/bulk",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        source: "tmdb",
+        items: [
+          { externalId: "603" },
+          { externalId: "1399", mediaType: "series" },
+          { externalId: "999999" },
+        ],
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      data: Array<{ externalId: string; status: string; slug?: string; titleId?: string; error?: string }>;
+    };
+    expect(body.data).toHaveLength(3);
+    expect(body.data[0]).toMatchObject({ externalId: "603", status: "created", slug: "the-matrix" });
+    expect(body.data[1]).toMatchObject({ externalId: "1399", status: "created", slug: "game-of-thrones" });
+    expect(body.data[2]).toMatchObject({ externalId: "999999", status: "error" });
+
+    // TV metadata: episode_run_time + created_by + counts mapped per reference.
+    const series = await repo.getTitleBySlug("game-of-thrones");
+    expect(series).not.toBeNull();
+    expect(series?.runtimeMinutes).toBe(60);
+    expect(series?.numberOfSeasons).toBe(8);
+    expect(series?.numberOfEpisodes).toBe(73);
+    expect(series?.inProduction).toBe(false);
+    expect(series?.networks).toEqual(["HBO"]);
+    expect(series?.maturityRating).toBe("adult");
+    expect(series?.castCrew).toContainEqual({ name: "David Benioff", role: "Creator" });
     await app.close();
   });
 

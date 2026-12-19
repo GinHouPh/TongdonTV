@@ -83,6 +83,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
 
     app.post("/admin/titles/import/search", controller.adminSearchMetadataImport);
     app.post("/admin/titles/import", controller.adminImportMetadataTitle);
+    app.post("/admin/titles/import/bulk", controller.adminBulkImportMetadataTitles);
     app.post("/admin/titles/import/csv", controller.adminImportTitlesCsv);
     app.post("/admin/titles/bulk-delete", controller.adminBulkDeleteTitles);
     app.get("/admin/titles", controller.adminListTitles);

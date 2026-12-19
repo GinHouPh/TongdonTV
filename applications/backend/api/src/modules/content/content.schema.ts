@@ -32,6 +32,42 @@ export const TitleWriteSchema = z
     // Live TV channel fields (CR-032 deep-scan fix).
     streamUrl: z.string().url().max(2048).nullable().optional(),
     channelNumber: z.string().min(1).max(32).nullable().optional(),
+    // TMDb-aligned descriptive metadata (see TitleMetadataDto). Optional on
+    // every write path so manual, CSV, and provider imports share one model.
+    year: z.number().int().min(1900).max(2100).nullable().optional(),
+    releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    lastAirDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    runtimeMinutes: z.number().int().min(0).max(100000).nullable().optional(),
+    rating: z.number().min(0).max(10).nullable().optional(),
+    voteCount: z.number().int().min(0).nullable().optional(),
+    tmdbId: z.string().trim().min(1).max(32).nullable().optional(),
+    imdbId: z
+      .string()
+      .trim()
+      .regex(/^tt\d+$/)
+      .max(32)
+      .nullable()
+      .optional(),
+    tagline: z.string().max(500).nullable().optional(),
+    originalTitle: z.string().min(1).max(255).nullable().optional(),
+    originalLanguage: z.string().trim().min(1).max(16).nullable().optional(),
+    releaseStatus: z.string().trim().min(1).max(64).nullable().optional(),
+    posterUrl: z.string().url().max(2048).nullable().optional(),
+    backdropUrl: z.string().url().max(2048).nullable().optional(),
+    homepage: z.string().url().max(2048).nullable().optional(),
+    budget: z.number().int().min(0).nullable().optional(),
+    revenue: z.number().int().min(0).nullable().optional(),
+    popularity: z.number().min(0).nullable().optional(),
+    originCountries: z.array(z.string().trim().min(1).max(8)).max(20).optional(),
+    languages: z.array(z.string().trim().min(1).max(16)).max(20).optional(),
+    productionCompanies: z.array(z.string().min(1).max(128)).max(50).optional(),
+    productionCountries: z.array(z.string().min(1).max(128)).max(50).optional(),
+    spokenLanguages: z.array(z.string().min(1).max(64)).max(20).optional(),
+    collectionName: z.string().min(1).max(255).nullable().optional(),
+    numberOfSeasons: z.number().int().min(0).nullable().optional(),
+    numberOfEpisodes: z.number().int().min(0).nullable().optional(),
+    inProduction: z.boolean().nullable().optional(),
+    networks: z.array(z.string().min(1).max(128)).max(50).optional(),
     version: z.number().int().min(1).optional(),
   })
   .strict();
@@ -317,5 +353,22 @@ export const MetadataImportSchema = z
     source: MetadataImportSourceSchema,
     externalId: z.string().trim().min(1).max(64),
     mediaType: z.enum(["movie", "series"]).optional(),
+  })
+  .strict();
+
+// Bulk id import: a textarea/CSV of TMDb ids (optionally `movie:123` /
+// `tv:456` hints) or OMDb `tt…` ids, imported one-by-one server-side into
+// drafts with per-id results (mirrors the CSV titles import shape).
+export const MetadataBulkImportItemSchema = z
+  .object({
+    externalId: z.string().trim().min(1).max(64),
+    mediaType: z.enum(["movie", "series"]).optional(),
+  })
+  .strict();
+
+export const MetadataBulkImportSchema = z
+  .object({
+    source: MetadataImportSourceSchema,
+    items: z.array(MetadataBulkImportItemSchema).min(1).max(100),
   })
   .strict();
