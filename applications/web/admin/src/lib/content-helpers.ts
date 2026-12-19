@@ -86,13 +86,14 @@ export function mediaLibraryForType(type: string): MediaLibraryConfig {
   );
 }
 
+// CR-032 deep-scan fix: `archived` is no longer offered as an Admin filter
+// (backend enum value retained for one release for stored rows).
 export const EDITORIAL_STATUSES = [
   "draft",
   "review",
   "approved",
   "scheduled",
   "published",
-  "archived",
 ] as const;
 
 export const MATURITY_RATINGS = ["g", "pg", "pg13", "tv14", "r"] as const;

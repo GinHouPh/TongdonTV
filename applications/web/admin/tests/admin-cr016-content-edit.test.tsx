@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const EDIT_TITLE_ID = "11111111-1111-4111-8111-111111111111";
 
+let mockSectionParam = "";
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: EDIT_TITLE_ID }),
   usePathname: () => `/content/${EDIT_TITLE_ID}`,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSectionParam ? { section: mockSectionParam } : {}),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -19,6 +21,7 @@ import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
   cleanup();
+  mockSectionParam = "";
   useAdminSessionStore.getState().clearSession();
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
@@ -119,26 +122,23 @@ describe("CR-016 StreamIt Content Library Toolbar, DataTable & Dedicated /conten
 
     const fetchSpy = vi
       .fn<typeof fetch>()
-      // 1. Load titles list for lookup
+      // 1. Load title by id (deep-scan fix: single-title endpoint, no list scan)
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            data: [
-              {
-                id: EDIT_TITLE_ID,
-                slug: "midnight-signal",
-                type: "series",
-                title: "Midnight Signal",
-                synopsis: "Noir sci-fi anthology",
-                maturityRating: "tv14",
-                genres: ["Sci-Fi", "Thriller"],
-                castCrew: [{ name: "Aria Lin", role: "Creator" }],
-                relatedTitleIds: [],
-                editorialStatus: "draft",
-                version: 1,
-              },
-            ],
-            pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+            data: {
+              id: EDIT_TITLE_ID,
+              slug: "midnight-signal",
+              type: "series",
+              title: "Midnight Signal",
+              synopsis: "Noir sci-fi anthology",
+              maturityRating: "tv14",
+              genres: ["Sci-Fi", "Thriller"],
+              castCrew: [{ name: "Aria Lin", role: "Creator" }],
+              relatedTitleIds: [],
+              editorialStatus: "draft",
+              version: 1,
+            },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         ),
@@ -265,5 +265,65 @@ describe("CR-016 StreamIt Content Library Toolbar, DataTable & Dedicated /conten
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
+  });
+
+  it("deep-scan fix: ?section=publishing deep-link opens the Publishing tab and Arrow keys move between tabs", async () => {
+    mockSectionParam = "publishing";
+    signInContentEditor();
+
+    const fetchSpy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              id: EDIT_TITLE_ID,
+              slug: "midnight-signal",
+              type: "series",
+              title: "Midnight Signal",
+              synopsis: "Noir sci-fi anthology",
+              maturityRating: "tv14",
+              genres: ["Sci-Fi", "Thriller"],
+              castCrew: [{ name: "Aria Lin", role: "Creator" }],
+              relatedTitleIds: [],
+              editorialStatus: "draft",
+              version: 1,
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    render(
+      <AdminProviders>
+        <ContentEditPage />
+      </AdminProviders>,
+    );
+
+    // Deep-linked tab is the selected one on first render.
+    const publishingTab = await screen.findByRole("tab", { name: /Publishing/i });
+    expect(publishingTab).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("panel-publishing")).toBeInTheDocument();
+
+    // ArrowRight from Publishing wraps to Metadata and moves focus.
+    const tablist = screen.getByRole("tablist", { name: /Edit media sections/i });
+    fireEvent.keyDown(tablist, { key: "ArrowRight" });
+    const metadataTab = screen.getByRole("tab", { name: /Metadata & Cast/i });
+    expect(metadataTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(metadataTab);
+
+    // ArrowLeft wraps back to Publishing.
+    fireEvent.keyDown(tablist, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: /Publishing/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });

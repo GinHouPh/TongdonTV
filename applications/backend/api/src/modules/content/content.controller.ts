@@ -167,6 +167,17 @@ export class ContentController {
     return reply.status(200).send(result);
   };
 
+  adminGetTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const title = await this.getService().adminGetTitle({
+      claims,
+      id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: title });
+  };
+
   adminGetTitleSummary = async (request: FastifyRequest, reply: FastifyReply) => {
     const claims = this.authenticate(request);
     const summary = await this.getService().adminGetTitleSummary({
@@ -190,6 +201,8 @@ export class ContentController {
       genres: body.genres,
       castCrew: body.castCrew,
       relatedTitleIds: body.relatedTitleIds,
+      streamUrl: body.streamUrl,
+      channelNumber: body.channelNumber,
       correlationId: request.id,
     });
     return reply.status(201).send({ data: created });
@@ -211,6 +224,8 @@ export class ContentController {
       genres: body.genres,
       castCrew: body.castCrew,
       relatedTitleIds: body.relatedTitleIds,
+      streamUrl: body.streamUrl,
+      channelNumber: body.channelNumber,
       version: body.version,
       correlationId: request.id,
     });

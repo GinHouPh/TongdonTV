@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { MediaAssetItemDto, TitleDetailDto, TitleType } from "@tongdontv/react-shared-models";
 import {
@@ -37,15 +37,35 @@ const EDIT_TABS: readonly { id: EditTab; label: string }[] = [
   { id: "publishing", label: "Publishing & WF-001" },
 ];
 
+function tabFromSectionParam(raw: string | null): EditTab {
+  return raw === "assets" || raw === "territories" || raw === "publishing" ? raw : "metadata";
+}
+
+// useSearchParams requires a Suspense boundary for static prerendering in
+// Next.js — the default export wraps the editor (deep-scan build fix).
 export default function ContentEditPage(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <ContentEditPageInner />
+    </Suspense>
+  );
+}
+
+function ContentEditPageInner(): JSX.Element {
   const params = useParams<{ id?: string }>();
+  const searchParams = useSearchParams();
   const [streamUrl, setStreamUrl] = useState("");
   const [channelNumber, setChannelNumber] = useState("");
   const rawId = params?.id;
   const titleId = Array.isArray(rawId) ? rawId[0] ?? "" : rawId ?? "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
 
-  const [activeTab, setActiveTab] = useState<EditTab>("metadata");
+  // Deep-link support: /content/[id]?section=assets|territories|publishing (deep-scan fix).
+  const sectionParam = searchParams?.get("section") ?? null;
+  const [activeTab, setActiveTab] = useState<EditTab>(() => tabFromSectionParam(sectionParam));
+  useEffect(() => {
+    setActiveTab(tabFromSectionParam(sectionParam));
+  }, [sectionParam]);
   const [titleRecord, setTitleRecord] = useState<TitleDetailDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -86,10 +106,9 @@ export default function ContentEditPage(): JSX.Element {
     setEditGenresText((item.genres ?? []).join(", "));
     setEditCastCrewText(formatCastCrewLines(item.castCrew));
     setEditRelatedIdsText((item.relatedTitleIds ?? []).join(", "));
-    // Live TV fields are stored on the title record's stream/channel metadata.
-    const live = (item as { streamUrl?: string; channelNumber?: string });
-    setStreamUrl(live.streamUrl ?? "");
-    setChannelNumber(live.channelNumber ?? "");
+    // Live TV fields (now first-class DTO fields, deep-scan fix).
+    setStreamUrl(item.streamUrl ?? "");
+    setChannelNumber(item.channelNumber ?? "");
   }, []);
 
   const loadTitleAndAssets = useCallback(async () => {
@@ -99,19 +118,17 @@ export default function ContentEditPage(): JSX.Element {
     setLoadError(null);
     const client = createAdminApiClient();
     try {
-      let found: TitleDetailDto | undefined;
-      let page = 1;
-      let totalPages = 1;
-      do {
-        const res = await client.adminListTitles({ page, limit: 50 });
-        found = res.data.find((t) => t.id === titleId);
-        totalPages = res.pagination.pages;
-        page += 1;
-      } while (!found && page <= totalPages);
-
-      if (!found) {
-        setLoadError(`Title ${titleId} was not found in the editorial catalog.`);
-        return;
+      // Single-title read (deep-scan fix): no more full-list paging scan.
+      let found: TitleDetailDto;
+      try {
+        const res = await client.adminGetTitle(titleId);
+        found = res.data;
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 404) {
+          setLoadError(`Title ${titleId} was not found in the editorial catalog.`);
+          return;
+        }
+        throw err;
       }
       hydrateTitleFields(found);
 
@@ -168,6 +185,13 @@ export default function ContentEditPage(): JSX.Element {
         genres: parseCsvList(editGenresText),
         castCrew: parseCastCrewLines(editCastCrewText),
         relatedTitleIds: parseCsvList(editRelatedIdsText),
+        // Live TV fields persist only for live_tv titles; empty clears them.
+        ...(editType === "live_tv"
+          ? {
+              streamUrl: streamUrl.trim() || null,
+              channelNumber: channelNumber.trim() || null,
+            }
+          : {}),
         version: titleRecord.version ?? 1,
       });
       hydrateTitleFields(res.data);
@@ -343,7 +367,22 @@ export default function ContentEditPage(): JSX.Element {
         ) : titleRecord ? (
           <>
             {/* StreamIt-Inspired Multi-Tab Navigation Strip */}
-            <nav aria-label="Edit media sections" role="tablist" className="admin-tabs">
+            <nav
+              aria-label="Edit media sections"
+              role="tablist"
+              className="admin-tabs"
+              onKeyDown={(e) => {
+                // APG tab pattern: Left/Right arrows move between tabs (deep-scan fix).
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                const currentIndex = EDIT_TABS.findIndex((t) => t.id === activeTab);
+                const dir = e.key === "ArrowRight" ? 1 : -1;
+                const nextIndex =
+                  (currentIndex + dir + EDIT_TABS.length) % EDIT_TABS.length;
+                const nextTab = EDIT_TABS[nextIndex]!;
+                setActiveTab(nextTab.id);
+                document.getElementById(`tab-${nextTab.id}`)?.focus();
+              }}
+            >
               {EDIT_TABS.map((tab) => {
                 const selected = activeTab === tab.id;
                 return (
@@ -354,6 +393,7 @@ export default function ContentEditPage(): JSX.Element {
                     id={`tab-${tab.id}`}
                     aria-selected={selected}
                     aria-controls={`panel-${tab.id}`}
+                    tabIndex={selected ? 0 : -1}
                     className="admin-tab"
                     data-active={selected ? "true" : "false"}
                     onClick={() => setActiveTab(tab.id)}
@@ -668,14 +708,8 @@ export default function ContentEditPage(): JSX.Element {
                       >
                         Publish
                       </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        hint="Archive title from active catalog"
-                        onClick={() => void handleTransition("archived")}
-                      >
-                        Archive
-                      </Button>
+                      {/* CR-032 deep-scan fix: Archive affordance removed from the UI
+                          (backend `archived` enum retained for stored rows only). */}
                     </div>
                   </div>
                 </Card>

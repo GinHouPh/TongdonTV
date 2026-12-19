@@ -105,6 +105,8 @@ export interface TitleSummaryDto {
   genres?: string[];
   castCrew?: CastCrewMemberDto[];
   relatedTitleIds?: string[];
+  streamUrl?: string | null;
+  channelNumber?: string | null;
 }
 
 export interface TitleDetailDto extends TitleSummaryDto {
@@ -113,6 +115,10 @@ export interface TitleDetailDto extends TitleSummaryDto {
   version?: number;
   territoryAvailable?: boolean;
   assets?: Array<Record<string, unknown>>;
+  /** Live TV only (deep-scan fix): HLS/DASH playlist URL for the channel. */
+  streamUrl?: string | null;
+  /** Live TV only: operator-facing channel number label. */
+  channelNumber?: string | null;
 }
 
 export type ExperiencePlatform = "all" | "web" | "mobile" | "desktop" | "tv";

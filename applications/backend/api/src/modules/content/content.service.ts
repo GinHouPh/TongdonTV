@@ -20,6 +20,7 @@ import {
   type AccessTokenClaims,
 } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
+import { TitleWriteSchema } from "./content.schema.js";
 import type {
   CastCrewMember,
   ContentRepository,
@@ -148,6 +149,8 @@ function serializeTitleSummary(t: ContentTitleRecord) {
     genres: t.genres,
     castCrew: t.castCrew,
     relatedTitleIds: t.relatedTitleIds,
+    streamUrl: t.streamUrl,
+    channelNumber: t.channelNumber,
   };
 }
 
@@ -405,6 +408,21 @@ export class ContentService {
     };
   }
 
+  /** Single-title read (deep-scan fix): replaces the edit page's full-list scan. */
+  async adminGetTitle(input: { claims: AccessTokenClaims; id: string; correlationId: string }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.get",
+      targetType: "title",
+      targetId: input.id,
+      correlationId: input.correlationId,
+    });
+    const title = await this.repository.getTitleById(input.id);
+    if (!title) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    }
+    return serializeTitleDetail(title);
+  }
+
   /**
    * Hard delete (CR-032): published titles must be unpublished first
    * (`409 ERR_CONFLICT` otherwise) and a title with children (seasons /
@@ -509,17 +527,7 @@ export class ContentService {
    */
   async adminImportTitlesCsv(input: {
     claims: AccessTokenClaims;
-    rows: Array<{
-      slug: string;
-      type: string;
-      parentTitleId?: string | null | undefined;
-      title: string;
-      synopsis?: string | null | undefined;
-      maturityRating: string;
-      genres?: string[] | undefined;
-      castCrew?: CastCrewMember[] | undefined;
-      relatedTitleIds?: string[] | undefined;
-    }>;
+    rows: unknown[];
     correlationId: string;
   }) {
     await this.requireRole(input.claims, EDITOR_ROLES, {
@@ -536,7 +544,27 @@ export class ContentService {
       error?: string;
     }> = [];
     for (let index = 0; index < input.rows.length; index += 1) {
-      const row = input.rows[index]!;
+      const rawRow = input.rows[index];
+      // Deep-scan fix: validate each row independently so one bad row is a
+      // per-row error result, not a batch-wide 400.
+      const parsed = TitleWriteSchema.safeParse(rawRow);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        const issuePath = firstIssue?.path.join(".");
+        results.push({
+          index,
+          slug:
+            typeof rawRow === "object" && rawRow !== null && "slug" in rawRow
+              ? String((rawRow as { slug?: unknown }).slug ?? "")
+              : "",
+          status: "error",
+          error: firstIssue
+            ? `${issuePath ? `${issuePath}: ` : ""}${firstIssue.message}`
+            : "Invalid row",
+        });
+        continue;
+      }
+      const row = parsed.data;
       try {
         const created = await this.adminCreateTitle({
           claims: input.claims,
@@ -549,6 +577,8 @@ export class ContentService {
           genres: row.genres,
           castCrew: row.castCrew,
           relatedTitleIds: row.relatedTitleIds,
+          streamUrl: row.streamUrl ?? undefined,
+          channelNumber: row.channelNumber ?? undefined,
           correlationId: input.correlationId,
         });
         results.push({ index, slug: row.slug, status: "created", titleId: created.id });
@@ -585,6 +615,8 @@ export class ContentService {
     genres?: string[] | undefined;
     castCrew?: CastCrewMember[] | undefined;
     relatedTitleIds?: string[] | undefined;
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
     correlationId: string;
   }) {
     const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
@@ -605,6 +637,8 @@ export class ContentService {
         genres: input.genres ?? [],
         castCrew: input.castCrew ?? [],
         relatedTitleIds: input.relatedTitleIds ?? [],
+        streamUrl: input.streamUrl ?? null,
+        channelNumber: input.channelNumber ?? null,
       });
 
       await this.repository.insertAuditEvent({
@@ -789,6 +823,8 @@ export class ContentService {
     genres?: string[] | undefined;
     castCrew?: CastCrewMember[] | undefined;
     relatedTitleIds?: string[] | undefined;
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
     version: number;
     correlationId: string;
   }) {
@@ -810,6 +846,8 @@ export class ContentService {
       genres: input.genres ?? [],
       castCrew: input.castCrew ?? [],
       relatedTitleIds: input.relatedTitleIds ?? [],
+      streamUrl: input.streamUrl ?? null,
+      channelNumber: input.channelNumber ?? null,
       expectedVersion: input.version,
     });
 

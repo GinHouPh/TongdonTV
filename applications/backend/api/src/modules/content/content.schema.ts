@@ -29,6 +29,9 @@ export const TitleWriteSchema = z
     genres: z.array(z.string().min(1).max(64)).optional(),
     castCrew: z.array(CastCrewItemSchema).optional(),
     relatedTitleIds: z.array(z.string().uuid()).optional(),
+    // Live TV channel fields (CR-032 deep-scan fix).
+    streamUrl: z.string().url().max(2048).nullable().optional(),
+    channelNumber: z.string().min(1).max(32).nullable().optional(),
     version: z.number().int().min(1).optional(),
   })
   .strict();
@@ -237,7 +240,10 @@ export const BulkDeleteTitlesSchema = z
 
 export const CsvImportTitlesSchema = z
   .object({
-    rows: z.array(TitleWriteSchema).min(1).max(500),
+    // Per-row validation happens in the service (deep-scan fix): a bad row
+    // becomes a per-row `error` result instead of failing the whole batch
+    // with a single 400. The array-level cap still guards payload size.
+    rows: z.array(z.unknown()).min(1).max(500),
   })
   .strict();
 

@@ -27,6 +27,9 @@ export interface ContentTitleRecord {
   genres: string[];
   castCrew: CastCrewMember[];
   relatedTitleIds: string[];
+  /** Live TV only; null for other types. */
+  streamUrl: string | null;
+  channelNumber: string | null;
   createdAt: Date;
 }
 
@@ -182,6 +185,8 @@ export interface ContentRepository {
     genres: string[];
     castCrew: CastCrewMember[];
     relatedTitleIds: string[];
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
   }): Promise<ContentTitleRecord>;
 
   updateTitle(input: {
@@ -195,6 +200,8 @@ export interface ContentRepository {
     genres: string[];
     castCrew: CastCrewMember[];
     relatedTitleIds: string[];
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
     expectedVersion: number;
   }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }>;
 
@@ -381,6 +388,8 @@ export class InMemoryContentRepository implements ContentRepository {
     genres: string[];
     castCrew: CastCrewMember[];
     relatedTitleIds: string[];
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
   }): Promise<ContentTitleRecord> {
     for (const existing of this.titles.values()) {
       if (existing.slug === input.slug) {
@@ -401,6 +410,8 @@ export class InMemoryContentRepository implements ContentRepository {
       genres: input.genres,
       castCrew: input.castCrew,
       relatedTitleIds: input.relatedTitleIds,
+      streamUrl: input.streamUrl ?? null,
+      channelNumber: input.channelNumber ?? null,
       createdAt: new Date(),
     };
     this.titles.set(record.id, record);
@@ -418,6 +429,8 @@ export class InMemoryContentRepository implements ContentRepository {
     genres: string[];
     castCrew: CastCrewMember[];
     relatedTitleIds: string[];
+    streamUrl?: string | null | undefined;
+    channelNumber?: string | null | undefined;
     expectedVersion: number;
   }): Promise<{ title: ContentTitleRecord | null; conflict: boolean }> {
     const existing = this.titles.get(input.id);
@@ -438,6 +451,8 @@ export class InMemoryContentRepository implements ContentRepository {
       genres: input.genres,
       castCrew: input.castCrew,
       relatedTitleIds: input.relatedTitleIds,
+      streamUrl: input.streamUrl ?? existing.streamUrl,
+      channelNumber: input.channelNumber ?? existing.channelNumber,
       version: existing.version + 1,
     };
     this.titles.set(existing.id, updated);
@@ -865,6 +880,8 @@ interface TitleRow {
   genres?: unknown;
   cast_crew?: unknown;
   related_title_ids?: unknown;
+  stream_url?: string | null;
+  channel_number?: string | null;
   created_at: Date;
 }
 
@@ -898,6 +915,8 @@ function mapTitleRow(row: TitleRow): ContentTitleRecord {
     genres: asStringArray(row.genres),
     castCrew: asCastCrewArray(row.cast_crew),
     relatedTitleIds: asStringArray(row.related_title_ids),
+    streamUrl: row.stream_url ?? null,
+    channelNumber: row.channel_number ?? null,
     createdAt: row.created_at,
   };
 }
@@ -926,9 +945,9 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       try {
         const res = await pool.query<TitleRow>(
           `
-          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids)
-          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb)
-          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11)
+          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
           `,
           [
             input.slug,
@@ -940,6 +959,8 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             JSON.stringify(input.genres),
             JSON.stringify(input.castCrew),
             JSON.stringify(input.relatedTitleIds),
+            input.streamUrl ?? null,
+            input.channelNumber ?? null,
           ],
         );
         return mapTitleRow(res.rows[0]!);
@@ -964,10 +985,12 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             genres = $8::jsonb,
             cast_crew = $9::jsonb,
             related_title_ids = $10::jsonb,
+            stream_url = COALESCE($11, stream_url),
+            channel_number = COALESCE($12, channel_number),
             version = version + 1,
             updated_at = now()
-        WHERE id = $1 AND version = $11
-        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
+        WHERE id = $1 AND version = $13
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
         `,
         [
           input.id,
@@ -980,6 +1003,8 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
           JSON.stringify(input.genres),
           JSON.stringify(input.castCrew),
           JSON.stringify(input.relatedTitleIds),
+          input.streamUrl ?? null,
+          input.channelNumber ?? null,
           input.expectedVersion,
         ],
       );
@@ -997,7 +1022,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleById(id) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at FROM titles WHERE id = $1 LIMIT 1`,
         [id],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1005,7 +1030,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleBySlug(slug) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at FROM titles WHERE slug = $1 LIMIT 1`,
         [slug],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1031,7 +1056,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const offset = (options.page - 1) * options.limit;
       const rowsRes = await pool.query<TitleRow>(
         `
-        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, created_at
+        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, created_at
         FROM titles
         ${where}
         ORDER BY created_at DESC

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ChangeEvent, type FormEvent, type JSX } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
   MetadataImportSearchResultDto,
@@ -41,16 +42,19 @@ interface CsvRow {
   genres?: string[] | undefined;
 }
 
-/** Minimal CSV parser: header row + comma cells (quoted cells with commas supported). */
-function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
+/** Parse the whole CSV text into records, respecting quoted cells that may
+ *  span multiple lines and contain commas/newlines (deep-scan fix). */
+function parseCsvRecords(raw: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
   let current = "";
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i]!;
+  let fieldStarted = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!;
     if (inQuotes) {
       if (ch === '"') {
-        if (line[i + 1] === '"') {
+        if (raw[i + 1] === '"') {
           current += '"';
           i += 1;
         } else {
@@ -59,23 +63,39 @@ function splitCsvLine(line: string): string[] {
       } else {
         current += ch;
       }
-    } else if (ch === '"') {
+      continue;
+    }
+    if (ch === '"' && current.trim() === "") {
       inQuotes = true;
-    } else if (ch === ",") {
-      cells.push(current.trim());
       current = "";
+      fieldStarted = true;
+    } else if (ch === ",") {
+      record.push(current.trim());
+      current = "";
+      fieldStarted = false;
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && raw[i + 1] === "\n") i += 1;
+      record.push(current.trim());
+      current = "";
+      fieldStarted = false;
+      records.push(record);
+      record = [];
     } else {
       current += ch;
+      fieldStarted = true;
     }
   }
-  cells.push(current.trim());
-  return cells;
+  if (fieldStarted || current !== "" || record.length > 0) {
+    record.push(current.trim());
+    records.push(record);
+  }
+  return records.filter((r) => r.some((cell) => cell !== ""));
 }
 
 function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } {
-  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return { rows: [], errors: ["CSV is empty."] };
-  const header = splitCsvLine(lines[0]!).map((h) => h.toLowerCase());
+  const records = parseCsvRecords(raw);
+  if (records.length === 0) return { rows: [], errors: ["CSV is empty."] };
+  const header = records[0]!.map((h) => h.toLowerCase().trim());
   const slugIdx = header.indexOf("slug");
   const typeIdx = header.indexOf("type");
   const titleIdx = header.indexOf("title");
@@ -83,26 +103,47 @@ function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } {
   if (slugIdx < 0 || titleIdx < 0) {
     return { rows: [], errors: ["CSV header must include slug and title columns."] };
   }
-  const rows: CsvRow[] = [];
+  const dataRecords = records.slice(1);
   const errors: string[] = [];
-  lines.slice(1).forEach((line, index) => {
-    const cells = splitCsvLine(line);
+  // Mirror the server cap (CsvImportTitlesSchema: max 500 rows) so users see
+  // the limit in preview instead of a failed submit.
+  if (dataRecords.length > 500) {
+    errors.push(`CSV has ${dataRecords.length} rows; the maximum is 500 per import.`);
+    return { rows: [], errors };
+  }
+  const rows: CsvRow[] = [];
+  dataRecords.forEach((cells, index) => {
+    const rowNumber = index + 2;
     const slug = cells[slugIdx] ?? "";
     const title = cells[titleIdx] ?? "";
     const type = (typeIdx >= 0 ? cells[typeIdx] : "") || "movie";
+    const maturityRating = ((maturityIdx >= 0 ? cells[maturityIdx] : "") || "pg13").trim();
     if (!slug || !title) {
-      errors.push(`Row ${index + 2}: slug and title are required.`);
+      errors.push(`Row ${rowNumber}: slug and title are required.`);
+      return;
+    }
+    // Mirror TitleWriteSchema limits so preview matches server validation.
+    if (slug.length > 160) {
+      errors.push(`Row ${rowNumber}: slug exceeds 160 characters.`);
+      return;
+    }
+    if (title.length > 255) {
+      errors.push(`Row ${rowNumber}: title exceeds 255 characters.`);
+      return;
+    }
+    if (maturityRating.length > 16) {
+      errors.push(`Row ${rowNumber}: maturityRating exceeds 16 characters.`);
       return;
     }
     if (!(TITLE_TYPES as readonly string[]).includes(type)) {
-      errors.push(`Row ${index + 2}: unknown type "${type}".`);
+      errors.push(`Row ${rowNumber}: unknown type "${type}".`);
       return;
     }
     rows.push({
       slug,
       type,
       title,
-      maturityRating: (maturityIdx >= 0 ? cells[maturityIdx] : "") || "pg13",
+      maturityRating,
       synopsis: cells[header.indexOf("synopsis")] || undefined,
       // Genres inside a CSV cell use ";" so the cell itself stays one column.
       genres: (cells[header.indexOf("genres")] ?? "")
@@ -114,18 +155,59 @@ function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } {
   return { rows, errors };
 }
 
+interface ProviderSearchState {
+  query: string;
+  results: MetadataImportSearchResultDto[];
+  searched: boolean;
+}
+
+const EMPTY_SEARCH: ProviderSearchState = { query: "", results: [], searched: false };
+
+function wizardFromSourceParam(raw: string | null): WizardId {
+  return raw === "omdb" || raw === "csv" ? raw : "tmdb";
+}
+
+// useSearchParams requires a Suspense boundary for static prerendering in
+// Next.js — the default export wraps the wizard (deep-scan build fix).
 export default function ContentImportPage(): JSX.Element {
-  const [wizard, setWizard] = useState<WizardId>("tmdb");
+  return (
+    <Suspense fallback={null}>
+      <ContentImportPageInner />
+    </Suspense>
+  );
+}
+
+function ContentImportPageInner(): JSX.Element {
+  const searchParams = useSearchParams();
+  // Deep-link support: /content/import?source=omdb|csv opens that wizard (deep-scan fix).
+  const [wizard, setWizard] = useState<WizardId>(() =>
+    wizardFromSourceParam(searchParams?.get("source") ?? null),
+  );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [createdDraft, setCreatedDraft] = useState<{ id: string; slug: string; title: string } | null>(
+    null,
+  );
 
-  // Shared provider-search state (TMDb / OMDb step 1)
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<MetadataImportSearchResultDto[]>([]);
-  const [searched, setSearched] = useState(false);
+  // Per-source provider-search state (deep-scan fix: no TMDb/OMDb cross-contamination).
+  const [searchBySource, setSearchBySource] = useState<Record<MetadataImportSource, ProviderSearchState>>({
+    tmdb: EMPTY_SEARCH,
+    omdb: EMPTY_SEARCH,
+  });
+  const searchRef = useRef(searchBySource);
+  searchRef.current = searchBySource;
   const [searching, setSearching] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
-  const [selectedResult, setSelectedResult] = useState<MetadataImportSearchResultDto | null>(null);
+  const [selectedResult, setSelectedResult] = useState<{
+    source: MetadataImportSource;
+    result: MetadataImportSearchResultDto;
+  } | null>(null);
+
+  // Keep the tab in sync when navigating between ?source= links.
+  const sourceParam = searchParams?.get("source") ?? null;
+  useEffect(() => {
+    setWizard(wizardFromSourceParam(sourceParam));
+  }, [sourceParam]);
 
   // OMDb direct IMDb-id state
   const [imdbId, setImdbId] = useState("");
@@ -145,7 +227,9 @@ export default function ContentImportPage(): JSX.Element {
     event.preventDefault();
     setErrorMessage(null);
     setStatusMessage(null);
-    if (!query.trim()) {
+    setCreatedDraft(null);
+    const currentQuery = searchRef.current[source].query;
+    if (!currentQuery.trim()) {
       setErrorMessage("Enter a title to search the provider.");
       return;
     }
@@ -153,13 +237,17 @@ export default function ContentImportPage(): JSX.Element {
     try {
       const res = await createAdminApiClient().adminSearchMetadataImport({
         source,
-        query: query.trim(),
+        query: currentQuery.trim(),
       });
-      setResults(res.data);
-      setSearched(true);
+      setSearchBySource((prev) => ({
+        ...prev,
+        [source]: { ...prev[source], results: res.data, searched: true },
+      }));
     } catch (err) {
-      setResults([]);
-      setSearched(false);
+      setSearchBySource((prev) => ({
+        ...prev,
+        [source]: { ...prev[source], results: [], searched: false },
+      }));
       setErrorMessage(err instanceof ApiClientError ? err.message : "Provider search failed.");
     } finally {
       setSearching(false);
@@ -177,6 +265,7 @@ export default function ContentImportPage(): JSX.Element {
         mediaType: result.mediaType,
       });
       setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}).`);
+      setCreatedDraft({ id: res.data.id, slug: res.data.slug, title: res.data.title });
       setSelectedResult(null);
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Metadata import failed.");
@@ -201,6 +290,7 @@ export default function ContentImportPage(): JSX.Element {
         externalId: trimmed,
       });
       setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}).`);
+      setCreatedDraft({ id: res.data.id, slug: res.data.slug, title: res.data.title });
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "OMDb import failed.");
     } finally {
@@ -253,6 +343,9 @@ export default function ContentImportPage(): JSX.Element {
   }
 
   function renderProviderWizard(source: MetadataImportSource) {
+    const state = searchBySource[source];
+    const confirmTarget =
+      selectedResult && selectedResult.source === source ? selectedResult.result : null;
     return (
       <div className="admin-stack-md">
         <form
@@ -262,8 +355,13 @@ export default function ContentImportPage(): JSX.Element {
           <Input
             label={`Search ${source === "tmdb" ? "TMDb" : "OMDb"} by title`}
             name={`${source}ImportQuery`}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={state.query}
+            onChange={(e) =>
+              setSearchBySource((prev) => ({
+                ...prev,
+                [source]: { ...prev[source], query: e.target.value },
+              }))
+            }
             placeholder="The Matrix"
           />
           <Button type="submit" loading={searching} hint={`Search ${source.toUpperCase()}`}>
@@ -271,13 +369,13 @@ export default function ContentImportPage(): JSX.Element {
           </Button>
         </form>
 
-        {searched && results.length === 0 ? (
+        {state.searched && state.results.length === 0 ? (
           <p>No {source.toUpperCase()} matches found. Try a different title.</p>
         ) : null}
 
-        {results.length > 0 ? (
+        {state.results.length > 0 ? (
           <ul data-testid="metadata-import-results" className="admin-stack-md">
-            {results.map((result) => (
+            {state.results.map((result) => (
               <li key={result.externalId} className="td-card">
                 <strong>{result.title}</strong>
                 {result.year ? <span> ({result.year})</span> : null}
@@ -287,7 +385,7 @@ export default function ContentImportPage(): JSX.Element {
                   <Button
                     variant="secondary"
                     loading={importingId === result.externalId}
-                    onClick={() => setSelectedResult(result)}
+                    onClick={() => setSelectedResult({ source, result })}
                   >
                     Review {result.title}
                   </Button>
@@ -297,20 +395,23 @@ export default function ContentImportPage(): JSX.Element {
           </ul>
         ) : null}
 
-        {selectedResult ? (
+        {confirmTarget ? (
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-confirm-title"
             data-testid="import-confirm-dialog"
             className="td-card"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setSelectedResult(null);
+            }}
           >
             <h2 id="import-confirm-title">
-              Import {selectedResult.title} as draft?
+              Import {confirmTarget.title} as draft?
             </h2>
             <p>
               Creates a new draft title in the{" "}
-              {mediaLibraryForType(selectedResult.mediaType).label} library. Provider keys stay
+              {mediaLibraryForType(confirmTarget.mediaType).label} library. Provider keys stay
               server-side.
             </p>
             <div className="admin-row-actions">
@@ -319,10 +420,10 @@ export default function ContentImportPage(): JSX.Element {
               </Button>
               <Button
                 variant="primary"
-                loading={importingId === selectedResult.externalId}
-                onClick={() => void handleImportResult(source, selectedResult)}
+                loading={importingId === confirmTarget.externalId}
+                onClick={() => void handleImportResult(source, confirmTarget)}
               >
-                Confirm Import {selectedResult.title}
+                Confirm Import {confirmTarget.title}
               </Button>
             </div>
           </div>
@@ -348,6 +449,12 @@ export default function ContentImportPage(): JSX.Element {
         </section>
 
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+        {createdDraft ? (
+          <p data-testid="created-draft-link">
+            Draft created:{" "}
+            <Link href={`/content/${createdDraft.id}`}>Open {createdDraft.title}</Link>
+          </p>
+        ) : null}
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
 
         <nav aria-label="Import wizards" className="admin-tabs" role="tablist">
@@ -485,6 +592,12 @@ export default function ContentImportPage(): JSX.Element {
                     {csvResults.map((r) => (
                       <li key={r.index}>
                         {r.slug}: {r.status}
+                        {r.titleId ? (
+                          <>
+                            {" "}
+                            — <Link href={`/content/${r.titleId}`}>Open draft</Link>
+                          </>
+                        ) : null}
                         {r.error ? ` — ${r.error}` : ""}
                       </li>
                     ))}

@@ -31,14 +31,12 @@ import {
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import {
-  ASSET_KINDS,
   EDITORIAL_STATUSES,
   MATURITY_RATINGS,
   resolveMediaLibrary,
   parseCastCrewLines,
   parseCsvList,
   statusBadgeTone,
-  type AssetKindOption,
 } from "@/lib/content-helpers";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
@@ -58,12 +56,16 @@ export default function ContentStudioPage(): JSX.Element {
   const { filters, setFilter, resetFilters } = useBookmarkableFilters(DEFAULT_CONTENT_FILTERS);
 
   const [titles, setTitles] = useState<TitleDetailDto[]>([]);
+  // Deep-scan fix: real server pagination (was hard-coded page 1 / limit 50).
+  const [page, setPage] = useState(1);
+  const [totalTitles, setTotalTitles] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const PAGE_LIMIT = 50;
   const [loadingTitles, setLoadingTitles] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<StudioViewMode>("list");
-  const [defaultAssetKind, setDefaultAssetKind] = useState<AssetKindOption>("video_source");
 
   const [slug, setSlug] = useState("");
   const [titleText, setTitleText] = useState("");
@@ -73,6 +75,7 @@ export default function ContentStudioPage(): JSX.Element {
     setSelectedIds([]);
     setPendingDelete(null);
     setBulkDeleteConfirmOpen(false);
+    setPage(1);
   }, [library.id, library.defaultCreateType]);
   const [parentTitleId, setParentTitleId] = useState("");
   const [maturityRating, setMaturityRating] = useState("pg13");
@@ -108,10 +111,13 @@ export default function ContentStudioPage(): JSX.Element {
     try {
       const res = await createAdminApiClient().adminListTitles({
         type: library.types.join(","),
-        page: 1,
-        limit: 50,
+        page,
+        limit: PAGE_LIMIT,
       });
       setTitles(res.data);
+      setTotalTitles(res.pagination.total);
+      setTotalPages(res.pagination.pages);
+      if (page > res.pagination.pages && res.pagination.pages > 0) setPage(res.pagination.pages);
     } catch (err) {
       setLoadError(
         err instanceof ApiClientError ? err.message : "Unable to load editorial titles.",
@@ -119,7 +125,7 @@ export default function ContentStudioPage(): JSX.Element {
     } finally {
       setLoadingTitles(false);
     }
-  }, [library.types]);
+  }, [library.types, page]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -127,9 +133,12 @@ export default function ContentStudioPage(): JSX.Element {
     setLoadingTitles(true);
     setLoadError(null);
     createAdminApiClient()
-      .adminListTitles({ type: library.types.join(","), page: 1, limit: 50 })
+      .adminListTitles({ type: library.types.join(","), page, limit: PAGE_LIMIT })
       .then((res) => {
-        if (active) setTitles(res.data);
+        if (!active) return;
+        setTitles(res.data);
+        setTotalTitles(res.pagination.total);
+        setTotalPages(res.pagination.pages);
       })
       .catch((err) => {
         if (active) {
@@ -144,7 +153,7 @@ export default function ContentStudioPage(): JSX.Element {
     return () => {
       active = false;
     };
-  }, [accessToken, library.types]);
+  }, [accessToken, library.types, page]);
 
   const filteredTitles = useMemo(() => {
     const query = filters.q.trim().toLowerCase();
@@ -384,6 +393,8 @@ export default function ContentStudioPage(): JSX.Element {
 
     setBusy(false);
     setSelectedIds([]);
+    // Deep-scan fix: reload so statuses reflect the transitions just applied.
+    await refreshTitles();
     setStatusMessage(`Bulk transition: ${succeeded} succeeded, ${blocked} blocked.`);
     if (blockerNotes.length > 0) {
       setErrorMessage(blockerNotes.join(" · "));
@@ -549,21 +560,6 @@ export default function ContentStudioPage(): JSX.Element {
                   </select>
                 </label>
 
-                <label htmlFor="default-upload-kind" className="td-field">
-                  <span className="td-label">Default upload asset kind</span>
-                  <select
-                    id="default-upload-kind"
-                    className="td-input"
-                    value={defaultAssetKind}
-                    onChange={(e) => setDefaultAssetKind(e.target.value as AssetKindOption)}
-                  >
-                    {ASSET_KINDS.map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
 
               <div className="admin-toolbar-group" style={{ justifyContent: "space-between", marginTop: "auto" }}>
@@ -587,7 +583,7 @@ export default function ContentStudioPage(): JSX.Element {
             <div className="admin-section-header">
               <FooterMetaStrip
                 items={[
-                  `Showing ${filteredTitles.length} of ${titles.length} title(s)`,
+                  `Showing ${filteredTitles.length} of ${totalTitles} title(s) · page ${page} of ${Math.max(totalPages, 1)}`,
                   "Click a title or Edit to open /content/[id]",
                 ]}
               />
@@ -647,6 +643,16 @@ export default function ContentStudioPage(): JSX.Element {
                         >
                           <EyePreviewIcon />
                         </button>
+                        <button
+                          type="button"
+                          className="admin-icon-btn"
+                          aria-label={`Delete ${item.title}`}
+                          title={`Delete ${item.title}`}
+                          data-hint="Delete title"
+                          onClick={() => setPendingDelete(item)}
+                        >
+                          <TrashDeleteIcon />
+                        </button>
                       </div>
                     }
                   />
@@ -667,6 +673,7 @@ export default function ContentStudioPage(): JSX.Element {
                       </th>
                       <th scope="col">Media</th>
                       <th scope="col">Type</th>
+                      {library.showParentColumn ? <th scope="col">Parent</th> : null}
                       <th scope="col">Maturity</th>
                       <th scope="col">Version</th>
                       <th scope="col">Status</th>
@@ -714,6 +721,13 @@ export default function ContentStudioPage(): JSX.Element {
                           <td>
                             <BadgeTag tone="neutral">{item.type}</BadgeTag>
                           </td>
+                          {library.showParentColumn ? (
+                            <td>
+                              <span className="admin-media-meta">
+                                {item.parentTitleId ? item.parentTitleId.slice(0, 8) + "…" : "—"}
+                              </span>
+                            </td>
+                          ) : null}
                           <td>
                             <span className="admin-media-meta">{item.maturityRating}</span>
                           </td>
@@ -779,6 +793,28 @@ export default function ContentStudioPage(): JSX.Element {
                 </table>
               </div>
             )}
+
+            {totalPages > 1 ? (
+              <div className="admin-row-actions" data-testid="content-pagination">
+                <Button
+                  variant="secondary"
+                  disabled={page <= 1 || loadingTitles}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous page
+                </Button>
+                <span className="admin-media-meta">
+                  Page {page} of {totalPages}
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={page >= totalPages || loadingTitles}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next page
+                </Button>
+              </div>
+            ) : null}
           </div>
         </Card>
 
@@ -791,6 +827,9 @@ export default function ContentStudioPage(): JSX.Element {
               className="admin-card"
               data-testid="confirm-delete-dialog"
               style={{ maxWidth: "480px", margin: "10vh auto" }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && !deleting) setPendingDelete(null);
+              }}
             >
               <h2 id="confirm-delete-title">Delete?</h2>
               <p>
@@ -826,6 +865,9 @@ export default function ContentStudioPage(): JSX.Element {
               className="admin-card"
               data-testid="confirm-bulk-delete-dialog"
               style={{ maxWidth: "480px", margin: "10vh auto" }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && !deleting) setBulkDeleteConfirmOpen(false);
+              }}
             >
               <h2 id="confirm-bulk-delete-title">Delete selected titles?</h2>
               <p>

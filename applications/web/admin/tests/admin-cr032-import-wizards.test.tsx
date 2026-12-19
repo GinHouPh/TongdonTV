@@ -183,10 +183,159 @@ describe("CR-032 import wizards on /content/import (TASK-097)", () => {
     const results = await within(wizard).findByTestId("csv-import-results");
     expect(within(results).getByText(/the-matrix: created/)).toBeInTheDocument();
     expect(within(results).getByText(/DUPLICATE_SLUG/)).toBeInTheDocument();
+    // Deep-scan fix: created rows link straight to the draft edit page.
+    const draftLink = within(results).getByRole("link", { name: /Open draft/i });
+    expect(draftLink).toHaveAttribute(
+      "href",
+      "/content/33333333-3333-4333-8333-333333333333",
+    );
 
     const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
     expect(body.rows).toHaveLength(2);
     expect(body.rows[0]).toMatchObject({ slug: "the-matrix", type: "movie", title: "The Matrix" });
     expect(body.rows[0].genres).toEqual(["Action", "Sci-Fi"]);
+  });
+
+  it("CSV wizard: preview rejects over-long fields and >500 rows before submit", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: /CSV Import/i }));
+    const wizard = await screen.findByTestId("csv-import-wizard");
+
+    // Over-long slug (>160) is flagged in preview; the valid row stays importable.
+    fireEvent.change(within(wizard).getByLabelText(/paste CSV content/i), {
+      target: {
+        value: `slug,type,title,maturityRating\n${"x".repeat(161)},movie,Too Long,pg13\ngood-slug,movie,Good,pg13`,
+      },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Preview CSV/i }));
+
+    const preview = await within(wizard).findByTestId("csv-preview");
+    expect(within(preview).getByText(/Row 2: slug exceeds 160 characters/)).toBeInTheDocument();
+    expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // >500 rows is rejected in preview with no importable rows.
+    const manyRows = Array.from({ length: 501 }, (_, i) => `bulk-${i},movie,Bulk ${i},pg13`).join(
+      "\n",
+    );
+    fireEvent.change(within(wizard).getByLabelText(/paste CSV content/i), {
+      target: { value: `slug,type,title,maturityRating\n${manyRows}` },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Preview CSV/i }));
+
+    expect(within(preview).getByText(/maximum is 500 per import/)).toBeInTheDocument();
+    expect(within(wizard).queryByRole("button", { name: /Import \d+ Title/i })).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("CSV wizard: multi-line quoted synopsis parses as one row", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          { index: 0, slug: "multi-line", status: "created", titleId: "33333333-3333-4333-8333-333333333333" },
+        ],
+      }),
+    );
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: /CSV Import/i }));
+    const wizard = await screen.findByTestId("csv-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/paste CSV content/i), {
+      target: {
+        value:
+          'slug,type,title,maturityRating,synopsis\nmulti-line,movie,Multi Line,pg13,"Line one\nLine two, with comma"',
+      },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Preview CSV/i }));
+
+    const preview = await within(wizard).findByTestId("csv-preview");
+    expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
+
+    fireEvent.click(within(preview).getByRole("button", { name: /Import 1 Title/i }));
+    await within(wizard).findByTestId("csv-import-results");
+
+    const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
+    expect(body.rows).toHaveLength(1);
+    expect(body.rows[0].synopsis).toContain("Line one");
+    expect(body.rows[0].synopsis).toContain("Line two, with comma");
+  });
+
+  it("deep-scan fix: created metadata draft links to /content/{id}", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(json(CREATED, 201));
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
+    const wizard = await screen.findByTestId("omdb-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/IMDb ID/i), {
+      target: { value: "tt0133093" },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Import by IMDb ID/i }));
+
+    const link = await screen.findByTestId("created-draft-link");
+    expect(within(link).getByRole("link")).toHaveAttribute(
+      "href",
+      "/content/33333333-3333-4333-8333-333333333333",
+    );
+  });
+
+  it("deep-scan fix: TMDb search state does not leak into the OMDb wizard", async () => {
+    signInContentEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          {
+            source: "tmdb",
+            externalId: "603",
+            mediaType: "movie",
+            title: "The Matrix",
+            year: 1999,
+            synopsis: "A hacker learns the truth.",
+            posterUrl: null,
+          },
+        ],
+      }),
+    );
+
+    render(
+      <AdminProviders>
+        <ContentImportPage />
+      </AdminProviders>,
+    );
+
+    const tmdbWizard = await screen.findByTestId("tmdb-import-wizard");
+    fireEvent.change(within(tmdbWizard).getByLabelText(/Search TMDb by title/i), {
+      target: { value: "The Matrix" },
+    });
+    fireEvent.click(within(tmdbWizard).getByRole("button", { name: /Search TMDb/i }));
+    await within(tmdbWizard).findByTestId("metadata-import-results");
+
+    // Switching wizards keeps sources isolated: no TMDb results under OMDb.
+    fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
+    const omdbWizard = await screen.findByTestId("omdb-import-wizard");
+    expect(within(omdbWizard).queryByTestId("metadata-import-results")).not.toBeInTheDocument();
+    expect(within(omdbWizard).getByLabelText(/Search OMDb by title/i)).toHaveValue("");
   });
 });

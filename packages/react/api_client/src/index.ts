@@ -393,6 +393,10 @@ export class TongdonApiClient {
     return this.request("GET", "/api/v1/admin/titles", { query });
   }
 
+  adminGetTitle(id: string): Promise<{ data: TitleDetailDto }> {
+    return this.request("GET", `/api/v1/admin/titles/${id}`);
+  }
+
   adminDeleteTitle(id: string): Promise<void> {
     return this.request("DELETE", `/api/v1/admin/titles/${id}`);
   }
@@ -414,6 +418,8 @@ export class TongdonApiClient {
       genres?: string[];
       castCrew?: CastCrewMemberDto[];
       relatedTitleIds?: string[];
+      streamUrl?: string | null;
+      channelNumber?: string | null;
     }>;
   }): Promise<{
     data: Array<{ index: number; slug: string; status: "created" | "error"; titleId?: string; error?: string }>;
@@ -447,6 +453,8 @@ export class TongdonApiClient {
     genres?: string[];
     castCrew?: CastCrewMemberDto[];
     relatedTitleIds?: string[];
+    streamUrl?: string | null;
+    channelNumber?: string | null;
   }): Promise<{ data: TitleDetailDto }> {
     return this.request("POST", "/api/v1/admin/titles", { body: input });
   }
@@ -463,6 +471,8 @@ export class TongdonApiClient {
       genres?: string[];
       castCrew?: CastCrewMemberDto[];
       relatedTitleIds?: string[];
+      streamUrl?: string | null;
+      channelNumber?: string | null;
       version: number;
     },
   ): Promise<{ data: TitleDetailDto }> {

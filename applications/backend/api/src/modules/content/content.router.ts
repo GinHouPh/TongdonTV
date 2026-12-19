@@ -87,6 +87,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.post("/admin/titles/bulk-delete", controller.adminBulkDeleteTitles);
     app.get("/admin/titles", controller.adminListTitles);
     app.get("/admin/titles/summary", controller.adminGetTitleSummary);
+    app.get("/admin/titles/:id", controller.adminGetTitle);
     app.post("/admin/titles", controller.adminCreateTitle);
     app.delete("/admin/titles/:id", controller.adminDeleteTitle);
     app.patch("/admin/titles/:id", controller.adminUpdateTitle);

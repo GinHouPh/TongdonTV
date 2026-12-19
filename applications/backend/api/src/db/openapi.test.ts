@@ -40,7 +40,7 @@ const requiredOperations: Record<string, string[]> = {
   "/api/v1/admin/titles/import": ["post"],
   "/api/v1/admin/titles/import/csv": ["post"],
   "/api/v1/admin/titles/bulk-delete": ["post"],
-  "/api/v1/admin/titles/{id}": ["patch", "delete"],
+  "/api/v1/admin/titles/{id}": ["get", "patch", "delete"],
   "/api/v1/admin/titles/{id}/assets": ["get"],
   "/api/v1/admin/collections": ["get", "post"],
   "/api/v1/admin/collections/{id}": ["patch", "delete"],
