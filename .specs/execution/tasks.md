@@ -1689,7 +1689,7 @@ updated: 2026-12-15
 **Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
 **Objective:** In `applications/flutter/desktop/**` only, replace the generic portrait-rail rendering of `vertical_thumbnail_banner` with a dedicated `_DesktopVerticalThumbnailBanner` in `desktop_renderer.dart`: landscape backdrop (section `artworkUrl`, else mock banner/gradient placeholder via existing Desktop artwork helpers) showing the active title's copy (section `headline`/`subheadline`/`ctaLabel`/`ctaHref` overrides, then bound title/synopsis), type/maturity pills, accent CTA and More Info actions wired to existing `onCtaSelected`/`onTitleSelected` callbacks, plus a vertical switcher rail of portrait thumbnails (selection activates that title's backdrop/copy; focusable/keyboard-friendly; `maxItems` honored; empty state when no items). Preserve every other Desktop section renderer, bootstrap fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
-**Depends on:** TASK-077
+**Depends on:** TASK-027, TASK-077
 **Required capabilities:** flutter, testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-029`)
