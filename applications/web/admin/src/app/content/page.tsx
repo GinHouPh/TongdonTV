@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type { ContentCollectionDto, TitleDetailDto, TitleType } from "@tongdontv/react-shared-models";
+import type {
+  ContentCollectionDto,
+  MetadataImportSearchResultDto,
+  MetadataImportSource,
+  TitleDetailDto,
+  TitleType,
+} from "@tongdontv/react-shared-models";
 import {
   BadgeTag,
   Button,
@@ -66,6 +72,15 @@ export default function ContentStudioPage(): JSX.Element {
   const [genresText, setGenresText] = useState("");
   const [castCrewText, setCastCrewText] = useState("");
   const [relatedIdsText, setRelatedIdsText] = useState("");
+
+  const [importSource, setImportSource] = useState<MetadataImportSource>("tmdb");
+  const [importQuery, setImportQuery] = useState("");
+  const [importResults, setImportResults] = useState<MetadataImportSearchResultDto[]>([]);
+  const [importSearched, setImportSearched] = useState(false);
+  const [searchingMetadata, setSearchingMetadata] = useState(false);
+  const [importingExternalId, setImportingExternalId] = useState<string | null>(null);
+  const [imdbIdInput, setImdbIdInput] = useState("");
+  const [importingImdb, setImportingImdb] = useState(false);
 
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
@@ -275,6 +290,77 @@ export default function ContentStudioPage(): JSX.Element {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Create title failed.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSearchMetadata(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    if (!importQuery.trim()) {
+      setErrorMessage("Enter a title to search the selected provider.");
+      return;
+    }
+    setSearchingMetadata(true);
+    try {
+      const res = await createAdminApiClient().adminSearchMetadataImport({
+        source: importSource,
+        query: importQuery.trim(),
+      });
+      setImportResults(res.data);
+      setImportSearched(true);
+    } catch (err) {
+      setImportResults([]);
+      setImportSearched(false);
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Metadata search failed.",
+      );
+    } finally {
+      setSearchingMetadata(false);
+    }
+  }
+
+  async function handleImportMetadata(result: MetadataImportSearchResultDto) {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setImportingExternalId(result.externalId);
+    try {
+      const created = await createAdminApiClient().adminImportMetadataTitle({
+        source: result.source,
+        externalId: result.externalId,
+        mediaType: result.mediaType,
+      });
+      setStatusMessage(`Created draft title ${created.data.title}`);
+      await refreshTitles();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Metadata import failed.");
+    } finally {
+      setImportingExternalId(null);
+    }
+  }
+
+  async function handleImportByImdbId(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const imdbId = imdbIdInput.trim();
+    if (!imdbId) {
+      setErrorMessage("Enter an IMDb ID to import directly.");
+      return;
+    }
+    setImportingImdb(true);
+    try {
+      const created = await createAdminApiClient().adminImportMetadataTitle({
+        source: "omdb",
+        externalId: imdbId,
+      });
+      setStatusMessage(`Created draft title ${created.data.title}`);
+      setImdbIdInput("");
+      await refreshTitles();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Metadata import failed.");
+    } finally {
+      setImportingImdb(false);
     }
   }
 
@@ -711,6 +797,110 @@ export default function ContentStudioPage(): JSX.Element {
             />
           </Card>
         ) : null}
+
+        <div data-testid="metadata-import-card">
+          <Card title="Import Metadata">
+            <p style={{ marginTop: 0 }}>
+              Search TMDb or OMDb and import a match as a new draft title. Provider API keys
+              stay server-side; imported titles land in the library as drafts for editorial
+              review.
+            </p>
+            <div className="admin-stack-md">
+              <form onSubmit={(e) => void handleSearchMetadata(e)} className="admin-form-grid-2">
+                <label htmlFor="import-metadata-source" className="td-field">
+                  <span className="td-label">Metadata source</span>
+                  <select
+                    id="import-metadata-source"
+                    className="td-input"
+                    value={importSource}
+                    onChange={(e) => {
+                      setImportSource(e.target.value as MetadataImportSource);
+                      setImportResults([]);
+                      setImportSearched(false);
+                    }}
+                  >
+                    <option value="tmdb">TMDb</option>
+                    <option value="omdb">OMDb</option>
+                  </select>
+                </label>
+                <Input
+                  label="Metadata search query"
+                  name="metadataQuery"
+                  value={importQuery}
+                  onChange={(e) => setImportQuery(e.target.value)}
+                  placeholder="The Matrix"
+                />
+                <div>
+                  <Button type="submit" loading={searchingMetadata} hint="Search the selected metadata provider">
+                    Search Metadata
+                  </Button>
+                </div>
+              </form>
+
+              {importSearched ? (
+                importResults.length === 0 ? (
+                  <p style={{ margin: 0 }}>No metadata matches found.</p>
+                ) : (
+                  <ul className="admin-clean-list" data-testid="metadata-import-results">
+                    {importResults.map((result) => (
+                      <li
+                        key={`${result.source}-${result.externalId}-${result.mediaType}`}
+                        className="admin-clean-list-row"
+                      >
+                        {result.posterUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={result.posterUrl}
+                            alt=""
+                            width={40}
+                            height={60}
+                            style={{ objectFit: "cover", borderRadius: "0px" }}
+                          />
+                        ) : null}
+                        <span>
+                          <strong>
+                            {result.title}
+                            {result.year ? ` (${result.year})` : ""}
+                          </strong>{" "}
+                          · {result.mediaType} · {result.source.toUpperCase()} #{result.externalId}
+                          {result.synopsis ? (
+                            <>
+                              <br />
+                              <span>{result.synopsis}</span>
+                            </>
+                          ) : null}
+                        </span>
+                        <Button
+                          variant="secondary"
+                          loading={importingExternalId === result.externalId}
+                          hint={`Create a draft title from ${result.title}`}
+                          onClick={() => void handleImportMetadata(result)}
+                        >
+                          Import as Draft: {result.title}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+
+              <form onSubmit={(e) => void handleImportByImdbId(e)} className="admin-form-grid-2">
+                <Input
+                  label="IMDb ID (OMDb direct lookup)"
+                  name="imdbId"
+                  value={imdbIdInput}
+                  onChange={(e) => setImdbIdInput(e.target.value)}
+                  placeholder="tt0133093"
+                />
+                <div>
+                  <Button type="submit" variant="ghost" loading={importingImdb} hint="Import an OMDb title directly by IMDb ID">
+                    Import by IMDb ID
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </Card>
+        </div>
 
         <div className="admin-grid-2">
           <div id="create-editorial-draft">

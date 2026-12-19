@@ -1,0 +1,294 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { generateEphemeralEd25519Keys, signAccessToken } from "@tongdontv/services/identity";
+import { buildApp } from "../../app.js";
+import { loadConfig } from "../../core/config.js";
+import { createContentModule, createInMemoryContentRepository } from "./content.router.js";
+
+const EDITOR_ID = "11111111-1111-4111-8111-111111111111";
+const VIEWER_ID = "99999999-9999-4999-8999-999999999999";
+const TENANT_ID = "00000000-0000-0000-0000-000000000001";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+async function buildTestApp(fetchStub: typeof fetch) {
+  const keys = generateEphemeralEd25519Keys();
+  const repo = createInMemoryContentRepository({
+    rolesByUserId: new Map([
+      [EDITOR_ID, ["content_editor"]],
+      [VIEWER_ID, ["viewer"]],
+    ]),
+  });
+  const app = await buildApp({
+    config: loadConfig({
+      NODE_ENV: "test",
+      PORT: "4000",
+      DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+      REDIS_URL: "redis://localhost:16379",
+      LOG_LEVEL: "silent",
+    }),
+    postgresCheck: async () => true,
+    redisCheck: async () => true,
+    modulesDir: "__nonexistent_modules_dir__",
+    extraModules: [
+      createContentModule({
+        repository: repo,
+        jwtPublicKeyPem: keys.publicKeyPem,
+        metadataImportFetch: fetchStub,
+      }),
+    ],
+  });
+  const editorToken = signAccessToken(
+    { sub: EDITOR_ID, tenantId: TENANT_ID, roles: ["content_editor"], mfaVerified: true },
+    { privateKeyPem: keys.privateKeyPem },
+  );
+  const viewerToken = signAccessToken(
+    { sub: VIEWER_ID, tenantId: TENANT_ID, roles: ["viewer"], mfaVerified: true },
+    { privateKeyPem: keys.privateKeyPem },
+  );
+  return { app, repo, editorToken, viewerToken };
+}
+
+describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
+  const savedEnv = { ...process.env };
+
+  beforeEach(() => {
+    delete process.env.TMDB_API_KEY;
+    delete process.env.OMDB_API_KEY;
+    delete process.env.APP_ENCRYPTION_KEY;
+  });
+
+  afterEach(() => {
+    process.env = { ...savedEnv };
+    vi.unstubAllGlobals();
+  });
+
+  it("searches TMDb multi-search with the server-side key and never echoes it", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const seenUrls: string[] = [];
+    const fetchStub = vi.fn(async (input: string | URL | Request) => {
+      seenUrls.push(String(input));
+      return jsonResponse({
+        page: 1,
+        total_results: 1,
+        results: [
+          {
+            id: 603,
+            media_type: "movie",
+            title: "The Matrix",
+            release_date: "1999-03-31",
+            overview: "A hacker learns the truth.",
+            poster_path: "/matrix.jpg",
+          },
+        ],
+      });
+    }) as unknown as typeof fetch;
+
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { data: Array<Record<string, unknown>> };
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({
+      source: "tmdb",
+      externalId: "603",
+      mediaType: "movie",
+      title: "The Matrix",
+      year: 1999,
+    });
+    expect(seenUrls[0]).toContain("api_key=tmdb-test-key-123");
+    expect(res.body).not.toContain("tmdb-test-key-123");
+    await app.close();
+  });
+
+  it("imports a TMDb movie as a draft title via the create path", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const fetchStub = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("/external_ids")) {
+        return jsonResponse({ imdb_id: "tt0133093" });
+      }
+      if (url.includes("/credits")) {
+        return jsonResponse({
+          cast: [{ name: "Keanu Reeves", character: "Neo" }],
+          crew: [{ name: "Lana Wachowski", job: "Director" }],
+        });
+      }
+      if (url.includes("/release_dates")) {
+        return jsonResponse({
+          results: [{ iso_3166_1: "US", release_dates: [{ certification: "R" }] }],
+        });
+      }
+      return jsonResponse({
+        id: 603,
+        title: "The Matrix",
+        overview: "A hacker learns the truth.",
+        release_date: "1999-03-31",
+        runtime: 136,
+        poster_path: "/matrix.jpg",
+        backdrop_path: "/matrix-bg.jpg",
+        genres: [{ id: 28, name: "Action" }],
+        vote_average: 8.7,
+      });
+    }) as unknown as typeof fetch;
+
+    const { app, repo, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", externalId: "603", mediaType: "movie" },
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = res.json() as { data: Record<string, unknown> };
+    expect(body.data).toMatchObject({
+      slug: "the-matrix",
+      type: "movie",
+      title: "The Matrix",
+      maturityRating: "r",
+      editorialStatus: "draft",
+      genres: ["Action"],
+    });
+    const listed = await repo.listTitles({ page: 1, limit: 10 });
+    expect(listed.total).toBe(1);
+    await app.close();
+  });
+
+  it("searches and imports via OMDb, including IMDb-id lookup", async () => {
+    process.env.OMDB_API_KEY = "omdb-test-key-456";
+    const fetchStub = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("i=tt0133093")) {
+        return jsonResponse({
+          Title: "The Matrix",
+          Year: "1999",
+          Rated: "R",
+          Runtime: "136 min",
+          Genre: "Action, Sci-Fi",
+          Director: "Lana Wachowski, Lilly Wachowski",
+          Actors: "Keanu Reeves, Laurence Fishburne",
+          Plot: "A hacker learns the truth.",
+          Poster: "https://img/matrix.jpg",
+          imdbRating: "8.7",
+          imdbID: "tt0133093",
+          Type: "movie",
+          Response: "True",
+        });
+      }
+      return jsonResponse({
+        Search: [
+          {
+            Title: "The Matrix",
+            Year: "1999",
+            imdbID: "tt0133093",
+            Type: "movie",
+            Poster: "https://img/matrix.jpg",
+          },
+        ],
+        Response: "True",
+        totalResults: "1",
+      });
+    }) as unknown as typeof fetch;
+
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const searchRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "omdb", query: "The Matrix" },
+    });
+    expect(searchRes.statusCode).toBe(200);
+    expect((searchRes.json() as { data: unknown[] }).data).toHaveLength(1);
+    expect(searchRes.body).not.toContain("omdb-test-key-456");
+
+    const importRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "omdb", externalId: "tt0133093" },
+    });
+    expect(importRes.statusCode).toBe(201);
+    const body = importRes.json() as { data: Record<string, unknown> };
+    expect(body.data).toMatchObject({
+      slug: "the-matrix",
+      title: "The Matrix",
+      maturityRating: "r",
+      editorialStatus: "draft",
+    });
+    await app.close();
+  });
+
+  it("returns a redacted 503 when no API key is configured", async () => {
+    const fetchStub = vi.fn(async () => jsonResponse({})) as unknown as typeof fetch;
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+    expect(res.statusCode).toBe(503);
+    const body = res.json() as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("ERR_PROVIDER_UNAVAILABLE");
+    expect(fetchStub).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("returns a redacted 503 when the upstream provider fails", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const fetchStub = vi.fn(async () => jsonResponse({ success: false }, 500)) as unknown as typeof fetch;
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+    expect(res.statusCode).toBe(503);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("ERR_PROVIDER_UNAVAILABLE");
+    expect(res.body).not.toContain("tmdb-test-key-123");
+    await app.close();
+  });
+
+  it("returns 404 when OMDb reports no match", async () => {
+    process.env.OMDB_API_KEY = "omdb-test-key-456";
+    const fetchStub = vi.fn(async () =>
+      jsonResponse({ Response: "False", Error: "Movie not found!" }),
+    ) as unknown as typeof fetch;
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "omdb", externalId: "tt9999999" },
+    });
+    expect(res.statusCode).toBe(404);
+    await app.close();
+  });
+
+  it("denies import search to non-editor roles (403)", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    const fetchStub = vi.fn(async () => jsonResponse({ results: [] })) as unknown as typeof fetch;
+    const { app, viewerToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${viewerToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+    expect(res.statusCode).toBe(403);
+    await app.close();
+  });
+});

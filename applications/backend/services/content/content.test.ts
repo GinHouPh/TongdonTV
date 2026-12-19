@@ -4,6 +4,11 @@ import {
   evaluatePublishBlockers,
   filterHomeExperienceForConsumer,
   generatePresignedPutUrl,
+  mapOmdbDetailToImportDraft,
+  mapOmdbSearchResults,
+  mapTmdbDetailToImportDraft,
+  mapTmdbSearchResults,
+  slugifyImportTitle,
 } from "./index.js";
 
 describe("content editorial state machine and publish blockers (WF-001, DR-002)", () => {
@@ -125,5 +130,227 @@ describe("content editorial state machine and publish blockers (WF-001, DR-002)"
     expect(url).toContain("X-Amz-Signature=");
     expect(url).toContain("/tongdontv-raw/titles/t1/source.mp4");
     expect(url).not.toContain("super-secret-minio-key");
+  });
+});
+
+describe("TMDb / OMDb metadata import mapping (CR-031)", () => {
+  it("slugifies import titles deterministically", () => {
+    expect(slugifyImportTitle("Stellar Drift: Requiem!")).toBe("stellar-drift-requiem");
+    expect(slugifyImportTitle("  --Already--Sluggy--  ")).toBe("already-sluggy");
+    expect(slugifyImportTitle("!!!")).toBe("imported-title");
+  });
+
+  it("maps TMDb multi-search results into import search DTOs", () => {
+    const results = mapTmdbSearchResults({
+      results: [
+        {
+          id: 603,
+          media_type: "movie",
+          title: "The Matrix",
+          release_date: "1999-03-31",
+          overview: "A hacker learns the truth.",
+          poster_path: "/matrix.jpg",
+          genre_ids: [28, 878],
+        },
+        {
+          id: 1399,
+          media_type: "tv",
+          name: "Game of Thrones",
+          first_air_date: "2011-04-17",
+          overview: "Nine noble families wage war.",
+          poster_path: "/got.jpg",
+        },
+        { id: 999, media_type: "person", name: "Keanu Reeves" },
+      ],
+    });
+    expect(results).toEqual([
+      {
+        source: "tmdb",
+        externalId: "603",
+        mediaType: "movie",
+        title: "The Matrix",
+        year: 1999,
+        synopsis: "A hacker learns the truth.",
+        posterUrl: "https://image.tmdb.org/t/p/w500/matrix.jpg",
+      },
+      {
+        source: "tmdb",
+        externalId: "1399",
+        mediaType: "series",
+        title: "Game of Thrones",
+        year: 2011,
+        synopsis: "Nine noble families wage war.",
+        posterUrl: "https://image.tmdb.org/t/p/w500/got.jpg",
+      },
+    ]);
+  });
+
+  it("maps a TMDb movie detail (credits + release dates + external ids) into a draft payload", () => {
+    const draft = mapTmdbDetailToImportDraft(
+      {
+        id: 603,
+        title: "The Matrix",
+        overview: "A hacker learns the truth.",
+        release_date: "1999-03-31",
+        runtime: 136,
+        poster_path: "/matrix.jpg",
+        backdrop_path: "/matrix-bg.jpg",
+        genres: [{ id: 28, name: "Action" }, { id: 878, name: "Science Fiction" }],
+        credits: {
+          cast: [{ name: "Keanu Reeves", character: "Neo" }],
+          crew: [{ name: "Lana Wachowski", job: "Director" }, { name: "Lilly Wachowski", job: "Director" }],
+        },
+        release_dates: {
+          results: [
+            {
+              iso_3166_1: "US",
+              release_dates: [{ certification: "R" }],
+            },
+          ],
+        },
+        external_ids: { imdb_id: "tt0133093" },
+        vote_average: 8.7,
+      },
+      "movie",
+    );
+    expect(draft).toMatchObject({
+      source: "tmdb",
+      externalId: "603",
+      imdbId: "tt0133093",
+      type: "movie",
+      slug: "the-matrix",
+      title: "The Matrix",
+      synopsis: "A hacker learns the truth.",
+      year: 1999,
+      maturityRating: "r",
+      runtimeMinutes: 136,
+      genres: ["Action", "Science Fiction"],
+      posterUrl: "https://image.tmdb.org/t/p/w500/matrix.jpg",
+      backdropUrl: "https://image.tmdb.org/t/p/w1280/matrix-bg.jpg",
+      rating: 8.7,
+    });
+    expect(draft.castCrew).toEqual([
+      { name: "Keanu Reeves", role: "Neo" },
+      { name: "Lana Wachowski", role: "Director" },
+      { name: "Lilly Wachowski", role: "Director" },
+    ]);
+  });
+
+  it("maps a TMDb series detail (content ratings) with TV maturity fallback", () => {
+    const draft = mapTmdbDetailToImportDraft(
+      {
+        id: 1399,
+        name: "Game of Thrones",
+        overview: "Nine noble families wage war.",
+        first_air_date: "2011-04-17",
+        genres: [{ id: 10765, name: "Sci-Fi & Fantasy" }],
+        content_ratings: { results: [{ iso_3166_1: "US", rating: "TV-MA" }] },
+        external_ids: { imdb_id: "tt0944947" },
+      },
+      "series",
+    );
+    expect(draft).toMatchObject({
+      type: "series",
+      title: "Game of Thrones",
+      slug: "game-of-thrones",
+      maturityRating: "adult",
+      imdbId: "tt0944947",
+    });
+  });
+
+  it("maps OMDb search results and filters series entries to series type", () => {
+    const results = mapOmdbSearchResults({
+      Search: [
+        { Title: "The Matrix", Year: "1999", imdbID: "tt0133093", Type: "movie", Poster: "https://img/matrix.jpg" },
+        { Title: "The Matrix Reloaded", Year: "2003", imdbID: "tt0234215", Type: "movie", Poster: "N/A" },
+        { Title: "Matrix: Behind", Year: "2004–2006", imdbID: "tt0000001", Type: "series", Poster: "N/A" },
+      ],
+      Response: "True",
+      totalResults: "3",
+    });
+    expect(results).toEqual([
+      {
+        source: "omdb",
+        externalId: "tt0133093",
+        mediaType: "movie",
+        title: "The Matrix",
+        year: 1999,
+        posterUrl: "https://img/matrix.jpg",
+      },
+      {
+        source: "omdb",
+        externalId: "tt0234215",
+        mediaType: "movie",
+        title: "The Matrix Reloaded",
+        year: 2003,
+      },
+      {
+        source: "omdb",
+        externalId: "tt0000001",
+        mediaType: "series",
+        title: "Matrix: Behind",
+        year: 2004,
+      },
+    ]);
+  });
+
+  it("maps an OMDb detail into a draft payload (Rated PG-13 -> pg13, N/A handling)", () => {
+    const draft = mapOmdbDetailToImportDraft({
+      Title: "The Matrix",
+      Year: "1999",
+      Rated: "PG-13",
+      Runtime: "136 min",
+      Genre: "Action, Sci-Fi",
+      Director: "Lana Wachowski, Lilly Wachowski",
+      Actors: "Keanu Reeves, Laurence Fishburne",
+      Plot: "A hacker learns the truth.",
+      Poster: "https://img/matrix.jpg",
+      imdbRating: "8.7",
+      imdbID: "tt0133093",
+      Type: "movie",
+      Response: "True",
+    });
+    expect(draft).toMatchObject({
+      source: "omdb",
+      externalId: "tt0133093",
+      imdbId: "tt0133093",
+      type: "movie",
+      slug: "the-matrix",
+      title: "The Matrix",
+      maturityRating: "pg13",
+      runtimeMinutes: 136,
+      genres: ["Action", "Sci-Fi"],
+      posterUrl: "https://img/matrix.jpg",
+      rating: 8.7,
+    });
+    expect(draft.castCrew).toEqual([
+      { name: "Keanu Reeves", role: "Cast" },
+      { name: "Laurence Fishburne", role: "Cast" },
+      { name: "Lana Wachowski", role: "Director" },
+      { name: "Lilly Wachowski", role: "Director" },
+    ]);
+  });
+
+  it("falls back to pg13 maturity when OMDb Rated is N/A", () => {
+    const draft = mapOmdbDetailToImportDraft({
+      Title: "Obscure Short",
+      Year: "1980",
+      Rated: "N/A",
+      Runtime: "N/A",
+      Genre: "N/A",
+      Director: "N/A",
+      Actors: "N/A",
+      Plot: "N/A",
+      Poster: "N/A",
+      imdbRating: "N/A",
+      imdbID: "tt0000002",
+      Type: "movie",
+      Response: "True",
+    });
+    expect(draft.maturityRating).toBe("pg13");
+    expect(draft.runtimeMinutes).toBeUndefined();
+    expect(draft.genres).toEqual([]);
+    expect(draft.castCrew).toEqual([]);
+    expect(draft.posterUrl).toBeUndefined();
   });
 });

@@ -3,10 +3,17 @@ import {
   canTransitionEditorialStatus,
   evaluatePublishBlockers,
   maturityRank,
+  slugifyImportTitle,
   type ConsumerCatalogTitle,
   type EditorialStatus,
   type ExperienceRailConfig,
+  type MetadataImportMediaType,
+  type MetadataImportSource,
 } from "@tongdontv/services/content";
+import {
+  MetadataImportClient,
+  type MetadataImportFetch,
+} from "./metadata-import.client.js";
 import {
   hasRequiredRole,
   redactAuditMetadata,
@@ -334,7 +341,16 @@ function toTitleSummaryDto(t: ConsumerCatalogTitle) {
 }
 
 export class ContentService {
-  constructor(private readonly repository: ContentRepository) {}
+  private readonly metadataImportClient: MetadataImportClient;
+
+  constructor(
+    private readonly repository: ContentRepository,
+    options: { metadataImportFetch?: MetadataImportFetch | undefined } = {},
+  ) {
+    this.metadataImportClient = new MetadataImportClient({
+      ...(options.metadataImportFetch ? { fetchImpl: options.metadataImportFetch } : {}),
+    });
+  }
 
   private async resolveRoles(claims: AccessTokenClaims): Promise<string[]> {
     const dbRoles = await this.repository.getUserRoles(claims.sub);
@@ -447,6 +463,157 @@ export class ContentService {
       }
       throw err;
     }
+  }
+
+  /**
+   * Resolves a metadata-provider API key server-side only (DR-005):
+   * env (`TMDB_API_KEY` / `OMDB_API_KEY`) first, then the encrypted
+   * provider-config store. The value is never returned to clients.
+   */
+  private async resolveMetadataProviderKey(
+    source: MetadataImportSource,
+  ): Promise<string | null> {
+    const envKey =
+      source === "tmdb" ? process.env.TMDB_API_KEY : process.env.OMDB_API_KEY;
+    if (envKey && envKey.trim().length > 0) return envKey;
+    const adapterKey = source === "tmdb" ? "metadata_tmdb" : "metadata_omdb";
+    return this.repository.getMetadataProviderApiKey(adapterKey);
+  }
+
+  private metadataProviderUnavailable(source: MetadataImportSource): AppError {
+    return new AppError(
+      503,
+      "ERR_PROVIDER_UNAVAILABLE",
+      source === "tmdb"
+        ? "TMDb metadata provider unavailable"
+        : "OMDb metadata provider unavailable",
+    );
+  }
+
+  async adminSearchMetadataImport(input: {
+    claims: AccessTokenClaims;
+    source: MetadataImportSource;
+    query: string;
+    year?: number | undefined;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.metadata_import.search",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const apiKey = await this.resolveMetadataProviderKey(input.source);
+    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+    const results = await this.metadataImportClient.search({
+      source: input.source,
+      query: input.query,
+      year: input.year,
+      apiKey,
+    });
+    return { data: results };
+  }
+
+  async adminImportMetadataTitle(input: {
+    claims: AccessTokenClaims;
+    source: MetadataImportSource;
+    externalId: string;
+    mediaType?: MetadataImportMediaType | undefined;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.metadata_import",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const apiKey = await this.resolveMetadataProviderKey(input.source);
+    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+
+    const draft = await this.metadataImportClient.getDraft({
+      source: input.source,
+      externalId: input.externalId,
+      mediaType: input.mediaType,
+      apiKey,
+    });
+
+    const synopsisParts: string[] = [];
+    if (draft.synopsis) synopsisParts.push(draft.synopsis);
+    const facts: string[] = [];
+    if (draft.year !== undefined) facts.push(`Year: ${draft.year}`);
+    if (draft.runtimeMinutes !== undefined) facts.push(`Runtime: ${draft.runtimeMinutes} min`);
+    if (draft.rating !== undefined) facts.push(`Rating: ${draft.rating}/10`);
+    if (draft.imdbId) facts.push(`IMDb: ${draft.imdbId}`);
+    if (draft.posterUrl) facts.push(`Poster: ${draft.posterUrl}`);
+    if (draft.backdropUrl) facts.push(`Backdrop: ${draft.backdropUrl}`);
+    if (facts.length > 0) {
+      synopsisParts.push(
+        `[Imported from ${draft.source.toUpperCase()} ${draft.externalId} on ${new Date().toISOString().slice(0, 10)}] ${facts.join(" · ")}`,
+      );
+    }
+
+    let slug = draft.slug;
+    let created: ContentTitleRecord;
+    try {
+      created = await this.repository.createTitle({
+        slug,
+        type: draft.type,
+        parentTitleId: null,
+        title: draft.title,
+        synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+        maturityRating: draft.maturityRating,
+        genres: draft.genres,
+        castCrew: draft.castCrew,
+        relatedTitleIds: [],
+      });
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "DUPLICATE_SLUG") throw err;
+      slug = `${draft.slug}-${draft.source}-${draft.externalId}`;
+      slug = slugifyImportTitle(slug);
+      try {
+        created = await this.repository.createTitle({
+          slug,
+          type: draft.type,
+          parentTitleId: null,
+          title: draft.title,
+          synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+          maturityRating: draft.maturityRating,
+          genres: draft.genres,
+          castCrew: draft.castCrew,
+          relatedTitleIds: [],
+        });
+      } catch (retryErr) {
+        if (retryErr instanceof Error && retryErr.message === "DUPLICATE_SLUG") {
+          throw new AppError(409, "ERR_CONFLICT", "Title slug already exists");
+        }
+        throw retryErr;
+      }
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.title.metadata_import",
+      targetType: "title",
+      targetId: created.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        source: draft.source,
+        externalId: draft.externalId,
+        slug: created.slug,
+        type: created.type,
+      }),
+    });
+
+    return {
+      ...serializeTitleDetail(created),
+      importedFrom: {
+        source: draft.source,
+        externalId: draft.externalId,
+        ...(draft.imdbId ? { imdbId: draft.imdbId } : {}),
+      },
+    };
   }
 
   async adminUpdateTitle(input: {

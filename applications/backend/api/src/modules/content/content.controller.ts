@@ -17,6 +17,8 @@ import {
   ExperienceRollbackSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
+  MetadataImportSchema,
+  MetadataImportSearchSchema,
   SearchQuerySchema,
   SlugParamSchema,
   TerritoryRightUpsertSchema,
@@ -101,6 +103,32 @@ export class ContentController {
       correlationId: request.id,
     });
     return reply.status(200).send(result);
+  };
+
+  adminSearchMetadataImport = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(MetadataImportSearchSchema, request.body);
+    const result = await this.getService().adminSearchMetadataImport({
+      claims,
+      source: body.source,
+      query: body.query,
+      year: body.year,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminImportMetadataTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(MetadataImportSchema, request.body);
+    const created = await this.getService().adminImportMetadataTitle({
+      claims,
+      source: body.source,
+      externalId: body.externalId,
+      mediaType: body.mediaType,
+      correlationId: request.id,
+    });
+    return reply.status(201).send({ data: created });
   };
 
   adminGetTitleSummary = async (request: FastifyRequest, reply: FastifyReply) => {

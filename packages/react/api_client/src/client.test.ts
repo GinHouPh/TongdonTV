@@ -633,4 +633,82 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
     await client.adminDeleteExperiencePage("anime-hub", "web");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("calls CR-031 metadata import search and import methods", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                source: "tmdb",
+                externalId: "603",
+                mediaType: "movie",
+                title: "The Matrix",
+                year: 1999,
+                posterUrl: "https://image.tmdb.org/t/p/w500/matrix.jpg",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              id: "t-imported-1",
+              slug: "the-matrix",
+              type: "movie",
+              parentTitleId: null,
+              title: "The Matrix",
+              synopsis: "A hacker learns the truth.",
+              maturityRating: "r",
+              genres: ["Action"],
+              castCrew: [{ name: "Keanu Reeves", role: "Neo" }],
+              relatedTitleIds: [],
+              editorialStatus: "draft",
+              publishAt: null,
+              version: 1,
+              importedFrom: { source: "tmdb", externalId: "603", imdbId: "tt0133093" },
+            },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("admin-at");
+
+    const search = await client.adminSearchMetadataImport({ source: "tmdb", query: "The Matrix" });
+    expect(search.data[0]?.externalId).toBe("603");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://127.0.0.1:4000/api/v1/admin/titles/import/search",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ source: "tmdb", query: "The Matrix" }),
+      }),
+    );
+
+    const imported = await client.adminImportMetadataTitle({
+      source: "tmdb",
+      externalId: "603",
+      mediaType: "movie",
+    });
+    expect(imported.data.slug).toBe("the-matrix");
+    expect(imported.data.importedFrom?.imdbId).toBe("tt0133093");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "http://127.0.0.1:4000/api/v1/admin/titles/import",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ source: "tmdb", externalId: "603", mediaType: "movie" }),
+      }),
+    );
+  });
 });
