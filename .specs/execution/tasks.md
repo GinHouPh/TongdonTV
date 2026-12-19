@@ -1649,6 +1649,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
 **Review required:** no   **Risk:** low
 
+### TASK-093: TMDb & OMDb Metadata Import Into Content Studio (`CR-031`)
+**Slice:** S-010   **Lane:** content-import   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005 · DR-001 · DR-004 · DR-005 · NFR-A11Y-001
+**Objective:** Add server-proxied TMDb/OMDb metadata import to Content Studio: `POST /api/v1/admin/titles/import/search` + `POST /api/v1/admin/titles/import` in the backend Content module (EDITOR_ROLES, audited; keys resolved from env `TMDB_API_KEY`/`OMDB_API_KEY` then encrypted provider config `metadata_tmdb`/`metadata_omdb`; draft creation reuses `adminCreateTitle`), import DTOs + client methods in `packages/react/shared_models/**` + `packages/react/api_client/**`, additive OpenAPI operations, and an "Import Metadata" card (source toggle, search, results, import-as-draft, IMDb-id lookup) on the Admin `/content` page. Keys never reach the browser, DTOs, logs, or error bodies (`DR-005`); missing/upstream-failing key ⇒ redacted `503 ERR_PROVIDER_UNAVAILABLE`.
+**Depends on:** TASK-040, TASK-055
+**Required capabilities:** backend, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-031`), `implementation/infrastructure.md`
+**Context pack:** Existing patterns to reuse: `ContentController/Service` + `parseWithSchema` + `AppError` (`content.controller.ts`), `requireRole`/audit (`content.service.ts`), encrypted provider configs via `@tongdontv/services/identity` (`decryptSecret`, `APP_ENCRYPTION_KEY`), admin client (`createAdminApiClient`), Content Studio page state/toasts (`applications/web/admin/src/app/content/page.tsx`). Import creates `draft` titles only; slug uniqueness is enforced by the existing create path (`409` surfaces as a toast).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `applications/web/admin/**`, `.env.example`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/tv/**`, `native/**`, `e2e/**`
+**Tests first:** Failing-first Vitest with stubbed upstream fetch: backend search/import mapping (TMDb movie+tv, OMDb title+IMDb id, missing-key `503`, upstream `503`, no-match `404`, RBAC `403`, create-draft payload), shared-models/api_client method coverage, Admin import card flow + `0` axe-core violations; `openapi.test.ts` extended for the two operations.
+**Verification target:** `pnpm --filter @tongdontv/api test && typecheck && lint && build && pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/react-shared-models test && pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, specs.sh scope reports zero out-of-scope files, and `.specs/state/completed/TASK-093.md` is merged.
+**Budget:** Active effort 3-4h (confidence: medium) · max_iterations: 3 · escalate_if: upstream API shape differs from stubbed fixtures or a test must be weakened
+**Review required:** no   **Risk:** medium
+
 ### TASK-090: Build Reusable Main Card Slider Component for Web (`main_card_slider`/`hero_carousel`) with Consumer Web SDUI Renderer & Admin Preview (`CR-028`)
 **Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001

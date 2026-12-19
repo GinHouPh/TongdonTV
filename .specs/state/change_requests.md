@@ -527,6 +527,28 @@ Recommended: A
 Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
 Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
 
+## CR-031: TMDb & OMDb Metadata Import Into Content Studio (`TASK-093`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (`"Lets implement TMDb and OMDb import options using their API Keys"`)
+Change:
+1. Backend (server-only keys): add `POST /api/v1/admin/titles/import/search` and `POST /api/v1/admin/titles/import` to the Content module (`applications/backend/api/src/modules/content/**`, routes registered before `/admin/titles/:id`). Search accepts `{ source: "tmdb" | "omdb", query, year? }`; import accepts `{ source, externalId, type? }` and creates a **draft** title through the existing `adminCreateTitle` path (mapping title, synopsis, year, genres, cast/crew, maturity, runtime, ratings, poster/backdrop, IMDb id). Keys resolve server-side only: env `TMDB_API_KEY` / `OMDB_API_KEY` first, then the encrypted provider-config store (`metadata_tmdb` / `metadata_omdb`, `apiKey` field, decrypted via `APP_ENCRYPTION_KEY`) — never sent to the browser, never in DTOs/logs (`DR-005`). Missing key ⇒ `503 ERR_PROVIDER_UNAVAILABLE`; upstream failure ⇒ `503 ERR_PROVIDER_UNAVAILABLE` (redacted); no match ⇒ `404`.
+2. Contracts: add `MetadataImportSource` / `MetadataImportSearchResultDto` / `MetadataImportDetailDto` + `adminSearchMetadataImport` / `adminImportMetadataTitle` to `packages/react/shared_models/**` and `packages/react/api_client/**`; add the two operations + schemas to `packages/shared/api_contracts/openapi.json` (additive, backward-compatible) and cover them in `openapi.test.ts`.
+3. Admin UI (`applications/web/admin/src/app/content/page.tsx`): an "Import Metadata" card beside Create Draft with source toggle (TMDb / OMDb), search input, results list (poster, title, year, type), and per-result **Import as Draft** (plus direct OMDb IMDb-id lookup). Imported titles land in the library via the existing refresh; errors surface as toasts; `0` axe-core violations.
+4. Config/docs: `TMDB_API_KEY` / `OMDB_API_KEY` rows in `.specs/implementation/infrastructure.md` env schema (specs change only — no `.env` values committed) and `.env.example` placeholders.
+Why: Content Studio draft creation is fully manual; TMDb (rich metadata, artwork) and OMDb (IMDb-id lookup, ratings) are the standard operator workflows for pre-filling catalog metadata before assets/rights are attached.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-093` (verification command covers API, services, react packages, Admin)
+  Contracts and ADRs: additive OpenAPI operations only (no existing operation changes); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PR per protocol §5
+  Tests: failing-first unit tests with a stubbed upstream fetch (API module + services), api_client/shared-models coverage, Admin import-flow Vitest + axe; live-stack E2E unchanged (no keys in CI)
+  Effort / schedule / risk: ~3-4h in 1 task, medium risk (new external HTTP dependency; mitigated by env/provider key resolution, timeout, redacted `503`s, and no-DB-write-until-import-calls-create semantics)
+Options: A (server-proxied import, keys stay on the API) | B (browser calls TMDb/OMDb directly with keys from config) | C (manual CSV/JSON import)
+Recommended: A — B would expose keys in the browser bundle/localStorage, violating DR-005; C gives no live metadata.
+Decision: Human project owner directed TMDb + OMDb import "using their API Keys" on 2026-12-19; Option A implements it without exposing keys client-side.
+Outcome: Approved; queued as `TASK-093`, claimed by `xx-20261219-151605`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

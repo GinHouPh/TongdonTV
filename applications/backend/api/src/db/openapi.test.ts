@@ -36,6 +36,8 @@ const requiredOperations: Record<string, string[]> = {
   "/api/v1/me/entitlements": ["get"],
   "/api/v1/webhooks/payments/{provider}": ["post"],
   "/api/v1/admin/titles": ["get", "post"],
+  "/api/v1/admin/titles/import/search": ["post"],
+  "/api/v1/admin/titles/import": ["post"],
   "/api/v1/admin/titles/{id}": ["patch"],
   "/api/v1/admin/titles/{id}/assets": ["get"],
   "/api/v1/admin/collections": ["get", "post"],

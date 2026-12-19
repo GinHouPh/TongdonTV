@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { Pool } from "pg";
+import { decryptSecret } from "@tongdontv/services/identity";
 import type {
   ConsumerCatalogTitle,
   EditorialStatus,
@@ -302,6 +303,14 @@ export interface ContentRepository {
   deleteCollection(id: string): Promise<boolean>;
 
   insertAuditEvent(input: ContentAuditInput): Promise<void>;
+
+  /**
+   * Resolves the encrypted metadata-provider API key (`metadata_tmdb` /
+   * `metadata_omdb`) from `streaming_providers`. Returns the decrypted
+   * `apiKey` field, or null when no active provider/key row exists.
+   * The decrypted value must never leave the server (DR-005).
+   */
+  getMetadataProviderApiKey(adapterKey: string): Promise<string | null>;
 }
 
 export class InMemoryContentRepository implements ContentRepository {
@@ -318,6 +327,7 @@ export class InMemoryContentRepository implements ContentRepository {
     { id: string; userId: string; maturityRating: string; isKids: boolean }
   >();
   readonly auditEvents: ContentAuditInput[] = [];
+  readonly metadataProviderKeys = new Map<string, string>();
 
   constructor(
     options: {
@@ -760,6 +770,10 @@ export class InMemoryContentRepository implements ContentRepository {
 
   async insertAuditEvent(input: ContentAuditInput): Promise<void> {
     this.auditEvents.push(input);
+  }
+
+  async getMetadataProviderApiKey(adapterKey: string): Promise<string | null> {
+    return this.metadataProviderKeys.get(adapterKey) ?? null;
   }
 
   async listCollections(): Promise<ContentCollectionRecord[]> {
@@ -1598,6 +1612,27 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         });
       }
       return map;
+    },
+
+    async getMetadataProviderApiKey(adapterKey) {
+      const encryptionKey = process.env.APP_ENCRYPTION_KEY;
+      if (!encryptionKey) return null;
+      const res = await pool.query<{ config_encrypted: string }>(
+        `SELECT config_encrypted FROM streaming_providers WHERE adapter_key = $1 AND is_active = true ORDER BY priority ASC LIMIT 1`,
+        [adapterKey],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      try {
+        const parsed = JSON.parse(decryptSecret(row.config_encrypted, encryptionKey)) as Record<
+          string,
+          unknown
+        >;
+        const apiKey = parsed.apiKey;
+        return typeof apiKey === "string" && apiKey.trim().length > 0 ? apiKey : null;
+      } catch {
+        return null;
+      }
     },
 
     async insertAuditEvent(input) {
