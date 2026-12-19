@@ -240,8 +240,57 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
     });
     expect(res.statusCode).toBe(503);
     const body = res.json() as { error: { code: string; message: string } };
-    expect(body.error.code).toBe("ERR_PROVIDER_UNAVAILABLE");
+    // Deep-scan fix: distinguish "not configured" from "provider unavailable"
+    // so misconfiguration is diagnosable from the Admin UI.
+    expect(body.error.code).toBe("ERR_PROVIDER_NOT_CONFIGURED");
+    expect(body.error.message).toMatch(/TMDB_API_KEY/);
     expect(fetchStub).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it("sends a TMDb v4 access token as a Bearer header (not ?api_key=)", async () => {
+    const v4Token = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIxMjM0NTY3ODkwIn0.signaturepart";
+    process.env.TMDB_API_KEY = v4Token;
+    let seenUrl = "";
+    let seenAuth: unknown;
+    const fetchStub = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenAuth = (init?.headers as Record<string, string> | undefined)?.authorization;
+      return jsonResponse({ results: [] });
+    }) as unknown as typeof fetch;
+
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(seenAuth).toBe(`Bearer ${v4Token}`);
+    expect(seenUrl).not.toContain("api_key=");
+    expect(res.body).not.toContain(v4Token);
+    await app.close();
+  });
+
+  it("reports a rejected TMDb key (401) clearly, still redacted", async () => {
+    process.env.TMDB_API_KEY = "tmdb-bad-key";
+    const fetchStub = vi.fn(async () =>
+      jsonResponse({ success: false, status_message: "Invalid API key" }, 401),
+    ) as unknown as typeof fetch;
+
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "The Matrix" },
+    });
+    expect(res.statusCode).toBe(503);
+    const body = res.json() as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("ERR_PROVIDER_UNAVAILABLE");
+    expect(body.error.message).toMatch(/rejected the configured API key/);
+    expect(res.body).not.toContain("tmdb-bad-key");
     await app.close();
   });
 

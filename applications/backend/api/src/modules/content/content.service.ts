@@ -675,14 +675,24 @@ export class ContentService {
     return this.repository.getMetadataProviderApiKey(adapterKey);
   }
 
-  private metadataProviderUnavailable(source: MetadataImportSource): AppError {
-    return new AppError(
-      503,
-      "ERR_PROVIDER_UNAVAILABLE",
-      source === "tmdb"
-        ? "TMDb metadata provider unavailable"
-        : "OMDb metadata provider unavailable",
-    );
+  /**
+   * Distinct from "provider unavailable": no key is configured at all, so the
+   * fix is configuration, not retrying. Still redacted (no key material) —
+   * this message previously read as an outage and made misconfiguration
+   * indistinguishable from a TMDb failure.
+   */
+  private metadataProviderNotConfigured(source: MetadataImportSource): AppError {
+    return source === "tmdb"
+      ? new AppError(
+          503,
+          "ERR_PROVIDER_NOT_CONFIGURED",
+          "TMDb API key is not configured — set TMDB_API_KEY (v3 API key or v4 access token) in the API environment, or save a metadata_tmdb provider config with apiKey (requires APP_ENCRYPTION_KEY)",
+        )
+      : new AppError(
+          503,
+          "ERR_PROVIDER_NOT_CONFIGURED",
+          "OMDb API key is not configured — set OMDB_API_KEY in the API environment, or save a metadata_omdb provider config with apiKey (requires APP_ENCRYPTION_KEY)",
+        );
   }
 
   async adminSearchMetadataImport(input: {
@@ -699,7 +709,7 @@ export class ContentService {
       correlationId: input.correlationId,
     });
     const apiKey = await this.resolveMetadataProviderKey(input.source);
-    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+    if (!apiKey) throw this.metadataProviderNotConfigured(input.source);
     const results = await this.metadataImportClient.search({
       source: input.source,
       query: input.query,
@@ -723,7 +733,7 @@ export class ContentService {
       correlationId: input.correlationId,
     });
     const apiKey = await this.resolveMetadataProviderKey(input.source);
-    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+    if (!apiKey) throw this.metadataProviderNotConfigured(input.source);
 
     const draft = await this.metadataImportClient.getDraft({
       source: input.source,

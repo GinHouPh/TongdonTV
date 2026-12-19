@@ -39,6 +39,11 @@ function providerUnavailable(source: MetadataImportSource): AppError {
   );
 }
 
+/** TMDb v4 read-access tokens are JWTs (`header.payload.signature`). */
+export function isTmdbV4Token(key: string): boolean {
+  return /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key.trim());
+}
+
 function notFound(source: MetadataImportSource): AppError {
   return new AppError(
     404,
@@ -56,17 +61,41 @@ export class MetadataImportClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  private async fetchJson(url: string, source: MetadataImportSource): Promise<unknown> {
+  private async fetchJson(
+    url: string,
+    source: MetadataImportSource,
+    apiKey?: string,
+  ): Promise<unknown> {
     let response: Response;
     try {
+      const headers: Record<string, string> = { accept: "application/json" };
+      // TMDb v4 read-access tokens are JWTs and must be sent as a Bearer
+      // token; v3 API keys go in the `api_key` query param instead. Sending
+      // a v4 token as `?api_key=` yields a 401 from TMDb (deep-scan fix:
+      // this was a common reason TMDb import "didn't work" — the dashboard
+      // prominently issues the v4 token).
+      if (source === "tmdb" && apiKey && isTmdbV4Token(apiKey)) {
+        headers.authorization = `Bearer ${apiKey}`;
+      }
       response = await this.fetchImpl(url, {
         signal: AbortSignal.timeout(this.timeoutMs),
-        headers: { accept: "application/json" },
+        headers,
       });
     } catch {
       throw providerUnavailable(source);
     }
     if (!response.ok) {
+      // 401/403 means the configured key was rejected — surface that (still
+      // redacted: no key material) instead of a generic outage message.
+      if (response.status === 401 || response.status === 403) {
+        throw new AppError(
+          503,
+          "ERR_PROVIDER_UNAVAILABLE",
+          source === "tmdb"
+            ? "TMDb rejected the configured API key — check TMDB_API_KEY (v3 key or v4 access token) or the metadata_tmdb provider config"
+            : "OMDb rejected the configured API key — check OMDB_API_KEY or the metadata_omdb provider config",
+        );
+      }
       throw providerUnavailable(source);
     }
     try {
@@ -84,14 +113,15 @@ export class MetadataImportClient {
   }): Promise<MetadataImportSearchResult[]> {
     if (input.source === "tmdb") {
       const params = new URLSearchParams({
-        api_key: input.apiKey,
         query: input.query,
         include_adult: "false",
       });
+      if (!isTmdbV4Token(input.apiKey)) params.set("api_key", input.apiKey);
       if (input.year !== undefined) params.set("year", String(input.year));
       const payload = await this.fetchJson(
         `${TMDB_BASE_URL}/search/multi?${params.toString()}`,
         "tmdb",
+        input.apiKey,
       );
       return mapTmdbSearchResults(payload);
     }
@@ -114,14 +144,16 @@ export class MetadataImportClient {
       const mediaType = input.mediaType ?? "movie";
       const segment = mediaType === "movie" ? "movie" : "tv";
       const base = `${TMDB_BASE_URL}/${segment}/${encodeURIComponent(input.externalId)}`;
-      const keyQuery = `api_key=${encodeURIComponent(input.apiKey)}`;
+      const suffix = isTmdbV4Token(input.apiKey)
+        ? ""
+        : `?api_key=${encodeURIComponent(input.apiKey)}`;
       const [detail, credits, externalIds, ratings] = await Promise.all([
-        this.fetchJson(`${base}?${keyQuery}`, "tmdb"),
-        this.fetchJson(`${base}/credits?${keyQuery}`, "tmdb").catch(() => null),
-        this.fetchJson(`${base}/external_ids?${keyQuery}`, "tmdb").catch(() => null),
+        this.fetchJson(`${base}${suffix}`, "tmdb", input.apiKey),
+        this.fetchJson(`${base}/credits${suffix}`, "tmdb", input.apiKey).catch(() => null),
+        this.fetchJson(`${base}/external_ids${suffix}`, "tmdb", input.apiKey).catch(() => null),
         mediaType === "series"
-          ? this.fetchJson(`${base}/content_ratings?${keyQuery}`, "tmdb").catch(() => null)
-          : this.fetchJson(`${base}/release_dates?${keyQuery}`, "tmdb").catch(() => null),
+          ? this.fetchJson(`${base}/content_ratings${suffix}`, "tmdb", input.apiKey).catch(() => null)
+          : this.fetchJson(`${base}/release_dates${suffix}`, "tmdb", input.apiKey).catch(() => null),
       ]);
       const merged: Record<string, unknown> = {
         ...(typeof detail === "object" && detail !== null ? (detail as Record<string, unknown>) : {}),
