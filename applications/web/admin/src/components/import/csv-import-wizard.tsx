@@ -12,9 +12,12 @@ interface CsvImportWizardProps {
   /** CR-032 follow-up: embedded in one library page; rows must use this
    *  library's types and default to its create type. Omit on legacy pages. */
   library?: MediaLibraryConfig;
+  /** Called after at least one draft is created so the hosting library page
+   *  can refresh its table. */
+  onImported?: () => void | Promise<void>;
 }
 
-export function CsvImportWizard({ library }: CsvImportWizardProps = {}): JSX.Element {
+export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = {}): JSX.Element {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -61,8 +64,10 @@ export function CsvImportWizard({ library }: CsvImportWizardProps = {}): JSX.Ele
       setCsvResults(res.data);
       const created = res.data.filter((r) => r.status === "created").length;
       setStatusMessage(
-        `CSV import complete: ${created} created, ${res.data.length - created} failed.`,
+        `CSV import complete: ${created} created, ${res.data.length - created} failed.` +
+          (created > 0 ? " View drafts below." : ""),
       );
+      if (created > 0) void onImported?.();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "CSV import failed.");
     } finally {
@@ -157,19 +162,36 @@ export function CsvImportWizard({ library }: CsvImportWizardProps = {}): JSX.Ele
         ) : null}
 
         {csvResults ? (
-          <ul data-testid="csv-import-results">
-            {csvResults.map((r) => (
-              <li key={r.index}>
-                {r.slug}: {r.status}
-                {r.titleId ? (
-                  <>
-                    {" "}— <Link href={`/content/${r.titleId}`}>Open draft</Link>
-                  </>
-                ) : null}
-                {r.error ? ` — ${r.error}` : ""}
-              </li>
-            ))}
-          </ul>
+          <div data-testid="csv-import-results">
+            {csvResults.some((r) => r.titleId) ? (
+              <p className="admin-row-actions">
+                <Button
+                  variant="primary"
+                  onClick={async () => {
+                    await onImported?.();
+                    document
+                      .getElementById("content-library-heading")
+                      ?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  View drafts
+                </Button>
+              </p>
+            ) : null}
+            <ul>
+              {csvResults.map((r) => (
+                <li key={r.index}>
+                  {r.slug}: {r.status}
+                  {r.titleId ? (
+                    <>
+                      {" "}— <Link href={`/content/${r.titleId}`}>Open draft</Link>
+                    </>
+                  ) : null}
+                  {r.error ? ` — ${r.error}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </div>
     </Card>

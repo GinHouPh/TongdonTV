@@ -988,7 +988,13 @@ function ContentStudioPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-tmdb"
             >
-              <ProviderImportWizard source="tmdb" library={library} />
+              <ProviderImportWizard
+                source="tmdb"
+                library={library}
+                onImported={async () => {
+                  await refreshTitles();
+                }}
+              />
             </div>
           ) : null}
           {importSource === "omdb" ? (
@@ -997,7 +1003,13 @@ function ContentStudioPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-omdb"
             >
-              <ProviderImportWizard source="omdb" library={library} />
+              <ProviderImportWizard
+                source="omdb"
+                library={library}
+                onImported={async () => {
+                  await refreshTitles();
+                }}
+              />
             </div>
           ) : null}
           {importSource === "csv" ? (
@@ -1006,7 +1018,12 @@ function ContentStudioPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-csv"
             >
-              <CsvImportWizard library={library} />
+              <CsvImportWizard
+                library={library}
+                onImported={async () => {
+                  await refreshTitles();
+                }}
+              />
             </div>
           ) : null}
         </section>

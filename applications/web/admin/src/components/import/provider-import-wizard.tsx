@@ -43,6 +43,9 @@ interface ProviderImportWizardProps {
    *  other libraries (live_tv/short/trailer/audio) have no provider equivalent,
    *  so the wizard shows a CSV/Create notice instead of searching. */
   library?: MediaLibraryConfig;
+  /** Called after at least one draft is created so the hosting library page
+   *  can refresh its table. */
+  onImported?: () => void | Promise<void>;
 }
 
 /** Provider media type a library maps to, or null when the provider has no
@@ -53,7 +56,7 @@ function libraryProviderMediaType(library: MediaLibraryConfig): MetadataImportMe
   return null;
 }
 
-export function ProviderImportWizard({ source, library }: ProviderImportWizardProps): JSX.Element {
+export function ProviderImportWizard({ source, library, onImported }: ProviderImportWizardProps): JSX.Element {
   const isTmdb = source === "tmdb";
   const providerName = isTmdb ? "TMDb" : "OMDb";
   const scopedMediaType = library ? libraryProviderMediaType(library) : undefined;
@@ -120,6 +123,21 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
     setTab(next);
     setConfirmResult(null);
     setErrorMessage(null);
+    // Per-tab state must not leak: clear the other tabs' inputs/results so a
+    // stale query or bulk list can't be submitted against the wrong tab.
+    if (next !== "title" && next !== "movies-tv") {
+      setQuery("");
+      setResults([]);
+      setSearched(false);
+      setSelected(new Set());
+    }
+    if (next !== "id") {
+      setProviderId("");
+    }
+    if (next !== "bulk") {
+      setBulkIdsText("");
+      setBulkResults(null);
+    }
   }
 
   function toggleResult(result: MetadataImportSearchResultDto, checked: boolean) {
@@ -174,9 +192,10 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
         externalId: result.externalId,
         mediaType: result.mediaType,
       });
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}).`);
+      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}). View drafts below.`);
       setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
       setConfirmResult(null);
+      void onImported?.();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Metadata import failed.");
     } finally {
@@ -209,6 +228,7 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
       // Everything attempted clears from the selection; failed ids stay
       // visible in status text above with their error detail count.
       setSelected(new Set());
+      if (created.length > 0) void onImported?.();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk import failed.");
     } finally {
@@ -238,8 +258,9 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
         externalId: trimmed,
         ...(isTmdb ? { mediaType: scopedMediaType ?? providerIdMediaType } : {}),
       });
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}).`);
+      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}). View drafts below.`);
       setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
+      void onImported?.();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : `${providerName} import failed.`);
     } finally {
@@ -287,8 +308,10 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
       setBulkResults(res.data);
       const created = res.data.filter((r) => r.status === "created").length;
       setStatusMessage(
-        `Bulk ${providerName.toUpperCase()} import complete: ${created} created, ${res.data.length - created} failed.`,
+        `Bulk ${providerName.toUpperCase()} import complete: ${created} created, ${res.data.length - created} failed.` +
+          (created > 0 ? " View drafts below." : ""),
       );
+      if (created > 0) void onImported?.();
     } catch (err) {
       setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk import failed.");
     } finally {
@@ -364,15 +387,31 @@ export function ProviderImportWizard({ source, library }: ProviderImportWizardPr
       <Card title={`${providerName} Import`}>
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
         {createdDrafts && createdDrafts.length > 0 ? (
-          <ul data-testid="created-draft-links">
-            {createdDrafts
-              .filter((d) => d.id)
-              .map((draft) => (
-                <li key={draft.id}>
-                  Draft created: <Link href={`/content/${draft.id}`}>Open {draft.title}</Link>
-                </li>
-              ))}
-          </ul>
+          <div data-testid="created-draft-links">
+            <p className="admin-row-actions">
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  await onImported?.();
+                  document
+                    .getElementById("content-library-heading")
+                    ?.scrollIntoView({ block: "start" });
+                }}
+              >
+                View drafts
+              </Button>
+              <span className="admin-muted-small">— or open a draft directly:</span>
+            </p>
+            <ul>
+              {createdDrafts
+                .filter((d) => d.id)
+                .map((draft) => (
+                  <li key={draft.id}>
+                    Draft created: <Link href={`/content/${draft.id}`}>Open {draft.title}</Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
         ) : null}
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
 
