@@ -146,7 +146,9 @@ export const useAdminSessionStore = create<AdminSessionState>()(
           roles: [],
           mfaVerified: false,
           mfaChallengeToken: null,
-          hydrating: true,
+          // A cleared session is settled — never re-enter the "restoring"
+          // gate (sign-out used to leave the shell stuck on it forever).
+          hydrating: false,
         }),
       setHydrating: (value) => set({ hydrating: value }),
     }),

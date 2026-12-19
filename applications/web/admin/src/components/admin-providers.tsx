@@ -18,6 +18,31 @@ import {
  * endpoint. If refresh fails (revoked/expired/logged out elsewhere) the
  * session is cleared so the sign-in gate shows instead of a broken UI.
  */
+/**
+ * Hard budget for session restore: rehydrate + optional token refresh must
+ * settle within this window, otherwise restore gives up and lets the shell
+ * render (valid token → usable immediately; expired token → sign-in gate).
+ * Previously a slow/unreachable API could leave the shell on the
+ * "Restoring your session…" gate indefinitely.
+ */
+export const SESSION_RESTORE_TIMEOUT_MS = 4000;
+
+function withRestoreTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("session restore timed out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
 function useSessionRestore(): void {
   useEffect(() => {
     let cancelled = false;
@@ -28,44 +53,39 @@ function useSessionRestore(): void {
     // Hydrate the persisted session first (skipHydration is used so SSR/prerender
     // and tests control when localStorage is read), then refresh if needed.
     // A rehydrate failure must not destroy a session that is already valid in
-    // memory — only a rejected refresh clears the session.
-    void useAdminSessionStore.persist
-      .rehydrate()
+    // memory — only a rejected refresh clears the session. The whole chain is
+    // time-boxed so the shell can never hang on the restoring gate.
+    const restore = (async (): Promise<void> => {
+      await useAdminSessionStore.persist.rehydrate().catch(() => undefined);
+      if (cancelled) return;
+      const restored = useAdminSessionStore.getState();
+
+      if (!restored.accessToken && !restored.refreshToken) return;
+      if (!isAccessTokenExpired(restored.accessToken)) return;
+
+      if (!restored.refreshToken) {
+        restored.clearSession();
+        return;
+      }
+
+      try {
+        const res = await createAdminApiClient().refresh(restored.refreshToken);
+        if (cancelled) return;
+        const roles = decodeRolesFromJwt(res.tokens.accessToken);
+        useAdminSessionStore.getState().setSession({
+          user: res.user ?? restored.user ?? { id: "operator", email: "", status: "active" },
+          accessToken: res.tokens.accessToken,
+          refreshToken: res.tokens.refreshToken,
+          roles: roles.length > 0 ? roles : restored.roles,
+          mfaVerified: restored.mfaVerified,
+        });
+      } catch {
+        if (!cancelled) useAdminSessionStore.getState().clearSession();
+      }
+    })();
+
+    void withRestoreTimeout(restore, SESSION_RESTORE_TIMEOUT_MS)
       .catch(() => undefined)
-      .then(() => {
-        if (cancelled) return undefined;
-        const restored = useAdminSessionStore.getState();
-
-        if (!restored.accessToken && !restored.refreshToken) {
-          return undefined;
-        }
-
-        if (!isAccessTokenExpired(restored.accessToken)) {
-          return undefined;
-        }
-
-        if (!restored.refreshToken) {
-          restored.clearSession();
-          return undefined;
-        }
-
-        return createAdminApiClient()
-          .refresh(restored.refreshToken)
-          .then((res) => {
-            if (cancelled) return;
-            const roles = decodeRolesFromJwt(res.tokens.accessToken);
-            useAdminSessionStore.getState().setSession({
-              user: res.user ?? restored.user ?? { id: "operator", email: "", status: "active" },
-              accessToken: res.tokens.accessToken,
-              refreshToken: res.tokens.refreshToken,
-              roles: roles.length > 0 ? roles : restored.roles,
-              mfaVerified: restored.mfaVerified,
-            });
-          })
-          .catch(() => {
-            if (!cancelled) useAdminSessionStore.getState().clearSession();
-          });
-      })
       .finally(() => {
         if (!cancelled) useAdminSessionStore.getState().setHydrating(false);
       });

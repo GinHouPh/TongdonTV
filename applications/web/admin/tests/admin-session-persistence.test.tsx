@@ -161,6 +161,48 @@ describe("Admin session persistence across refresh (logout-on-refresh fix)", () 
     expect(stored.state?.refreshToken).toBe("refresh-new");
   });
 
+  it("does not hang on the restoring gate when the refresh never settles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      seedPersistedSession(makeJwt(-60), "refresh-hangs");
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      fetchSpy.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes("/auth/refresh")) {
+          return new Promise<Response>(() => undefined); // never settles
+        }
+        return json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } });
+      });
+
+      render(
+        <AdminProviders>
+          <ContentStudioPage />
+        </AdminProviders>,
+      );
+
+      // Advance past the restore budget: the gate must clear anyway.
+      await vi.advanceTimersByTimeAsync(5000);
+      await waitFor(() =>
+        expect(useAdminSessionStore.getState().hydrating).toBe(false),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clearSession settles immediately (sign-out must not re-enter the restoring gate)", () => {
+    useAdminSessionStore.getState().setSession({
+      user: { id: "ed-1", email: "editor@tongdontv.local", status: "active" },
+      accessToken: makeJwt(3600),
+      refreshToken: "rt-1",
+      roles: ["content_editor"],
+      mfaVerified: true,
+    });
+    useAdminSessionStore.getState().clearSession();
+    expect(useAdminSessionStore.getState().hydrating).toBe(false);
+    expect(useAdminSessionStore.getState().accessToken).toBeNull();
+  });
+
   it("clears the session when refresh is rejected (revoked/expired refresh token)", async () => {
     seedPersistedSession(makeJwt(-60), "refresh-revoked");
     const fetchSpy = vi.spyOn(globalThis, "fetch");
