@@ -1685,6 +1685,42 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
 **Review required:** no   **Risk:** low
 
+### TASK-091: Build Dedicated Desktop Vertical Thumbnail Banner Renderer (`vertical_thumbnail_banner`) (`CR-029`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, replace the generic portrait-rail rendering of `vertical_thumbnail_banner` with a dedicated `_DesktopVerticalThumbnailBanner` in `desktop_renderer.dart`: landscape backdrop (section `artworkUrl`, else mock banner/gradient placeholder via existing Desktop artwork helpers) showing the active title's copy (section `headline`/`subheadline`/`ctaLabel`/`ctaHref` overrides, then bound title/synopsis), type/maturity pills, accent CTA and More Info actions wired to existing `onCtaSelected`/`onTitleSelected` callbacks, plus a vertical switcher rail of portrait thumbnails (selection activates that title's backdrop/copy; focusable/keyboard-friendly; `maxItems` honored; empty state when no items). Preserve every other Desktop section renderer, bootstrap fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
+**Depends on:** TASK-027, TASK-077
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-029`)
+**Context pack:** Desktop is the only target platform for this series (owner direction 2026-12-19); TASK-089/TASK-090 Web components stay parked. Current code: `desktop_renderer.dart` case `vertical_thumbnail_banner` → `_buildRailSection(context, posterWidth: 176)`; fallback pages in `desktop_experience.dart` already emit `vertical_thumbnail_banner` (TV Shows trending, Shorts spotlight, maxItems 12); Admin toolbox describes the widget as "Backdrop banner paired with a vertical switcher rail". Reuse `_DesktopHeroBanner` copy rules and `DesktopMockArtwork` placeholder behavior.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add Flutter widget tests for the vertical thumbnail banner (backdrop/copy of first item, thumbnail selection switching active title, CTA/More Info callbacks, `maxItems` cap, empty state) while keeping the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the banner + switcher rendering Admin content, and `.specs/state/completed/TASK-091.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: DTO/artwork gap or focus regression
+**Review required:** no   **Risk:** low
+
+### TASK-092: Complete Desktop Main Hero Banner Renderer (`main_banner`/`hero_banner`) (`CR-030`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, complete `_DesktopHeroBanner` in `desktop_renderer.dart` to the canonical Admin-widget rules: Admin `headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl` overrides win, otherwise the first bound title drives copy (headline = title, subheadline = synopsis, type/maturity pills) with a contextual `Watch {title}` CTA (href `/watch/{titleId}` when no Admin href) and a `More Info` action bound to that title. Render the CTA whenever a label resolves and `More Info` whenever a bound title + title callback exist (today both actions disappear when Admin sets no `ctaLabel`). Preserve leading-banner full-viewport sizing behind the floating header, non-leading framed sizing (clamped half-viewport, bottom-rounded clip), the `artworkUrl` → mock section banner → gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, every other Desktop renderer, fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
+**Depends on:** TASK-091
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-030`)
+**Context pack:** Desktop is the only target platform for this series (owner direction 2026-12-19); TASK-089/TASK-090 Web components stay parked. Current code: `_DesktopHeroBanner` renders headline/subheadline/pills correctly but gates the whole actions row on `section.ctaLabel` (no contextual Watch fallback, More Info hidden without an Admin CTA). Canonical reference: design-system `MainHeroBanner` fallback rules (TASK-089). Admin toolbox: "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV." Existing suite asserts leading-hero full-viewport rects (`desktop-hero-fallback-mix-hero` 1400×900) and CTA keys; fallback heroes carry Admin `ctaLabel`s so they must stay green.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add focused Flutter widget tests for the Desktop hero (first-title copy/pills + contextual Watch href + More Info routing, Admin overrides winning, leading fill-viewport vs non-leading framed sizing, artwork fallback chain, no-items title-only state) while keeping the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the hero rendering Admin content, and `.specs/state/completed/TASK-092.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
+**Review required:** no   **Risk:** low
+
 
 
 

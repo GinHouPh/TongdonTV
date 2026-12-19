@@ -548,6 +548,49 @@ Options: A (server-proxied import, keys stay on the API) | B (browser calls TMDb
 Recommended: A — B would expose keys in the browser bundle/localStorage, violating DR-005; C gives no live metadata.
 Decision: Human project owner directed TMDb + OMDb import "using their API Keys" on 2026-12-19; Option A implements it without exposing keys client-side.
 Outcome: Approved; queued as `TASK-093`, claimed by `xx-20261219-151605`.
+## CR-029: Desktop-Only App Experience Widget Components — Vertical Thumbnail Banner First (`TASK-091`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"I forgot to mention, we should be working on the Desktop App only for the component creation"`)
+Change:
+1. Scope all further App Experience widget component work to the Flutter Desktop app (`applications/flutter/desktop/**`) only. Park the Web slider/hero rollout (TASK-089/TASK-090 on `agent/xx-20261219-120000`) unmerged for later review; do not extend Web components further in this series.
+2. Add TASK-091 building a dedicated Desktop `VerticalThumbnailBanner` renderer for `vertical_thumbnail_banner` sections in `desktop_renderer.dart`: landscape backdrop (Admin `artworkUrl` or mock/gradient placeholder) with active-title copy (Admin headline/subheadline/CTA overrides, then bound title), accent CTA + More Info when bound, and a vertical switcher rail of portrait thumbnails (selection moves focus/activates the backdrop; keyboard/D-pad friendly), honoring `maxItems`.
+3. Extend `desktop_experience_test.dart` (or a focused widget test) to cover vertical-thumbnail selection, CTA/More Info routing, `maxItems` cap, and empty state. Preserve all other Desktop renderers (hero, promo, rails, grid, top-10, genre, persons, tvshow, continue watching), auth/profile/playback flows, bootstrap DTO, and native runners.
+4. No backend, contract, OpenAPI, shared-package, Admin, or Consumer Web changes.
+Why: Owner redirected component creation to the Desktop App only. Desktop currently renders `vertical_thumbnail_banner` as a generic portrait rail (`posterWidth: 176`) with no backdrop/switcher interaction, despite the Admin toolbox describing it as "Backdrop banner paired with a vertical switcher rail" (`experience-helpers.ts`).
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-091` in `S-010` (Desktop widget series; remaining types follow per-widget tasks). TASK-089/TASK-090 Web work remains parked on its branch.
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `vertical_thumbnail_banner`
+  Tests: Flutter widget tests for the vertical thumbnail banner (selection, CTA routing, maxItems, empty) + existing desktop suite regression
+  Effort / schedule / risk: < 1h in 1 task, low risk (renderer-internal; DTO and other sections untouched)
+Options: A (dedicated Desktop `VerticalThumbnailBanner` widget in `desktop_renderer.dart`) | B (keep generic portrait rail)
+Recommended: A
+Decision: Human project owner redirected to Desktop-only component creation and said proceed (`"we should be working on the Desktop App only for the component creation"` + `"proceed"` on 2026-12-19).
+Outcome: Approved; queued as `TASK-091` on `agent/xx-20261219-120000` (stacked after parked TASK-090).
+
+## CR-030: Desktop Main Hero Banner Completion (`TASK-092`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"Now Main Hero Banner for Desktop"`)
+Change:
+1. Complete the Desktop `_DesktopHeroBanner` (`main_banner`/`hero_banner`) in `applications/flutter/desktop/**` to the canonical Admin-widget fallback rules already implemented by the parked Web `MainHeroBanner` (TASK-089): Admin `headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl` overrides win; otherwise the first bound title drives copy (headline = title, subheadline = synopsis, type/maturity pills) with a contextual `Watch {title}` CTA (href `/watch/{titleId}` when no Admin href) and a `More Info` action bound to that title.
+2. Decouple the actions row from the Admin CTA label: render the CTA whenever a label resolves (Admin label or contextual fallback), and render `More Info` whenever a bound title exists and a title callback is wired — including when no Admin CTA is authored (currently both actions disappear without `ctaLabel`).
+3. Keep leading-banner full-viewport behavior (`fillViewport`: full window height/width behind the floating header) and non-leading framing (clamped half-viewport height, bottom-rounded clip), the `artworkUrl` → mock section banner → gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, and all other Desktop renderers/flows untouched. No DTO, shared-package, backend, Admin, or Web changes.
+4. Add a focused Desktop widget test file covering: first-title copy/pills with contextual Watch CTA + More Info routing; Admin overrides (headline/subheadline/label/href) winning; leading fill-viewport sizing vs non-leading framed sizing; artwork fallback chain (Admin artwork keyed image vs mock asset vs placeholder); no-items banner (title-only copy, no pills/actions).
+Why: Owner requested the Main Hero Banner for Desktop. Desktop already has a hero renderer, but unlike the canonical widget it renders no CTA at all when Admin leaves `ctaLabel` unset (leaving bound-title heroes unactionable) and hides `More Info` in that case too. The Admin toolbox describes `main_banner` as the "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV."
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-092` in `S-010` (Desktop widget series, stacked after TASK-091). TASK-089/TASK-090 Web work remains parked on its branch.
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `main_banner`/`hero_banner`
+  Tests: New focused Flutter widget tests for the Desktop hero + existing desktop suite regression (fallback pages assert leading-hero full-viewport rects and existing CTA keys; fallback heroes carry Admin `ctaLabel`s so they are unaffected)
+  Effort / schedule / risk: < 1h in 1 task, low risk (renderer-internal; DTO and other sections untouched)
+Options: A (complete `_DesktopHeroBanner` fallback/action rules in `desktop_renderer.dart`) | B (leave hero as-is)
+Recommended: A
+Decision: Human project owner said `"Now Main Hero Banner for Desktop"` on 2026-12-19.
+Outcome: Approved; queued as `TASK-092` on `agent/xx-20261219-120000` (stacked after TASK-091).
 
 ## Closed change requests
 
