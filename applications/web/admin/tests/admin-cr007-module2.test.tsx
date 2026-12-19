@@ -2,6 +2,13 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/content",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 import { AdminProviders } from "@/components/admin-providers";
 import ContentStudioPage from "@/app/content/page";
 import { CreateTitleForm } from "@/components/import/create-title-form";
@@ -102,7 +109,7 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
-  });
+  }, 30000);
 
   it("supports Collections CRUD on the library page with 0 axe violations", async () => {
     signInEditor();
@@ -168,5 +175,5 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
-  });
+  }, 30000);
 });

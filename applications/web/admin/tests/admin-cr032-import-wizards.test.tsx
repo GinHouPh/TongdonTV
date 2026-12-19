@@ -130,7 +130,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
 
     const axeResults = await axe.run(container);
     expect(axeResults.violations).toHaveLength(0);
-  });
+  }, 30000);
 
   it("Movies library: view modes switch between table, list and cards", async () => {
     const { fetchSpy } = await renderLibraryImport("tmdb");

@@ -15,7 +15,6 @@ import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
   ContentCollectionDto,
   TitleDetailDto,
-  TitleType,
 } from "@tongdontv/react-shared-models";
 import {
   BadgeTag,
@@ -42,7 +41,6 @@ import {
   EDITORIAL_STATUSES,
   MATURITY_RATINGS,
   resolveMediaLibrary,
-  parseCastCrewLines,
   parseCsvList,
   statusBadgeTone,
 } from "@/lib/content-helpers";
