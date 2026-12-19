@@ -616,7 +616,7 @@ export default function AdminDashboardPage(): JSX.Element {
           </Card>
         </div>
 
-        <div className="admin-grid-2">
+        <div id="system-health" className="admin-grid-2">
           <ReadinessPanel />
           <SystemHealthPanel />
         </div>

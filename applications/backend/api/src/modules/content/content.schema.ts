@@ -268,3 +268,21 @@ export const CollectionWriteSchema = z
     titleIds: z.array(z.string().uuid()).default([]),
   })
   .strict();
+
+export const MetadataImportSourceSchema = z.enum(["tmdb", "omdb"]);
+
+export const MetadataImportSearchSchema = z
+  .object({
+    source: MetadataImportSourceSchema,
+    query: z.string().trim().min(1).max(200),
+    year: z.number().int().min(1900).max(2100).optional(),
+  })
+  .strict();
+
+export const MetadataImportSchema = z
+  .object({
+    source: MetadataImportSourceSchema,
+    externalId: z.string().trim().min(1).max(64),
+    mediaType: z.enum(["movie", "series"]).optional(),
+  })
+  .strict();

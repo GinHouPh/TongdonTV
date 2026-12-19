@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import { Button, Card, DataTable, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
+import {
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Skeleton,
+  ThemeSwatchPicker,
+  Toast,
+} from "@tongdontv/react-design-system";
 import type { DeviceDto } from "@tongdontv/react-shared-models";
 import { createBrowserApiClient } from "@/lib/api";
 import { useSessionStore } from "@/stores/session-store";
@@ -116,6 +124,13 @@ export default function AccountPage(): JSX.Element {
             Register this device
           </Button>
         </form>
+      </Card>
+
+      <Card title="Studio Appearance">
+        <p style={{ margin: "0 0 12px", color: "var(--ink-soft)" }}>
+          Choose a Crimson-Obsidian Studio accent swatch for your browser session.
+        </p>
+        <ThemeSwatchPicker />
       </Card>
     </main>
   );

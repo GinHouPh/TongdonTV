@@ -47,6 +47,8 @@ updated: 2026-12-12
 | `GEOIP_MODE`, `GEOIP_DB_PATH` | yes | API | `header` \| `mmdb` | Server-side territory lookup (`DR-001`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | yes | API / Workers | `localhost`, `1025`, `noreply@tongdontv.local` | Mailhog stub in local dev; SMTP/provider adapter in staging |
 | `CORS_ORIGINS` | yes | API | `http://localhost:3000,http://localhost:3001` | Explicit allowed origins for Consumer Web & Admin |
+| `TMDB_API_KEY` | no | API | TMDb v3 API key | Metadata import (CR-031); env takes precedence, else encrypted provider-config store row `metadata_tmdb` (`apiKey`); never logged or returned (`DR-005`) |
+| `OMDB_API_KEY` | no | API | OMDb API key | Metadata import (CR-031); env takes precedence, else encrypted provider-config store row `metadata_omdb` (`apiKey`); never logged or returned (`DR-005`) |
 
 ---
 

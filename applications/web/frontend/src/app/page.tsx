@@ -4,7 +4,7 @@ import { ServiceStatus } from "@/components/service-status";
 
 export default function LandingPage(): JSX.Element {
   return (
-    <main>
+    <main className="studio-backdrop">
       <ConsumerNav />
       <header className="hero">
         <h1>Films and series on every screen</h1>

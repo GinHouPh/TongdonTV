@@ -197,3 +197,12 @@ TASK-073 (Flutter Experience Bootstrap DTOs and API Client) [needs 011, 019, 026
 
 TASK-072 (Admin Console compact scale) is independent and does not block S-008.
 
+
+## Dependency tree (S-009 - Desktop App Experience Native Rendering & Shell Redesign, CR-022)
+
+```text
+TASK-013, TASK-020 (Desktop foundation/MVP) + TASK-073, TASK-075 (Flutter bootstrap/renderers)
+ ├─▶ TASK-077 (Desktop Shell, Admin-driven Pages, 12 Widget Renderers & Native Templates) [needs 013, 020, 073, 075]
+```
+
+TASK-077 is Desktop-only and does not depend on proposed contract CR-021.

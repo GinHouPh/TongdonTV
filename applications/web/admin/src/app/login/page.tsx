@@ -116,7 +116,7 @@ export default function AdminLoginPage(): JSX.Element {
   }
 
   return (
-    <main className="admin-auth-main">
+    <main className="admin-auth-main login-backdrop">
       <div className="admin-auth-card-wrap">
         <div className="admin-auth-brand">
           <AdminBrandMark />

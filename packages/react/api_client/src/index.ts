@@ -32,6 +32,10 @@ import type {
   LoginResponse,
   MediaAssetItemDto,
   MediaJobDto,
+  MetadataImportRequestDto,
+  MetadataImportSearchRequestDto,
+  MetadataImportSearchResultDto,
+  MetadataImportTitleDetailDto,
   PaginatedResponse,
   PlanDto,
   PlaybackAuthorizationDto,
@@ -379,6 +383,18 @@ export class TongdonApiClient {
 
   adminGetTitleSummary(): Promise<TitleSummaryCountsDto> {
     return this.request("GET", "/api/v1/admin/titles/summary");
+  }
+
+  adminSearchMetadataImport(
+    input: MetadataImportSearchRequestDto,
+  ): Promise<{ data: MetadataImportSearchResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/titles/import/search", { body: input });
+  }
+
+  adminImportMetadataTitle(
+    input: MetadataImportRequestDto,
+  ): Promise<{ data: MetadataImportTitleDetailDto }> {
+    return this.request("POST", "/api/v1/admin/titles/import", { body: input });
   }
 
   adminCreateTitle(input: {

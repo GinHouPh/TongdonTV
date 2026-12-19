@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
-import { Toast } from "@tongdontv/react-design-system";
+import { ThemeSwatchPicker, Toast } from "@tongdontv/react-design-system";
 import {
   AdminBrandMark,
   AdminIcon,
   BellIcon,
+  PaletteSwatchIcon,
   SearchIcon,
   SignOutIcon,
   type AdminIconName,
@@ -65,7 +66,7 @@ function getContextAction(
     case "dashboard":
       return { label: "Analytics (7d)", href: "/dashboard?range=7d" };
     default:
-      return { label: "System Health", href: "/" };
+      return { label: "System Health", href: "/dashboard#system-health" };
   }
 }
 
@@ -86,6 +87,7 @@ export function AdminShell({
   const [dockOverrideId, setDockOverrideId] = useState<string | null>(null);
   const [selectedLevel3Id, setSelectedLevel3Id] = useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickJumpQuery, setQuickJumpQuery] = useState("");
   const [queryParamsSnapshot, setQueryParamsSnapshot] = useState<{
@@ -209,7 +211,7 @@ export function AdminShell({
 
   return (
     <div
-      className="admin-workspace"
+      className="admin-workspace studio-backdrop"
       data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
       data-subsidebar-open={showSubSidebar ? "true" : "false"}
     >
@@ -290,7 +292,7 @@ export function AdminShell({
 
         <div className="admin-sidebar-footer">
           <Link
-            href="/"
+            href="/dashboard#system-health"
             className="admin-sidebar-health-link"
             title="Operational Health Check"
             data-hint="Operational Health Check"
@@ -397,12 +399,49 @@ export function AdminShell({
               <button
                 type="button"
                 className="admin-icon-btn"
+                aria-label="Theme swatches"
+                title="Theme swatches"
+                data-hint="Theme swatches"
+                data-hint-pos="bottom"
+                aria-expanded={themePickerOpen}
+                onClick={() => {
+                  setThemePickerOpen((prev) => !prev);
+                  setNotificationsOpen(false);
+                }}
+              >
+                <PaletteSwatchIcon />
+              </button>
+              {themePickerOpen ? (
+                <div role="region" aria-label="Studio theme selector" className="admin-popover admin-popover--wide">
+                  <div className="admin-popover-head">
+                    <strong>Studio Theme</strong>
+                    <button
+                      type="button"
+                      className="admin-close-btn"
+                      aria-label="Close theme selector"
+                      onClick={() => setThemePickerOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <ThemeSwatchPicker />
+                </div>
+              ) : null}
+            </div>
+
+            <div className="admin-popover-anchor">
+              <button
+                type="button"
+                className="admin-icon-btn"
                 aria-label="Notifications"
                 title="Notifications"
                 data-hint="Notifications"
                 data-hint-pos="bottom"
                 aria-expanded={notificationsOpen}
-                onClick={() => setNotificationsOpen((prev) => !prev)}
+                onClick={() => {
+                  setNotificationsOpen((prev) => !prev);
+                  setThemePickerOpen(false);
+                }}
               >
                 <BellIcon />
                 <span className="admin-notif-dot" aria-hidden="true" />

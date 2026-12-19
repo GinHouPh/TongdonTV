@@ -1410,3 +1410,317 @@ updated: 2026-12-15
 **Budget:** Active effort 4-6h (confidence: medium) · max_iterations: 3 · escalate_if: the live test environment cannot publish a deterministic Mobile page without modifying frozen contracts or using production credentials.
 **Review required:** yes   **Risk:** medium
 
+
+### TASK-077: Redesign Flutter Desktop Shell and Render Admin-authored App Experience Pages (CR-022)
+**Slice:** S-009   **Lane:** flutter-desktop   **Complexity:** L
+**Governs:** CAP-006, US-008, DR-002, DR-005, DR-006
+**Objective:** Replace the legacy Desktop NavigationRail shell in applications/flutter/desktop with a custom borderless rounded window shell whose three-area header carries the Admin-configured logo, navigation menus loaded from App Experience bootstrap data (filtered for platform=desktop/all and active items, sorted and nested), header action buttons (search, library, playlist, account) and minimize/restore/close window controls. Render every Admin-authored page either dynamically from ExperienceBootstrapDto or through native Desktop templates for Mix, Movies, TV Shows, Videos, Shorts, Live TV, Genres and Dramas (with separate genre and drama regional classifications) when a page is unpublished for desktop. Hero banners fill the available width; section titles are centered without container chrome; title cards are rounded portrait posters with title and hover actions, slight hover zoom and neighboring-card push; all 12 existing section widget types render natively. Preserve existing auth, profile, device registration, search, plans/checkout, playback, resume, codec redaction and keyboard shortcut flows. Do not modify shared Flutter packages, backend, Admin, Mobile or contracts; consume existing DTO fields (section artworkUrl or placeholders) without CR-021.
+**Depends on:** TASK-013, TASK-020, TASK-073, TASK-075
+**Required capabilities:** desktop, flutter, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** contracts/api_contracts.md, contracts/ui_contracts.md, contracts/design_system.md, docs/platform-plans/client-desktop/EXECUTION_PLAN.md, implementation/frontend_guide.md, implementation/testing_strategy.md, state/decisions_log.md (ADR-010)
+**Context pack:** Native Flutter owns all Desktop layout, hover motion and chrome; Admin supplies typed structure/content only. Fully rounded outer window and header, no native title bar, dark cinematic surface, 64px+ hit targets and keyboard focus cues. Keep existing test flow keys (desktop-login-*, desktop-nav-browse, desktop-nav-plans, desktop-search-input, desktop-watch-now, desktop-resume-banner, desktop-codec-matrix-banner, desktop-register-device, desktop-subscribe-*) working while migrating fixtures from /experience/home to /experience/bootstrap with platform=desktop. The design brief's full category lists are Admin data; Desktop renders published Admin data and provides sensible built-in template navigation/pages as fallback without hardcoding operator content in shared packages.
+**Scope boundary:**
+  - INCLUDED: applications/flutter/desktop/**
+  - EXCLUDED: packages/**, applications/backend/**, applications/web/**, applications/flutter/mobile/**, e2e/**, .specs/**, design-evidence/**
+**Tests first:** Failing-first Flutter widget tests for bootstrap request with platform=desktop, navigation filtering/sorting/nesting, three-area header and window controls, all 12 widget renderers, native template pages and classification, centered section titles, hover zoom/push, and migrated auth/playback/resume/shortcut/vertical-slice tests.
+**Verification target:** dart analyze --fatal-infos and flutter test pass in applications/flutter/desktop; flutter build windows --debug succeeds for the native frame changes.
+**Done when:** Desktop shell, header, Admin-driven pages, 12 widget renderers and native page templates pass analysis and tests, and .specs/state/completed/TASK-077.md is merged.
+**Budget:** Active effort 6-9h (confidence: medium) · max_iterations: 3 · escalate_if: a native window capability requires changing a shared package or frozen contract.
+**Review required:** yes   **Risk:** medium
+
+---
+
+## Slice S-010 — Crimson-Obsidian Studio Design System Web Rollout (`CR-023`)
+
+### TASK-078: Sync Shared Design Tokens to Crimson-Obsidian Studio Schema (`CR-023`)
+**Slice:** S-010   **Lane:** design-tokens   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008 · DR-006
+**Objective:** Update `packages/shared/design_tokens/**` to emit the canonical `CR-023` Crimson-Obsidian Studio palette (`#060608` canvas, `#050507` deep, `rgba(13,13,17,0.82)` glass, `#121216`/`#17171d` surfaces, `rgba(255,255,255,0.075)` borders), `Plus Jakarta Sans` + `JetBrains Mono` font tokens, `28px`/`20px`/`12px`/`9999px` radii, shadows, grid track tokens, 15 `THEME_SWATCHES`, 8 `COVER_PALETTES`, and 5 `jewelBadges` across ESM, JSON, and `tokens.css` while preserving existing Dart `TongdonDesignTokens` symbols cleanly for Flutter packages.
+**Depends on:** TASK-050
+**Required capabilities:** design, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Clean-room tokens only (`DR-006`); preserve Dart token field signatures so Flutter packages continue compiling untouched.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`
+  - EXCLUDED: `applications/**`, `packages/react/**`, `packages/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `packages/shared/design_tokens/test/design-tokens.test.mjs` to assert Crimson-Obsidian palette hexes, 15 swatches, 8 cover palettes, radii, font stacks, and CSS custom property emission.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && pnpm --filter @tongdontv/design-tokens lint && pnpm --filter @tongdontv/design-tokens test` exits 0.
+**Done when:** Shared tokens build/test cleanly and `.specs/state/completed/TASK-078.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 3 · escalate_if: Dart token break
+**Review required:** yes   **Risk:** low
+
+### TASK-079: Upgrade React Design System to Crimson-Obsidian Studio (`CR-023`)
+**Slice:** S-010   **Lane:** react-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-006 · NFR-A11Y-001
+**Objective:** Update `packages/react/design_system/**` with clean-room Crimson-Obsidian Studio utilities (`studio-backdrop`, `login-backdrop`, `studio-card`, `studio-glass`, `studio-input`, `accent-btn`, `studio-grid-portrait`, `studio-grid-landscape`), dynamic `theme-engine` (`THEME_SWATCHES`, `COVER_PALETTES`, `applyStudioSwatch`, `initStudioTheme`, `hashPaletteForId`), and accessible React components `CoverCard`, `ViewModeToggle`, and `ThemeSwatchPicker`, while restyling existing `Button`, `Card`, `Input`, `Badge`, `Toast`, `Skeleton`, `TitleCard`, and `MediaRail`.
+**Depends on:** TASK-078, TASK-052
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Zero third-party brand strings (`DR-006`), WCAG AA focus rings, `0` `axe-core` violations.
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`
+  - EXCLUDED: `applications/**`, `packages/shared/**`, `packages/flutter/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Expand `packages/react/design_system/src/design-system.test.tsx` to cover `CoverCard` (portrait/landscape & artwork/seed fallback), `ViewModeToggle`, `ThemeSwatchPicker` (15 swatches + `localStorage` persistence), and `axe-core` a11y checks.
+**Verification target:** `pnpm --filter @tongdontv/design-system build && typecheck && lint && test` exits 0.
+**Done when:** React UI kit compiles, passes tests with `0` a11y violations, and `.specs/state/completed/TASK-079.md` is merged.
+**Budget:** Active effort 1.5h (confidence: high) · max_iterations: 3 · escalate_if: downstream React API breakage
+**Review required:** yes   **Risk:** low
+
+### TASK-080: Apply Crimson-Obsidian Studio Schema to Admin Console While Preserving 3-Level Shell (`CR-023`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-006 · NFR-A11Y-001
+**Objective:** Apply the `CR-023` Crimson-Obsidian Studio visual system to `applications/web/admin/**` while preserving the 3-level Dock/Sidebar/Sub-Sidebar + compact Header architecture: load `Plus Jakarta Sans` + `JetBrains Mono` in `layout.tsx`, initialize `initStudioTheme()` client-side, update `globals.css` & shell/cards/tables/modals/inputs to obsidian glass (`rgba(13,13,17,0.82)` + ambient radial `.studio-backdrop` / `.login-backdrop`, `28px`/`20px`/`12px` radii, `.accent-btn`), integrate `ThemeSwatchPicker` (15 live swatches) in Header/Experience Appearance, and integrate `ViewModeToggle` (`List` · `Thumbnail` · `Square Grid`) + `CoverCard` cards in Content Studio (`/content`).
+**Depends on:** TASK-079, TASK-055
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Keep existing 3-level Dock/Sidebar/Sub-Sidebar structure, direct `/dashboard` redirect on sign-in, 6-box MFA OTP, compact header, and `/content/[id]` workflow working cleanly.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `applications/web/admin/tests/**` (`admin-cr010-theme.test.tsx`, `admin-cr009-shell.test.tsx`, `admin-cr016-content-library.test.tsx`) to verify Crimson-Obsidian tokens, 3-level frosted glass shell, live `ThemeSwatchPicker` switching, and Content Studio `ViewModeToggle` + `CoverCard` modes.
+**Verification target:** `pnpm --filter @tongdontv/web-admin build && typecheck && lint && test` exits 0.
+**Done when:** Admin Console passes build/typecheck/lint/unit tests and `.specs/state/completed/TASK-080.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: E2E/unit selector conflict
+**Review required:** yes   **Risk:** medium
+
+### TASK-081: Apply Crimson-Obsidian Studio Schema to Consumer Web (`CR-023`)
+**Slice:** S-010   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-006 · US-001 · US-008 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Upgrade `applications/web/frontend/**` from legacy `--night` / `#7b6bff` CSS tokens to `CR-023` Crimson-Obsidian Studio: load `Plus Jakarta Sans` + `JetBrains Mono`, apply `.studio-backdrop` / `.login-backdrop` / frosted navbar / `.studio-card` panels / `.accent-btn`, wire `initStudioTheme()` + `ThemeSwatchPicker` switcher in Account/Header, and render Browse / Search rails with borderless `CoverCard` + `ViewModeToggle` while preserving SEO, CSP/`no-store` headers, cross-tab sign-out, and playback recovery (`TASK-025`).
+**Depends on:** TASK-079, TASK-025
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Preserve all `/title/[slug]`, `/watch/[titleId]`, `/profiles`, `/plans`, `/account`, `/robots.txt`, CSP, and cross-tab auth behaviors (`DR-005`, `DR-006`).
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Expand `applications/web/frontend/tests/**` to verify Crimson-Obsidian styling/theme initialization, `CoverCard` browse/view-mode rendering, preserved cross-tab sign-out, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer build && typecheck && lint && test` exits 0.
+**Done when:** Consumer Web passes build/typecheck/lint/tests and `.specs/state/completed/TASK-081.md` is merged.
+**Budget:** Active effort 1.5h (confidence: high) · max_iterations: 3 · escalate_if: CSP/Next font conflict
+**Review required:** yes   **Risk:** low
+
+### TASK-082: Verify Crimson-Obsidian Web E2E Across Admin & Consumer Web (`CR-023`)
+**Slice:** S-010   **Lane:** e2e-tests   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-005 · DR-006
+**Objective:** Update and run live stack Playwright E2E tests (`e2e/**`) covering Admin Console 3-level Crimson-Obsidian shell, live 15-swatch `ThemeSwatchPicker` persistence, Content Studio `ViewModeToggle` (`List` / `Thumbnail` / `Square Grid`), and Consumer Web `CoverCard` + `S-003`/`S-004` flows against Docker PostgreSQL & Redis.
+**Depends on:** TASK-080, TASK-081, TASK-029
+**Required capabilities:** testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `implementation/testing_strategy.md`, `state/change_requests.md` (`CR-023`)
+**Context pack:** Zero changes to application source (`e2e/**` only).
+**Scope boundary:**
+  - INCLUDED: `e2e/**`
+  - EXCLUDED: `applications/**`, `packages/**`, `.specs/**`, `design-evidence/**`
+**Tests first:** Update `e2e/tests/admin-live.spec.ts` and `e2e/tests/s004-hardening.spec.ts` for Crimson-Obsidian shell/swatch/view-mode verification.
+**Verification target:** `pnpm --filter @tongdontv/e2e typecheck && pnpm --filter @tongdontv/e2e lint && pnpm --filter @tongdontv/e2e test` exits 0.
+**Done when:** Live Playwright suite passes cleanly and `.specs/state/completed/TASK-082.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 3 · escalate_if: flaky headless glass/scroll assertion
+**Review required:** yes   **Risk:** low
+
+### TASK-083: Route Admin Root (`/`) Directly to `/dashboard` and Consolidate System Health (`CR-024`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** XS
+**Governs:** CAP-001 · CAP-006 · US-001 · US-008
+**Objective:** Replace the M0 walking-skeleton page at `applications/web/admin/src/app/page.tsx` with a direct Next.js redirect to `/dashboard`, update `"System Health"` links in `src/components/admin-shell.tsx` to target `/dashboard#system-health`, anchor `id="system-health"` in `src/app/dashboard/page.tsx`, and update `tests/smoke.spec.ts`.
+**Depends on:** TASK-080
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-024`)
+**Context pack:** Preserve `AdminShell` auth gate and Readiness/SystemHealth panels on `/dashboard`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add `applications/web/admin/tests/admin-cr024-root-redirect.test.tsx` asserting `/` invokes `redirect("/dashboard")` and `AdminShell` `"System Health"` points to `/dashboard#system-health`.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin passes test/typecheck/lint/build and `.specs/state/completed/TASK-083.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: redirect breaks SSR build
+**Review required:** no   **Risk:** low
+
+### TASK-084: Add Light Mode Tokens & Swatch Metadata to Shared Design Tokens (`CR-025`)
+**Slice:** S-010   **Lane:** design-tokens   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · DR-006 · NFR-A11Y-001
+**Objective:** Extend `packages/shared/design_tokens` (`src/tokens.mjs`, `scripts/build.mjs`, `dist/*`, `test/design-tokens.test.mjs`) with `THEME_MODES` (`dark`, `light`), `defaultMode`/`onAccent`/`isLightSwatch` metadata on `THEME_SWATCHES` (setting `defaultMode: "light"` on `ivory-contrast` Pure Contrast and `#09090b` `onAccent` where WCAG contrast requires it), and complete `html[data-studio-mode="light"]` CSS variable overrides in `tokens.css` so all 15 themes work in both Dark and Light modes.
+**Depends on:** TASK-078
+**Required capabilities:** frontend, design-system, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve all existing Dart `TongdonDesignTokens` constants and `DR-006` clean-room IP isolation.
+**Scope boundary:**
+  - INCLUDED: `packages/shared/design_tokens/**`
+  - EXCLUDED: `packages/react/**`, `applications/**`, `e2e/**`, `.specs/**`
+**Tests first:** Expand `packages/shared/design_tokens/test/design-tokens.test.mjs` for Light mode WCAG >= 4.5:1 contrast, `ivory-contrast` `defaultMode: "light"`, `onAccent` contrast, and `tokens.css` `data-studio-mode="light"` overrides.
+**Verification target:** `pnpm --filter @tongdontv/design-tokens build && lint && test` exits 0.
+**Done when:** Token build/lint/tests pass and `.specs/state/completed/TASK-084.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: contrast check failure
+**Review required:** no   **Risk:** low
+
+### TASK-085: Add Dark/Light Mode Switcher & All-Theme Light Styles to React Design System (`CR-025`)
+**Slice:** S-010   **Lane:** design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Update `packages/react/design_system` (`src/theme-engine.ts`, `src/studio.tsx`, `src/styles.css`, `src/index.ts`, `src/design-system.test.tsx`) to support `applyStudioMode`, `getStudioMode`, Dark/Light segmented mode buttons in `ThemeSwatchPicker`, automatic `"light"` activation on `"Pure Contrast"` selection, contrast-safe checkmarks & `--on-theme-accent`, and full `html[data-studio-mode="light"]` styles across all Studio and `.td-*` components.
+**Depends on:** TASK-084, TASK-079
+**Required capabilities:** frontend, design-system, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Guard `localStorage` access cleanly for SSR and Node 26 test environments; preserve zero auth token persistence (`DR-005`).
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`
+  - EXCLUDED: `packages/shared/**`, `applications/**`, `e2e/**`, `.specs/**`
+**Tests first:** Expand `packages/react/design_system/src/design-system.test.tsx` to verify Dark/Light toggle, `Pure Contrast` white swatch switching `data-studio-mode="light"`, switching any of the 15 swatches inside Light mode, and `0` `axe-core` violations in Light mode.
+**Verification target:** `pnpm --filter "@tongdontv/react-design-system..." build && pnpm --filter @tongdontv/react-design-system typecheck && lint && test` exits 0.
+**Done when:** Build/typecheck/lint/tests pass cleanly and `.specs/state/completed/TASK-085.md` is merged.
+**Budget:** Active effort 0.75h (confidence: high) · max_iterations: 2 · escalate_if: contrast regression in axe-core
+**Review required:** no   **Risk:** low
+
+### TASK-086: Apply Light Mode Support to Admin Console (`CR-025`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/admin/src/app/globals.css` with complete `html[data-studio-mode="light"]` semantic and surface styles for Admin Sidebar, Sub-Sidebar, Header, Dock, Popovers, Cards, Tables, Hero Banners, Inputs, and Accent CTAs, and add Vitest + `axe-core` verification in `applications/web/admin/tests/admin-cr023-studio.test.tsx`.
+**Depends on:** TASK-085, TASK-083
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve 3-level Dock/Sidebar/Sub-Sidebar shell geometry, hover zoom/hints, and existing Dark default.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `applications/web/admin/tests/admin-cr023-studio.test.tsx` to verify Light toggle & `"Pure Contrast"` white swatch + Light mode accent switching with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin tests/typecheck/lint/build pass and `.specs/state/completed/TASK-086.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: Next CSS build error
+**Review required:** no   **Risk:** low
+
+### TASK-087: Apply Light Mode Support to Consumer Web (`CR-025`)
+**Slice:** S-010   **Lane:** web-consumer   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-005 · DR-006 · NFR-A11Y-001
+**Objective:** Update `applications/web/frontend/src/app/globals.css` with complete `html[data-studio-mode="light"]` rules for frosted navbar, popovers, status cards, backdrop glows, and focus rings, and extend `applications/web/frontend/tests/consumer-cr023-studio.test.tsx` to test Light toggle & `"Pure Contrast"` white swatch with `0` `axe-core` violations.
+**Depends on:** TASK-085, TASK-081
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-025`)
+**Context pack:** Preserve `TASK-025` CSP/SEO/`no-store`/cross-tab sign-out and `DR-005` tokenless `localStorage`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`
+  - EXCLUDED: `applications/web/admin/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `applications/web/frontend/tests/consumer-cr023-studio.test.tsx` for Light mode + `"Pure Contrast"` + accent switch in Light mode with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` exits 0.
+**Done when:** Consumer Web tests/typecheck/lint/build pass and `.specs/state/completed/TASK-087.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: CSP/test regression
+**Review required:** no   **Risk:** low
+
+### TASK-088: Enable Header Profile Click Routing to `/profile` Page (`CR-026`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-001 · CAP-002 · US-001 · US-003 · NFR-A11Y-001
+**Objective:** Make the operator profile area in `applications/web/admin/src/components/admin-shell.tsx` link to `/profile` (keeping `"Sign out"` icon button as a valid sibling), style `.admin-profile-link` in `src/app/globals.css`, and create `applications/web/admin/src/app/profile/page.tsx` displaying operator identity, assigned roles, MFA/session status, and `ThemeSwatchPicker`.
+**Depends on:** TASK-086
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-026`)
+**Context pack:** Accessible to any authenticated admin operator (`0` `axe-core` violations, clean link semantics).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add `applications/web/admin/tests/admin-cr026-profile.test.tsx` asserting Header contains `<Link href="/profile">` and `AdminProfilePage` renders operator metadata, roles, appearance picker, and `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Admin passes tests/typecheck/lint/build and `.specs/state/completed/TASK-088.md` is merged.
+**Budget:** Active effort 0.5h (confidence: high) · max_iterations: 2 · escalate_if: shell test failure
+**Review required:** no   **Risk:** low
+
+### TASK-089: Build Reusable Main Hero Banner Component for Web (`main_banner`/`hero_banner`) with Consumer Web SDUI Renderer & Admin Preview (`CR-027`)
+**Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** Add a reusable `MainHeroBanner` component to `packages/react/design_system/**` rendering a typed `main_banner`/`hero_banner` `ExperienceSectionDto` (artwork or deterministic gradient placeholder, eyebrow, headline, type/maturity pills, synopsis, curated CTA + contextual More Info) per the Crimson-Obsidian Studio design system and the Flutter Desktop hero pattern. Add a Consumer Web SDUI section renderer in `applications/web/frontend/**` mapping Admin-authored `main_banner`/`hero_banner` sections from `getHomeExperience` (with legacy `hero.titleId` fallback) to `MainHeroBanner`, rendered at the top of `/browse`. Update the Admin Studio device preview in `applications/web/admin/**` to render the same component for hero sections. Preserve frozen contracts (`main_banner` toolbox/backend types, OpenAPI), Flutter renderers, and Consumer Web auth/playback behavior.
+**Depends on:** TASK-079, TASK-081, TASK-085
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-027`)
+**Context pack:** `main_banner` already exists in Admin toolbox, backend `SECTION_TYPES`, shared models/OpenAPI, and Flutter Desktop `_DesktopHeroBanner`; Consumer Web `/browse` currently ignores `sections` and consumes only legacy `rails`. Hero copy rules mirror Desktop: headline = section `headline` ?? first item title ?? section title; subheadline = `subheadline` ?? first item synopsis; eyebrow shown when section title differs from headline; CTA from `ctaLabel`/`ctaHref`; artwork from `artworkUrl` with gradient fallback.
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`, `applications/web/frontend/**`, `applications/web/admin/**`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/shared/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add design-system Vitest + `axe-core` coverage for `MainHeroBanner` (populated/placeholder/CTA/More-Info states) and Consumer Web Vitest for the SDUI renderer (`main_banner`, `hero_banner`, legacy `hero.titleId` fallback, non-hero passthrough) with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system test && pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` (plus Admin build) exits 0.
+**Done when:** Design-system + Consumer Web tests/typecheck/lint/build pass, Admin builds, a live preview shows the hero rendering Admin content, and `.specs/state/completed/TASK-089.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
+**Review required:** no   **Risk:** low
+
+### TASK-093: TMDb & OMDb Metadata Import Into Content Studio (`CR-031`)
+**Slice:** S-010   **Lane:** content-import   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005 · DR-001 · DR-004 · DR-005 · NFR-A11Y-001
+**Objective:** Add server-proxied TMDb/OMDb metadata import to Content Studio: `POST /api/v1/admin/titles/import/search` + `POST /api/v1/admin/titles/import` in the backend Content module (EDITOR_ROLES, audited; keys resolved from env `TMDB_API_KEY`/`OMDB_API_KEY` then encrypted provider config `metadata_tmdb`/`metadata_omdb`; draft creation reuses `adminCreateTitle`), import DTOs + client methods in `packages/react/shared_models/**` + `packages/react/api_client/**`, additive OpenAPI operations, and an "Import Metadata" card (source toggle, search, results, import-as-draft, IMDb-id lookup) on the Admin `/content` page. Keys never reach the browser, DTOs, logs, or error bodies (`DR-005`); missing/upstream-failing key ⇒ redacted `503 ERR_PROVIDER_UNAVAILABLE`.
+**Depends on:** TASK-040, TASK-055
+**Required capabilities:** backend, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-031`), `implementation/infrastructure.md`
+**Context pack:** Existing patterns to reuse: `ContentController/Service` + `parseWithSchema` + `AppError` (`content.controller.ts`), `requireRole`/audit (`content.service.ts`), encrypted provider configs via `@tongdontv/services/identity` (`decryptSecret`, `APP_ENCRYPTION_KEY`), admin client (`createAdminApiClient`), Content Studio page state/toasts (`applications/web/admin/src/app/content/page.tsx`). Import creates `draft` titles only; slug uniqueness is enforced by the existing create path (`409` surfaces as a toast).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `applications/web/admin/**`, `.env.example`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/tv/**`, `native/**`, `e2e/**`
+**Tests first:** Failing-first Vitest with stubbed upstream fetch: backend search/import mapping (TMDb movie+tv, OMDb title+IMDb id, missing-key `503`, upstream `503`, no-match `404`, RBAC `403`, create-draft payload), shared-models/api_client method coverage, Admin import card flow + `0` axe-core violations; `openapi.test.ts` extended for the two operations.
+**Verification target:** `pnpm --filter @tongdontv/api test && typecheck && lint && build && pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/react-shared-models test && pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, specs.sh scope reports zero out-of-scope files, and `.specs/state/completed/TASK-093.md` is merged.
+**Budget:** Active effort 3-4h (confidence: medium) · max_iterations: 3 · escalate_if: upstream API shape differs from stubbed fixtures or a test must be weakened
+**Review required:** no   **Risk:** medium
+
+### TASK-090: Build Reusable Main Card Slider Component for Web (`main_card_slider`/`hero_carousel`) with Consumer Web SDUI Renderer & Admin Preview (`CR-028`)
+**Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** Add a reusable `MainCardSlider` component to `packages/react/design_system/**` rendering a typed `main_card_slider`/`hero_carousel` `ExperienceSectionDto` as an interactive landscape card carousel (active slide headline/subheadline/pills/CTA, thumbnail strip with roving selection, keyboard navigation, `maxItems` cap, empty state) per the Crimson-Obsidian Studio design system and the Flutter Desktop landscape pattern. Extend the Consumer Web SDUI renderer in `applications/web/frontend/**` to map slider sections to `MainCardSlider` rendered in authored order on `/browse`. Extend the Admin Studio device preview in `applications/web/admin/**` to render the same component for slider sections. Preserve frozen contracts, Flutter renderers, and Consumer Web auth/playback behavior.
+**Depends on:** TASK-089
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-028`)
+**Context pack:** `main_card_slider` already exists in Admin toolbox, backend `SECTION_TYPES`, shared models/OpenAPI, and Flutter Desktop (landscape rail); Consumer Web renderer from TASK-089 handles only hero types. Section copy overrides (`headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl`) apply to the active slide, mirroring `MainHeroBanner` fallback rules; `maxItems` caps visible slides (default all).
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`, `applications/web/frontend/**`, `applications/web/admin/**`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/shared/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add design-system Vitest + `axe-core` coverage for `MainCardSlider` (populated slides, thumbnail/keyboard selection, CTA override, `maxItems` cap, empty state) and Consumer Web Vitest for slider mapping (`main_card_slider`, `hero_carousel`, hero regression) with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system test && pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` (plus Admin build) exits 0.
+**Done when:** Design-system + Consumer Web + Admin tests/typecheck/lint/build pass, a live preview shows the slider rendering Admin content, and `.specs/state/completed/TASK-090.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
+**Review required:** no   **Risk:** low
+
+### TASK-091: Build Dedicated Desktop Vertical Thumbnail Banner Renderer (`vertical_thumbnail_banner`) (`CR-029`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, replace the generic portrait-rail rendering of `vertical_thumbnail_banner` with a dedicated `_DesktopVerticalThumbnailBanner` in `desktop_renderer.dart`: landscape backdrop (section `artworkUrl`, else mock banner/gradient placeholder via existing Desktop artwork helpers) showing the active title's copy (section `headline`/`subheadline`/`ctaLabel`/`ctaHref` overrides, then bound title/synopsis), type/maturity pills, accent CTA and More Info actions wired to existing `onCtaSelected`/`onTitleSelected` callbacks, plus a vertical switcher rail of portrait thumbnails (selection activates that title's backdrop/copy; focusable/keyboard-friendly; `maxItems` honored; empty state when no items). Preserve every other Desktop section renderer, bootstrap fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
+**Depends on:** TASK-027, TASK-077
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-029`)
+**Context pack:** Desktop is the only target platform for this series (owner direction 2026-12-19); TASK-089/TASK-090 Web components stay parked. Current code: `desktop_renderer.dart` case `vertical_thumbnail_banner` → `_buildRailSection(context, posterWidth: 176)`; fallback pages in `desktop_experience.dart` already emit `vertical_thumbnail_banner` (TV Shows trending, Shorts spotlight, maxItems 12); Admin toolbox describes the widget as "Backdrop banner paired with a vertical switcher rail". Reuse `_DesktopHeroBanner` copy rules and `DesktopMockArtwork` placeholder behavior.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add Flutter widget tests for the vertical thumbnail banner (backdrop/copy of first item, thumbnail selection switching active title, CTA/More Info callbacks, `maxItems` cap, empty state) while keeping the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the banner + switcher rendering Admin content, and `.specs/state/completed/TASK-091.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: DTO/artwork gap or focus regression
+**Review required:** no   **Risk:** low
+
+### TASK-092: Complete Desktop Main Hero Banner Renderer (`main_banner`/`hero_banner`) (`CR-030`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, complete `_DesktopHeroBanner` in `desktop_renderer.dart` to the canonical Admin-widget rules: Admin `headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl` overrides win, otherwise the first bound title drives copy (headline = title, subheadline = synopsis, type/maturity pills) with a contextual `Watch {title}` CTA (href `/watch/{titleId}` when no Admin href) and a `More Info` action bound to that title. Render the CTA whenever a label resolves and `More Info` whenever a bound title + title callback exist (today both actions disappear when Admin sets no `ctaLabel`). Preserve leading-banner full-viewport sizing behind the floating header, non-leading framed sizing (clamped half-viewport, bottom-rounded clip), the `artworkUrl` → mock section banner → gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, every other Desktop renderer, fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
+**Depends on:** TASK-091
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-030`)
+**Context pack:** Desktop is the only target platform for this series (owner direction 2026-12-19); TASK-089/TASK-090 Web components stay parked. Current code: `_DesktopHeroBanner` renders headline/subheadline/pills correctly but gates the whole actions row on `section.ctaLabel` (no contextual Watch fallback, More Info hidden without an Admin CTA). Canonical reference: design-system `MainHeroBanner` fallback rules (TASK-089). Admin toolbox: "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV." Existing suite asserts leading-hero full-viewport rects (`desktop-hero-fallback-mix-hero` 1400×900) and CTA keys; fallback heroes carry Admin `ctaLabel`s so they must stay green.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add focused Flutter widget tests for the Desktop hero (first-title copy/pills + contextual Watch href + More Info routing, Admin overrides winning, leading fill-viewport vs non-leading framed sizing, artwork fallback chain, no-items title-only state) while keeping the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the hero rendering Admin content, and `.specs/state/completed/TASK-092.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
+**Review required:** no   **Risk:** low
+
+
+
+

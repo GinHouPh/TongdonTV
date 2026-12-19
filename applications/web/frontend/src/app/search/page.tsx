@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { TitleSummaryDto } from "@tongdontv/react-shared-models";
-import { Button, Input, TitleCard, Toast } from "@tongdontv/react-design-system";
+import { Button, CoverCard, Input, Toast } from "@tongdontv/react-design-system";
 import { ConsumerNav } from "@/components/consumer-nav";
 import { createBrowserApiClient } from "@/lib/api";
 
@@ -57,10 +57,16 @@ export default function SearchPage(): JSX.Element {
       {results.length > 0 ? (
         <section aria-label="Search results" style={{ display: "grid", gap: "12px" }}>
           <h2>Results</h2>
-          <div style={{ display: "grid", gap: "16px", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
+          <div className="studio-grid-landscape">
             {results.map((item) => (
               <div key={item.id} style={{ display: "grid", gap: "8px" }}>
-                <TitleCard title={item} />
+                <CoverCard
+                  seed={item.id}
+                  title={item.title}
+                  orientation="landscape"
+                  topLeftBadge={item.type}
+                  subtitle={item.maturityRating}
+                />
                 <Link href={`/title/${item.slug}`}>Open {item.title}</Link>
               </div>
             ))}

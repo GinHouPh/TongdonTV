@@ -68,6 +68,20 @@ test("S-004 M2 Hardening E2E: Security/SEO headers, multi-tab logout, Admin RBAC
   await tab2.getByRole("link", { name: "Browse" }).click();
   await expect(tab2.getByRole("button", { name: /Sign out \(s004-viewer@tongdontv\.local\)/i })).toBeVisible();
 
+  // CR-023 Consumer Web: ViewModeToggle + live 15-swatch picker without leaking auth tokens to localStorage
+  await expect(tab2.getByRole("tablist", { name: "View mode" })).toBeVisible();
+  await tab2.getByRole("button", { name: "Theme swatches" }).click();
+  await tab2
+    .getByRole("region", { name: "Studio theme selector" })
+    .getByRole("button", { name: "Midnight Ocean" })
+    .click();
+  await expect(tab2.locator("html")).toHaveAttribute("style", /--theme-accent:\s*#3b82f6/i);
+  const consumerStorageAfterSwatch = await tab2.evaluate(() =>
+    JSON.stringify((globalThis as { localStorage?: Record<string, unknown> }).localStorage ?? {}),
+  );
+  expect(consumerStorageAfterSwatch).not.toContain("accessToken");
+  expect(consumerStorageAfterSwatch).not.toContain("refreshToken");
+
   await tab1.getByRole("button", { name: /Sign out/i }).click();
   await expect(tab1.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(tab2.getByRole("link", { name: "Sign in" })).toBeVisible({ timeout: 5_000 });

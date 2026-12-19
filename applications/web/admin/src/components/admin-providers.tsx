@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type JSX, type ReactNode } from "react";
+import { initStudioTheme } from "@tongdontv/react-design-system";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 
 export function AdminProviders({ children }: { children: ReactNode }): JSX.Element {
   const [queryClient] = useState(
@@ -15,6 +16,10 @@ export function AdminProviders({ children }: { children: ReactNode }): JSX.Eleme
         },
       }),
   );
+
+  useEffect(() => {
+    initStudioTheme();
+  }, []);
 
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

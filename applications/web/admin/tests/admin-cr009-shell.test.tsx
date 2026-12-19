@@ -151,5 +151,11 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(css).toContain("@keyframes adminSubSidebarIn");
     expect(css).toContain("@keyframes adminDockLabelIn");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none/);
+
+    // 5. TASK-072 Global compact Admin UI scale: 13px root rem base, 184px twin sidebars, compact controls
+    expect(css).toMatch(/html\s*\{[\s\S]*?font-size:\s*13px/);
+    expect(css).toMatch(/\.admin-workspace\[data-subsidebar-open="true"\]\s*\{\s*grid-template-columns:\s*184px\s+184px/);
+    expect(css).toMatch(/\.admin-workspace\s+\.td-btn\s*\{[\s\S]*?min-height:\s*28px/);
+    expect(css).toMatch(/\.admin-workspace\s+\.td-card\s*\{[\s\S]*?padding:\s*10px\s+12px/);
   });
 });

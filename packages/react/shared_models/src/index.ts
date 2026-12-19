@@ -444,6 +444,40 @@ export interface TitleSummaryCountsDto {
   byStatus: Record<string, number>;
 }
 
+export type MetadataImportSource = "tmdb" | "omdb";
+
+export type MetadataImportMediaType = "movie" | "series";
+
+export interface MetadataImportSearchResultDto {
+  source: MetadataImportSource;
+  externalId: string;
+  mediaType: MetadataImportMediaType;
+  title: string;
+  year?: number;
+  synopsis?: string;
+  posterUrl?: string;
+}
+
+export interface MetadataImportSearchRequestDto {
+  source: MetadataImportSource;
+  query: string;
+  year?: number;
+}
+
+export interface MetadataImportRequestDto {
+  source: MetadataImportSource;
+  externalId: string;
+  mediaType?: MetadataImportMediaType;
+}
+
+export interface MetadataImportTitleDetailDto extends TitleDetailDto {
+  importedFrom?: {
+    source: MetadataImportSource;
+    externalId: string;
+    imdbId?: string;
+  };
+}
+
 export interface TerritoryRightDto {
   id: string;
   titleId: string;
