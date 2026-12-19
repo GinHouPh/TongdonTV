@@ -136,34 +136,110 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
     requiredRoles: ["super_admin", "content_editor", "reviewer_publisher"],
     level2: [
       {
-        id: "cnt-library",
-        label: "Content Studio",
+        id: "cnt-movies",
+        label: "Movies",
         href: "/content",
         status: "live",
         level3: [
           {
-            id: "cnt-lib-search",
-            label: "Content Library & Filters",
-            href: "/content?section=library",
-            description: "Bookmarkable search, type, maturity filters & bulk review",
-          },
-          {
-            id: "cnt-lib-create",
-            label: "Catalog Types & Hierarchy",
+            id: "cnt-mov-create",
+            label: "Create Movie Draft",
             href: "/content?section=create",
-            description: "Create movies, series, seasons, episodes, shorts, trailers & audio",
+            description: "Create movie drafts with metadata, genres & cast/crew",
           },
           {
-            id: "cnt-lib-meta",
-            label: "Metadata, Cast & Related",
-            href: "/content?section=metadata",
-            description: "Optimistic-locked title edits, genres, cast/crew & related mappings",
-          },
-          {
-            id: "cnt-lib-workflow",
+            id: "cnt-mov-workflow",
             label: "Publishing Workflow (WF-001)",
             href: "/content?section=workflow",
             description: "Blocker checklist, preview playback & approve/publish gates",
+          },
+        ],
+      },
+      {
+        id: "cnt-tv",
+        label: "TV Shows",
+        href: "/content/tv",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-tv-hierarchy",
+            label: "Series, Seasons & Episodes",
+            href: "/content/tv?section=create",
+            description: "Create series/season/episode hierarchy and per-episode metadata",
+          },
+          {
+            id: "cnt-tv-workflow",
+            label: "Publishing Workflow (WF-001)",
+            href: "/content/tv?section=workflow",
+            description: "Blocker checklist, preview playback & approve/publish gates",
+          },
+        ],
+      },
+      {
+        id: "cnt-live",
+        label: "Live TV",
+        href: "/content/live",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-live-channels",
+            label: "Channels & Streams",
+            href: "/content/live?section=create",
+            description: "Create live channel titles and manage stream metadata",
+          },
+        ],
+      },
+      {
+        id: "cnt-videos",
+        label: "Videos",
+        href: "/content/videos",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-vid-create",
+            label: "Trailers & Audio",
+            href: "/content/videos?section=create",
+            description: "Create trailer and audio titles",
+          },
+        ],
+      },
+      {
+        id: "cnt-shorts",
+        label: "Shorts",
+        href: "/content/shorts",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-short-create",
+            label: "Create Short",
+            href: "/content/shorts?section=create",
+            description: "Create vertical short-form titles",
+          },
+        ],
+      },
+      {
+        id: "cnt-import",
+        label: "Import",
+        href: "/content/import",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-imp-tmdb",
+            label: "Import from TMDb",
+            href: "/content/import?source=tmdb",
+            description: "Search TMDb and import matches as draft titles",
+          },
+          {
+            id: "cnt-imp-omdb",
+            label: "Import from OMDb",
+            href: "/content/import?source=omdb",
+            description: "Search OMDb or look up by IMDb ID and import as drafts",
+          },
+          {
+            id: "cnt-imp-csv",
+            label: "Import from CSV",
+            href: "/content/import?source=csv",
+            description: "Upload a CSV catalog and create draft titles in bulk",
           },
         ],
       },
@@ -1045,9 +1121,16 @@ export function resolveActiveLevel2(
     );
     if (bySection) return bySection;
   }
-  const byPath = dockModule.level2.find((item) => {
-    const baseHref = item.href.split("?")[0]!;
-    return baseHref === pathname;
-  });
+  // Longest-prefix match so nested routes (e.g. /content/tv, /content/import,
+  // /content/[id]) resolve to their library entry, not the Movies root.
+  const byPath = dockModule.level2
+    .filter((item) => {
+      const baseHref = item.href.split("?")[0]!;
+      return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
+    })
+    .sort(
+      (a, b) =>
+        b.href.split("?")[0]!.length - a.href.split("?")[0]!.length,
+    )[0];
   return byPath ?? dockModule.level2[0]!;
 }
