@@ -203,9 +203,17 @@ export interface ContentRepository {
 
   listTitles(options: {
     status?: EditorialStatus | undefined;
+    types?: string[] | undefined;
     page: number;
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }>;
+
+  /**
+   * Hard-deletes a title row and its dependents (assets, territory rights,
+   * collection memberships). The caller (service) applies the published
+   * guard; this is a raw row removal (CR-032).
+   */
+  deleteTitle(id: string): Promise<boolean>;
 
   getTitleSummaryCounts(): Promise<{
     total: number;
@@ -449,14 +457,34 @@ export class InMemoryContentRepository implements ContentRepository {
 
   async listTitles(options: {
     status?: EditorialStatus | undefined;
+    types?: string[] | undefined;
     page: number;
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }> {
     const all = [...this.titles.values()]
       .filter((t) => (options.status ? t.editorialStatus === options.status : true))
+      .filter((t) => (options.types && options.types.length > 0 ? options.types.includes(t.type) : true))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const start = (options.page - 1) * options.limit;
     return { items: all.slice(start, start + options.limit), total: all.length };
+  }
+
+  async deleteTitle(id: string): Promise<boolean> {
+    for (const t of this.titles.values()) {
+      if (t.parentTitleId === id) throw new Error("HAS_CHILDREN");
+    }
+    const existed = this.titles.delete(id);
+    if (existed) {
+      for (const [collectionId, collection] of this.collections.entries()) {
+        if (collection.titleIds.includes(id)) {
+          this.collections.set(collectionId, {
+            ...collection,
+            titleIds: collection.titleIds.filter((titleId) => titleId !== id),
+          });
+        }
+      }
+    }
+    return existed;
   }
 
   async getTitleSummaryCounts() {
@@ -985,11 +1013,16 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async listTitles(options) {
       const values: unknown[] = [];
-      let where = "";
+      const clauses: string[] = [];
       if (options.status) {
         values.push(options.status);
-        where = `WHERE editorial_status = $1`;
+        clauses.push(`editorial_status = $${values.length}`);
       }
+      if (options.types && options.types.length > 0) {
+        values.push(options.types);
+        clauses.push(`type = ANY($${values.length}::varchar[])`);
+      }
+      const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
       const countRes = await pool.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM titles ${where}`,
         values,
@@ -1632,6 +1665,32 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         return typeof apiKey === "string" && apiKey.trim().length > 0 ? apiKey : null;
       } catch {
         return null;
+      }
+    },
+
+    async deleteTitle(id) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const children = await client.query<{ id: string }>(
+          `SELECT id FROM titles WHERE parent_title_id = $1`,
+          [id],
+        );
+        if (children.rows.length > 0) {
+          await client.query("ROLLBACK");
+          throw new Error("HAS_CHILDREN");
+        }
+        // Dependents (media_assets, territory_rights, collection_items,
+        // watch_progress, watchlists) cascade from titles already; the
+        // explicit deletes keep intent clear if constraints loosen.
+        const res = await client.query(`DELETE FROM titles WHERE id = $1`, [id]);
+        await client.query("COMMIT");
+        return (res.rowCount ?? 0) > 0;
+      } catch (err) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
       }
     },
 

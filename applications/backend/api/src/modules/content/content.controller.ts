@@ -7,6 +7,8 @@ import {
   AdminExperiencePlatformQuerySchema,
   AdminExperienceQuerySchema,
   AdminTitlesQuerySchema,
+  BulkDeleteTitlesSchema,
+  CsvImportTitlesSchema,
   BootstrapQuerySchema,
   CatalogQuerySchema,
   CollectionWriteSchema,
@@ -98,6 +100,7 @@ export class ContentController {
     const result = await this.getService().adminListTitles({
       claims,
       status: query.status,
+      types: query.type,
       page: query.page,
       limit: query.limit,
       correlationId: request.id,
@@ -129,6 +132,39 @@ export class ContentController {
       correlationId: request.id,
     });
     return reply.status(201).send({ data: created });
+  };
+
+  adminDeleteTitle = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    await this.getService().adminDeleteTitle({
+      claims,
+      id,
+      correlationId: request.id,
+    });
+    return reply.status(204).send();
+  };
+
+  adminBulkDeleteTitles = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(BulkDeleteTitlesSchema, request.body);
+    const result = await this.getService().adminBulkDeleteTitles({
+      claims,
+      ids: body.ids,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminImportTitlesCsv = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(CsvImportTitlesSchema, request.body);
+    const result = await this.getService().adminImportTitlesCsv({
+      claims,
+      rows: body.rows,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
   };
 
   adminGetTitleSummary = async (request: FastifyRequest, reply: FastifyReply) => {

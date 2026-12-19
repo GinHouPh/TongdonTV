@@ -592,6 +592,33 @@ Recommended: A
 Decision: Human project owner said `"Now Main Hero Banner for Desktop"` on 2026-12-19.
 Outcome: Approved; queued as `TASK-092` on `agent/xx-20261219-120000` (stacked after TASK-091).
 
+## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (Content Studio Improvement: delete action + bulk delete, remove Archive, separate Movies/TV Shows/Live TV/Videos/Shorts libraries with per-media navigation, `Content Studio > Import` menu with TMDB/OMDb/CSV import wizards reworking the CR-031 import card)
+Decisions confirmed by human owner 2026-12-19:
+- Library mapping reuses existing `TitleType` values plus one new `live_tv` type: Movies=`movie`, TV Shows=`series|season|episode`, Live TV=`live_tv`, Videos=`trailer|audio` (+ any unmapped types), Shorts=`short`.
+- Delete = hard delete of the title row (assets/territory-right links removed), guarded: published titles must be unpublished first (`409 ERR_CONFLICT`); UI confirm dialog. Archive action/transition is removed from the Admin UI (backend `archived` enum value retained for one release to avoid breaking stored rows; no UI affordance).
+- One parameterized library/edit page implementation driven by a per-media config (columns/fields per media), not ten duplicated pages.
+- CSV import is server-side: wizard uploads CSV → server validates rows → creates drafts → per-row results.
+Change:
+1. Backend (`TASK-094`, Content module + services + shared models/client + OpenAPI): add `live_tv` to `TitleType` (shared models, OpenAPI enum, DB check constraint via migration if one exists); `GET /admin/titles` gains a `type` query filter (repeatable/comma-separated, OR semantics) so libraries can be server-filtered; add `DELETE /admin/titles/:id` (hard delete, published-guard `409`, audited) and `POST /admin/titles/bulk-delete` (`{ ids: uuid[] }`, per-id results, audited as one action); add `POST /admin/titles/import/csv` accepting `{ rows: TitleWrite[] }` (max 500 rows) that reuses the create path and returns per-row `{ index, slug, status: "created" | "error", error? }` without aborting the batch. DTOs + client methods + OpenAPI operations (`adminDeleteTitle`, `adminBulkDeleteTitles`, `adminImportTitlesCsv`) covered in `openapi.test.ts`.
+2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each → its library route) and Import (→ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
+3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` — `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
+4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source → search → results → confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker → parse/preview (client-side parse of the file only; no keys involved) → column sanity check → submit rows to `adminImportTitlesCsv` → per-row results panel. The CR-031 card is removed from `/content`.
+Why: the single mixed Content Library forces tedious manual type filtering for every media workflow; operators think in Movies/TV/Live/Videos/Shorts. Archive is unused (unpublish + delete covers the lifecycle), and bulk CSV/metadata import is the standard catalog-seeding workflow.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-094` (backend) → `TASK-095` (nav) → `TASK-096` (libraries) → `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
+  Contracts and ADRs: additive OpenAPI ops; `live_tv` added to `TitleType` enum (additive); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PRs
+  Tests: failing-first backend tests (type filter, delete guard/audit, bulk-delete partial results, CSV row results + cap), Admin nav tests, library tests (per-media filter/delete/bulk/axe), wizard tests (TMDb/OMDb/CSV flows, axe)
+  Effort / schedule / risk: ~6-8h across 4 tasks, medium risk (route restructure touches many existing Admin links/tests; mitigated by keeping `/content` and `/content/[id]` URLs stable)
+Options: A (parameterized pages + server-side CSV + hard delete with guard) | B (fully separate pages per media, client-side CSV, soft delete)
+Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
+Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
+Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

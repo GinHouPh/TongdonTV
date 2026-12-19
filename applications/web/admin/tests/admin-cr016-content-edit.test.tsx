@@ -231,8 +231,9 @@ describe("CR-016 StreamIt Content Library Toolbar, DataTable & Dedicated /conten
       </AdminProviders>,
     );
 
-    const backLink = await screen.findByRole("link", { name: /Back to Content Studio/i });
-    expect(backLink).toHaveAttribute("href", "/content");
+    // CR-032: back link returns to the title's media library (series → TV Shows).
+    const backLink = await screen.findByRole("link", { name: /Back to TV Shows/i });
+    expect(backLink).toHaveAttribute("href", "/content/tv");
     expect(await screen.findByLabelText("Edit title name")).toHaveValue("Midnight Signal");
 
     // Tab 1: Metadata & Cast save

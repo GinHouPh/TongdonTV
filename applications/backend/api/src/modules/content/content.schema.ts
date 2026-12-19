@@ -8,6 +8,7 @@ export const TitleTypeSchema = z.enum([
   "short",
   "trailer",
   "audio",
+  "live_tv",
 ]);
 
 export const CastCrewItemSchema = z
@@ -210,9 +211,35 @@ export const BootstrapQuerySchema = z.object({
 
 export const AdminTitlesQuerySchema = z.object({
   status: z.enum(["draft", "review", "approved", "scheduled", "published", "archived"]).optional(),
+  // Repeatable (`?type=series&type=episode`) or comma-separated (`?type=series,episode`);
+  // OR semantics across the listed types (CR-032 per-media libraries).
+  type: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((value) => {
+      if (value === undefined) return undefined;
+      const values = (Array.isArray(value) ? value : [value])
+        .flatMap((entry) => entry.split(","))
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      return values.length > 0 ? values : undefined;
+    })
+    .pipe(z.array(TitleTypeSchema).optional()),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+export const BulkDeleteTitlesSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(500),
+  })
+  .strict();
+
+export const CsvImportTitlesSchema = z
+  .object({
+    rows: z.array(TitleWriteSchema).min(1).max(500),
+  })
+  .strict();
 
 export const AdminExperienceQuerySchema = z.object({
   platform: ExperiencePlatformSchema.default("all"),

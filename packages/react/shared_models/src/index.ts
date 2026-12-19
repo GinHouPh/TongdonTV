@@ -12,7 +12,8 @@ export type DevicePlatform =
   | "tvos"
   | "roku";
 
-export type TitleType = "movie" | "series" | "season" | "episode" | "short" | "trailer" | "audio";
+export type TitleType =
+  "movie" | "series" | "season" | "episode" | "short" | "trailer" | "audio" | "live_tv";
 
 export interface CastCrewMemberDto {
   name: string;

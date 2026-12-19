@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
-  usePathname: () => "/content",
+  usePathname: () => "/content/import",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-import ContentStudioPage from "@/app/content/page";
+// CR-032: the CR-031 import card moved from /content to the /content/import wizards.
+import ContentImportPage from "@/app/content/import/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -38,19 +39,12 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-const EMPTY_LIBRARY = {
-  data: [],
-  pagination: { total: 0, page: 1, limit: 50, pages: 0 },
-};
-
-describe("CR-031 TMDb/OMDb Import Metadata card on Content Studio", () => {
-  it("searches TMDb, imports a result as draft, refreshes the library, and passes axe-core", async () => {
+describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () => {
+  it("searches TMDb, imports a result as draft, and passes axe-core", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    // 1: initial library load
-    fetchSpy.mockResolvedValueOnce(json(EMPTY_LIBRARY));
-    // 2: metadata search
+    // 1: metadata search
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -66,7 +60,7 @@ describe("CR-031 TMDb/OMDb Import Metadata card on Content Studio", () => {
         ],
       }),
     );
-    // 3: import
+    // 2: import
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -90,54 +84,36 @@ describe("CR-031 TMDb/OMDb Import Metadata card on Content Studio", () => {
         201,
       ),
     );
-    // 4: library refresh after import
-    fetchSpy.mockResolvedValueOnce(
-      json({
-        data: [
-          {
-            id: "33333333-3333-4333-8333-333333333333",
-            slug: "the-matrix",
-            type: "movie",
-            title: "The Matrix",
-            maturityRating: "r",
-            genres: ["Action"],
-            editorialStatus: "draft",
-            version: 1,
-          },
-        ],
-        pagination: { total: 1, page: 1, limit: 50, pages: 1 },
-      }),
-    );
 
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <ContentImportPage />
       </AdminProviders>,
     );
 
-    const card = await screen.findByTestId("metadata-import-card");
-    expect(within(card).getByLabelText(/Metadata source/i)).toBeInTheDocument();
-
-    fireEvent.change(within(card).getByLabelText(/Metadata search query/i), {
+    const wizard = await screen.findByTestId("tmdb-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
       target: { value: "The Matrix" },
     });
-    fireEvent.click(within(card).getByRole("button", { name: /Search Metadata/i }));
+    fireEvent.click(within(wizard).getByRole("button", { name: /Search TMDb/i }));
 
-    const results = await within(card).findByTestId("metadata-import-results");
+    const results = await within(wizard).findByTestId("metadata-import-results");
     expect(within(results).getAllByText(/The Matrix/).length).toBeGreaterThan(0);
 
-    const searchCall = fetchSpy.mock.calls[1];
+    const searchCall = fetchSpy.mock.calls[0];
     expect(String(searchCall?.[0])).toContain("/api/v1/admin/titles/import/search");
     expect(JSON.parse(String((searchCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       query: "The Matrix",
     });
 
-    fireEvent.click(within(results).getByRole("button", { name: /Import as Draft.*The Matrix/i }));
+    fireEvent.click(within(results).getByRole("button", { name: /Review The Matrix/i }));
+    const dialog = await screen.findByTestId("import-confirm-dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Confirm Import The Matrix/i }));
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[2];
+    const importCall = fetchSpy.mock.calls[1];
     expect(String(importCall?.[0])).toContain("/api/v1/admin/titles/import");
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
@@ -152,7 +128,6 @@ describe("CR-031 TMDb/OMDb Import Metadata card on Content Studio", () => {
   it("imports directly by OMDb IMDb id", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(json(EMPTY_LIBRARY));
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -176,26 +151,23 @@ describe("CR-031 TMDb/OMDb Import Metadata card on Content Studio", () => {
         201,
       ),
     );
-    fetchSpy.mockResolvedValueOnce(json(EMPTY_LIBRARY));
 
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <ContentImportPage />
       </AdminProviders>,
     );
 
-    const card = await screen.findByTestId("metadata-import-card");
-    fireEvent.change(within(card).getByLabelText(/Metadata source/i), {
-      target: { value: "omdb" },
-    });
-    fireEvent.change(within(card).getByLabelText(/IMDb ID/i), {
+    fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
+    const wizard = await screen.findByTestId("omdb-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/IMDb ID/i), {
       target: { value: "tt0133093" },
     });
-    fireEvent.click(within(card).getByRole("button", { name: /Import by IMDb ID/i }));
+    fireEvent.click(within(wizard).getByRole("button", { name: /Import by IMDb ID/i }));
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[1];
+    const importCall = fetchSpy.mock.calls[0];
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "omdb",
       externalId: "tt0133093",

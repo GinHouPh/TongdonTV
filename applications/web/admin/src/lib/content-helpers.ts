@@ -9,7 +9,82 @@ export const TITLE_TYPES: readonly TitleType[] = [
   "short",
   "trailer",
   "audio",
+  "live_tv",
 ];
+
+/**
+ * CR-032 per-media library config: each Admin library route maps to a set of
+ * `TitleType` values (queried server-side) plus display/edit affordances.
+ * Movies keeps the legacy `/content` route; the CR-031 import card moved to
+ * `/content/import` (TASK-097).
+ */
+export interface MediaLibraryConfig {
+  id: "movies" | "tv" | "live" | "videos" | "shorts";
+  label: string;
+  route: string;
+  types: readonly TitleType[];
+  defaultCreateType: TitleType;
+  /** Extra columns shown in the library table for this media. */
+  showParentColumn: boolean;
+}
+
+export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
+  {
+    id: "movies",
+    label: "Movies",
+    route: "/content",
+    types: ["movie"],
+    defaultCreateType: "movie",
+    showParentColumn: false,
+  },
+  {
+    id: "tv",
+    label: "TV Shows",
+    route: "/content/tv",
+    types: ["series", "season", "episode"],
+    defaultCreateType: "series",
+    showParentColumn: true,
+  },
+  {
+    id: "live",
+    label: "Live TV",
+    route: "/content/live",
+    types: ["live_tv"],
+    defaultCreateType: "live_tv",
+    showParentColumn: false,
+  },
+  {
+    id: "videos",
+    label: "Videos",
+    route: "/content/videos",
+    types: ["trailer", "audio"],
+    defaultCreateType: "trailer",
+    showParentColumn: false,
+  },
+  {
+    id: "shorts",
+    label: "Shorts",
+    route: "/content/shorts",
+    types: ["short"],
+    defaultCreateType: "short",
+    showParentColumn: false,
+  },
+];
+
+/** Longest-prefix route match so `/content/tv` does not fall through to Movies. */
+export function resolveMediaLibrary(pathname: string): MediaLibraryConfig {
+  const matches = MEDIA_LIBRARIES.filter(
+    (lib) => pathname === lib.route || pathname.startsWith(`${lib.route}/`),
+  ).sort((a, b) => b.route.length - a.route.length);
+  return matches[0] ?? MEDIA_LIBRARIES[0]!;
+}
+
+export function mediaLibraryForType(type: string): MediaLibraryConfig {
+  return (
+    MEDIA_LIBRARIES.find((lib) => (lib.types as readonly string[]).includes(type)) ??
+    MEDIA_LIBRARIES[0]!
+  );
+}
 
 export const EDITORIAL_STATUSES = [
   "draft",

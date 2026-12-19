@@ -72,14 +72,17 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
       "aria-pressed",
       "true",
     );
-    expect(within(sidebar).getByRole("link", { name: "Content Studio" })).toBeInTheDocument();
+    // CR-032: the sidebar's Content Studio entry is now the Movies library.
+    expect(within(sidebar).getByRole("link", { name: "Movies" })).toBeInTheDocument();
 
     // 3. Sub-Sidebar (Level 3) sits directly alongside Main Sidebar (same outer grid, before Header's right pane)
     const header = screen.getByRole("banner");
     const subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
     expect(subSidebar.parentElement).toBe(sidebar.parentElement);
     expect(header.parentElement?.contains(subSidebar)).toBe(false);
-    expect(within(subSidebar).getByText(/Content Library/i)).toBeInTheDocument();
+    // CR-032: per-media libraries replace the old Content Library & Filters entry.
+    expect(within(subSidebar).getByText("Create Movie Draft")).toBeInTheDocument();
+    expect(within(subSidebar).queryByText(/Content Library & Filters/i)).not.toBeInTheDocument();
     fireEvent.click(within(subSidebar).getByRole("button", { name: "Close sub-sidebar" }));
     expect(
       screen.queryByRole("complementary", { name: "Level 3 sub-sidebar" }),

@@ -711,4 +711,54 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
       }),
     );
   });
+
+  it("calls CR-032 delete, bulk-delete and CSV import methods", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [{ id: "t-1", status: "deleted" }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [{ index: 0, slug: "csv-one", status: "created", titleId: "t-9" }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("admin-at");
+
+    await client.adminDeleteTitle("t-1");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://127.0.0.1:4000/api/v1/admin/titles/t-1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+
+    const bulk = await client.adminBulkDeleteTitles({ ids: ["t-1"] });
+    expect(bulk.data[0]?.status).toBe("deleted");
+    const csv = await client.adminImportTitlesCsv({
+      rows: [{ slug: "csv-one", type: "movie", title: "CSV One", maturityRating: "pg13" }],
+    });
+    expect(csv.data[0]?.status).toBe("created");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "http://127.0.0.1:4000/api/v1/admin/titles/import/csv",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          rows: [{ slug: "csv-one", type: "movie", title: "CSV One", maturityRating: "pg13" }],
+        }),
+      }),
+    );
+  });
 });

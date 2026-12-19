@@ -18,7 +18,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import {
   ASSET_KINDS,
-  TITLE_TYPES,
+  mediaLibraryForType,
   buildAssetUploadMeta,
   formatCastCrewLines,
   parseCastCrewLines,
@@ -39,6 +39,8 @@ const EDIT_TABS: readonly { id: EditTab; label: string }[] = [
 
 export default function ContentEditPage(): JSX.Element {
   const params = useParams<{ id?: string }>();
+  const [streamUrl, setStreamUrl] = useState("");
+  const [channelNumber, setChannelNumber] = useState("");
   const rawId = params?.id;
   const titleId = Array.isArray(rawId) ? rawId[0] ?? "" : rawId ?? "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
@@ -84,6 +86,10 @@ export default function ContentEditPage(): JSX.Element {
     setEditGenresText((item.genres ?? []).join(", "));
     setEditCastCrewText(formatCastCrewLines(item.castCrew));
     setEditRelatedIdsText((item.relatedTitleIds ?? []).join(", "));
+    // Live TV fields are stored on the title record's stream/channel metadata.
+    const live = (item as { streamUrl?: string; channelNumber?: string });
+    setStreamUrl(live.streamUrl ?? "");
+    setChannelNumber(live.channelNumber ?? "");
   }, []);
 
   const loadTitleAndAssets = useCallback(async () => {
@@ -287,11 +293,11 @@ export default function ContentEditPage(): JSX.Element {
         <section className="td-card admin-edit-hero">
           <div className="admin-edit-hero-left">
             <Link
-              href="/content"
+              href={titleRecord ? mediaLibraryForType(titleRecord.type).route : "/content"}
               className="admin-back-link"
-              data-hint="Return to Content Library"
+              data-hint="Return to the media library"
             >
-              &laquo; Back to Content Studio
+              &laquo; Back to {titleRecord ? mediaLibraryForType(titleRecord.type).label : "Content Studio"}
             </Link>
             {titleRecord ? (
               <div className="admin-media-title-row">
@@ -375,19 +381,40 @@ export default function ContentEditPage(): JSX.Element {
                         value={editType}
                         onChange={(e) => setEditType(e.target.value as TitleType)}
                       >
-                        {TITLE_TYPES.map((t) => (
+                        {mediaLibraryForType(titleRecord.type).types.map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>
                         ))}
                       </select>
                     </label>
-                    <Input
-                      label="Edit parent title ID"
-                      name="editParentTitleId"
-                      value={editParentId}
-                      onChange={(e) => setEditParentId(e.target.value)}
-                    />
+                    {(editType === "season" || editType === "episode") ? (
+                      <Input
+                        label="Parent series/season ID"
+                        name="editParentTitleId"
+                        value={editParentId}
+                        onChange={(e) => setEditParentId(e.target.value)}
+                        placeholder="UUID of the parent series or season"
+                      />
+                    ) : null}
+                    {editType === "live_tv" ? (
+                      <>
+                        <Input
+                          label="Live stream URL"
+                          name="editStreamUrl"
+                          value={streamUrl}
+                          onChange={(e) => setStreamUrl(e.target.value)}
+                          placeholder="https://…/playlist.m3u8"
+                        />
+                        <Input
+                          label="Channel number"
+                          name="editChannelNumber"
+                          value={channelNumber}
+                          onChange={(e) => setChannelNumber(e.target.value)}
+                          placeholder="e.g. 101"
+                        />
+                      </>
+                    ) : null}
                     <Input
                       label="Edit title name"
                       name="editTitle"
@@ -435,7 +462,10 @@ export default function ContentEditPage(): JSX.Element {
                       />
                     </label>
                     <div className="admin-edit-footer admin-col-span-2">
-                      <Link href="/content" className="admin-header-chip-btn">
+                      <Link
+                        href={mediaLibraryForType(titleRecord.type).route}
+                        className="admin-header-chip-btn"
+                      >
                         Cancel
                       </Link>
                       <Button type="submit" loading={busy} hint="Persist metadata changes">
