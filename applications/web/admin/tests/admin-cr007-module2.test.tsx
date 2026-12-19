@@ -4,6 +4,8 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
 import ContentStudioPage from "@/app/content/page";
+import { CreateTitleForm } from "@/components/import/create-title-form";
+import { MEDIA_LIBRARIES } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -13,128 +15,70 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const seriesId = "11111111-1111-4111-8111-111111111111";
+const episodeId = "22222222-2222-4222-8222-222222222222";
+const colId = "33333333-3333-4333-8333-333333333333";
+
+function signInEditor() {
+  useAdminSessionStore.getState().setSession({
+    user: { id: "ed-1", email: "editor@tongdontv.local", status: "active" },
+    accessToken: "ed-jwt",
+    refreshToken: "rt-1",
+    roles: ["content_editor", "reviewer_publisher"],
+    mfaVerified: true,
+  });
+}
+
+function jsonResponse(body: object, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const SERIES_ROW = {
+  id: seriesId,
+  slug: "galaxy-chronicles",
+  type: "series",
+  title: "Galaxy Chronicles",
+  synopsis: "Deep space",
+  maturityRating: "pg13",
+  genres: ["sci-fi"],
+  castCrew: [{ name: "Aria Lin", role: "Creator" }],
+  relatedTitleIds: [],
+  editorialStatus: "draft",
+  version: 1,
+};
+
+const EPISODE_CREATED = {
+  id: episodeId,
+  slug: "galaxy-ep-1",
+  type: "episode",
+  parentTitleId: seriesId,
+  title: "Galaxy Pilot",
+  synopsis: "Episode 1",
+  maturityRating: "pg13",
+  genres: ["sci-fi", "adventure"],
+  castCrew: [{ name: "Sam Park", role: "Director" }],
+  relatedTitleIds: [seriesId],
+  editorialStatus: "draft",
+  version: 1,
+};
+
 describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast & Assets Manager", () => {
-  it("supports hierarchy type/parent/genres/cast creation, per-title Media Assets Manager, and Collections CRUD with 0 axe violations", async () => {
-    useAdminSessionStore.getState().setSession({
-      user: { id: "ed-1", email: "editor@tongdontv.local", status: "active" },
-      accessToken: "ed-jwt",
-      refreshToken: "rt-1",
-      roles: ["content_editor", "reviewer_publisher"],
-      mfaVerified: true,
-    });
-
-    const seriesId = "11111111-1111-4111-8111-111111111111";
-    const episodeId = "22222222-2222-4222-8222-222222222222";
-    const colId = "33333333-3333-4333-8333-333333333333";
-
+  it("creates hierarchy drafts from the standalone create form (moved off the library page)", async () => {
+    signInEditor();
     const fetchSpy = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: [
-              {
-                id: seriesId,
-                slug: "galaxy-chronicles",
-                type: "series",
-                title: "Galaxy Chronicles",
-                synopsis: "Deep space",
-                maturityRating: "pg13",
-                genres: ["sci-fi"],
-                castCrew: [{ name: "Aria Lin", role: "Creator" }],
-                relatedTitleIds: [],
-                editorialStatus: "draft",
-                version: 1,
-              },
-            ],
-            pagination: { total: 1, page: 1, limit: 50, pages: 1 },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: {
-              id: episodeId,
-              slug: "galaxy-ep-1",
-              type: "episode",
-              parentTitleId: seriesId,
-              title: "Galaxy Pilot",
-              synopsis: "Episode 1",
-              maturityRating: "pg13",
-              genres: ["sci-fi", "adventure"],
-              castCrew: [{ name: "Sam Park", role: "Director" }],
-              relatedTitleIds: [seriesId],
-              editorialStatus: "draft",
-              version: 1,
-            },
-          }),
-          { status: 201, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: [
-              {
-                id: seriesId,
-                slug: "galaxy-chronicles",
-                type: "series",
-                title: "Galaxy Chronicles",
-                maturityRating: "pg13",
-                editorialStatus: "draft",
-                version: 1,
-              },
-              {
-                id: episodeId,
-                slug: "galaxy-ep-1",
-                type: "episode",
-                parentTitleId: seriesId,
-                title: "Galaxy Pilot",
-                maturityRating: "pg13",
-                genres: ["sci-fi", "adventure"],
-                editorialStatus: "draft",
-                version: 1,
-              },
-            ],
-            pagination: { total: 2, page: 1, limit: 50, pages: 1 },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ data: [] }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: {
-              id: colId,
-              slug: "sci-fi-essentials",
-              title: "Sci-Fi Essentials",
-              kind: "genre",
-              sortOrder: 1,
-              isActive: true,
-              titleIds: [seriesId],
-            },
-          }),
-          { status: 201, headers: { "content-type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValueOnce(jsonResponse({ data: { ...EPISODE_CREATED } }, 201));
     vi.stubGlobal("fetch", fetchSpy);
 
+    const tvLibrary = MEDIA_LIBRARIES.find((l) => l.id === "tv")!;
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <CreateTitleForm library={tvLibrary} />
       </AdminProviders>,
     );
-
-    expect(await screen.findByText("Galaxy Chronicles")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("New title type"), { target: { value: "episode" } });
     fireEvent.change(screen.getByLabelText("Parent title ID (optional)"), {
@@ -154,6 +98,50 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
     fireEvent.click(screen.getByRole("button", { name: "Create Draft Title" }));
 
     expect(await screen.findByText(/Created draft title Galaxy Pilot/i)).toBeInTheDocument();
+    expect(screen.getByTestId("created-draft-link")).toHaveTextContent("Open Galaxy Pilot");
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
+  it("supports Collections CRUD on the library page with 0 axe violations", async () => {
+    signInEditor();
+
+    const fetchSpy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [SERIES_ROW],
+          pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: [] }))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            data: {
+              id: colId,
+              slug: "sci-fi-essentials",
+              title: "Sci-Fi Essentials",
+              kind: "genre",
+              sortOrder: 1,
+              isActive: true,
+              titleIds: [seriesId],
+            },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { container } = render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    expect(await screen.findByText("Galaxy Chronicles")).toBeInTheDocument();
 
     expect(screen.getByRole("link", { name: "Edit Galaxy Chronicles" })).toHaveAttribute(
       "href",

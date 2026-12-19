@@ -150,7 +150,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-mov-create",
             label: "Create Movie Draft",
-            href: "/content?section=create",
+            href: "/content/new?library=movies",
             description: "Create movie drafts with metadata, genres & cast/crew",
           },
           {
@@ -176,7 +176,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-tv-hierarchy",
             label: "Create Series, Seasons & Episodes",
-            href: "/content/tv?section=create",
+            href: "/content/new?library=tv",
             description: "Create series/season/episode hierarchy and per-episode metadata",
           },
           {
@@ -202,7 +202,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-live-channels",
             label: "Create Channel & Stream",
-            href: "/content/live?section=create",
+            href: "/content/new?library=live",
             description: "Create live channel titles and manage stream metadata",
           },
         ],
@@ -222,7 +222,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-vid-create",
             label: "Create Trailer & Audio",
-            href: "/content/videos?section=create",
+            href: "/content/new?library=videos",
             description: "Create trailer and audio titles",
           },
         ],
@@ -242,7 +242,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-short-create",
             label: "Create Short",
-            href: "/content/shorts?section=create",
+            href: "/content/new?library=shorts",
             description: "Create vertical short-form titles",
           },
         ],

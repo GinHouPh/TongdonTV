@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
   useCallback,
@@ -61,9 +61,10 @@ const DEFAULT_CONTENT_FILTERS = {
 function ContentStudioPageInner(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const pathname = usePathname();
-  // ?section=import|create and ?source=tmdb|omdb|csv deep-links (sidebar
-  // Import/Create entries + legacy /content/import redirects) scroll to the
-  // right section and preselect the import source.
+  // ?section=import and ?source=tmdb|omdb|csv deep-links (sidebar Import
+  // entries + legacy /content/import redirects) scroll to the import section
+  // and preselect the import source. ?section=create deep-links now land on
+  // the dedicated /content/new page (redirected below).
   const searchParams = useSearchParams();
   // CR-032: one parameterized library per media (Movies at /content).
   const library = resolveMediaLibrary(pathname ?? "/content");
@@ -81,22 +82,12 @@ function ContentStudioPageInner(): JSX.Element {
   const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<StudioViewMode>("list");
 
-  const [slug, setSlug] = useState("");
-  const [titleText, setTitleText] = useState("");
-  const [createType, setCreateType] = useState<TitleType>(library.defaultCreateType);
   useEffect(() => {
-    setCreateType(library.defaultCreateType);
     setSelectedIds([]);
     setPendingDelete(null);
     setBulkDeleteConfirmOpen(false);
     setPage(1);
-  }, [library.id, library.defaultCreateType]);
-  const [parentTitleId, setParentTitleId] = useState("");
-  const [maturityRating, setMaturityRating] = useState("pg13");
-  const [synopsis, setSynopsis] = useState("");
-  const [genresText, setGenresText] = useState("");
-  const [castCrewText, setCastCrewText] = useState("");
-  const [relatedIdsText, setRelatedIdsText] = useState("");
+  }, [library.id]);
 
   // CR-032 delete confirms: title pending single delete + bulk pending flag.
   const [pendingDelete, setPendingDelete] = useState<TitleDetailDto | null>(null);
@@ -115,17 +106,21 @@ function ContentStudioPageInner(): JSX.Element {
     if (sourceParam === "omdb" || sourceParam === "csv" || sourceParam === "tmdb") {
       setImportSource(sourceParam);
     }
-    const section = searchParams?.get("section");
-    const anchor =
-      section === "create"
-        ? "create-editorial-draft"
-        : section === "import"
-          ? "library-import"
-          : null;
-    if (anchor) {
-      document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+    if (searchParams?.get("section") === "import") {
+      document.getElementById("library-import")?.scrollIntoView({ block: "start" });
     }
   }, [searchParams]);
+
+  // Legacy ?section=create deep-links (old bookmarks/sidebar entries) route to
+  // the dedicated new-title page for this library.
+  const sectionParam = searchParams?.get("section");
+  const shouldRedirectToCreate = sectionParam === "create";
+  const router = useRouter();
+  useEffect(() => {
+    if (shouldRedirectToCreate) {
+      router.replace(`/content/new?library=${library.id}`);
+    }
+  }, [shouldRedirectToCreate, router, library.id]);
 
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
@@ -308,46 +303,6 @@ function ContentStudioPageInner(): JSX.Element {
     }
   }
 
-  async function handleCreateTitle(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setStatusMessage(null);
-    if (!slug.trim() || !titleText.trim()) {
-      setErrorMessage("Slug and Title are required.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const genres = parseCsvList(genresText);
-      const castCrew = parseCastCrewLines(castCrewText);
-      const relatedTitleIds = parseCsvList(relatedIdsText);
-      const created = await createAdminApiClient().adminCreateTitle({
-        slug: slug.trim(),
-        type: createType,
-        ...(parentTitleId.trim() ? { parentTitleId: parentTitleId.trim() } : {}),
-        title: titleText.trim(),
-        ...(synopsis.trim() ? { synopsis: synopsis.trim() } : {}),
-        maturityRating: maturityRating.trim() || "pg13",
-        ...(genres.length > 0 ? { genres } : {}),
-        ...(castCrew.length > 0 ? { castCrew } : {}),
-        ...(relatedTitleIds.length > 0 ? { relatedTitleIds } : {}),
-      });
-      setStatusMessage(`Created draft title ${created.data.title}`);
-      setSlug("");
-      setTitleText("");
-      setParentTitleId("");
-      setSynopsis("");
-      setGenresText("");
-      setCastCrewText("");
-      setRelatedIdsText("");
-      await refreshTitles();
-    } catch (err) {
-      setErrorMessage(err instanceof ApiClientError ? err.message : "Create title failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
     setErrorMessage(null);
@@ -489,8 +444,8 @@ function ContentStudioPageInner(): JSX.Element {
           <p className="admin-page-subtitle">
             Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
             switch libraries, or <a href="#library-import">import</a> /{" "}
-            <a href="#create-editorial-draft">create</a> {library.label.toLowerCase()} titles
-            below.
+            <Link href={`/content/new?library=${library.id}`}>create</Link>{" "}
+            {library.label.toLowerCase()} titles.
           </p>
         </section>
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
@@ -566,14 +521,14 @@ function ContentStudioPageInner(): JSX.Element {
               Import
             </a>
 
-            <a
-              href="#create-editorial-draft"
+            <Link
+              href={`/content/new?library=${library.id}`}
               className="admin-header-cta"
               title="Create new editorial draft"
               data-hint="Create new editorial draft"
             >
               + New Draft
-            </a>
+            </Link>
           </div>
         </section>
 
@@ -993,9 +948,9 @@ function ContentStudioPageInner(): JSX.Element {
           </Card>
         ) : null}
 
-        {/* Per-library Import + Create (CR-032 follow-up): every library
-            carries its own Import (TMDb/OMDb/CSV, scoped to its types) and
-            Create options — no separate top-level import pages. */}
+        {/* Per-library Import (CR-032 follow-up): every library carries its
+            own Import (TMDb/OMDb/CSV, scoped to its types) — no separate
+            top-level import pages. Create-by-hand lives on /content/new. */}
         <section id="library-import" data-testid="library-import-section">
           <h2 className="admin-section-title">
             Import {library.label} titles
@@ -1057,90 +1012,6 @@ function ContentStudioPageInner(): JSX.Element {
         </section>
 
         <div className="admin-grid-2">
-          <div id="create-editorial-draft">
-            <Card title={`Create ${library.label} Draft`}>
-              <form onSubmit={(e) => void handleCreateTitle(e)} className="admin-form-grid-2">
-                <label htmlFor="create-title-type" className="td-field">
-                  <span className="td-label">New title type</span>
-                  <select
-                    id="create-title-type"
-                    className="td-input"
-                    value={createType}
-                    onChange={(e) => setCreateType(e.target.value as TitleType)}
-                  >
-                    {library.types.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Input
-                  label="Parent title ID (optional)"
-                  name="parentTitleId"
-                  value={parentTitleId}
-                  onChange={(e) => setParentTitleId(e.target.value)}
-                  placeholder="UUID of Series or Season"
-                />
-                <Input
-                  label="Title name"
-                  name="title"
-                  value={titleText}
-                  onChange={(e) => setTitleText(e.target.value)}
-                  placeholder="Night Sky"
-                />
-                <Input
-                  label="URL slug"
-                  name="slug"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  placeholder="night-sky"
-                />
-                <Input
-                  label="Maturity rating"
-                  name="maturityRating"
-                  value={maturityRating}
-                  onChange={(e) => setMaturityRating(e.target.value)}
-                />
-                <Input
-                  label="Synopsis"
-                  name="synopsis"
-                  value={synopsis}
-                  onChange={(e) => setSynopsis(e.target.value)}
-                />
-                <Input
-                  label="Genres (comma-separated)"
-                  name="genres"
-                  value={genresText}
-                  onChange={(e) => setGenresText(e.target.value)}
-                  placeholder="sci-fi, drama"
-                />
-                <Input
-                  label="Related Title IDs (comma-separated UUIDs)"
-                  name="relatedTitleIds"
-                  value={relatedIdsText}
-                  onChange={(e) => setRelatedIdsText(e.target.value)}
-                />
-                <label htmlFor="create-cast-crew" className="td-field admin-col-span-2">
-                  <span className="td-label">Cast &amp; Crew (Name:Role per line)</span>
-                  <textarea
-                    id="create-cast-crew"
-                    rows={2}
-                    className="td-input"
-                    value={castCrewText}
-                    onChange={(e) => setCastCrewText(e.target.value)}
-                    placeholder="Aria Lin:Director"
-                  />
-                </label>
-                <div className="admin-col-span-2">
-                  <Button type="submit" loading={busy} hint="Save new draft title to catalog">
-                    Create Draft Title
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </div>
-
           <Card title="Categories & Collections">
             <div className="admin-stack-md">
               <div>

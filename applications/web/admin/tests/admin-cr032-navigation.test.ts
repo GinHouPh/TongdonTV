@@ -26,14 +26,16 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
   it("puts Import + Create under every library", () => {
     const level3Of = (label: string) =>
       content.level2.find((i) => i.label === label)?.level3 ?? [];
+    // Create-by-hand now lives on its own page (/content/new?library=…);
+    // Import stays embedded in each library (?section=import).
     const cases: Array<[string, string, string]> = [
-      ["Movies", "/content", "movie"],
-      ["TV Shows", "/content/tv", "series"],
-      ["Live TV", "/content/live", "live_tv"],
-      ["Videos", "/content/videos", "trailer"],
-      ["Shorts", "/content/shorts", "short"],
+      ["Movies", "/content", "movies"],
+      ["TV Shows", "/content/tv", "tv"],
+      ["Live TV", "/content/live", "live"],
+      ["Videos", "/content/videos", "videos"],
+      ["Shorts", "/content/shorts", "shorts"],
     ];
-    for (const [label, route] of cases) {
+    for (const [label, route, libraryId] of cases) {
       const items = level3Of(label);
       expect(
         items.some(
@@ -43,7 +45,7 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
       ).toBe(true);
       expect(
         items.some(
-          (i) => /Create/i.test(i.label) && i.href === `${route}?section=create`,
+          (i) => /Create/i.test(i.label) && i.href === `/content/new?library=${libraryId}`,
         ),
         `${label} Create entry`,
       ).toBe(true);

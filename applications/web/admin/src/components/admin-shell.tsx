@@ -53,7 +53,7 @@ function getContextAction(
 ): { label: string; href: string } {
   switch (dockId) {
     case "content":
-      return { label: "+ New Title", href: "/content?section=create" };
+      return { label: "+ New Title", href: "/content/new" };
     case "experience":
       return { label: "10-Foot Preview", href: "/experience/studio?platform=tv" };
     case "infra":
