@@ -643,7 +643,11 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-card-s-main-slider-t-slider')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('desktop-card-s-vertical-t-vertical')),
+    expect(find.byKey(const ValueKey('desktop-vertical-banner-s-vertical')),
+        findsOneWidget);
+    expect(
+        find.byKey(
+            const ValueKey('desktop-vertical-thumb-s-vertical-t-vertical')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('desktop-rank-s-top-t-top')), findsOneWidget);
