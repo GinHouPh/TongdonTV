@@ -1649,6 +1649,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
 **Review required:** no   **Risk:** low
 
+### TASK-090: Build Reusable Main Card Slider Component for Web (`main_card_slider`/`hero_carousel`) with Consumer Web SDUI Renderer & Admin Preview (`CR-028`)
+**Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** Add a reusable `MainCardSlider` component to `packages/react/design_system/**` rendering a typed `main_card_slider`/`hero_carousel` `ExperienceSectionDto` as an interactive landscape card carousel (active slide headline/subheadline/pills/CTA, thumbnail strip with roving selection, keyboard navigation, `maxItems` cap, empty state) per the Crimson-Obsidian Studio design system and the Flutter Desktop landscape pattern. Extend the Consumer Web SDUI renderer in `applications/web/frontend/**` to map slider sections to `MainCardSlider` rendered in authored order on `/browse`. Extend the Admin Studio device preview in `applications/web/admin/**` to render the same component for slider sections. Preserve frozen contracts, Flutter renderers, and Consumer Web auth/playback behavior.
+**Depends on:** TASK-089
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-028`)
+**Context pack:** `main_card_slider` already exists in Admin toolbox, backend `SECTION_TYPES`, shared models/OpenAPI, and Flutter Desktop (landscape rail); Consumer Web renderer from TASK-089 handles only hero types. Section copy overrides (`headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl`) apply to the active slide, mirroring `MainHeroBanner` fallback rules; `maxItems` caps visible slides (default all).
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`, `applications/web/frontend/**`, `applications/web/admin/**`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/shared/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `e2e/**`, `.specs/**`
+**Tests first:** Add design-system Vitest + `axe-core` coverage for `MainCardSlider` (populated slides, thumbnail/keyboard selection, CTA override, `maxItems` cap, empty state) and Consumer Web Vitest for slider mapping (`main_card_slider`, `hero_carousel`, hero regression) with `0` `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system test && pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` (plus Admin build) exits 0.
+**Done when:** Design-system + Consumer Web + Admin tests/typecheck/lint/build pass, a live preview shows the slider rendering Admin content, and `.specs/state/completed/TASK-090.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
+**Review required:** no   **Risk:** low
+
 
 
 

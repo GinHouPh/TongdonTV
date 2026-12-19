@@ -505,6 +505,28 @@ Recommended: A
 Decision: Human project owner requested building the Main Hero Banner component next (`"First lets create the Main Hero Banner Component..."` on 2026-12-19).
 Outcome: Approved on `main`; queued as `TASK-089`.
 
+## CR-028: Reusable Main Card Slider Component for Web (`TASK-090`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"proceed"` after TASK-089 Main Hero Banner delivery — next App Experience widget in toolbox order)
+Change:
+1. Add a reusable `MainCardSlider` React component in `packages/react/design_system/**` rendering a typed `main_card_slider`/`hero_carousel` `ExperienceSectionDto` as an interactive landscape card carousel (active slide headline/subheadline/CTA + thumbnail strip with roving selection, keyboard arrows, `maxItems` cap) following the Crimson-Obsidian Studio design system and the Flutter Desktop landscape rail pattern.
+2. Extend the Consumer Web SDUI renderer in `applications/web/frontend/**` to map `main_card_slider`/`hero_carousel` sections to `MainCardSlider`, rendered in authored section order on `/browse`.
+3. Extend the Admin App Experience Studio preview in `applications/web/admin/**` to render the same `MainCardSlider` component for slider sections.
+4. Preserve the frozen Admin widget type contract, backend/OpenAPI, Flutter Desktop/Mobile renderers, and Consumer Web auth/playback behavior. No backend or contract change.
+Why: Admin authors `main_card_slider` sections and Flutter Desktop renders them as landscape rails, but Consumer Web has no slider component, so Admin-published sliders never appear on Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-090` in `S-010` (Web component rollout; remaining 9 widgets follow as separate tasks)
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `main_card_slider`
+  Tests: Design-system Vitest + axe-core for `MainCardSlider` (slide rendering, selection, keyboard, maxItems, empty state); Consumer Web Vitest for slider mapping with `0` axe-core violations
+  Effort / schedule / risk: < 1h in 1 task, low risk (additive component + renderer branch; stacked on TASK-089 branch pending merge)
+Options: A (shared design-system component consumed by Consumer Web + Admin preview) | B (Consumer-Web-only slider copied into Admin preview)
+Recommended: A
+Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
+Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
