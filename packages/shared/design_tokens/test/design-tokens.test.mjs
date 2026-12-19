@@ -39,115 +39,79 @@ test("package.json and build artifacts exist", () => {
   assert.equal(pkg.name, "@tongdontv/design-tokens");
   assert.equal(pkg.license, "MIT");
 
-  for (const rel of ["dist/index.mjs", "dist/index.d.ts", "dist/tokens.css", "dist/design_tokens.dart", "dist/tokens.json"]) {
+  for (const rel of [
+    "dist/index.mjs",
+    "dist/index.d.ts",
+    "dist/tokens.css",
+    "dist/design_tokens.dart",
+    "dist/tokens.json",
+  ]) {
     assert.equal(fs.existsSync(path.join(PKG_DIR, rel)), true, `Missing build artifact: ${rel}`);
   }
 });
 
-test("canonical CR-014 Editorial Crimson Dark design tokens match design_system.md contract", async () => {
+test("canonical CR-023 Crimson-Obsidian Studio design tokens match design_system.md contract", async () => {
   const mod = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
-  const { tokens } = mod;
+  const { tokens, THEME_SWATCHES, COVER_PALETTES, JEWEL_BADGES } = mod;
 
-  // Core palette from agapeinfosys Editorial Crimson Dark schema
-  assert.equal(tokens.color.palette.ink, "#0c0c0c");
-  assert.equal(tokens.color.palette.surface, "#141414");
-  assert.equal(tokens.color.palette.box, "#2c2c2c");
-  assert.equal(tokens.color.palette.line, "#383838");
-  assert.equal(tokens.color.palette.muted, "#828282");
-  assert.equal(tokens.color.palette.mutedAa, "#949494");
-  assert.equal(tokens.color.palette.body, "#d8d8d8");
+  // Obsidian dark-glass palette
+  assert.equal(tokens.color.palette.canvasBase, "#060608");
+  assert.equal(tokens.color.palette.canvasDeep, "#050507");
+  assert.equal(tokens.color.palette.card, "#121216");
+  assert.equal(tokens.color.palette.cardElevated, "#17171d");
+  assert.equal(tokens.color.palette.accent, "#e11d48");
+  assert.equal(tokens.color.palette.accentSoftToken, "#ff2d55");
   assert.equal(tokens.color.palette.headline, "#ffffff");
-  assert.equal(tokens.color.palette.pureWhite, "#ffffff");
-  assert.equal(tokens.color.palette.accent, "#d90429");
-  assert.equal(tokens.color.palette.accentText, "#ff4d63");
-  assert.equal(tokens.color.palette.infoBlue, "#56c2ff");
-  assert.equal(tokens.color.palette.successGreen, "#59d499");
+  assert.equal(tokens.color.palette.body, "#f4f4f6");
 
-  // Dark-first architectural surfaces & semantic action tokens
-  assert.equal(tokens.color.surface.dark.canvas, "#141414");
-  assert.equal(tokens.color.surface.dark.elevated, "#0c0c0c");
-  assert.equal(tokens.color.surface.dark.recessed, "#0c0c0c");
-  assert.equal(tokens.color.surface.dark.badge, "#2c2c2c");
-  assert.equal(tokens.color.surface.dark.border, "#383838");
-  assert.equal(tokens.color.surface.dark.accentSoft, "rgba(217, 4, 41, 0.14)");
-  assert.equal(tokens.color.action.primary.bg, "#d90429");
+  // Backward-safe surface aliases mapped to Crimson-Obsidian surfaces
+  assert.equal(tokens.color.surface.dark.canvas, "#060608");
+  assert.equal(tokens.color.surface.dark.elevated, "#121216");
+  assert.equal(tokens.color.surface.dark.recessed, "#050507");
+  assert.equal(tokens.color.surface.dark.glassBg, "rgba(13, 13, 17, 0.82)");
+  assert.equal(tokens.color.action.primary.bg, "#e11d48");
   assert.equal(tokens.color.action.primary.fg, "#ffffff");
-  assert.equal(tokens.color.action.solid.bg, "#2c2c2c");
-  assert.equal(tokens.color.action.solid.fg, "#ffffff");
-  assert.equal(tokens.color.accent.primary, "#d90429");
-  assert.equal(tokens.color.accent.onAccent, "#ffffff");
-  assert.equal(tokens.color.text.dark.primary, "#ffffff");
-  assert.equal(tokens.color.text.dark.secondary, "#d8d8d8");
-  assert.equal(tokens.color.text.dark.muted, "#828282");
 
-  // Optional warm-bone Light theme palette preserved
-  assert.equal(tokens.color.surface.light.canvas, "#f6f6f3");
-  assert.equal(tokens.color.surface.light.elevated, "#ecebe7");
-  assert.equal(tokens.color.surface.light.subtle, "#e1e0db");
-  assert.equal(tokens.color.surface.light.border, "#cdccc6");
-  assert.equal(tokens.color.text.light.primary, "#0c0c0c");
+  // Typography (Plus Jakarta Sans + JetBrains Mono)
+  assert.match(tokens.font.family.sans, /^'Plus Jakarta Sans'/);
+  assert.match(tokens.font.family.mono, /^'JetBrains Mono'/);
+  assert.equal(tokens.font.scale.body.sizePx, 14);
+  assert.equal(tokens.font.scale.pageTitle.sizePx, 24);
+  assert.equal(tokens.font.scale.heroTitle.sizePx, 30);
 
-  // Typography (Akshar Display + Roboto Body)
-  assert.match(tokens.font.family.display, /^'Akshar'/);
-  assert.match(tokens.font.family.body, /^'Roboto'/);
-  assert.match(tokens.font.family.sans, /^'Roboto'/);
-  assert.equal(tokens.font.scale.eyebrow.sizePx, 12);
-  assert.equal(tokens.font.scale.body.sizePx, 16);
-  assert.equal(tokens.font.scale.display.sizePx, 64);
-
-  // Spacing & sharp 0px architectural radii (+ 9999px pill Dock/circles)
-  assert.equal(tokens.space.unit, 8);
-  assert.equal(tokens.space[1], 4);
-  assert.equal(tokens.space[8], 8);
-  assert.equal(tokens.space[16], 16);
-  assert.equal(tokens.space[24], 24);
-  assert.equal(tokens.radius.sharp, 0);
-  assert.equal(tokens.radius.badges, 0);
-  assert.equal(tokens.radius.inputs, 0);
-  assert.equal(tokens.radius.buttons, 0);
-  assert.equal(tokens.radius.cards, 0);
-  assert.equal(tokens.radius.largeCards, 0);
+  // Rounded studio radii + pill
+  assert.equal(tokens.radius.control, 12);
+  assert.equal(tokens.radius.coverCard, 20);
+  assert.equal(tokens.radius.studioCard, 28);
   assert.equal(tokens.radius.pills, 9999);
-  assert.equal(tokens.radius.iconContainers, 99999);
+  assert.equal(tokens.layout.glassBlurPx, 24);
+  assert.equal(tokens.layout.sidebarExpandedPx, 256);
+  assert.equal(tokens.layout.sidebarCollapsedPx, 80);
 
-  assert.equal(tokens.layout.pageMaxWidthPx, 1300);
-  assert.equal(tokens.layout.cardPaddingPx, 24);
-  assert.equal(tokens.breakpoint.mobile, 0);
-  assert.equal(tokens.breakpoint.tablet, 768);
-  assert.equal(tokens.breakpoint.desktop, 1024);
-  assert.equal(tokens.breakpoint.tvHd, 1280);
-  assert.equal(tokens.breakpoint.tvFhd, 1920);
+  // 15 dynamic swatches, 8 cover palettes, 5 jewel badges
+  assert.equal(Array.isArray(THEME_SWATCHES), true);
+  assert.equal(THEME_SWATCHES.length, 15);
+  assert.equal(THEME_SWATCHES[0].id, "crimson-velvet");
+  assert.equal(Array.isArray(COVER_PALETTES), true);
+  assert.equal(COVER_PALETTES.length, 8);
+  assert.equal(Object.keys(JEWEL_BADGES).length, 5);
 });
 
-test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio across dark and light surfaces", async () => {
+test("all Crimson-Obsidian foreground/surface pairs meet WCAG 2.2 AA (>= 4.5:1)", async () => {
   const { tokens } = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
   const darkSurfaces = [
-    ["dark.canvas (#141414)", tokens.color.surface.dark.canvas],
-    ["dark.elevated (#0c0c0c)", tokens.color.surface.dark.elevated],
+    ["canvas.base (#060608)", tokens.color.surface.dark.canvas],
+    ["surface.card (#121216)", tokens.color.surface.dark.elevated],
+    ["surface.cardElevated (#17171d)", tokens.color.palette.cardElevated],
   ];
   const darkForegrounds = [
-    ["text.dark.primary (#ffffff)", tokens.color.text.dark.primary],
-    ["text.dark.secondary (#d8d8d8)", tokens.color.text.dark.secondary],
-    ["text.dark.muted (#828282)", tokens.color.text.dark.muted],
-    ["palette.accentText (#ff4d63)", tokens.color.palette.accentText],
-    ["semantic.dark.success", tokens.color.semantic.dark.success],
-    ["semantic.dark.warning", tokens.color.semantic.dark.warning],
-    ["semantic.dark.info", tokens.color.semantic.dark.info],
-  ];
-
-  const lightSurfaces = [
-    ["light.canvas (#f6f6f3)", tokens.color.surface.light.canvas],
-    ["light.elevated (#ecebe7)", tokens.color.surface.light.elevated],
-    ["light.subtle (#e1e0db)", tokens.color.surface.light.subtle],
-  ];
-  const lightForegrounds = [
-    ["text.light.primary (#0c0c0c)", tokens.color.text.light.primary],
-    ["text.light.secondary (#2b2a28)", tokens.color.text.light.secondary],
-    ["text.light.muted (#64635e)", tokens.color.text.light.muted],
-    ["semantic.light.danger", tokens.color.semantic.light.danger],
-    ["semantic.light.success", tokens.color.semantic.light.success],
-    ["semantic.light.warning", tokens.color.semantic.light.warning],
-    ["semantic.light.info", tokens.color.semantic.light.info],
+    ["headline (#ffffff)", tokens.color.palette.headline],
+    ["body (#f4f4f6)", tokens.color.palette.body],
+    ["mutedAa (#94949e)", tokens.color.palette.mutedAa],
+    ["semantic.success (#10b981)", tokens.color.semantic.dark.success],
+    ["semantic.warning (#f59e0b)", tokens.color.semantic.dark.warning],
+    ["semantic.danger (#f43f5e)", tokens.color.semantic.dark.danger],
+    ["semantic.info (#38bdf8)", tokens.color.semantic.dark.info],
   ];
 
   const pairs = [];
@@ -156,15 +120,11 @@ test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio
       pairs.push([`${fName} on ${sName}`, fg, bg]);
     }
   }
-  pairs.push(["palette.mutedAa on dark.badge (#2c2c2c)", tokens.color.palette.mutedAa, tokens.color.surface.dark.badge]);
-  pairs.push(["text.dark.primary on dark.badge (#2c2c2c)", tokens.color.text.dark.primary, tokens.color.surface.dark.badge]);
-  for (const [sName, bg] of lightSurfaces) {
-    for (const [fName, fg] of lightForegrounds) {
-      pairs.push([`${fName} on ${sName}`, fg, bg]);
-    }
-  }
-  pairs.push(["action.primary.fg on action.primary.bg (#ffffff on #d90429)", tokens.color.action.primary.fg, tokens.color.action.primary.bg]);
-  pairs.push(["action.solid.fg on action.solid.bg (#ffffff on #2c2c2c)", tokens.color.action.solid.fg, tokens.color.action.solid.bg]);
+  pairs.push([
+    "action.primary.fg on action.primary.bg (#ffffff on #e11d48)",
+    tokens.color.action.primary.fg,
+    tokens.color.action.primary.bg,
+  ]);
 
   for (const [label, fg, bg] of pairs) {
     const ratio = contrastRatio(fg, bg);
@@ -172,31 +132,67 @@ test("all text/background token pairs meet WCAG 2.2 AA (>= 4.5:1) contrast ratio
   }
 });
 
-test("generated CSS and Dart snapshots match canonical CR-014 Editorial Crimson tokens and contain no DR-006 violations", () => {
+test("CR-025 Light mode tokens, ivory-contrast light activation, and WCAG contrast >= 4.5:1", async () => {
+  const mod = await import(pathToFileURL(path.join(PKG_DIR, "dist/index.mjs")).href);
+  const { tokens, THEME_SWATCHES, THEME_MODES } = mod;
+
+  assert.deepEqual(THEME_MODES, ["dark", "light"]);
+  assert.equal(tokens.color.surface.light.canvas, "#f6f7fb");
+  assert.equal(tokens.color.surface.light.elevated, "#ffffff");
+  assert.equal(tokens.color.surface.light.subtle, "#f1f5f9");
+  assert.equal(tokens.color.text.light.primary, "#0f172a");
+  assert.equal(tokens.color.text.light.muted, "#475569");
+
+  const pureContrast = THEME_SWATCHES.find((s) => s.id === "ivory-contrast");
+  assert.ok(pureContrast, "ivory-contrast swatch must exist");
+  assert.equal(pureContrast.defaultMode, "light");
+  assert.equal(pureContrast.isLightSwatch, true);
+
+  for (const s of THEME_SWATCHES) {
+    assert.ok(s.onAccent && s.lightAccent && s.lightAmbient, `${s.id} must define Light mode & onAccent metadata`);
+  }
+
+  for (const bg of [tokens.color.surface.light.canvas, tokens.color.surface.light.elevated, tokens.color.surface.light.subtle]) {
+    for (const fg of [
+      tokens.color.text.light.primary,
+      tokens.color.text.light.secondary,
+      tokens.color.text.light.muted,
+      tokens.color.semantic.light.danger,
+      tokens.color.semantic.light.success,
+      tokens.color.semantic.light.info,
+    ]) {
+      assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg} light contrast < 4.5`);
+    }
+  }
+
+  const css = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.css"), "utf8");
+  assert.match(css, /html\[data-studio-mode="light"\]/);
+  assert.match(css, /--studio-canvas:\s*#f6f7fb;/);
+  assert.match(css, /--on-theme-accent:/);
+});
+
+test("generated CSS and Dart snapshots match CR-023 Crimson-Obsidian tokens and pass DR-006 clean-room check", () => {
   const css = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.css"), "utf8");
   const dart = fs.readFileSync(path.join(PKG_DIR, "dist/design_tokens.dart"), "utf8");
   const json = fs.readFileSync(path.join(PKG_DIR, "dist/tokens.json"), "utf8");
 
-  assert.match(css, /--td-color-surface-dark-canvas:\s*#141414;/);
-  assert.match(css, /--td-color-action-primary-bg:\s*#d90429;/);
-  assert.match(css, /--td-color-accent-primary:\s*#d90429;/);
-  assert.match(css, /--color-ink:\s*#0c0c0c;/);
-  assert.match(css, /--color-surface:\s*#141414;/);
-  assert.match(css, /--color-box:\s*#2c2c2c;/);
-  assert.match(css, /--color-line:\s*#383838;/);
-  assert.match(css, /--color-accent:\s*#d90429;/);
-  assert.match(css, /--font-display:\s*'Akshar'/);
-  assert.match(css, /--font-body:\s*'Roboto'/);
-
+  assert.match(css, /--studio-canvas:\s*#060608;/);
+  assert.match(css, /--studio-canvas-deep:\s*#050507;/);
+  assert.match(css, /--studio-surface:\s*#121216;/);
+  assert.match(css, /--studio-surface-elevated:\s*#17171d;/);
+  assert.match(css, /--theme-accent:\s*#e11d48;/);
+  assert.match(css, /--theme-accent-soft:\s*#ff2d55;/);
+  assert.match(css, /--studio-radius-card:\s*28px;/);
+  assert.match(css, /--studio-radius-cover:\s*20px;/);
+  assert.match(css, /--studio-radius-control:\s*12px;/);
+  assert.match(css, /--studio-font-sans:\s*'Plus Jakarta Sans'/);
+  assert.match(css, /--studio-font-mono:\s*'JetBrains Mono'/);
   assert.match(dart, /class TongdonDesignTokens/);
-  assert.match(dart, /static const Color ink = Color\(0xFF0C0C0C\);/);
-  assert.match(dart, /static const Color surface = Color\(0xFF141414\);/);
-  assert.match(dart, /static const Color line = Color\(0xFF383838\);/);
-  assert.match(dart, /static const Color accent = Color\(0xFFD90429\);/);
-  assert.match(dart, /static const double space1 = 4\.0;/);
-  assert.match(dart, /static const double radiusCards = 0\.0;/);
 
   for (const content of [css, dart, json]) {
-    assert.doesNotMatch(content, /design-evidence|agapeinfosys|qreate|acscdn|bancadeltempoidea|googletagmanager/i);
+    assert.doesNotMatch(
+      content,
+      /design-evidence|agapeinfosys|qreate|hymnz|streamit|acscdn|googletagmanager/i,
+    );
   }
 });

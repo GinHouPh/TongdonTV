@@ -11,12 +11,14 @@ import {
   type ContentRepository,
 } from "./content.repository.js";
 import { ContentService } from "./content.service.js";
+import type { MetadataImportFetch } from "./metadata-import.client.js";
 
 export const prefix = "/";
 
 export interface ContentRouterOptions {
   repository?: ContentRepository | undefined;
   jwtPublicKeyPem?: string | undefined;
+  metadataImportFetch?: MetadataImportFetch | undefined;
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
@@ -54,7 +56,9 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
         ownedPgClient = createPostgresClient({ connectionString: databaseUrl });
         repo = createPostgresContentRepository(ownedPgClient.pool);
       }
-      serviceInstance = new ContentService(repo);
+      serviceInstance = new ContentService(repo, {
+        metadataImportFetch: options.metadataImportFetch ?? undefined,
+      });
       return serviceInstance;
     };
 
@@ -77,9 +81,14 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.get("/catalog/search", controller.searchCatalog);
     app.get("/catalog/titles/:slug", controller.getCatalogTitle);
 
+    app.post("/admin/titles/import/search", controller.adminSearchMetadataImport);
+    app.post("/admin/titles/import", controller.adminImportMetadataTitle);
+    app.post("/admin/titles/import/csv", controller.adminImportTitlesCsv);
+    app.post("/admin/titles/bulk-delete", controller.adminBulkDeleteTitles);
     app.get("/admin/titles", controller.adminListTitles);
     app.get("/admin/titles/summary", controller.adminGetTitleSummary);
     app.post("/admin/titles", controller.adminCreateTitle);
+    app.delete("/admin/titles/:id", controller.adminDeleteTitle);
     app.patch("/admin/titles/:id", controller.adminUpdateTitle);
     app.post("/admin/titles/:id/transition", controller.transitionTitle);
     app.post("/admin/titles/:id/territories", controller.upsertTerritoryRight);

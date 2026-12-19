@@ -72,14 +72,17 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
       "aria-pressed",
       "true",
     );
-    expect(within(sidebar).getByRole("link", { name: "Content Studio" })).toBeInTheDocument();
+    // CR-032: the sidebar's Content Studio entry is now the Movies library.
+    expect(within(sidebar).getByRole("link", { name: "Movies" })).toBeInTheDocument();
 
     // 3. Sub-Sidebar (Level 3) sits directly alongside Main Sidebar (same outer grid, before Header's right pane)
     const header = screen.getByRole("banner");
     const subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
     expect(subSidebar.parentElement).toBe(sidebar.parentElement);
     expect(header.parentElement?.contains(subSidebar)).toBe(false);
-    expect(within(subSidebar).getByText(/Content Library/i)).toBeInTheDocument();
+    // CR-032: per-media libraries replace the old Content Library & Filters entry.
+    expect(within(subSidebar).getByText("Create Movie Draft")).toBeInTheDocument();
+    expect(within(subSidebar).queryByText(/Content Library & Filters/i)).not.toBeInTheDocument();
     fireEvent.click(within(subSidebar).getByRole("button", { name: "Close sub-sidebar" }));
     expect(
       screen.queryByRole("complementary", { name: "Level 3 sub-sidebar" }),
@@ -151,5 +154,11 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(css).toContain("@keyframes adminSubSidebarIn");
     expect(css).toContain("@keyframes adminDockLabelIn");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none/);
+
+    // 5. TASK-072 Global compact Admin UI scale: 13px root rem base, 184px twin sidebars, compact controls
+    expect(css).toMatch(/html\s*\{[\s\S]*?font-size:\s*13px/);
+    expect(css).toMatch(/\.admin-workspace\[data-subsidebar-open="true"\]\s*\{\s*grid-template-columns:\s*184px\s+184px/);
+    expect(css).toMatch(/\.admin-workspace\s+\.td-btn\s*\{[\s\S]*?min-height:\s*28px/);
+    expect(css).toMatch(/\.admin-workspace\s+\.td-card\s*\{[\s\S]*?padding:\s*10px\s+12px/);
   });
 });

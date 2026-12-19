@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
+import { initStudioTheme } from "@tongdontv/react-design-system";
 import { subscribeCrossTabSignOut } from "@/lib/cross-tab-auth";
 import { useSessionStore } from "@/stores/session-store";
 
@@ -17,6 +18,10 @@ export function Providers({ children }: { children: ReactNode }): JSX.Element {
         },
       }),
   );
+
+  useEffect(() => {
+    initStudioTheme();
+  }, []);
 
   useEffect(() => {
     return subscribeCrossTabSignOut(() => {

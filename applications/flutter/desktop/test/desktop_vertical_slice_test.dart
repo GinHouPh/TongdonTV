@@ -5,11 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
+import 'desktop_test_fixtures.dart';
+
 class _DesktopSliceAdapter implements HttpClientAdapter {
   bool playbackAllowed = false;
+  final List<String> bootstrapPlatforms = [];
+  final List<String> bootstrapPageSlugs = [];
 
   @override
   void close({bool force = false}) {}
@@ -31,9 +37,17 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
     switch (options.path) {
       case '/api/v1/auth/login':
         return _json({
-          'user': {'id': 'u-1', 'email': 'desk@tongdontv.local', 'status': 'active'},
+          'user': {
+            'id': 'u-1',
+            'email': 'desk@tongdontv.local',
+            'status': 'active'
+          },
           'mfaRequired': false,
-          'tokens': {'accessToken': 'at-d', 'refreshToken': 'rt-d', 'expiresIn': 900},
+          'tokens': {
+            'accessToken': 'at-d',
+            'refreshToken': 'rt-d',
+            'expiresIn': 900
+          },
         }, 200);
       case '/api/v1/profiles':
         return _json({
@@ -59,26 +73,34 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
             },
           ],
         }, 200);
-      case '/api/v1/experience/home':
-        return _json({
-          'hero': null,
-          'rails': [
-            {
-              'id': 'r-1',
-              'title': 'Desktop Picks',
-              'items': [
-                {
-                  'id': 't-1',
-                  'slug': 'solar-forge',
-                  'type': 'movie',
-                  'title': 'Solar Forge',
-                  'synopsis': 'Widescreen epic',
-                  'maturityRating': 'pg13',
-                },
-              ],
-            },
-          ],
-        }, 200);
+      case '/api/v1/experience/bootstrap':
+        bootstrapPlatforms.add(
+          options.queryParameters['platform']?.toString() ?? '',
+        );
+        final pageSlug =
+            options.queryParameters['pageSlug']?.toString() ?? 'home';
+        bootstrapPageSlugs.add(pageSlug);
+        return _json(
+          bootstrapJson(
+            pageSlug: pageSlug,
+            sections: [
+              {
+                'id': 'r-1',
+                'type': 'collection_rail',
+                'title': 'Desktop Picks',
+                'items': [
+                  titleJson(
+                    slug: 'solar-forge',
+                    title: 'Solar Forge',
+                    maturityRating: 'pg13',
+                    synopsis: 'Widescreen epic',
+                  ),
+                ],
+              },
+            ],
+          ),
+          200,
+        );
       case '/api/v1/me/continue-watching':
         return _json({'data': []}, 200);
       case '/api/v1/catalog/titles/solar-forge':
@@ -130,7 +152,8 @@ class _DesktopSliceAdapter implements HttpClientAdapter {
         return _json({
           'sessionId': 'sess-desk-1',
           'protocol': 'hls',
-          'streamUrl': 'http://localhost:8888/packaged/t-1/master.m3u8?token=secret',
+          'streamUrl':
+              'http://localhost:8888/packaged/t-1/master.m3u8?token=secret',
           'expiresAt': '2026-12-12T19:00:00Z',
           'heartbeatIntervalSec': 30,
           'captions': [],
@@ -159,12 +182,19 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [tongdonClientProvider.overrideWithValue(client)],
+        overrides: [
+          tongdonClientProvider.overrideWithValue(client),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
+        ],
         child: const TongdonDesktopApp(),
       ),
     );
 
-    await tester.enterText(find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
+    await tester.enterText(
+        find.byKey(const Key('desktop-login-email')), 'desk@tongdontv.local');
     await tester.enterText(
       find.byKey(const Key('desktop-login-password')),
       'VeryStrongPassword!123',
@@ -172,10 +202,16 @@ void main() {
     await tester.tap(find.byKey(const Key('desktop-login-submit')));
     await tester.pumpAndSettle();
 
-    // Switch to Browse via NavigationRail
+    expect(adapter.bootstrapPlatforms, isNotEmpty);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
+
+    // Switch to Browse via the library header action
     await tester.tap(find.byKey(const Key('desktop-nav-browse')));
     await tester.pumpAndSettle();
     expect(find.text('Desktop Picks'), findsOneWidget);
+    expect(adapter.bootstrapPageSlugs, contains('browse'));
 
     await tester.tap(find.text('Solar Forge').first);
     await tester.pumpAndSettle();
@@ -184,7 +220,8 @@ void main() {
     // Negative: geo-block denial
     await tester.tap(find.byKey(const Key('desktop-watch-now')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Geo-blocked in current region'), findsOneWidget);
+    expect(
+        find.textContaining('Geo-blocked in current region'), findsOneWidget);
 
     // Positive: authorized clear HLS playback
     adapter.playbackAllowed = true;

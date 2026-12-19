@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
@@ -36,6 +36,7 @@ function signInEditor() {
 }
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   useAdminSessionStore.getState().clearSession();
 });
@@ -178,6 +179,172 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
     await waitFor(() => {
       expect(screen.queryByText("Movies")).not.toBeInTheDocument();
     });
+
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
+  it("shows each page layout as an expandable Hierarchy View tree", async () => {
+    signInEditor();
+
+    const pagesDb = [
+      {
+        pageSlug: "home",
+        pageName: "Mix",
+        description: "Primary OTT home",
+        platform: "all",
+        status: "published",
+        version: 1,
+        sectionCount: 1,
+        publishedAt: "2026-12-15T06:00:00Z",
+        updatedAt: "2026-12-15T06:00:00Z",
+      },
+      {
+        pageSlug: "movies",
+        pageName: "Movies",
+        description: "Catalog films",
+        platform: "web",
+        status: "published",
+        version: 2,
+        sectionCount: 1,
+        publishedAt: "2026-12-15T05:00:00Z",
+        updatedAt: "2026-12-15T05:00:00Z",
+      },
+    ];
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = resolveFetchUrl(input);
+      if (url.includes("/api/v1/admin/experience/pages")) {
+        return jsonOk({ data: pagesDb });
+      }
+      if (url.includes("/api/v1/admin/experience") && url.includes("pageSlug=home")) {
+        return jsonOk({
+          id: "exp-home",
+          pageSlug: "home",
+          platform: "all",
+          status: "published",
+          version: 1,
+          pageMeta: { pageName: "Mix", description: "Primary OTT home" },
+          hero: null,
+          sections: [
+            {
+              id: "sec-hero-home",
+              type: "main_banner",
+              title: "Mix",
+              headline: "Mix",
+              ctaLabel: "Watch Now",
+              ctaHref: "/p/home",
+              items: [],
+            },
+          ],
+          rails: [],
+        });
+      }
+      if (url.includes("/api/v1/admin/experience") && url.includes("pageSlug=movies")) {
+        return jsonOk({
+          id: "exp-movies",
+          pageSlug: "movies",
+          platform: "web",
+          status: "published",
+          version: 2,
+          pageMeta: { pageName: "Movies", description: "Catalog films" },
+          hero: null,
+          sections: [
+            {
+              id: "sec-rail-movies",
+              type: "collection_rail",
+              title: "Trending Movies",
+              cardStyle: "portrait",
+              items: [
+                {
+                  id: "t-1",
+                  slug: "horizon-signal",
+                  title: "Horizon Signal",
+                  type: "movie",
+                  maturityRating: "PG13",
+                  genres: ["Sci-Fi", "Thriller"],
+                  synopsis: "A signal from the edge of the solar system.",
+                },
+                {
+                  id: "t-2",
+                  slug: "neon-meridian",
+                  title: "Neon Meridian",
+                  type: "series",
+                  maturityRating: "TV-MA",
+                },
+              ],
+            },
+            {
+              id: "sec-promo-movies",
+              type: "simple_banner",
+              title: "Weekend Premiere",
+              headline: "Weekend Premiere",
+              ctaLabel: "Watch Now",
+              ctaHref: "/p/movies",
+              items: [],
+            },
+          ],
+          rails: [],
+        });
+      }
+      return jsonOk({});
+    });
+
+    const { container } = render(
+      <AdminProviders>
+        <ExperiencePagesDirectoryPage />
+      </AdminProviders>,
+    );
+
+    expect(await screen.findByText("Mix")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hierarchy View" }));
+
+    expect(await screen.findByTestId("exp-pages-hierarchy")).toBeInTheDocument();
+    expect(await screen.findByText("Main Hero Banner (main_banner)")).toBeInTheDocument();
+    expect(await screen.findByText("Collection Card Rail (collection_rail)")).toBeInTheDocument();
+    expect(screen.getByText("Simple Banner (simple_banner)")).toBeInTheDocument();
+    expect(screen.getByText("Bound titles")).toBeInTheDocument();
+    expect(screen.getByText("2 title(s)")).toBeInTheDocument();
+    expect(screen.getAllByText("Watch Now → /p/home").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId("exp-hierarchy-page-home-all")).toBeInTheDocument();
+    expect(screen.getByTestId("exp-hierarchy-page-movies-web")).toBeInTheDocument();
+
+    // Section widgets are expanded into their concrete child components.
+    expect(screen.getAllByText("Hero component").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Banner component")).toBeInTheDocument();
+    expect(screen.getByText("Movie Card")).toBeInTheDocument();
+    expect(screen.getByText("TV Show Card")).toBeInTheDocument();
+    expect(screen.getAllByText("Horizon Signal").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Neon Meridian").length).toBeGreaterThanOrEqual(1);
+    // Card components carry the bound title metadata.
+    expect(screen.getAllByText("Maturity rating").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("PG13")).toBeInTheDocument();
+    expect(screen.getByText("TV-MA")).toBeInTheDocument();
+    expect(screen.getByText("Sci-Fi, Thriller")).toBeInTheDocument();
+    expect(screen.getByText("A signal from the edge of the solar system.")).toBeInTheDocument();
+    expect(screen.getByText("/horizon-signal")).toBeInTheDocument();
+
+    // Layouts are fetched per page from the admin experience endpoint.
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("pageSlug=home"),
+        expect.objectContaining({ method: "GET" }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("pageSlug=movies"),
+        expect.objectContaining({ method: "GET" }),
+      );
+    });
+
+    // Collapsing a page hides its tree body and flips aria-expanded.
+    const collapseHome = screen.getByRole("button", { name: "Collapse Mix layout hierarchy" });
+    expect(collapseHome).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(collapseHome);
+    expect(screen.queryAllByText("Watch Now → /p/home")).toHaveLength(0);
+    expect(screen.queryAllByText("Hero component")).toHaveLength(0);
+    expect(
+      screen.getByRole("button", { name: "Expand Mix layout hierarchy" }),
+    ).toHaveAttribute("aria-expanded", "false");
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);

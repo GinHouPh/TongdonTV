@@ -27,9 +27,31 @@ export function AdminBrandMark(): JSX.Element {
       aria-hidden="true"
       className="admin-brand-svg"
     >
-      <rect x="2" y="2" width="20" height="20" fill="#d90429" />
-      <path d="M8 8.5H16M12 8.5V16.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="square" />
-      <rect x="15" y="14" width="3" height="3" fill="#ffffff" />
+      <rect x="2" y="2" width="20" height="20" rx="6" fill="var(--theme-accent, #e11d48)" />
+      <path d="M8 8.5H16M12 8.5V16.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="15" y="14" width="3" height="3" rx="1" fill="#ffffff" />
+    </svg>
+  );
+}
+
+export function PaletteSwatchIcon(): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="9.5" cy="9.5" r="1.4" fill="currentColor" />
+      <circle cx="14.5" cy="9.5" r="1.4" fill="currentColor" />
+      <circle cx="9" cy="14" r="1.4" fill="currentColor" />
+      <circle cx="15" cy="14" r="1.4" fill="currentColor" />
     </svg>
   );
 }
@@ -311,6 +333,28 @@ export function CheckPublishIcon(): JSX.Element {
       aria-hidden="true"
     >
       <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+export function TrashDeleteIcon(): JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
     </svg>
   );
 }

@@ -376,6 +376,249 @@ Recommended: A
 Decision: Human project owner approved the proposed plan in chat on 2026-12-15, Option A.
 Outcome: Plan contracts and dependency updates prepared on branch agent/cx-20261215-171005; integrate the plan update and record baseline/v3 per change-control protocol. No application code or contract changes are included in CR-020.
 
+## CR-022: Native Desktop App Experience Shell, Pages and Widget Renderers (TASK-077)
+Status: approved
+Class: scope
+Proposed by: orchestrator/xx-20261217-001916   Date: 2026-12-17   Raised from: human direction (`"implement the Desktop (Flutter) UI/UX redesign per the design brief"`)
+Change:
+1. Add follow-on slice S-009 for Flutter Desktop consumption of the existing App Experience bootstrap contract, scoped only to `applications/flutter/desktop/**`.
+2. Add TASK-077 for the custom borderless rounded Desktop window shell, three-area Admin-driven header (logo / navigation / actions + window controls), bootstrap-driven navigation and pages, native Desktop renderers for all 12 existing App Experience widget types, and Desktop-native Mix/Movies/TV Shows/Videos/Shorts/Live TV/Genres/Dramas page layouts with graceful fallback when Admin data is not published for desktop.
+3. Preserve the frozen `GET /api/v1/experience/bootstrap` contract, all shared Flutter packages (`design_system`, `networking`, `playback`), backend, Admin, Mobile and E2E scopes, and existing Desktop auth/profile/device/plans/playback/resume/shortcut behavior.
+4. Update `execution/milestones.md`, `execution/dependency_graph.md`, `state/traceability.md` and regenerate `coordination/task_board.md`.
+Why: Admin authors multi-page App Experience structures and exposes them through the bootstrap endpoint, but the Flutter Desktop client still uses the legacy `NavigationRail` shell with `getHomeExperience` rails and renders none of the Admin-authored pages, navigation, appearance, or 12 widget types natively.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002, DR-005, DR-006
+  Slices and tasks: Adds S-009 (M3 follow-on) with TASK-077; depends on completed TASK-013, TASK-020, TASK-073, TASK-075. Does not depend on proposed contract CR-021 (Desktop uses existing section `artworkUrl`/placeholders).
+  Contracts and ADRs: No contract change; preserves ADR-010, `contracts/api_contracts.md`, `contracts/ui_contracts.md` and current module boundaries.
+  Tests: Desktop Flutter widget tests for bootstrap loading (`platform=desktop`), header/navigation/window controls, all 12 section renderers, page templates and fallbacks, hover-zoom card behavior, and preserved auth/playback/resume/shortcut flows.
+  Effort / schedule / risk: ~6-9 active hours in one task; medium risk because the frameless rounded shell touches the native Windows/macOS/Linux runners while preserving existing behavior.
+Options: A (consume the frozen bootstrap contract and render native Desktop UI in `applications/flutter/desktop/**`) | B (limit work to visual restyling of the existing rail shell without Admin-driven pages)
+Recommended: A
+Decision: Human project owner requested the Desktop UI/UX redesign in chat on 2026-12-17, Option A approved.
+Outcome: Scope and task registered on `agent/xx-20261217-001916`; no contract or shared-package changes included.
+
+## CR-023: Adopt Crimson-Obsidian Studio Design Schema Across Web Tokens, React UI Kit, Admin Console & Consumer Web (`TASK-078`–`TASK-082`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0045   Date: 2026-12-19   Raised from: human direction (`"I am still not satisfied with the design system, lets change once more time; review D:\PROJECTS\TongdonTV\design-evidence\design-schema and apply"` + confirmed Web Only scope & preserved 3-level Admin shell)
+Change:
+1. Update `contracts/design_system.md` to replace `CR-014` Editorial Crimson Dark sharp `0px` architectural tokens with the clean-room `DR-006` **Crimson-Obsidian Studio** design system from `design-evidence/design-schema`:
+   - Deep obsidian canvas (`#060608` base, `#050507` pitch auth canvas) lit by ambient radial glow stages (`--theme-ambient` -> `--theme-ambient-mid`), frosted obsidian glass (`rgba(13, 13, 17, 0.82)` + `backdrop-filter: blur(24px)`), `#121216` / `#17171d` surfaces, and `1px solid rgba(255, 255, 255, 0.075)` hairlines.
+   - Default `Crimson Velvet` accent (`#e11d48` / `#ff2d55` / glow `rgba(225, 29, 72, 0.44)`) + all 15 runtime selectable theme swatches persisted via `localStorage`, 8 full-bleed cover gradients (`COVER_PALETTES`), and 5 jewel badge gradients.
+   - `Plus Jakarta Sans` UI sans (`400`–`800`) + `JetBrains Mono` technical metadata mono (`400`, `500`).
+   - Rounded studio geometry (`28px` studio cards, `20px` borderless full-bleed cover cards with `inset 0 -1px 0 rgba(255, 255, 255, 0.18)` rim highlight & foreground centered titles, `12px` inputs/controls, `9999px` pills) and auto-fill portrait (`3:4`, `minmax(170px, 1fr)`) / landscape (`16:10`, `minmax(250px, 1fr)`) grids.
+2. Add Slice `S-010` (`TASK-078`–`TASK-082`) scoped strictly to Web packages & apps (leaving Flutter packages/apps untouched per owner decision; preserving Dart `TongdonDesignTokens` backward compatibility):
+   - `TASK-078`: Shared Design Tokens (`packages/shared/design_tokens/**`)
+   - `TASK-079`: React Design System (`packages/react/design_system/**`) — add clean-room `theme-engine`, `CoverCard`, `ViewModeToggle`, `ThemeSwatchPicker`, studio CSS utilities
+   - `TASK-080`: Admin Console (`applications/web/admin/**`) — keep the 3-level Dock/Sidebar/Sub-Sidebar shell while applying Crimson-Obsidian glass/glow surfaces, `28px`/`20px`/`12px` radii, live `ThemeSwatchPicker`, and `ViewModeToggle` + `CoverCard` Content Library modes
+   - `TASK-081`: Consumer Web (`applications/web/frontend/**`) — migrate `--night`/`#7b6bff` legacy tokens to Crimson-Obsidian Studio backdrop, cards, accent buttons, `CoverCard` browse grids, `ViewModeToggle`, and `ThemeSwatchPicker`
+   - `TASK-082`: Live Stack E2E Verification (`e2e/**`)
+Why: Owner replaced `design-evidence/design-schema` with Crimson-Obsidian Studio and approved rolling it out across Web tokens, React UI kit, Admin Console (preserving 3-level nav shell), and Consumer Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-006, NFR-A11Y-001, NFR-A11Y-002
+  Slices and tasks: Adds `TASK-078` -> `TASK-079` -> (`TASK-080`, `TASK-081`) -> `TASK-082`
+  Contracts and ADRs: `contracts/design_system.md`, `execution/tasks.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Design-token unit suite, React `axe-core` UI kit tests, Admin & Consumer Web unit tests, live Docker PG/Redis Playwright E2E suite, `scan:secrets`, `scan:cleanroom`
+  Effort / schedule / risk: ~3–4h across 5 tasks; low/medium risk (Dart tokens preserved compatible; zero backend/API changes)
+Options: A (update `design_system.md` + `TASK-078`–`TASK-082` Web Only with preserved 3-level Admin shell) | B (replace Admin 3-level shell with single rail or include Flutter)
+Recommended: A
+Decision: Human project owner approved Web Only + preserved 3-level Admin shell on 2026-12-19 (`CR-023`).
+Outcome: Approved on `main`; queued for sequential worktree execution.
+
+## CR-024: Route Admin Console Root (`/`) Directly to `/dashboard` (`TASK-083`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0300   Date: 2026-12-19   Raised from: human direction (`"after login i see weired UI at the first step, can we route directly to the Dashboard"`)
+Change:
+1. Update `applications/web/admin/src/app/page.tsx` (`/`) to redirect directly to `/dashboard` instead of rendering the unstyled M0 walking-skeleton `"Operational health"` page.
+2. Update `"System Health"` links in `applications/web/admin/src/components/admin-shell.tsx` to target `/dashboard#system-health`, add `id="system-health"` to the readiness/health section on `applications/web/admin/src/app/dashboard/page.tsx`, and align `applications/web/admin/tests/smoke.spec.ts`.
+Why: Opening `http://localhost:3101/` (or clicking `"System Health"`) rendered an unstyled M0 walking-skeleton page outside `AdminShell` instead of routing straight to the Admin Dashboard.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008
+  Slices and tasks: Adds `TASK-083` to `S-010` (`applications/web/admin/**`)
+  Contracts and ADRs: `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Admin Vitest redirect & shell link unit test + updated Playwright smoke check
+  Effort / schedule / risk: < 30m in 1 task, low risk
+Options: A (redirect `/` -> `/dashboard` and point `System Health` to `/dashboard#system-health`) | B (keep M0 walking-skeleton page on `/`)
+Recommended: A
+Decision: Human project owner requested direct Dashboard routing on 2026-12-19.
+Outcome: Approved on `main`; queued as `TASK-083`.
+
+## CR-025: Light Appearance Mode Across All 15 Themes & White "Pure Contrast" Fix (`TASK-084`–`TASK-087`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0330   Date: 2026-12-19   Raised from: human direction (`"also the themes white item is seems to not work. can we add Light mode with different themes or the existing themes too?"`)
+Change:
+1. Update `contracts/design_system.md` & `@tongdontv/design-tokens` (`TASK-084`) to define **Light Appearance Mode** (`data-studio-mode="light"` / `.light`) alongside Dark Mode with `#f6f7fb` paper canvas, `#ffffff` cards, `rgba(255, 255, 255, 0.86)` frosted glass, `#0f172a`/`#475569` slate typography, dynamic `--on-theme-accent` (`#09090b` for light swatches such as silver/white, `#ffffff` otherwise), and `defaultMode: "light"` on the white `Pure Contrast` (`ivory-contrast`) swatch so selecting it activates crisp Light Mode instead of looking unchanged.
+2. Update `@tongdontv/react-design-system` (`TASK-085`): add `applyStudioMode`, `getStudioMode`, Dark/Light segmented mode toggle inside `ThemeSwatchPicker` supporting **all 15 existing accent themes** in both Dark and Light modes, visible dark borders & contrast-safe checkmarks on light swatches, and `html[data-studio-mode="light"]` styles in `styles.css`.
+3. Update `@tongdontv/admin` (`TASK-086`) and `@tongdontv/web-consumer` (`TASK-087`) stylesheets and Vitest suites to support Dark/Light mode + all 15 themes with `0` `axe-core` contrast violations.
+Why: Clicking the white `Pure Contrast` swatch only shifted accent rose tones while leaving the `#060608` dark canvas unchanged, and no surface Light mode existed to pair with the 15 theme accents.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-005, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-084` -> `TASK-085` -> (`TASK-086`, `TASK-087`) in `S-010`
+  Contracts and ADRs: `contracts/design_system.md`, `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Token contrast/build tests, React `ThemeSwatchPicker` Dark/Light & swatch tests (`axe-core`), Admin & Consumer Web Dark/Light + `Pure Contrast` UI tests
+  Effort / schedule / risk: ~2h across 4 tasks, low risk (additive `data-studio-mode="light"` overrides; Dark default preserved)
+Options: A (add Dark/Light mode toggle + `Pure Contrast` light activation + all 15 accents in both modes) | B (replace white swatch without Light mode)
+Recommended: A
+Decision: Human project owner requested fixing white theme swatch & adding Light mode with existing themes on 2026-12-19 (`CR-025`).
+Outcome: Approved on `main`; queued for sequential execution.
+
+## CR-026: Clickable Admin Header Profile Routing to `/profile` (`TASK-088`)
+Status: approved
+Class: technical
+Proposed by: orchestrator/ag-20261219-0430   Date: 2026-12-19   Raised from: human direction (`"enable routing to Profile page when the profile is clicked"`)
+Change:
+1. Update `.admin-profile-pill` in `applications/web/admin/src/components/admin-shell.tsx` so clicking the operator avatar/email/role link navigates cleanly to `/profile` (`<Link href="/profile">` sibling to the `"Sign out"` icon button), with hover zoom and hint tooltip in `globals.css`.
+2. Add `applications/web/admin/src/app/profile/page.tsx` rendering the signed-in operator's profile, assigned RBAC role badges, authentication/MFA status, and `ThemeSwatchPicker` inside `AdminShell` (`0` `axe-core` violations).
+Why: The Header profile pill previously displayed operator email and role as static unclickable text.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, US-001, US-003, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-088` to `S-010` (`applications/web/admin/**`)
+  Contracts and ADRs: `execution/tasks.md`, `state/change_requests.md`, `state/traceability.md`, `state/current_state.md`
+  Tests: Admin unit + `axe-core` test (`tests/admin-cr026-profile.test.tsx`) verifying header `<Link href="/profile">` and `/profile` page rendering
+  Effort / schedule / risk: < 30m in 1 task, low risk
+Options: A (make header profile pill link to `/profile` + add `/profile` page inside `AdminShell`) | B (route header profile click to `/settings/admins`)
+Recommended: A
+Decision: Human project owner requested routing to Profile page on profile click on 2026-12-19.
+Outcome: Approved on `main`; queued as `TASK-088`.
+
+## CR-027: Reusable App Experience Widget Components for Web — Main Hero Banner First (`TASK-089`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"Lets start building reusable components so when a page loads its contents from the Admin panel it loads targeted components render on the pages ... First lets create the Main Hero Banner Component if not available, or update if already created. We need to Design based on the App Experience Widgets"`)
+Change:
+1. Add a reusable `MainHeroBanner` React component in `packages/react/design_system/**` that renders a typed `main_banner`/`hero_banner` `ExperienceSectionDto` (artwork or deterministic gradient placeholder, eyebrow, headline, type/maturity pills, synopsis, CTA + More Info) following the Crimson-Obsidian Studio design system and the existing Flutter Desktop hero pattern.
+2. Wire a Consumer Web SDUI section renderer in `applications/web/frontend/**` that maps Admin-authored `main_banner`/`hero_banner` sections (from `getHomeExperience`, with legacy `hero.titleId` fallback synthesis) to `MainHeroBanner`, and render it at the top of `/browse`.
+3. Update the Admin App Experience Studio preview in `applications/web/admin/**` to render the same `MainHeroBanner` component for `main_banner`/`hero_banner` sections so operators preview exactly what consumers see.
+4. Preserve the frozen Admin widget type contract (`main_banner` in toolbox/README/backend), existing Flutter Desktop/Mobile renderers, and Consumer Web auth/playback flows. No backend, contract, or OpenAPI change.
+Why: Admin authors `main_banner` sections and Flutter Desktop renders them natively, but Consumer Web consumes only legacy `rails` and has no reusable hero component, so Admin-published heroes never appear on Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-089` in `S-010` (Web component rollout; later widgets follow as separate tasks)
+  Contracts and ADRs: none; `contracts/ui_contracts.md` App Experience widget list already covers `main_banner`
+  Tests: Design-system Vitest + axe-core for `MainHeroBanner`; Consumer Web Vitest for the SDUI renderer mapping `main_banner`/`hero_banner` (incl. legacy hero fallback) with `0` axe-core violations
+  Effort / schedule / risk: < 1h in 1 task, low risk (additive component + renderer; Flutter untouched)
+Options: A (shared design-system component consumed by Consumer Web + Admin preview) | B (Consumer-Web-only component copied into Admin preview)
+Recommended: A
+Decision: Human project owner requested building the Main Hero Banner component next (`"First lets create the Main Hero Banner Component..."` on 2026-12-19).
+Outcome: Approved on `main`; queued as `TASK-089`.
+
+## CR-028: Reusable Main Card Slider Component for Web (`TASK-090`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"proceed"` after TASK-089 Main Hero Banner delivery — next App Experience widget in toolbox order)
+Change:
+1. Add a reusable `MainCardSlider` React component in `packages/react/design_system/**` rendering a typed `main_card_slider`/`hero_carousel` `ExperienceSectionDto` as an interactive landscape card carousel (active slide headline/subheadline/CTA + thumbnail strip with roving selection, keyboard arrows, `maxItems` cap) following the Crimson-Obsidian Studio design system and the Flutter Desktop landscape rail pattern.
+2. Extend the Consumer Web SDUI renderer in `applications/web/frontend/**` to map `main_card_slider`/`hero_carousel` sections to `MainCardSlider`, rendered in authored section order on `/browse`.
+3. Extend the Admin App Experience Studio preview in `applications/web/admin/**` to render the same `MainCardSlider` component for slider sections.
+4. Preserve the frozen Admin widget type contract, backend/OpenAPI, Flutter Desktop/Mobile renderers, and Consumer Web auth/playback behavior. No backend or contract change.
+Why: Admin authors `main_card_slider` sections and Flutter Desktop renders them as landscape rails, but Consumer Web has no slider component, so Admin-published sliders never appear on Web.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-090` in `S-010` (Web component rollout; remaining 9 widgets follow as separate tasks)
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `main_card_slider`
+  Tests: Design-system Vitest + axe-core for `MainCardSlider` (slide rendering, selection, keyboard, maxItems, empty state); Consumer Web Vitest for slider mapping with `0` axe-core violations
+  Effort / schedule / risk: < 1h in 1 task, low risk (additive component + renderer branch; stacked on TASK-089 branch pending merge)
+Options: A (shared design-system component consumed by Consumer Web + Admin preview) | B (Consumer-Web-only slider copied into Admin preview)
+Recommended: A
+Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
+Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
+
+## CR-031: TMDb & OMDb Metadata Import Into Content Studio (`TASK-093`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (`"Lets implement TMDb and OMDb import options using their API Keys"`)
+Change:
+1. Backend (server-only keys): add `POST /api/v1/admin/titles/import/search` and `POST /api/v1/admin/titles/import` to the Content module (`applications/backend/api/src/modules/content/**`, routes registered before `/admin/titles/:id`). Search accepts `{ source: "tmdb" | "omdb", query, year? }`; import accepts `{ source, externalId, type? }` and creates a **draft** title through the existing `adminCreateTitle` path (mapping title, synopsis, year, genres, cast/crew, maturity, runtime, ratings, poster/backdrop, IMDb id). Keys resolve server-side only: env `TMDB_API_KEY` / `OMDB_API_KEY` first, then the encrypted provider-config store (`metadata_tmdb` / `metadata_omdb`, `apiKey` field, decrypted via `APP_ENCRYPTION_KEY`) — never sent to the browser, never in DTOs/logs (`DR-005`). Missing key ⇒ `503 ERR_PROVIDER_UNAVAILABLE`; upstream failure ⇒ `503 ERR_PROVIDER_UNAVAILABLE` (redacted); no match ⇒ `404`.
+2. Contracts: add `MetadataImportSource` / `MetadataImportSearchResultDto` / `MetadataImportDetailDto` + `adminSearchMetadataImport` / `adminImportMetadataTitle` to `packages/react/shared_models/**` and `packages/react/api_client/**`; add the two operations + schemas to `packages/shared/api_contracts/openapi.json` (additive, backward-compatible) and cover them in `openapi.test.ts`.
+3. Admin UI (`applications/web/admin/src/app/content/page.tsx`): an "Import Metadata" card beside Create Draft with source toggle (TMDb / OMDb), search input, results list (poster, title, year, type), and per-result **Import as Draft** (plus direct OMDb IMDb-id lookup). Imported titles land in the library via the existing refresh; errors surface as toasts; `0` axe-core violations.
+4. Config/docs: `TMDB_API_KEY` / `OMDB_API_KEY` rows in `.specs/implementation/infrastructure.md` env schema (specs change only — no `.env` values committed) and `.env.example` placeholders.
+Why: Content Studio draft creation is fully manual; TMDb (rich metadata, artwork) and OMDb (IMDb-id lookup, ratings) are the standard operator workflows for pre-filling catalog metadata before assets/rights are attached.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-093` (verification command covers API, services, react packages, Admin)
+  Contracts and ADRs: additive OpenAPI operations only (no existing operation changes); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PR per protocol §5
+  Tests: failing-first unit tests with a stubbed upstream fetch (API module + services), api_client/shared-models coverage, Admin import-flow Vitest + axe; live-stack E2E unchanged (no keys in CI)
+  Effort / schedule / risk: ~3-4h in 1 task, medium risk (new external HTTP dependency; mitigated by env/provider key resolution, timeout, redacted `503`s, and no-DB-write-until-import-calls-create semantics)
+Options: A (server-proxied import, keys stay on the API) | B (browser calls TMDb/OMDb directly with keys from config) | C (manual CSV/JSON import)
+Recommended: A — B would expose keys in the browser bundle/localStorage, violating DR-005; C gives no live metadata.
+Decision: Human project owner directed TMDb + OMDb import "using their API Keys" on 2026-12-19; Option A implements it without exposing keys client-side.
+Outcome: Approved; queued as `TASK-093`, claimed by `xx-20261219-151605`.
+## CR-029: Desktop-Only App Experience Widget Components — Vertical Thumbnail Banner First (`TASK-091`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"I forgot to mention, we should be working on the Desktop App only for the component creation"`)
+Change:
+1. Scope all further App Experience widget component work to the Flutter Desktop app (`applications/flutter/desktop/**`) only. Park the Web slider/hero rollout (TASK-089/TASK-090 on `agent/xx-20261219-120000`) unmerged for later review; do not extend Web components further in this series.
+2. Add TASK-091 building a dedicated Desktop `VerticalThumbnailBanner` renderer for `vertical_thumbnail_banner` sections in `desktop_renderer.dart`: landscape backdrop (Admin `artworkUrl` or mock/gradient placeholder) with active-title copy (Admin headline/subheadline/CTA overrides, then bound title), accent CTA + More Info when bound, and a vertical switcher rail of portrait thumbnails (selection moves focus/activates the backdrop; keyboard/D-pad friendly), honoring `maxItems`.
+3. Extend `desktop_experience_test.dart` (or a focused widget test) to cover vertical-thumbnail selection, CTA/More Info routing, `maxItems` cap, and empty state. Preserve all other Desktop renderers (hero, promo, rails, grid, top-10, genre, persons, tvshow, continue watching), auth/profile/playback flows, bootstrap DTO, and native runners.
+4. No backend, contract, OpenAPI, shared-package, Admin, or Consumer Web changes.
+Why: Owner redirected component creation to the Desktop App only. Desktop currently renders `vertical_thumbnail_banner` as a generic portrait rail (`posterWidth: 176`) with no backdrop/switcher interaction, despite the Admin toolbox describing it as "Backdrop banner paired with a vertical switcher rail" (`experience-helpers.ts`).
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-091` in `S-010` (Desktop widget series; remaining types follow per-widget tasks). TASK-089/TASK-090 Web work remains parked on its branch.
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `vertical_thumbnail_banner`
+  Tests: Flutter widget tests for the vertical thumbnail banner (selection, CTA routing, maxItems, empty) + existing desktop suite regression
+  Effort / schedule / risk: < 1h in 1 task, low risk (renderer-internal; DTO and other sections untouched)
+Options: A (dedicated Desktop `VerticalThumbnailBanner` widget in `desktop_renderer.dart`) | B (keep generic portrait rail)
+Recommended: A
+Decision: Human project owner redirected to Desktop-only component creation and said proceed (`"we should be working on the Desktop App only for the component creation"` + `"proceed"` on 2026-12-19).
+Outcome: Approved; queued as `TASK-091` on `agent/xx-20261219-120000` (stacked after parked TASK-090).
+
+## CR-030: Desktop Main Hero Banner Completion (`TASK-092`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"Now Main Hero Banner for Desktop"`)
+Change:
+1. Complete the Desktop `_DesktopHeroBanner` (`main_banner`/`hero_banner`) in `applications/flutter/desktop/**` to the canonical Admin-widget fallback rules already implemented by the parked Web `MainHeroBanner` (TASK-089): Admin `headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl` overrides win; otherwise the first bound title drives copy (headline = title, subheadline = synopsis, type/maturity pills) with a contextual `Watch {title}` CTA (href `/watch/{titleId}` when no Admin href) and a `More Info` action bound to that title.
+2. Decouple the actions row from the Admin CTA label: render the CTA whenever a label resolves (Admin label or contextual fallback), and render `More Info` whenever a bound title exists and a title callback is wired — including when no Admin CTA is authored (currently both actions disappear without `ctaLabel`).
+3. Keep leading-banner full-viewport behavior (`fillViewport`: full window height/width behind the floating header) and non-leading framing (clamped half-viewport height, bottom-rounded clip), the `artworkUrl` → mock section banner → gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, and all other Desktop renderers/flows untouched. No DTO, shared-package, backend, Admin, or Web changes.
+4. Add a focused Desktop widget test file covering: first-title copy/pills with contextual Watch CTA + More Info routing; Admin overrides (headline/subheadline/label/href) winning; leading fill-viewport sizing vs non-leading framed sizing; artwork fallback chain (Admin artwork keyed image vs mock asset vs placeholder); no-items banner (title-only copy, no pills/actions).
+Why: Owner requested the Main Hero Banner for Desktop. Desktop already has a hero renderer, but unlike the canonical widget it renders no CTA at all when Admin leaves `ctaLabel` unset (leaving bound-title heroes unactionable) and hides `More Info` in that case too. The Admin toolbox describes `main_banner` as the "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV."
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-092` in `S-010` (Desktop widget series, stacked after TASK-091). TASK-089/TASK-090 Web work remains parked on its branch.
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `main_banner`/`hero_banner`
+  Tests: New focused Flutter widget tests for the Desktop hero + existing desktop suite regression (fallback pages assert leading-hero full-viewport rects and existing CTA keys; fallback heroes carry Admin `ctaLabel`s so they are unaffected)
+  Effort / schedule / risk: < 1h in 1 task, low risk (renderer-internal; DTO and other sections untouched)
+Options: A (complete `_DesktopHeroBanner` fallback/action rules in `desktop_renderer.dart`) | B (leave hero as-is)
+Recommended: A
+Decision: Human project owner said `"Now Main Hero Banner for Desktop"` on 2026-12-19.
+Outcome: Approved; queued as `TASK-092` on `agent/xx-20261219-120000` (stacked after TASK-091).
+
+## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (Content Studio Improvement: delete action + bulk delete, remove Archive, separate Movies/TV Shows/Live TV/Videos/Shorts libraries with per-media navigation, `Content Studio > Import` menu with TMDB/OMDb/CSV import wizards reworking the CR-031 import card)
+Decisions confirmed by human owner 2026-12-19:
+- Library mapping reuses existing `TitleType` values plus one new `live_tv` type: Movies=`movie`, TV Shows=`series|season|episode`, Live TV=`live_tv`, Videos=`trailer|audio` (+ any unmapped types), Shorts=`short`.
+- Delete = hard delete of the title row (assets/territory-right links removed), guarded: published titles must be unpublished first (`409 ERR_CONFLICT`); UI confirm dialog. Archive action/transition is removed from the Admin UI (backend `archived` enum value retained for one release to avoid breaking stored rows; no UI affordance).
+- One parameterized library/edit page implementation driven by a per-media config (columns/fields per media), not ten duplicated pages.
+- CSV import is server-side: wizard uploads CSV → server validates rows → creates drafts → per-row results.
+Change:
+1. Backend (`TASK-094`, Content module + services + shared models/client + OpenAPI): add `live_tv` to `TitleType` (shared models, OpenAPI enum, DB check constraint via migration if one exists); `GET /admin/titles` gains a `type` query filter (repeatable/comma-separated, OR semantics) so libraries can be server-filtered; add `DELETE /admin/titles/:id` (hard delete, published-guard `409`, audited) and `POST /admin/titles/bulk-delete` (`{ ids: uuid[] }`, per-id results, audited as one action); add `POST /admin/titles/import/csv` accepting `{ rows: TitleWrite[] }` (max 500 rows) that reuses the create path and returns per-row `{ index, slug, status: "created" | "error", error? }` without aborting the batch. DTOs + client methods + OpenAPI operations (`adminDeleteTitle`, `adminBulkDeleteTitles`, `adminImportTitlesCsv`) covered in `openapi.test.ts`.
+2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each → its library route) and Import (→ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
+3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` — `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
+4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source → search → results → confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker → parse/preview (client-side parse of the file only; no keys involved) → column sanity check → submit rows to `adminImportTitlesCsv` → per-row results panel. The CR-031 card is removed from `/content`.
+Why: the single mixed Content Library forces tedious manual type filtering for every media workflow; operators think in Movies/TV/Live/Videos/Shorts. Archive is unused (unpublish + delete covers the lifecycle), and bulk CSV/metadata import is the standard catalog-seeding workflow.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-094` (backend) → `TASK-095` (nav) → `TASK-096` (libraries) → `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
+  Contracts and ADRs: additive OpenAPI ops; `live_tv` added to `TitleType` enum (additive); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PRs
+  Tests: failing-first backend tests (type filter, delete guard/audit, bulk-delete partial results, CSV row results + cap), Admin nav tests, library tests (per-media filter/delete/bulk/axe), wizard tests (TMDb/OMDb/CSV flows, axe)
+  Effort / schedule / risk: ~6-8h across 4 tasks, medium risk (route restructure touches many existing Admin links/tests; mitigated by keeping `/content` and `/content/[id]` URLs stable)
+Options: A (parameterized pages + server-side CSV + hard delete with guard) | B (fully separate pages per media, client-side CSV, soft delete)
+Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
+Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
+Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

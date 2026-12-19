@@ -1,0 +1,1571 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:dio/dio.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tongdon_design_system/tongdon_design_system.dart';
+import 'package:tongdon_desktop/src/desktop_app.dart';
+import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_title_extras.dart';
+import 'package:tongdon_desktop/src/desktop_chrome.dart';
+import 'package:tongdon_desktop/src/desktop_experience.dart';
+import 'package:tongdon_desktop/src/desktop_renderer.dart';
+import 'package:tongdon_desktop/src/desktop_window.dart';
+import 'package:tongdon_networking/tongdon_networking.dart';
+
+import 'desktop_test_fixtures.dart';
+
+class _FakeWindowBridge implements DesktopWindowBridge {
+  int minimizeCalls = 0;
+  int toggleMaximizeCalls = 0;
+  int closeCalls = 0;
+  int dragCalls = 0;
+  bool maximized = false;
+  final StreamController<bool> _maximizedChanges =
+      StreamController<bool>.broadcast();
+
+  /// Simulates Windows maximizing/restoring the window on its own.
+  void emitNativeMaximized(bool value) {
+    maximized = value;
+    _maximizedChanges.add(value);
+  }
+
+  @override
+  Stream<bool> get maximizedChanges => _maximizedChanges.stream;
+
+  @override
+  Future<void> minimize() async {
+    minimizeCalls++;
+  }
+
+  @override
+  Future<void> toggleMaximize() async {
+    toggleMaximizeCalls++;
+    maximized = !maximized;
+  }
+
+  @override
+  Future<void> close() async {
+    closeCalls++;
+  }
+
+  @override
+  Future<void> startDrag() async {
+    dragCalls++;
+  }
+
+  @override
+  Future<bool?> isMaximized() async => maximized;
+}
+
+class _ExperienceStubAdapter implements HttpClientAdapter {
+  _ExperienceStubAdapter({
+    required this.bootstrapBuilder,
+    this.continueWatching = const [],
+  });
+
+  final Map<String, dynamic> Function(String pageSlug) bootstrapBuilder;
+  final List<Map<String, dynamic>> continueWatching;
+  final List<String> bootstrapPlatforms = [];
+  final List<String> bootstrapPageSlugs = [];
+
+  ResponseBody _json(Object body, [int status = 200]) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    switch (options.path) {
+      case '/api/v1/auth/login':
+        return _json({
+          'user': {
+            'id': 'u-1',
+            'email': 'desk@tongdontv.local',
+            'status': 'active'
+          },
+          'mfaRequired': false,
+          'tokens': {
+            'accessToken': 'at-desk',
+            'refreshToken': 'rt-desk',
+            'expiresIn': 900
+          },
+        });
+      case '/api/v1/profiles':
+        return _json({
+          'data': [
+            {
+              'id': 'p-1',
+              'displayName': 'Desktop Main',
+              'maturityRating': 'adult',
+              'isKids': false,
+              'preferredLocale': 'en',
+            },
+          ],
+        });
+      case '/api/v1/experience/bootstrap':
+        bootstrapPlatforms.add(
+          options.queryParameters['platform']?.toString() ?? '',
+        );
+        final pageSlug =
+            options.queryParameters['pageSlug']?.toString() ?? 'home';
+        bootstrapPageSlugs.add(pageSlug);
+        return _json(bootstrapBuilder(pageSlug));
+      case '/api/v1/me/continue-watching':
+        return _json({'data': continueWatching});
+      default:
+        return _json({'data': []});
+    }
+  }
+}
+
+Future<void> _pumpAndSignIn(
+  WidgetTester tester,
+  HttpClientAdapter adapter, {
+  DesktopWindowBridge? windowBridge,
+  List<TitleSummaryDto> catalog = const [],
+}) async {
+  final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+    ..httpClientAdapter = adapter;
+  final client = TongdonDioClient(dio: dio);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        tongdonClientProvider.overrideWithValue(client),
+        desktopCatalogSourceProvider
+            .overrideWithValue(StaticDesktopCatalogSource(catalog)),
+        desktopTitleExtrasSourceProvider
+            .overrideWithValue(const StaticDesktopTitleExtrasSource()),
+        if (windowBridge != null)
+          desktopWindowBridgeProvider.overrideWithValue(windowBridge),
+      ],
+      child: const TongdonDesktopApp(),
+    ),
+  );
+  await tester.enterText(
+    find.byKey(const Key('desktop-login-email')),
+    'desk@tongdontv.local',
+  );
+  await tester.enterText(
+    find.byKey(const Key('desktop-login-password')),
+    'VeryStrongPassword!123',
+  );
+  await tester.tap(find.byKey(const Key('desktop-login-submit')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Desktop experience configuration', () {
+    test('parses Admin targets including page prefixes and drama regions', () {
+      expect(DesktopPageTarget.parse('/p/home').pageSlug, 'home');
+      expect(DesktopPageTarget.parse('mix').pageSlug, 'home');
+      final dramas = DesktopPageTarget.parse('/p/dramas?region=korean');
+      expect(dramas.pageSlug, 'dramas');
+      expect(dramas.region, 'korean');
+      final shortForm = DesktopPageTarget.parse('dramas-korean');
+      expect(shortForm.pageSlug, 'dramas');
+      expect(shortForm.region, 'korean');
+      final absolute =
+          DesktopPageTarget.parse('https://tongdontv.local/p/movies?row=2');
+      expect(absolute.pageSlug, 'movies');
+      expect(absolute.query['row'], '2');
+      expect(DesktopPageTarget.parse('').pageSlug, 'home');
+    });
+
+    test('filters, sorts and nests Admin navigation for desktop', () {
+      final navigation = ExperienceNavigationDto.fromJson({
+        'id': 'nav-1',
+        'platform': 'desktop',
+        'status': 'published',
+        'version': 1,
+        'publishedAt': null,
+        'items': [
+          navItemJson(
+            id: 'nav-mobile',
+            label: 'Mobile Only',
+            targetPageSlug: '/p/mobile',
+            sortOrder: 0,
+            platforms: ['mobile'],
+          ),
+          navItemJson(
+            id: 'nav-movies',
+            label: 'Movies',
+            targetPageSlug: '/p/movies',
+            sortOrder: 2,
+          ),
+          navItemJson(
+            id: 'nav-home',
+            label: 'Home Mix',
+            targetPageSlug: '/p/home',
+            sortOrder: 1,
+            platforms: ['all'],
+          ),
+          navItemJson(
+            id: 'nav-inactive',
+            label: 'Inactive Item',
+            targetPageSlug: '/p/inactive',
+            sortOrder: 3,
+            isActive: false,
+          ),
+          navItemJson(
+            id: 'nav-dramas',
+            label: 'Dramas',
+            targetPageSlug: '/p/dramas',
+            sortOrder: 4,
+          ),
+          navItemJson(
+            id: 'nav-dramas-jp',
+            parentId: 'nav-dramas',
+            label: 'Japanese (JP)',
+            targetPageSlug: '/p/dramas?region=japanese',
+            sortOrder: 1,
+          ),
+          navItemJson(
+            id: 'nav-dramas-kr',
+            parentId: 'nav-dramas',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+            sortOrder: 0,
+          ),
+        ],
+      });
+
+      final entries = buildDesktopNavigation(navigation);
+      expect(entries.map((entry) => entry.label).toList(),
+          ['Home Mix', 'Movies', 'Dramas']);
+      expect(
+        entries.last.children.map((entry) => entry.label).toList(),
+        ['Korean (KR)', 'Japanese (JP)'],
+      );
+
+      final fallback = buildDesktopNavigation(null);
+      expect(
+        fallback.map((entry) => entry.label).toList(),
+        containsAll([
+          'Mix',
+          'Movies',
+          'TV Shows',
+          'Videos',
+          'Shorts',
+          'Live TV',
+          'Genres',
+          'Dramas'
+        ]),
+      );
+      final dramas = fallback.firstWhere((entry) => entry.label == 'Dramas');
+      expect(dramas.hasChildren, isTrue);
+      expect(
+        dramas.children.any((child) => child.label == 'Korean (KR)'),
+        isTrue,
+      );
+    });
+
+    test('filters enabled header actions, sorts them and parses theme accent',
+        () {
+      final header = ExperienceHeaderConfigDto.fromJson(
+        defaultHeaderJson(
+          logoText: 'Admin Studio Logo',
+          actions: [
+            {
+              'id': 'act-account',
+              'kind': 'account',
+              'label': 'Account',
+              'href': '/account',
+              'enabled': true,
+              'sortOrder': 3,
+            },
+            {
+              'id': 'act-disabled',
+              'kind': 'search',
+              'label': 'Hidden',
+              'href': '/hidden',
+              'enabled': false,
+              'sortOrder': 4,
+            },
+            {
+              'id': 'act-search',
+              'kind': 'search',
+              'label': 'Search',
+              'href': '/search',
+              'enabled': true,
+              'sortOrder': 1,
+            },
+            {
+              'id': 'act-playlist',
+              'kind': 'playlist',
+              'label': 'Playlist',
+              'href': '/profiles',
+              'enabled': true,
+              'sortOrder': 0,
+            },
+          ],
+        ),
+      );
+      final actions = desktopHeaderActions(header);
+      expect(actions.map((action) => action.kind).toList(),
+          ['playlist', 'search', 'account']);
+      expect(
+        desktopHeaderActions(null).map((action) => action.kind).toList(),
+        ['search', 'library', 'playlist', 'account'],
+      );
+
+      final appearance = ExperienceAppearanceDto.fromJson(
+        Map<String, dynamic>.from(
+          bootstrapJson(accentColor: '#00AAFF')['appearance'] as Map,
+        ),
+      );
+      expect(desktopAccentColor(appearance), const Color(0xFF00AAFF));
+      expect(desktopAccentColor(null), TongdonDesignTokens.accent);
+    });
+
+    test('native templates classify genres and regional dramas separately', () {
+      final catalog = [
+        TitleSummaryDto.fromJson(
+            titleJson(id: 'm-1', slug: 'movie-one', title: 'Movie One')),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 's-1',
+              slug: 'series-one',
+              title: 'Series One',
+              type: 'series'),
+        ),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 'v-1', slug: 'video-one', title: 'Video One', type: 'video'),
+        ),
+        TitleSummaryDto.fromJson(
+          titleJson(
+              id: 'sh-1', slug: 'short-one', title: 'Short One', type: 'short'),
+        ),
+      ];
+
+      for (final slug in [
+        'home',
+        'movies',
+        'tv-shows',
+        'videos',
+        'shorts',
+        'live-tv',
+        'genres',
+        'dramas',
+        'custom-page',
+      ]) {
+        final sections = buildDesktopFallbackSections(
+          target: DesktopPageTarget(pageSlug: slug),
+          catalog: catalog,
+        );
+        expect(sections, isNotEmpty,
+            reason: 'template for $slug should render sections');
+      }
+
+      final mix = buildDesktopFallbackSections(
+        target: DesktopPageTarget.home,
+        catalog: catalog,
+      );
+      expect(
+        mix.map((section) => section.title).toList(),
+        containsAll([
+          'Mix',
+          'Continue Watching',
+          'Top 10 Movies',
+          'Upcoming',
+          'Trending Now'
+        ]),
+      );
+      expect(
+        mix.firstWhere((section) => section.id == 'fallback-top-ten').items,
+        isNotEmpty,
+      );
+
+      final movies = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'movies'),
+        catalog: catalog,
+      );
+      expect(movies.firstWhere((s) => s.id == 'fallback-movies-all').items,
+          hasLength(1));
+
+      final tv = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'tv-shows'),
+        catalog: catalog,
+      );
+      expect(tv.any((section) => section.type == 'tvshow_tab'), isTrue);
+      expect(tv.any((section) => section.type == 'tvshow_season'), isTrue);
+
+      final shorts = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'shorts'),
+        catalog: catalog,
+      );
+      expect(shorts.firstWhere((s) => s.id == 'fallback-shorts-all').items,
+          hasLength(1));
+
+      final genres = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'genres'),
+        catalog: catalog,
+        selectedGenre: 'Sci-Fi',
+      );
+      final genreChips = genres.expand((section) => section.genres).toList();
+      expect(genreChips, containsAll(['Action', 'Comedy', 'Sci-Fi']));
+      expect(genreChips, isNot(contains('Korean (KR)')));
+      expect(
+        genres.any((section) => section.title == 'Selected Genre: Sci-Fi'),
+        isTrue,
+      );
+
+      final dramas = buildDesktopFallbackSections(
+        target: const DesktopPageTarget(
+            pageSlug: 'dramas', query: {'region': 'korean'}),
+        catalog: catalog,
+      );
+      final dramaChips = dramas.expand((section) => section.genres).toList();
+      expect(dramaChips, contains('Korean (KR)'));
+      expect(dramaChips, isNot(contains('Action')));
+      expect(dramas.any((section) => section.title.contains('Korean')), isTrue);
+      expect(desktopPageKindFor('dramas'), DesktopPageKind.dramas);
+      expect(desktopPageKindFor('genres'), DesktopPageKind.genres);
+
+      final liveTv = buildDesktopFallbackSections(
+        target: DesktopPageTarget(pageSlug: 'live-tv'),
+        catalog: catalog,
+      );
+      final liveCategories = liveTv
+          .firstWhere((section) => section.id == 'fallback-live-categories')
+          .genres;
+      expect(liveCategories, desktopLiveTvCategories);
+    });
+  });
+
+  testWidgets(
+      'renders all 12 Admin-authored section types, theme banner, footer and window controls',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bridge = _FakeWindowBridge();
+    final adapter = _ExperienceStubAdapter(
+      continueWatching: [
+        {
+          'title': titleJson(
+              id: 't-cw', slug: 'continue-title', title: 'Continue Title'),
+          'positionSeconds': 30,
+          'durationSeconds': 120,
+        },
+      ],
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        accentColor: '#00AAFF',
+        bannerText: 'Admin Banner Announcement',
+        sections: [
+          {
+            'id': 's-hero',
+            'type': 'main_banner',
+            'title': 'Hero Section',
+            'headline': 'Featured Headline',
+            'subheadline': 'Hero subheadline',
+            'ctaLabel': 'Watch Hero',
+            'ctaHref': '/p/movies',
+            'items': [
+              titleJson(id: 't-hero', slug: 'hero-title', title: 'Hero Title')
+            ],
+          },
+          {
+            'id': 's-main-slider',
+            'type': 'main_card_slider',
+            'title': 'Main Card Slider',
+            'items': [
+              titleJson(
+                  id: 't-slider', slug: 'slider-title', title: 'Slider Title')
+            ],
+          },
+          {
+            'id': 's-vertical',
+            'type': 'vertical_thumbnail_banner',
+            'title': 'Vertical Thumbnails',
+            'items': [
+              titleJson(
+                  id: 't-vertical',
+                  slug: 'vertical-title',
+                  title: 'Vertical Title')
+            ],
+          },
+          {
+            'id': 's-promo',
+            'type': 'simple_banner',
+            'title': 'Promo Title',
+            'headline': 'Promo Headline',
+            'subheadline': 'Promo subheadline',
+            'ctaLabel': 'Promo CTA',
+            'ctaHref': '/p/home',
+            'items': [],
+          },
+          {
+            'id': 's-rail',
+            'type': 'collection_rail',
+            'title': 'Collection Rail',
+            'items': [
+              titleJson(id: 't-rail', slug: 'rail-title', title: 'Rail Title')
+            ],
+          },
+          {
+            'id': 's-grid',
+            'type': 'collection_grid',
+            'title': 'Collection Grid',
+            'items': [
+              titleJson(id: 't-grid', slug: 'grid-title', title: 'Grid Title')
+            ],
+          },
+          {
+            'id': 's-top',
+            'type': 'top_ten_slider',
+            'title': 'Top 10 Movies',
+            'showRankNumbers': true,
+            'items': [
+              titleJson(id: 't-top', slug: 'top-title', title: 'Top Title')
+            ],
+          },
+          {
+            'id': 's-genres',
+            'type': 'genre_tag_widget',
+            'title': 'Genre Tags',
+            'genres': ['Action', 'Drama'],
+            'items': [],
+          },
+          {
+            'id': 's-persons',
+            'type': 'persons_card_rail',
+            'title': 'Cast & Crew',
+            'persons': [
+              {'name': 'Ada Lovelace', 'role': 'Director'},
+            ],
+            'items': [],
+          },
+          {
+            'id': 's-season',
+            'type': 'tvshow_season',
+            'title': 'Season Episodes',
+            'items': [
+              titleJson(
+                id: 't-ep',
+                slug: 'episode-one',
+                title: 'Episode One',
+                type: 'episode',
+              ),
+            ],
+          },
+          {
+            'id': 's-tabs',
+            'type': 'tvshow_tab',
+            'title': 'Series Tabs',
+            'items': [
+              titleJson(
+                id: 't-tab1',
+                slug: 'tab-episode-1',
+                title: 'Tab Episode 1',
+                type: 'episode',
+              ),
+              titleJson(
+                id: 't-tab2',
+                slug: 'tab-episode-2',
+                title: 'Tab Episode 2',
+                type: 'episode',
+              ),
+            ],
+          },
+          {
+            'id': 's-continue',
+            'type': 'continue_watching',
+            'title': 'Continue Watching',
+            'items': [],
+          },
+        ],
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter, windowBridge: bridge);
+    expect(adapter.bootstrapPlatforms, isNotEmpty);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
+
+    // Theme announcement banner is dismissible.
+    expect(find.text('Admin Banner Announcement'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desktop-theme-banner-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Banner Announcement'), findsNothing);
+
+    // Hero and promo banners.
+    expect(find.byKey(const ValueKey('desktop-hero-s-hero')), findsOneWidget);
+    expect(find.text('Featured Headline'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-cta-s-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-promo-s-promo')), findsOneWidget);
+    expect(find.text('Promo Headline'), findsOneWidget);
+
+    // Centered section titles without container chrome.
+    for (final title in [
+      'Main Card Slider',
+      'Vertical Thumbnails',
+      'Collection Rail',
+      'Collection Grid',
+      'Top 10 Movies',
+      'Genre Tags',
+      'Cast & Crew',
+      'Season Episodes',
+      'Series Tabs',
+      'Continue Watching',
+    ]) {
+      final text = tester.widget<Text>(find.text(title));
+      expect(text.textAlign, TextAlign.center,
+          reason: '$title should be centered');
+    }
+
+    // Cards, ranked card, genre chips, persons, episodes, tabs and continue-watching.
+    expect(find.byKey(const ValueKey('desktop-card-s-rail-t-rail')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-grid-t-grid')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-main-slider-t-slider')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-vertical-banner-s-vertical')),
+        findsOneWidget);
+    expect(
+        find.byKey(
+            const ValueKey('desktop-vertical-thumb-s-vertical-t-vertical')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-rank-s-top-t-top')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-chip-s-genres-0')), findsOneWidget);
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-episode-s-season-t-ep')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-tab-s-tabs-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-continue-t-cw')),
+        findsOneWidget);
+    expect(find.text('30s / 120s'), findsOneWidget);
+
+    // Footer from Admin appearance.
+    expect(find.byKey(const Key('desktop-footer')), findsOneWidget);
+    expect(find.text('Multi-screen OTT streaming platform.'), findsOneWidget);
+
+    // Window controls route to the native bridge.
+    await tester.tap(find.byKey(const Key('desktop-window-minimize')));
+    await tester.pumpAndSettle();
+    expect(bridge.minimizeCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-maximize')));
+    await tester.pumpAndSettle();
+    expect(bridge.toggleMaximizeCalls, 1);
+    expect(find.byTooltip('Restore'), findsOneWidget);
+
+    // Native maximize/restore changes (Win+Up, snap, double-click caption)
+    // keep the shell controls in sync.
+    bridge.emitNativeMaximized(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Maximize'), findsOneWidget);
+    bridge.emitNativeMaximized(true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Restore'), findsOneWidget);
+
+    // Shell frame is square (no rounded corners on the Windows shell).
+    final shellFrame =
+        tester.widget<Container>(find.byKey(const Key('desktop-shell-frame')));
+    expect(shellFrame.decoration, isNull);
+
+    // Dragging the header starts a native window drag.
+    final headerTopLeft =
+        tester.getTopLeft(find.byKey(const Key('desktop-header')));
+    final drag = await tester.startGesture(headerTopLeft + const Offset(4, 30));
+    await drag.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(bridge.dragCalls, 1);
+
+    await tester.tap(find.byKey(const Key('desktop-window-close')));
+    await tester.pumpAndSettle();
+    expect(bridge.closeCalls, 1);
+  });
+
+  testWidgets(
+      'header renders Admin logo, filtered navigation with nested dramas and header actions',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bridge = _FakeWindowBridge();
+    final catalog = [
+      TitleSummaryDto.fromJson(
+          titleJson(id: 'cat-1', slug: 'cat-movie', title: 'Catalog Movie')),
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-2',
+          slug: 'cat-series',
+          title: 'Catalog Series',
+          type: 'series')),
+    ];
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        navItems: [
+          navItemJson(
+            id: 'nav-mobile',
+            label: 'Mobile Only',
+            targetPageSlug: '/p/mobile',
+            sortOrder: 0,
+            platforms: ['mobile'],
+          ),
+          navItemJson(
+            id: 'nav-movies',
+            label: 'Movies',
+            targetPageSlug: '/p/movies',
+            sortOrder: 2,
+          ),
+          navItemJson(
+            id: 'nav-home',
+            label: 'Home Mix',
+            targetPageSlug: '/p/home',
+            sortOrder: 1,
+            platforms: ['all'],
+          ),
+          navItemJson(
+            id: 'nav-inactive',
+            label: 'Inactive Item',
+            targetPageSlug: '/p/inactive',
+            sortOrder: 3,
+            isActive: false,
+          ),
+          navItemJson(
+            id: 'nav-dramas',
+            label: 'Dramas',
+            targetPageSlug: '/p/dramas',
+            sortOrder: 4,
+          ),
+          navItemJson(
+            id: 'nav-dramas-kr',
+            parentId: 'nav-dramas',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+            sortOrder: 0,
+          ),
+          navItemJson(
+            id: 'nav-dramas-jp',
+            parentId: 'nav-dramas',
+            label: 'Japanese (JP)',
+            targetPageSlug: '/p/dramas?region=japanese',
+            sortOrder: 1,
+          ),
+        ],
+        header: defaultHeaderJson(
+          logoText: 'Admin Studio Logo',
+          actions: [
+            {
+              'id': 'act-account',
+              'kind': 'account',
+              'label': 'My Account',
+              'href': '/account',
+              'enabled': true,
+              'sortOrder': 3,
+            },
+            {
+              'id': 'act-disabled',
+              'kind': 'search',
+              'label': 'Hidden Action',
+              'href': '/hidden',
+              'enabled': false,
+              'sortOrder': 4,
+            },
+            {
+              'id': 'act-search',
+              'kind': 'search',
+              'label': 'Find Titles',
+              'href': '/search',
+              'enabled': true,
+              'sortOrder': 1,
+            },
+            {
+              'id': 'act-library',
+              'kind': 'library',
+              'label': 'My Library',
+              'href': '/browse',
+              'enabled': true,
+              'sortOrder': 2,
+            },
+            {
+              'id': 'act-playlist',
+              'kind': 'playlist',
+              'label': 'My Playlist',
+              'href': '/profiles',
+              'enabled': true,
+              'sortOrder': 0,
+            },
+          ],
+        ),
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter,
+        windowBridge: bridge, catalog: catalog);
+    expect(
+        adapter.bootstrapPlatforms.every((platform) => platform == 'desktop'),
+        isTrue);
+
+    // Logo from Admin header data.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('desktop-header-logo')),
+        matching: find.text('Admin Studio Logo'),
+      ),
+      findsOneWidget,
+    );
+
+    // Header is three independent fully rounded capsules, about 20% shorter.
+    final logoPill =
+        tester.getRect(find.byKey(const Key('desktop-header-logo-pill')));
+    final navPill =
+        tester.getRect(find.byKey(const Key('desktop-header-nav-pill')));
+    final actionsPill =
+        tester.getRect(find.byKey(const Key('desktop-header-actions-pill')));
+    expect(logoPill.right < navPill.left, isTrue);
+    expect(navPill.right < actionsPill.left, isTrue);
+    // All three capsules share the same height.
+    expect(logoPill.height, navPill.height);
+    expect(navPill.height, actionsPill.height);
+    expect(logoPill.height, 48);
+    for (final key in const [
+      Key('desktop-header-logo-pill'),
+      Key('desktop-header-nav-pill'),
+      Key('desktop-header-actions-pill'),
+    ]) {
+      final decoration = tester
+          .widget<Container>(find
+              .descendant(
+                of: find.byKey(key),
+                matching: find.byType(Container),
+              )
+              .first)
+          .decoration as BoxDecoration;
+      expect(decoration.borderRadius, BorderRadius.circular(999));
+      // Header capsule backgrounds are 90% transparent so page artwork shows
+      // through behind the floating header.
+      expect(decoration.color!.a, closeTo(0.10, 0.01));
+    }
+    // The items inside the capsules (logo, navigation labels) stay opaque.
+    final logoLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('desktop-header-logo')),
+        matching: find.text('Admin Studio Logo'),
+      ),
+    );
+    expect(logoLabel.style!.color!.a, 1.0);
+    final navLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('desktop-nav-item-nav-home')),
+        matching: find.text('Home Mix'),
+      ),
+    );
+    expect(navLabel.style!.color!.a, greaterThanOrEqualTo(0.9));
+    expect(
+      tester.getSize(find.byKey(const Key('desktop-header'))).height,
+      lessThan(60),
+    );
+
+    // No full-width header bar: the leading hero fills the screen behind the
+    // floating header capsules (full viewport height and width).
+    final heroRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-hero-fallback-mix-hero')));
+    expect(heroRect.top, 0);
+    expect(heroRect.width, 1400);
+    expect(heroRect.height, 900);
+    expect(logoPill.top, lessThan(heroRect.bottom));
+
+    // Navigation filtering, sorting and nesting: active item shows icon +
+    // label in a rounded box; inactive items are icon-only with tooltips.
+    expect(find.text('Home Mix'), findsOneWidget);
+    expect(find.text('Movies'), findsNothing);
+    expect(find.text('Dramas'), findsNothing);
+    expect(find.byTooltip('Movies'), findsOneWidget);
+    expect(find.byTooltip('Dramas'), findsOneWidget);
+    expect(find.text('Mobile Only'), findsNothing);
+    expect(find.byTooltip('Mobile Only'), findsNothing);
+    expect(find.text('Inactive Item'), findsNothing);
+    expect(find.byTooltip('Inactive Item'), findsNothing);
+    final homeDecoration = (tester
+        .widget<Container>(find
+            .descendant(
+              of: find.byKey(const ValueKey('desktop-nav-item-nav-home')),
+              matching: find.byType(Container),
+            )
+            .first)
+        .decoration as BoxDecoration);
+    expect(homeDecoration.borderRadius, BorderRadius.circular(999));
+    expect(homeDecoration.color, isNot(Colors.transparent));
+
+    // Hovering an inactive icon reveals a rounded box around it.
+    final navMouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await navMouse.addPointer(location: Offset.zero);
+    addTearDown(navMouse.removePointer);
+    await navMouse.moveTo(tester
+        .getCenter(find.byKey(const ValueKey('desktop-nav-item-nav-movies'))));
+    await tester.pump();
+    final hoveredDecoration = (tester
+        .widget<Container>(find
+            .descendant(
+              of: find.byKey(const ValueKey('desktop-nav-item-nav-movies')),
+              matching: find.byType(Container),
+            )
+            .first)
+        .decoration as BoxDecoration);
+    expect(hoveredDecoration.shape, BoxShape.circle);
+    expect(hoveredDecoration.color, isNot(Colors.transparent));
+    await navMouse.moveTo(Offset.zero);
+    await tester.pump();
+
+    final homeX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-home')))
+        .dx;
+    final moviesX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-movies')))
+        .dx;
+    final dramasX = tester
+        .getTopLeft(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')))
+        .dx;
+    expect(homeX < moviesX && moviesX < dramasX, isTrue);
+
+    // Fallback Mix template is rendered before any Admin page exists and is
+    // populated from the published catalog.
+    expect(find.text('Top 10 Movies'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('Continue Watching'), findsOneWidget);
+    expect(find.text('Catalog Movie'), findsWidgets);
+    expect(find.text('Catalog Series'), findsWidgets);
+
+    // Header actions are enabled-filtered and sorted; disabled action is hidden.
+    expect(find.byTooltip('Hidden Action'), findsNothing);
+    final playlistX = tester.getTopLeft(find.byTooltip('My Playlist')).dx;
+    final searchX = tester.getTopLeft(find.byTooltip('Find Titles')).dx;
+    final libraryX = tester.getTopLeft(find.byTooltip('My Library')).dx;
+    final accountX = tester.getTopLeft(find.byTooltip('My Account')).dx;
+    expect(playlistX < searchX && searchX < libraryX && libraryX < accountX,
+        isTrue);
+
+    // Nested drama region opens a Mega Menu for the selected region.
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    await tester.pumpAndSettle();
+    final megaMenu = tester.widget<Container>(
+        find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')));
+    final megaDecoration = megaMenu.decoration as BoxDecoration;
+    expect(megaDecoration.gradient, isNotNull);
+    expect(megaDecoration.borderRadius, BorderRadius.circular(20));
+    expect(find.text('Korean (KR)'), findsOneWidget);
+    expect(find.text('Japanese (JP)'), findsOneWidget);
+    expect(
+      tester
+          .getTopLeft(
+              find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')))
+          .dy,
+      tester
+          .getTopLeft(
+              find.byKey(const ValueKey('desktop-nav-child-nav-dramas-jp')))
+          .dy,
+    );
+
+    // The Dramas mega menu is centred on the whole screen (not under its nav
+    // item) and sits below the navigation item.
+    final dramasNavRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    final dramasMenuRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')));
+    final screenWidth = tester.getSize(find.byType(MaterialApp)).width;
+    expect(
+      (dramasMenuRect.center.dx - screenWidth / 2).abs(),
+      lessThan(1.0),
+    );
+    // The navigation capsule is centred on the whole screen as well, so the
+    // menu and the header share the same centre line.
+    final navPillRect =
+        tester.getRect(find.byKey(const Key('desktop-header-nav-pill')));
+    expect(
+      (navPillRect.center.dx - screenWidth / 2).abs(),
+      lessThan(1.0),
+      reason: 'navigation capsule should be screen-centred',
+    );
+    expect(
+      (dramasMenuRect.center.dx - navPillRect.center.dx).abs(),
+      lessThan(1.0),
+      reason: 'mega menu centre should match the navigation capsule centre',
+    );
+    expect(
+      (dramasMenuRect.center.dx - dramasNavRect.center.dx).abs(),
+      greaterThan(1.0),
+      reason: 'mega menu is screen-centred rather than under its nav item',
+    );
+    expect(dramasMenuRect.top, greaterThan(dramasNavRect.bottom));
+    expect(dramasMenuRect.left, greaterThan(0));
+    expect(dramasMenuRect.right, lessThan(screenWidth));
+
+    // Cards stretch across the full panel width with even gaps.
+    final krRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    final jpRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-jp')));
+    // 1px panel border + 16px panel padding on each side.
+    expect((krRect.left - dramasMenuRect.left - 17).abs(), lessThan(0.5));
+    expect((dramasMenuRect.right - jpRect.right - 17).abs(), lessThan(0.5));
+    expect((jpRect.left - krRect.right - 12).abs(), lessThan(0.5));
+    expect(krRect.width, closeTo(jpRect.width, 0.01));
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    await tester.pumpAndSettle();
+    expect(adapter.bootstrapPageSlugs.last, 'dramas');
+    expect(find.text('Drama Regions'), findsOneWidget);
+    expect(find.textContaining('Korean Dramas'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
+        findsOneWidget);
+
+    // Search action opens search; library action requests the Admin browse page.
+    await tester.tap(find.byKey(const ValueKey('desktop-action-search')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-search-input')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desktop-nav-browse')));
+    await tester.pumpAndSettle();
+    expect(adapter.bootstrapPageSlugs.last, 'browse');
+  });
+
+  testWidgets(
+      'desktop title cards hover-zoom and push neighbouring cards in a rail',
+      (tester) async {
+    final section = ExperienceSectionDto.fromJson({
+      'id': 'rail-hover',
+      'type': 'collection_rail',
+      'title': 'Hover Rail',
+      'items': [
+        titleJson(id: 't-1', slug: 'hover-one', title: 'Hover One'),
+        titleJson(id: 't-2', slug: 'hover-two', title: 'Hover Two'),
+        titleJson(id: 't-3', slug: 'hover-three', title: 'Hover Three'),
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1000,
+            height: 700,
+            child: DesktopExperienceRenderer(
+              sections: [section],
+              onTitleSelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+
+    final secondCard =
+        find.byKey(const ValueKey('desktop-card-rail-hover-t-2'));
+    final center = tester.getCenter(secondCard);
+    await gesture.moveTo(center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final zoom = tester.widget<AnimatedScale>(
+      find.byKey(const ValueKey('desktop-zoom-rail-hover-t-2')),
+    );
+    expect(zoom.scale, closeTo(1.06, 0.001));
+
+    final actions = tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('desktop-card-actions-rail-hover-t-2')),
+    );
+    expect(actions.opacity, 1.0);
+    expect(find.byKey(const ValueKey('desktop-card-play-rail-hover-t-2')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-add-rail-hover-t-2')),
+        findsOneWidget);
+
+    final leftTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-0')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    final rightTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-2')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(leftTransform.transform.getTranslation().x, closeTo(-9, 0.001));
+    expect(rightTransform.transform.getTranslation().x, closeTo(9, 0.001));
+
+    // Leaving the card restores the base scale and neighbour positions.
+    await gesture.moveTo(const Offset(2, 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final resetZoom = tester.widget<AnimatedScale>(
+      find.byKey(const ValueKey('desktop-zoom-rail-hover-t-2')),
+    );
+    expect(resetZoom.scale, 1.0);
+    final resetTransform = tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('desktop-rail-slot-rail-hover-0')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(resetTransform.transform.getTranslation().x, 0);
+  });
+
+  testWidgets(
+      'Admin-published page layout renders verbatim; native templates only when unpublished',
+      (tester) async {
+    tester.view.physicalSize = const Size(1700, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final catalog = [
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-1',
+          slug: 'cat-movie',
+          title: 'Catalog Movie',
+          synopsis: 'A catalog movie synopsis.')),
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-2',
+          slug: 'cat-series',
+          title: 'Catalog Series',
+          type: 'series')),
+    ];
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'home') {
+          return bootstrapJson(
+            pageSlug: 'home',
+            sections: [
+              {
+                'id': 'authored-hero',
+                'type': 'main_banner',
+                'title': 'Mix',
+                'headline': 'Mix',
+                'subheadline': 'Admin hero only',
+                'ctaLabel': 'Watch Now',
+                'ctaHref': '/p/movies',
+                'items': [],
+              },
+            ],
+          );
+        }
+        if (pageSlug == 'live-tv') {
+          return bootstrapJson(
+            pageSlug: 'live-tv',
+            sections: [
+              {
+                'id': 'authored-live-banner',
+                'type': 'main_banner',
+                'title': 'Live TV',
+                'headline': 'Live TV',
+                'items': [],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+
+    await _pumpAndSignIn(tester, adapter, catalog: catalog);
+
+    // The published Mix/home layout is rendered exactly as authored: the
+    // single placeholder hero stays and no template sections are appended,
+    // even though the desktop catalog and continue-watching data are loaded.
+    expect(find.byKey(const ValueKey('desktop-hero-authored-hero')),
+        findsOneWidget);
+    expect(find.text('Admin hero only'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-cta-authored-hero')),
+        findsOneWidget);
+    final homeRenderer = tester.widget<DesktopExperienceRenderer>(
+        find.byType(DesktopExperienceRenderer));
+    expect(homeRenderer.sections.map((s) => s.id).toList(), ['authored-hero']);
+    expect(find.text('Top 10 Movies'), findsNothing);
+    expect(find.text('Upcoming'), findsNothing);
+    expect(find.text('Trending Now'), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-card-fallback-top-ten-cat-1')),
+        findsNothing);
+
+    // Built-in Movies fallback template is populated from the catalog when no
+    // Admin layout is published for that page/platform.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-movies')));
+    await tester.pumpAndSettle();
+    expect(find.text('All Movies'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-fallback-movies-all-cat-1')),
+        findsOneWidget);
+
+    // A published Live TV layout is authoritative too: its banner-only layout
+    // does not fall back to the 22 category chips.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-hero-authored-live-banner')),
+        findsOneWidget);
+    expect(find.text('Live TV Categories'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('desktop-chip-fallback-live-categories-0')),
+        findsNothing);
+
+    // Genres and Dramas remain separate classification templates.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-genres')));
+    await tester.pumpAndSettle();
+    expect(find.text('Browse by Genre'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-genres-tags-0')),
+        findsOneWidget);
+
+    // A page that leads with a promo banner still fits the screen: the banner
+    // spans the full viewport behind the floating header.
+    final genresBanner = tester.getRect(
+        find.byKey(const ValueKey('desktop-promo-fallback-genres-banner')));
+    expect(genresBanner.top, 0);
+    expect(genresBanner.left, 0);
+    expect(genresBanner.width, 1700);
+    expect(genresBanner.height, 900);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-videos')));
+    await tester.pumpAndSettle();
+    final videosBanner = tester.getRect(
+        find.byKey(const ValueKey('desktop-promo-fallback-videos-banner')));
+    expect(videosBanner.top, 0);
+    expect(videosBanner.width, 1700);
+    expect(videosBanner.height, 900);
+    expect(find.byKey(const ValueKey('desktop-cta-fallback-videos-banner')),
+        findsOneWidget);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-genres')));
+    await tester.pumpAndSettle();
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-dramas')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const ValueKey('desktop-nav-child-builtin-dramas-thai')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thai Dramas'), findsWidgets);
+    expect(find.byKey(const ValueKey('desktop-chip-fallback-dramas-regions-0')),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'Mix/home renders Admin-authored sections in order without a forced Continue Watching rail',
+      (tester) async {
+    tester.view.physicalSize = const Size(1700, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      continueWatching: [
+        {
+          'title':
+              titleJson(id: 'cw-1', slug: 'in-progress', title: 'In Progress'),
+          'positionSeconds': 120,
+          'durationSeconds': 600,
+        },
+      ],
+      bootstrapBuilder: (pageSlug) => bootstrapJson(
+        pageSlug: pageSlug,
+        sections: [
+          {
+            'id': 'home-hero',
+            'type': 'main_banner',
+            'title': 'Mix',
+            'headline': 'Admin Mix Headline',
+            'subheadline': 'Admin Mix Subheadline',
+            'items': [
+              titleJson(id: 'cat-1', slug: 'cat-movie', title: 'Catalog Movie')
+            ],
+          },
+          {
+            'id': 'home-rail',
+            'type': 'collection_rail',
+            'title': 'Admin Curated Rail',
+            'cardStyle': 'portrait',
+            'items': [
+              titleJson(
+                  id: 'cat-2',
+                  slug: 'cat-series',
+                  title: 'Catalog Series',
+                  type: 'series'),
+            ],
+          },
+        ],
+      ),
+    );
+
+    await _pumpAndSignIn(tester, adapter);
+
+    final renderer = tester.widget<DesktopExperienceRenderer>(
+        find.byType(DesktopExperienceRenderer));
+    expect(renderer.sections.map((s) => s.id).toList(),
+        ['home-hero', 'home-rail']);
+    expect(find.text('Admin Mix Headline'), findsOneWidget);
+    expect(find.text('Admin Curated Rail'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-home-rail-cat-2')),
+        findsOneWidget);
+    // Continue Watching data exists, but the Admin layout did not ask for it.
+    expect(find.text('Continue Watching'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('desktop-section-desktop-continue-watching')),
+        findsNothing);
+  });
+
+  testWidgets(
+      'Desktop header square Admin logo hides text and mega menu selects child',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final headerJson = defaultHeaderJson(logoText: 'Mark Only');
+    headerJson['logoShape'] = 'square';
+    final header = ExperienceHeaderConfigDto.fromJson(headerJson);
+    DesktopPageTarget? selected;
+    final navigation = [
+      const DesktopNavEntry(
+        id: 'nav-movies',
+        label: 'Movies',
+        targetPageSlug: '/p/movies',
+      ),
+      const DesktopNavEntry(
+        id: 'nav-dramas',
+        label: 'Dramas',
+        targetPageSlug: '/p/dramas',
+        children: [
+          DesktopNavEntry(
+            id: 'nav-dramas-kr',
+            label: 'Korean (KR)',
+            targetPageSlug: '/p/dramas?region=korean',
+          ),
+        ],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 200,
+            child: DesktopHeader(
+              header: header,
+              navigation: navigation,
+              activeTarget: DesktopPageTarget.parse('/p/movies'),
+              accentColor: TongdonDesignTokens.accent,
+              maximized: false,
+              onHome: () {},
+              onNavSelected: (entry) =>
+                  selected = DesktopPageTarget.parse(entry.targetPageSlug),
+              onActionSelected: (_) {},
+              onMinimize: () {},
+              onToggleMaximize: () {},
+              onClose: () {},
+              onDragStart: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Round mark only for Admin's square logo shape; rectangle shows text.
+    expect(find.byKey(const Key('desktop-header-logo-mark')), findsOneWidget);
+    expect(find.text('Mark Only'), findsNothing);
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('Dramas'), findsNothing);
+    expect(find.byTooltip('Dramas'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-dramas')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-mega-menu-nav-dramas')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-child-nav-dramas-kr')));
+    await tester.pumpAndSettle();
+    expect(selected?.pageSlug, 'dramas');
+    expect(selected?.region, 'korean');
+  });
+
+  testWidgets('Desktop mega menu supports solid and gradient styles',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const navigation = [
+      DesktopNavEntry(
+        id: 'nav-compact',
+        label: 'More',
+        targetPageSlug: '/p/more',
+        children: [
+          DesktopNavEntry(
+            id: 'nav-about',
+            label: 'About',
+            targetPageSlug: '/p/about',
+          ),
+        ],
+      ),
+      DesktopNavEntry(
+        id: 'nav-wide',
+        label: 'Explore',
+        targetPageSlug: '/p/explore',
+        children: [
+          DesktopNavEntry(
+              id: 'nav-c1', label: 'Highlights', targetPageSlug: '/p/c1'),
+          DesktopNavEntry(
+              id: 'nav-c2', label: 'Collections', targetPageSlug: '/p/c2'),
+          DesktopNavEntry(
+              id: 'nav-c3', label: 'Trailers', targetPageSlug: '/p/c3'),
+          DesktopNavEntry(
+              id: 'nav-c4', label: 'Interviews', targetPageSlug: '/p/c4'),
+          DesktopNavEntry(
+              id: 'nav-c5', label: 'Clips', targetPageSlug: '/p/c5'),
+        ],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 200,
+            child: DesktopHeader(
+              header: null,
+              navigation: navigation,
+              activeTarget: DesktopPageTarget.home,
+              accentColor: TongdonDesignTokens.accent,
+              maximized: false,
+              onHome: () {},
+              onNavSelected: (_) {},
+              onActionSelected: (_) {},
+              onMinimize: () {},
+              onToggleMaximize: () {},
+              onClose: () {},
+              onDragStart: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-nav-compact')));
+    await tester.pumpAndSettle();
+    final solidMenu = (tester
+        .widget<Container>(
+            find.byKey(const ValueKey('desktop-mega-menu-nav-compact')))
+        .decoration as BoxDecoration);
+    expect(solidMenu.gradient, isNull);
+    expect(solidMenu.color, isNotNull);
+    expect(solidMenu.borderRadius, BorderRadius.circular(20));
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-nav-compact')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('desktop-nav-item-nav-wide')));
+    await tester.pumpAndSettle();
+    final gradientMenu = (tester
+        .widget<Container>(
+            find.byKey(const ValueKey('desktop-mega-menu-nav-wide')))
+        .decoration as BoxDecoration);
+    expect(gradientMenu.gradient, isNotNull);
+    expect(gradientMenu.color, isNull);
+
+    // Five cards lay out as 4 + 1 rows; cards fill the full panel width and
+    // the extra row expands the panel downward.
+    final menuRect = tester
+        .getRect(find.byKey(const ValueKey('desktop-mega-menu-nav-wide')));
+    final c1 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c1')));
+    final c4 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c4')));
+    final c5 =
+        tester.getRect(find.byKey(const ValueKey('desktop-nav-child-nav-c5')));
+    expect((c1.left - menuRect.left - 17).abs(), lessThan(0.5));
+    expect((menuRect.right - c4.right - 17).abs(), lessThan(0.5));
+    expect(c1.top, closeTo(c4.top, 0.01));
+    expect(c1.width, closeTo(c4.width, 0.01));
+    expect(c5.width, closeTo(menuRect.width - 34, 0.01));
+    expect(c5.top, greaterThan(c1.bottom));
+  });
+
+  testWidgets(
+      'built-in Live TV template renders the dedicated mock schedule screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // No desktop layout is authored for any page: every page uses its
+    // built-in template.
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    // The dedicated Live TV screen replaces the generic section renderer for
+    // the built-in template only.
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-live-hero')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-live-epg-grid')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-hero-fallback-live-hero')),
+        findsNothing);
+    expect(find.byType(DesktopExperienceRenderer), findsNothing);
+
+    // The floating header still overlays the hero at the top of the window.
+    final header = tester.getRect(find.byKey(const Key('desktop-header')));
+    final hero = tester.getRect(find.byKey(const Key('desktop-live-hero')));
+    expect(hero.top, 0);
+    expect(header.top, lessThan(hero.bottom));
+
+    // Dispose the real-time ticker before the test ends.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+}

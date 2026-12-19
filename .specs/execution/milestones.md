@@ -131,3 +131,10 @@ Tasks: TASK-073, TASK-074, TASK-075, TASK-076
 Risk level: medium · Spikes: —
 
 > M3 execution ordering: S-008 is a Mobile Experience integration prerequisite/follow-on and may be scheduled independently from the S-005 live-streaming and S-006 monetization/discovery feature chains.
+
+### S-009: Desktop App Experience Native Rendering & Shell Redesign (CR-022, ADR-010)
+Milestone: M3 · Capability: CAP-006 · Stories: US-008
+Acceptance tests: Desktop Flutter analyze + widget tests (TASK-077) and native Windows debug build check.
+Demo: Open the Flutter Desktop app against the published bootstrap endpoint (platform=desktop); sign in, see the custom rounded shell with the Admin-driven three-area header, navigate Admin-authored or built-in Mix/Movies/TV Shows/Videos/Shorts/Live TV/Genres/Dramas pages, and render all 12 App Experience widget types natively while preserving playback/resume flows.
+Depends on slices: S-008 and S-003/S-004 Desktop foundation; does not depend on proposed CR-021.
+Tasks: TASK-077

@@ -33,7 +33,7 @@ export default function RecoverPage(): JSX.Element {
   }
 
   return (
-    <main>
+    <main className="login-backdrop">
       <h1>Reset your password</h1>
       <Card>
         <form onSubmit={(e) => void handleSubmit(e)} noValidate style={{ display: "grid", gap: "16px" }}>

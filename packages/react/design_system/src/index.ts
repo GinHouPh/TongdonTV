@@ -32,3 +32,27 @@ export {
   type MediaRailProps,
   type TitleCardProps,
 } from "./media.js";
+export { MainHeroBanner, type MainHeroBannerProps } from "./main-hero-banner.js";
+export { MainCardSlider, type MainCardSliderProps } from "./main-card-slider.js";
+export {
+  CoverCard,
+  ThemeSwatchPicker,
+  ViewModeToggle,
+  type CoverCardProps,
+  type StudioViewMode,
+  type ThemeSwatchPickerProps,
+  type ViewModeToggleProps,
+} from "./studio.js";
+export {
+  applyStudioMode,
+  applyStudioSwatch,
+  COVER_PALETTES,
+  getStudioMode,
+  hashPaletteForId,
+  initStudioTheme,
+  JEWEL_BADGES,
+  THEME_MODES,
+  THEME_SWATCHES,
+  type StudioThemeMode,
+  type ThemeSwatch,
+} from "./theme-engine.js";
