@@ -132,7 +132,11 @@ describe("Admin Console CR-013 & CR-015 Auth, 6-Box OTP, RBAC Guards & Audit Vie
       </AdminProviders>,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/403 Forbidden|super_admin/i);
+    // Session restore runs on mount ("Restoring your session…"); wait for it
+    // to settle before the RBAC gate renders.
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(/403 Forbidden|super_admin/i),
+    );
   });
 
   it("filters audit logs by action on /audit for super_admin", async () => {

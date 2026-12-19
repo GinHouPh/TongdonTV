@@ -58,7 +58,7 @@ const DEFAULT_CONTENT_FILTERS = {
   maturity: "all",
 };
 
-export function ContentStudioPageInner(): JSX.Element {
+function ContentStudioPageInner(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const pathname = usePathname();
   // ?section=import|create and ?source=tmdb|omdb|csv deep-links (sidebar

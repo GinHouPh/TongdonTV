@@ -22,6 +22,7 @@ import {
   type Level2NavItem,
   type Level3NavItem,
 } from "@/lib/admin-navigation";
+import { createAdminApiClient } from "@/lib/api";
 import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -81,6 +82,21 @@ export function AdminShell({
   const mfaVerified = useAdminSessionStore((s) => s.mfaVerified);
   const user = useAdminSessionStore((s) => s.user);
   const clearSession = useAdminSessionStore((s) => s.clearSession);
+  const hydrating = useAdminSessionStore((s) => s.hydrating);
+
+  // Sign out: revoke the refresh token server-side (best-effort) and clear
+  // the persisted session so it does not come back on the next refresh.
+  async function handleSignOut() {
+    const { refreshToken } = useAdminSessionStore.getState();
+    clearSession();
+    if (refreshToken) {
+      try {
+        await createAdminApiClient().logout(refreshToken);
+      } catch {
+        // Already revoked/expired — local session is gone either way.
+      }
+    }
+  }
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [subSidebarOpen, setSubSidebarOpen] = useState(true);
@@ -495,7 +511,7 @@ export function AdminShell({
                   title="Sign out"
                   data-hint="Sign out"
                   data-hint-pos="bottom"
-                  onClick={clearSession}
+                  onClick={() => void handleSignOut()}
                 >
                   <SignOutIcon />
                 </button>
@@ -560,7 +576,11 @@ export function AdminShell({
 
         <main id="admin-main-content" tabIndex={-1} className="admin-main">
 
-          {!accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified) ? (
+          {hydrating ? (
+            <div className="admin-auth-gate">
+              <Toast tone="info" message="Restoring your session…" />
+            </div>
+          ) : !accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified) ? (
             <div className="admin-auth-gate">
               <Toast
                 tone="warning"

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
@@ -112,7 +112,7 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(a11y.violations).toEqual([]);
   });
 
-  it("CR-013 & CR-015: compacts collapsed sidebar (64px) and header (60px), restores rounded sidebar corners, zooms on hover instead of translating upward, and defines [data-hint] tooltips", () => {
+  it("CR-013 & CR-015: compacts collapsed sidebar (64px) and header (60px), restores rounded sidebar corners, zooms on hover instead of translating upward, and defines [data-hint] tooltips", async () => {
     useAdminSessionStore.getState().setSession({
       user: { id: "admin-nomfa", email: "admin@tongdontv.local", status: "active" },
       accessToken: "jwt-password-only",
@@ -129,7 +129,11 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
       </AdminProviders>,
     );
 
-    expect(screen.getByTestId("unlocked-content")).toBeInTheDocument();
+    // Session restore runs on mount ("Restoring your session…"); wait for it
+    // to settle before the unlocked content renders.
+    await waitFor(() =>
+      expect(screen.getByTestId("unlocked-content")).toBeInTheDocument(),
+    );
     expect(screen.queryByText(/MFA-verified administrator session required/i)).not.toBeInTheDocument();
     expect(container.querySelector(".admin-page-heading")).toBeNull();
 
