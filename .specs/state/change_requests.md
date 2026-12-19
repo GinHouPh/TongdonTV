@@ -527,6 +527,28 @@ Recommended: A
 Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
 Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
 
+## CR-029: Desktop-Only App Experience Widget Components — Vertical Thumbnail Banner First (`TASK-091`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"I forgot to mention, we should be working on the Desktop App only for the component creation"`)
+Change:
+1. Scope all further App Experience widget component work to the Flutter Desktop app (`applications/flutter/desktop/**`) only. Park the Web slider/hero rollout (TASK-089/TASK-090 on `agent/xx-20261219-120000`) unmerged for later review; do not extend Web components further in this series.
+2. Add TASK-091 building a dedicated Desktop `VerticalThumbnailBanner` renderer for `vertical_thumbnail_banner` sections in `desktop_renderer.dart`: landscape backdrop (Admin `artworkUrl` or mock/gradient placeholder) with active-title copy (Admin headline/subheadline/CTA overrides, then bound title), accent CTA + More Info when bound, and a vertical switcher rail of portrait thumbnails (selection moves focus/activates the backdrop; keyboard/D-pad friendly), honoring `maxItems`.
+3. Extend `desktop_experience_test.dart` (or a focused widget test) to cover vertical-thumbnail selection, CTA/More Info routing, `maxItems` cap, and empty state. Preserve all other Desktop renderers (hero, promo, rails, grid, top-10, genre, persons, tvshow, continue watching), auth/profile/playback flows, bootstrap DTO, and native runners.
+4. No backend, contract, OpenAPI, shared-package, Admin, or Consumer Web changes.
+Why: Owner redirected component creation to the Desktop App only. Desktop currently renders `vertical_thumbnail_banner` as a generic portrait rail (`posterWidth: 176`) with no backdrop/switcher interaction, despite the Admin toolbox describing it as "Backdrop banner paired with a vertical switcher rail" (`experience-helpers.ts`).
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-091` in `S-010` (Desktop widget series; remaining types follow per-widget tasks). TASK-089/TASK-090 Web work remains parked on its branch.
+  Contracts and ADRs: none; `contracts/ui_contracts.md` already covers `vertical_thumbnail_banner`
+  Tests: Flutter widget tests for the vertical thumbnail banner (selection, CTA routing, maxItems, empty) + existing desktop suite regression
+  Effort / schedule / risk: < 1h in 1 task, low risk (renderer-internal; DTO and other sections untouched)
+Options: A (dedicated Desktop `VerticalThumbnailBanner` widget in `desktop_renderer.dart`) | B (keep generic portrait rail)
+Recommended: A
+Decision: Human project owner redirected to Desktop-only component creation and said proceed (`"we should be working on the Desktop App only for the component creation"` + `"proceed"` on 2026-12-19).
+Outcome: Approved; queued as `TASK-091` on `agent/xx-20261219-120000` (stacked after parked TASK-090).
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
