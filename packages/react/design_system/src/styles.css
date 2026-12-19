@@ -702,3 +702,180 @@ html[data-studio-mode="light"] .td-skeleton {
     transform: none;
   }
 }
+
+/* CR-027 Main Hero Banner (main_banner / hero_banner) — Crimson-Obsidian Studio. */
+.main-hero-banner {
+  position: relative;
+  width: 100%;
+  min-height: clamp(320px, 50vh, 560px);
+  border-radius: var(--studio-radius-card, 28px) var(--studio-radius-card, 28px) 24px 24px;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+}
+
+.main-hero-banner--fill {
+  min-height: 100vh;
+  border-radius: 0;
+}
+
+.main-hero-banner__backdrop,
+.main-hero-banner__placeholder,
+.main-hero-banner__artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.main-hero-banner__placeholder {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 3rem 4rem;
+}
+
+.main-hero-banner__initials {
+  font-family: var(--studio-font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
+  font-size: clamp(5rem, 12vw, 8rem);
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.08);
+  user-select: none;
+}
+
+.main-hero-banner__artwork {
+  object-fit: cover;
+}
+
+.main-hero-banner__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 10, 10, 0.95) 0%, rgba(10, 10, 10, 0.65) 52%, rgba(10, 10, 10, 0.12) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, transparent 42%, rgba(0, 0, 0, 0.7) 100%);
+  pointer-events: none;
+}
+
+.main-hero-banner__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  max-width: 44rem;
+  padding: clamp(1.25rem, 4vw, 2.75rem);
+  margin-top: auto;
+}
+
+.main-hero-banner__eyebrow {
+  margin: 0;
+  font-family: var(--studio-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--theme-accent-soft, #ff2d55);
+}
+
+.main-hero-banner__headline {
+  margin: 0;
+  font-family: var(--studio-font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
+  font-size: clamp(1.9rem, 4.5vw, 2.9rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+
+.main-hero-banner__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.main-hero-banner__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--studio-radius-pill, 9999px);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.main-hero-banner__subheadline {
+  margin: 0;
+  max-width: 38rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+}
+
+.main-hero-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.main-hero-banner__cta,
+.main-hero-banner__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.8rem 1.4rem;
+  border-radius: var(--studio-radius-pill, 9999px);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform 160ms ease,
+    filter 160ms ease,
+    background-color 160ms ease;
+}
+
+.main-hero-banner__cta:focus-visible,
+.main-hero-banner__info:focus-visible {
+  outline: 2px solid var(--theme-accent, #e11d48);
+  outline-offset: 3px;
+}
+
+.main-hero-banner__cta {
+  background: linear-gradient(135deg, var(--theme-accent-soft, #ff2d55) 0%, var(--theme-accent, #e11d48) 100%);
+  color: var(--on-theme-accent, #ffffff);
+  box-shadow: 0 10px 28px -6px var(--theme-glow, rgba(225, 29, 72, 0.44));
+}
+
+.main-hero-banner__cta:hover {
+  filter: brightness(1.08);
+  transform: scale(1.02);
+}
+
+.main-hero-banner__info {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+.main-hero-banner__info:hover {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-hero-banner__cta,
+  .main-hero-banner__info {
+    transition: none;
+  }
+
+  .main-hero-banner__cta:hover {
+    transform: none;
+  }
+}

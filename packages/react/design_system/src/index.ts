@@ -32,6 +32,7 @@ export {
   type MediaRailProps,
   type TitleCardProps,
 } from "./media.js";
+export { MainHeroBanner, type MainHeroBannerProps } from "./main-hero-banner.js";
 export {
   CoverCard,
   ThemeSwatchPicker,

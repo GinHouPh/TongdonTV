@@ -17,7 +17,9 @@ import {
   type StudioViewMode,
 } from "@tongdontv/react-design-system";
 import { ConsumerNav } from "@/components/consumer-nav";
+import { ExperienceSectionRenderer } from "@/components/experience-renderer";
 import { createBrowserApiClient } from "@/lib/api";
+import { resolveHeroSection } from "@/lib/experience-sections";
 import { useSessionStore } from "@/stores/session-store";
 
 export default function BrowsePage(): JSX.Element {
@@ -65,9 +67,12 @@ export default function BrowsePage(): JSX.Element {
     };
   }, [accessToken, activeProfileId]);
 
+  const heroSection = resolveHeroSection(experience);
+
   return (
     <main className="studio-backdrop" style={{ display: "grid", gap: "20px" }}>
       <ConsumerNav />
+      {heroSection ? <ExperienceSectionRenderer section={heroSection} fillViewport /> : null}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <h1 style={{ margin: 0 }}>Browse Catalog</h1>
         <ViewModeToggle value={viewMode} onChange={setViewMode} />
