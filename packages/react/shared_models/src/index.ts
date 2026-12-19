@@ -12,7 +12,8 @@ export type DevicePlatform =
   | "tvos"
   | "roku";
 
-export type TitleType = "movie" | "series" | "season" | "episode" | "short" | "trailer" | "audio";
+export type TitleType =
+  "movie" | "series" | "season" | "episode" | "short" | "trailer" | "audio" | "live_tv";
 
 export interface CastCrewMemberDto {
   name: string;
@@ -442,6 +443,40 @@ export interface ProviderConfigDto {
 export interface TitleSummaryCountsDto {
   total: number;
   byStatus: Record<string, number>;
+}
+
+export type MetadataImportSource = "tmdb" | "omdb";
+
+export type MetadataImportMediaType = "movie" | "series";
+
+export interface MetadataImportSearchResultDto {
+  source: MetadataImportSource;
+  externalId: string;
+  mediaType: MetadataImportMediaType;
+  title: string;
+  year?: number;
+  synopsis?: string;
+  posterUrl?: string;
+}
+
+export interface MetadataImportSearchRequestDto {
+  source: MetadataImportSource;
+  query: string;
+  year?: number;
+}
+
+export interface MetadataImportRequestDto {
+  source: MetadataImportSource;
+  externalId: string;
+  mediaType?: MetadataImportMediaType;
+}
+
+export interface MetadataImportTitleDetailDto extends TitleDetailDto {
+  importedFrom?: {
+    source: MetadataImportSource;
+    externalId: string;
+    imdbId?: string;
+  };
 }
 
 export interface TerritoryRightDto {

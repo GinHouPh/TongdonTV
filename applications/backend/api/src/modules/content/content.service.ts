@@ -3,10 +3,17 @@ import {
   canTransitionEditorialStatus,
   evaluatePublishBlockers,
   maturityRank,
+  slugifyImportTitle,
   type ConsumerCatalogTitle,
   type EditorialStatus,
   type ExperienceRailConfig,
+  type MetadataImportMediaType,
+  type MetadataImportSource,
 } from "@tongdontv/services/content";
+import {
+  MetadataImportClient,
+  type MetadataImportFetch,
+} from "./metadata-import.client.js";
 import {
   hasRequiredRole,
   redactAuditMetadata,
@@ -334,7 +341,16 @@ function toTitleSummaryDto(t: ConsumerCatalogTitle) {
 }
 
 export class ContentService {
-  constructor(private readonly repository: ContentRepository) {}
+  private readonly metadataImportClient: MetadataImportClient;
+
+  constructor(
+    private readonly repository: ContentRepository,
+    options: { metadataImportFetch?: MetadataImportFetch | undefined } = {},
+  ) {
+    this.metadataImportClient = new MetadataImportClient({
+      ...(options.metadataImportFetch ? { fetchImpl: options.metadataImportFetch } : {}),
+    });
+  }
 
   private async resolveRoles(claims: AccessTokenClaims): Promise<string[]> {
     const dbRoles = await this.repository.getUserRoles(claims.sub);
@@ -366,6 +382,7 @@ export class ContentService {
   async adminListTitles(input: {
     claims: AccessTokenClaims;
     status?: EditorialStatus | undefined;
+    types?: string[] | undefined;
     page: number;
     limit: number;
     correlationId: string;
@@ -378,6 +395,7 @@ export class ContentService {
     });
     const res = await this.repository.listTitles({
       status: input.status,
+      types: input.types,
       page: input.page,
       limit: input.limit,
     });
@@ -385,6 +403,165 @@ export class ContentService {
       data: res.items.map(serializeTitleDetail),
       pagination: buildPagination(res.total, input.page, input.limit),
     };
+  }
+
+  /**
+   * Hard delete (CR-032): published titles must be unpublished first
+   * (`409 ERR_CONFLICT` otherwise) and a title with children (seasons /
+   * episodes) cannot be deleted while they exist. Audited per title.
+   */
+  async adminDeleteTitle(input: {
+    claims: AccessTokenClaims;
+    id: string;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.delete",
+      targetType: "title",
+      targetId: input.id,
+      correlationId: input.correlationId,
+    });
+    const existing = await this.repository.getTitleById(input.id);
+    if (!existing) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    }
+    if (existing.editorialStatus === "published") {
+      throw new AppError(409, "ERR_CONFLICT", "Unpublish the title before deleting it");
+    }
+    try {
+      const deleted = await this.repository.deleteTitle(input.id);
+      if (!deleted) throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      if (err instanceof Error && err.message === "HAS_CHILDREN") {
+        throw new AppError(409, "ERR_CONFLICT", "Delete child titles (seasons/episodes) first");
+      }
+      throw err;
+    }
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.title.delete",
+      targetType: "title",
+      targetId: input.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({ slug: existing.slug, type: existing.type }),
+    });
+  }
+
+  /** Bulk hard delete (CR-032): per-id results, batch never aborts early. */
+  async adminBulkDeleteTitles(input: {
+    claims: AccessTokenClaims;
+    ids: string[];
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.bulk_delete",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const results: Array<{ id: string; status: "deleted" | "error"; error?: string }> = [];
+    let deletedCount = 0;
+    for (const id of input.ids) {
+      try {
+        const existing = await this.repository.getTitleById(id);
+        if (!existing) throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+        if (existing.editorialStatus === "published") {
+          results.push({ id, status: "error", error: "Unpublish the title before deleting it" });
+          continue;
+        }
+        await this.repository.deleteTitle(id);
+        results.push({ id, status: "deleted" });
+        deletedCount += 1;
+      } catch (err) {
+        if (err instanceof Error && err.message === "HAS_CHILDREN") {
+          results.push({ id, status: "error", error: "Delete child titles first" });
+        } else if (err instanceof AppError) {
+          results.push({ id, status: "error", error: err.message });
+        } else {
+          results.push({ id, status: "error", error: "Delete failed" });
+        }
+      }
+    }
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.title.bulk_delete",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        requested: input.ids.length,
+        deleted: deletedCount,
+      }),
+    });
+    return { data: results };
+  }
+
+  /**
+   * CSV import (CR-032): the wizard parses the file client-side and submits
+   * normalized rows; each row goes through the same create path as
+   * `adminCreateTitle` (per-row audit) and failures are reported per row
+   * without aborting the batch.
+   */
+  async adminImportTitlesCsv(input: {
+    claims: AccessTokenClaims;
+    rows: Array<{
+      slug: string;
+      type: string;
+      parentTitleId?: string | null | undefined;
+      title: string;
+      synopsis?: string | null | undefined;
+      maturityRating: string;
+      genres?: string[] | undefined;
+      castCrew?: CastCrewMember[] | undefined;
+      relatedTitleIds?: string[] | undefined;
+    }>;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.import_csv",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const results: Array<{
+      index: number;
+      slug: string;
+      status: "created" | "error";
+      titleId?: string;
+      error?: string;
+    }> = [];
+    for (let index = 0; index < input.rows.length; index += 1) {
+      const row = input.rows[index]!;
+      try {
+        const created = await this.adminCreateTitle({
+          claims: input.claims,
+          slug: row.slug,
+          type: row.type,
+          parentTitleId: row.parentTitleId ?? undefined,
+          title: row.title,
+          synopsis: row.synopsis ?? undefined,
+          maturityRating: row.maturityRating,
+          genres: row.genres,
+          castCrew: row.castCrew,
+          relatedTitleIds: row.relatedTitleIds,
+          correlationId: input.correlationId,
+        });
+        results.push({ index, slug: row.slug, status: "created", titleId: created.id });
+      } catch (err) {
+        results.push({
+          index,
+          slug: row.slug,
+          status: "error",
+          error: err instanceof AppError ? err.message : "Row import failed",
+        });
+      }
+    }
+    return { data: results };
   }
 
   async adminGetTitleSummary(input: { claims: AccessTokenClaims; correlationId: string }) {
@@ -447,6 +624,157 @@ export class ContentService {
       }
       throw err;
     }
+  }
+
+  /**
+   * Resolves a metadata-provider API key server-side only (DR-005):
+   * env (`TMDB_API_KEY` / `OMDB_API_KEY`) first, then the encrypted
+   * provider-config store. The value is never returned to clients.
+   */
+  private async resolveMetadataProviderKey(
+    source: MetadataImportSource,
+  ): Promise<string | null> {
+    const envKey =
+      source === "tmdb" ? process.env.TMDB_API_KEY : process.env.OMDB_API_KEY;
+    if (envKey && envKey.trim().length > 0) return envKey;
+    const adapterKey = source === "tmdb" ? "metadata_tmdb" : "metadata_omdb";
+    return this.repository.getMetadataProviderApiKey(adapterKey);
+  }
+
+  private metadataProviderUnavailable(source: MetadataImportSource): AppError {
+    return new AppError(
+      503,
+      "ERR_PROVIDER_UNAVAILABLE",
+      source === "tmdb"
+        ? "TMDb metadata provider unavailable"
+        : "OMDb metadata provider unavailable",
+    );
+  }
+
+  async adminSearchMetadataImport(input: {
+    claims: AccessTokenClaims;
+    source: MetadataImportSource;
+    query: string;
+    year?: number | undefined;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.metadata_import.search",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const apiKey = await this.resolveMetadataProviderKey(input.source);
+    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+    const results = await this.metadataImportClient.search({
+      source: input.source,
+      query: input.query,
+      year: input.year,
+      apiKey,
+    });
+    return { data: results };
+  }
+
+  async adminImportMetadataTitle(input: {
+    claims: AccessTokenClaims;
+    source: MetadataImportSource;
+    externalId: string;
+    mediaType?: MetadataImportMediaType | undefined;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.metadata_import",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+    const apiKey = await this.resolveMetadataProviderKey(input.source);
+    if (!apiKey) throw this.metadataProviderUnavailable(input.source);
+
+    const draft = await this.metadataImportClient.getDraft({
+      source: input.source,
+      externalId: input.externalId,
+      mediaType: input.mediaType,
+      apiKey,
+    });
+
+    const synopsisParts: string[] = [];
+    if (draft.synopsis) synopsisParts.push(draft.synopsis);
+    const facts: string[] = [];
+    if (draft.year !== undefined) facts.push(`Year: ${draft.year}`);
+    if (draft.runtimeMinutes !== undefined) facts.push(`Runtime: ${draft.runtimeMinutes} min`);
+    if (draft.rating !== undefined) facts.push(`Rating: ${draft.rating}/10`);
+    if (draft.imdbId) facts.push(`IMDb: ${draft.imdbId}`);
+    if (draft.posterUrl) facts.push(`Poster: ${draft.posterUrl}`);
+    if (draft.backdropUrl) facts.push(`Backdrop: ${draft.backdropUrl}`);
+    if (facts.length > 0) {
+      synopsisParts.push(
+        `[Imported from ${draft.source.toUpperCase()} ${draft.externalId} on ${new Date().toISOString().slice(0, 10)}] ${facts.join(" · ")}`,
+      );
+    }
+
+    let slug = draft.slug;
+    let created: ContentTitleRecord;
+    try {
+      created = await this.repository.createTitle({
+        slug,
+        type: draft.type,
+        parentTitleId: null,
+        title: draft.title,
+        synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+        maturityRating: draft.maturityRating,
+        genres: draft.genres,
+        castCrew: draft.castCrew,
+        relatedTitleIds: [],
+      });
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "DUPLICATE_SLUG") throw err;
+      slug = `${draft.slug}-${draft.source}-${draft.externalId}`;
+      slug = slugifyImportTitle(slug);
+      try {
+        created = await this.repository.createTitle({
+          slug,
+          type: draft.type,
+          parentTitleId: null,
+          title: draft.title,
+          synopsis: synopsisParts.length > 0 ? synopsisParts.join("\n\n") : null,
+          maturityRating: draft.maturityRating,
+          genres: draft.genres,
+          castCrew: draft.castCrew,
+          relatedTitleIds: [],
+        });
+      } catch (retryErr) {
+        if (retryErr instanceof Error && retryErr.message === "DUPLICATE_SLUG") {
+          throw new AppError(409, "ERR_CONFLICT", "Title slug already exists");
+        }
+        throw retryErr;
+      }
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.title.metadata_import",
+      targetType: "title",
+      targetId: created.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        source: draft.source,
+        externalId: draft.externalId,
+        slug: created.slug,
+        type: created.type,
+      }),
+    });
+
+    return {
+      ...serializeTitleDetail(created),
+      importedFrom: {
+        source: draft.source,
+        externalId: draft.externalId,
+        ...(draft.imdbId ? { imdbId: draft.imdbId } : {}),
+      },
+    };
   }
 
   async adminUpdateTitle(input: {

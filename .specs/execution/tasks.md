@@ -1649,6 +1649,96 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: contract gap in section DTO or axe violation
 **Review required:** no   **Risk:** low
 
+### TASK-094: Content Studio Backend — `live_tv` Type, Type-Filtered List, Delete/Bulk-Delete, CSV Import (`CR-032`)
+**Slice:** S-010   **Lane:** content-studio   **Complexity:** L
+**Governs:** CAP-003 · US-004 · US-005 · DR-001 · DR-004 · DR-005 · NFR-A11Y-001
+**Objective:** Backend foundation for the Content Studio restructure: add `live_tv` to `TitleType` (shared models + OpenAPI enum + DB constraint/migration if present); add a repeatable/comma-separated `type` query filter (OR semantics) to `GET /admin/titles`; add `DELETE /api/v1/admin/titles/:id` (hard delete, `409` guard when the title is published, audited `cms.title.delete`) and `POST /api/v1/admin/titles/bulk-delete` (`{ ids }` → per-id `{ id, status, error? }` results, single audit event); add `POST /api/v1/admin/titles/import/csv` (`{ rows: TitleWrite[] }`, max 500 rows) reusing the create path with per-row results and no batch abort. DTOs + `adminDeleteTitle`/`adminBulkDeleteTitles`/`adminImportTitlesCsv` client methods; coverage in `openapi.test.ts`.
+**Depends on:** TASK-093
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md` (`CR-032`), `implementation/infrastructure.md`
+**Context pack:** Content module patterns from TASK-093 (`content.service.ts` `adminCreateTitle`, `requireRole`/audit, `createInMemoryContentRepository`), `TitleType` in `packages/react/shared_models`, migrations under `infrastructure/database/` if a type check constraint exists.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `applications/backend/api/src/db/openapi.test.ts`, `infrastructure/database/**`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `applications/tv/**`, `native/**`, `e2e/**`
+**Tests first:** Failing-first Vitest with stubbed repositories: type filter returns only matching types; delete removes draft + `409` on published; bulk-delete mixed results + audit; CSV import creates drafts, per-row errors don't abort, >500 rows `400`; RBAC `403` on all three new operations; `openapi.test.ts` extended.
+**Verification target:** `pnpm --filter @tongdontv/api test && typecheck && lint && build && pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/react-shared-models typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-094.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: delete must cascade beyond title/assets/rights or a DB type constraint needs a manual migration decision
+**Review required:** no   **Risk:** medium
+
+### TASK-095: Admin Navigation — Content Studio Per-Media Libraries & Import (`CR-032`)
+**Slice:** S-010   **Lane:** content-studio   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-004 · NFR-A11Y-001
+**Objective:** Restructure Admin navigation under root Content Studio: remove the `Content Library & Filters` level-3 entry; add level-2 entries Movies (`/content`), TV Shows (`/content/tv`), Live TV (`/content/live`), Videos (`/content/videos`), Shorts (`/content/shorts`), and Import (`/content/import`); keep Categories & Collections and Media Assets Manager groups. Update any nav-active-state helpers/tests that referenced the removed entry.
+**Depends on:** TASK-094
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** `applications/web/admin/src/lib/admin-navigation.ts` (Content Studio group ~L127), `admin-shell.tsx` action defs, existing nav tests.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/tests/**`
+  - EXCLUDED: `applications/web/admin/src/app/**`, `applications/backend/**`, `packages/**`
+**Tests first:** Failing-first Vitest: nav tree contains the five libraries + Import with the expected hrefs, `Content Library & Filters` absent, active-state resolves `/content/tv` etc. to Content Studio; `0` axe violations where a shell render is asserted.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint` exits 0.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-095.md` is merged.
+**Budget:** Active effort 45m (confidence: high) · max_iterations: 2 · escalate_if: nav model needs a shape change beyond level-2/3 entries
+**Review required:** no   **Risk:** low
+
+### TASK-096: Admin Per-Media Content Libraries — Parameterized List/Edit, Delete & Bulk Delete (`CR-032`)
+**Slice:** S-010   **Lane:** content-studio   **Complexity:** L
+**Governs:** CAP-003 · US-004 · US-005 · DR-004 · NFR-A11Y-001
+**Objective:** Replace the single mixed library with five parameterized library routes — Movies `/content`, TV Shows `/content/tv`, Live TV `/content/live`, Videos `/content/videos`, Shorts `/content/shorts` — driven by one per-media config (type filter sent server-side via TASK-094 `type` param, create-draft type defaults, per-media table columns, edit-page section visibility incl. parent picker for season/episode and channel/stream fields for `live_tv`). Row action: replace Archive with Delete (confirm dialog) using `adminDeleteTitle`; toolbar gains selection-aware Bulk Delete (confirm, per-result toast incl. published-blocked ids) using `adminBulkDeleteTitles`. Remove the CR-031 Import Metadata card from `/content` (moved by TASK-097). `/content/[id]` URLs stay stable; its Back link returns to the title's media library. `0` axe violations.
+**Depends on:** TASK-094, TASK-095
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Current `/content` page (toolbar, Advanced Filter drawer, select/bulk-submit, row actions incl. Archive) and `/content/[id]` edit page; `content-helpers.ts` type/status lists; TASK-094 client methods.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/**`, `applications/web/admin/src/lib/content-helpers.ts`, `applications/web/admin/tests/**`
+  - EXCLUDED: `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/**`, `applications/backend/**`, `packages/**`
+**Tests first:** Failing-first Vitest per library (route renders only its types via server `type` param, Delete replaces Archive, bulk delete flow + blocked-id reporting, create defaults per media, edit-page section visibility for series/live_tv), updated CR-016-era tests, `0` axe violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-096.md` is merged.
+**Budget:** Active effort 2-3h (confidence: medium) · max_iterations: 3 · escalate_if: existing CR-016 tests assert the removed Archive/mixed-library behavior and cannot be updated without weakening intent
+**Review required:** no   **Risk:** medium
+
+### TASK-097: Admin Import Wizards — TMDb, OMDb & CSV (`CR-032`)
+**Slice:** S-010   **Lane:** content-studio   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005 · DR-004 · DR-005 · NFR-A11Y-001
+**Objective:** New `/content/import` page (Content Studio > Import) with three stepped wizards: TMDb (search → results → confirm import as draft), OMDb (search/IMDb-id → results → confirm), and CSV (file picker → client-side parse + preview table → required-column check → submit rows via TASK-094 `adminImportTitlesCsv` → per-row results panel). Reuses CR-031 search/import endpoints and client methods; keys remain server-side only. Success toasts link to the created draft; errors surface per step. `0` axe violations.
+**Depends on:** TASK-094, TASK-096
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** CR-031 Import Metadata card logic on `/content` (source toggle, search, import, IMDb lookup) to be reworked into wizards; TASK-094 CSV endpoint/DTOs; `parseCsvList` helper precedent in `content-helpers.ts`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/import/**`, `applications/web/admin/tests/**`
+  - EXCLUDED: `applications/web/admin/src/app/content/page.tsx`, `applications/web/admin/src/app/content/[id]/**`, `applications/backend/**`, `packages/**`
+**Tests first:** Failing-first Vitest: TMDb wizard search→import, OMDb wizard IMDb-id path, CSV wizard parse/preview/submit with per-row results + missing-column error, step navigation/back, `0` axe violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-097.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: CSV shape needs columns beyond TitleWrite fields
+**Review required:** no   **Risk:** medium
+
+### TASK-093: TMDb & OMDb Metadata Import Into Content Studio (`CR-031`)
+**Slice:** S-010   **Lane:** content-import   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005 · DR-001 · DR-004 · DR-005 · NFR-A11Y-001
+**Objective:** Add server-proxied TMDb/OMDb metadata import to Content Studio: `POST /api/v1/admin/titles/import/search` + `POST /api/v1/admin/titles/import` in the backend Content module (EDITOR_ROLES, audited; keys resolved from env `TMDB_API_KEY`/`OMDB_API_KEY` then encrypted provider config `metadata_tmdb`/`metadata_omdb`; draft creation reuses `adminCreateTitle`), import DTOs + client methods in `packages/react/shared_models/**` + `packages/react/api_client/**`, additive OpenAPI operations, and an "Import Metadata" card (source toggle, search, results, import-as-draft, IMDb-id lookup) on the Admin `/content` page. Keys never reach the browser, DTOs, logs, or error bodies (`DR-005`); missing/upstream-failing key ⇒ redacted `503 ERR_PROVIDER_UNAVAILABLE`.
+**Depends on:** TASK-040, TASK-055
+**Required capabilities:** backend, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-031`), `implementation/infrastructure.md`
+**Context pack:** Existing patterns to reuse: `ContentController/Service` + `parseWithSchema` + `AppError` (`content.controller.ts`), `requireRole`/audit (`content.service.ts`), encrypted provider configs via `@tongdontv/services/identity` (`decryptSecret`, `APP_ENCRYPTION_KEY`), admin client (`createAdminApiClient`), Content Studio page state/toasts (`applications/web/admin/src/app/content/page.tsx`). Import creates `draft` titles only; slug uniqueness is enforced by the existing create path (`409` surfaces as a toast).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `applications/web/admin/**`, `.env.example`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/tv/**`, `native/**`, `e2e/**`
+**Tests first:** Failing-first Vitest with stubbed upstream fetch: backend search/import mapping (TMDb movie+tv, OMDb title+IMDb id, missing-key `503`, upstream `503`, no-match `404`, RBAC `403`, create-draft payload), shared-models/api_client method coverage, Admin import card flow + `0` axe-core violations; `openapi.test.ts` extended for the two operations.
+**Verification target:** `pnpm --filter @tongdontv/api test && typecheck && lint && build && pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/react-shared-models test && pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Verification target passes, specs.sh scope reports zero out-of-scope files, and `.specs/state/completed/TASK-093.md` is merged.
+**Budget:** Active effort 3-4h (confidence: medium) · max_iterations: 3 · escalate_if: upstream API shape differs from stubbed fixtures or a test must be weakened
+**Review required:** no   **Risk:** medium
+
 ### TASK-090: Build Reusable Main Card Slider Component for Web (`main_card_slider`/`hero_carousel`) with Consumer Web SDUI Renderer & Admin Preview (`CR-028`)
 **Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
@@ -1671,7 +1761,7 @@ updated: 2026-12-15
 **Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** M
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
 **Objective:** In `applications/flutter/desktop/**` only, replace the generic portrait-rail rendering of `vertical_thumbnail_banner` with a dedicated `_DesktopVerticalThumbnailBanner` in `desktop_renderer.dart`: landscape backdrop (section `artworkUrl`, else mock banner/gradient placeholder via existing Desktop artwork helpers) showing the active title's copy (section `headline`/`subheadline`/`ctaLabel`/`ctaHref` overrides, then bound title/synopsis), type/maturity pills, accent CTA and More Info actions wired to existing `onCtaSelected`/`onTitleSelected` callbacks, plus a vertical switcher rail of portrait thumbnails (selection activates that title's backdrop/copy; focusable/keyboard-friendly; `maxItems` honored; empty state when no items). Preserve every other Desktop section renderer, bootstrap fallback pages, auth/profile/playback flows, and native runners. No DTO, shared-package, backend, Admin, or Web changes.
-**Depends on:** TASK-077
+**Depends on:** TASK-027, TASK-077
 **Required capabilities:** flutter, testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-029`)

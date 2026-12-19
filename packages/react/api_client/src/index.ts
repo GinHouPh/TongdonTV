@@ -32,6 +32,10 @@ import type {
   LoginResponse,
   MediaAssetItemDto,
   MediaJobDto,
+  MetadataImportRequestDto,
+  MetadataImportSearchRequestDto,
+  MetadataImportSearchResultDto,
+  MetadataImportTitleDetailDto,
   PaginatedResponse,
   PlanDto,
   PlaybackAuthorizationDto,
@@ -371,14 +375,66 @@ export class TongdonApiClient {
 
   adminListTitles(params?: {
     status?: string;
+    type?: string | string[];
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<TitleDetailDto>> {
-    return this.request("GET", "/api/v1/admin/titles", params ? { query: params } : undefined);
+    if (!params) return this.request("GET", "/api/v1/admin/titles");
+    const query: Record<string, string | number | undefined> = {
+      status: params.status,
+      page: params.page,
+      limit: params.limit,
+    };
+    if (params.type !== undefined) {
+      // Comma-separated keeps the client's scalar query contract while the
+      // server accepts both forms (CR-032).
+      query.type = Array.isArray(params.type) ? params.type.join(",") : params.type;
+    }
+    return this.request("GET", "/api/v1/admin/titles", { query });
+  }
+
+  adminDeleteTitle(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/titles/${id}`);
+  }
+
+  adminBulkDeleteTitles(input: {
+    ids: string[];
+  }): Promise<{ data: Array<{ id: string; status: "deleted" | "error"; error?: string }> }> {
+    return this.request("POST", "/api/v1/admin/titles/bulk-delete", { body: input });
+  }
+
+  adminImportTitlesCsv(input: {
+    rows: Array<{
+      slug: string;
+      type: string;
+      parentTitleId?: string | null;
+      title: string;
+      synopsis?: string | null;
+      maturityRating: string;
+      genres?: string[];
+      castCrew?: CastCrewMemberDto[];
+      relatedTitleIds?: string[];
+    }>;
+  }): Promise<{
+    data: Array<{ index: number; slug: string; status: "created" | "error"; titleId?: string; error?: string }>;
+  }> {
+    return this.request("POST", "/api/v1/admin/titles/import/csv", { body: input });
   }
 
   adminGetTitleSummary(): Promise<TitleSummaryCountsDto> {
     return this.request("GET", "/api/v1/admin/titles/summary");
+  }
+
+  adminSearchMetadataImport(
+    input: MetadataImportSearchRequestDto,
+  ): Promise<{ data: MetadataImportSearchResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/titles/import/search", { body: input });
+  }
+
+  adminImportMetadataTitle(
+    input: MetadataImportRequestDto,
+  ): Promise<{ data: MetadataImportTitleDetailDto }> {
+    return this.request("POST", "/api/v1/admin/titles/import", { body: input });
   }
 
   adminCreateTitle(input: {

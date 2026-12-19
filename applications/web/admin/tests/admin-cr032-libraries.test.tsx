@@ -1,0 +1,195 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+let currentPathname = "/content/tv";
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({}),
+  usePathname: () => currentPathname,
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
+import { AdminProviders } from "@/components/admin-providers";
+import ContentStudioPage from "@/app/content/page";
+import { useAdminSessionStore } from "@/stores/admin-session-store";
+
+afterEach(() => {
+  cleanup();
+  useAdminSessionStore.getState().clearSession();
+  window.history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
+  currentPathname = "/content/tv";
+});
+
+function signInContentEditor() {
+  useAdminSessionStore.getState().setSession({
+    user: { id: "ed-1", email: "editor@tongdontv.local", status: "active" },
+    accessToken: "editor-jwt",
+    refreshToken: "rt-1",
+    roles: ["content_editor", "reviewer_publisher"],
+    mfaVerified: true,
+  });
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const SERIES_ID = "11111111-1111-4111-8111-111111111111";
+const EPISODE_ID = "22222222-2222-4222-8222-222222222222";
+
+function tvLibraryResponse() {
+  return json({
+    data: [
+      {
+        id: SERIES_ID,
+        slug: "midnight-signal",
+        type: "series",
+        title: "Midnight Signal",
+        maturityRating: "tv14",
+        genres: ["Sci-Fi"],
+        editorialStatus: "draft",
+        version: 1,
+      },
+      {
+        id: EPISODE_ID,
+        slug: "midnight-signal-s01e01",
+        type: "episode",
+        title: "Midnight Signal S01E01",
+        maturityRating: "tv14",
+        genres: ["Sci-Fi"],
+        editorialStatus: "published",
+        version: 3,
+      },
+    ],
+    pagination: { total: 2, page: 1, limit: 50, pages: 1 },
+  });
+}
+
+describe("CR-032 per-media Content Libraries (TASK-096)", () => {
+  it("TV library requests server-side type filter, has Delete (no Archive), bulk-deletes with confirm, and passes axe", async () => {
+    signInContentEditor();
+    currentPathname = "/content/tv";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(tvLibraryResponse());
+    // bulk-delete
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          { id: SERIES_ID, status: "deleted" },
+          { id: EPISODE_ID, status: "error", error: "Unpublish the title before deleting it" },
+        ],
+      }),
+    );
+    // refresh after bulk delete
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          {
+            id: EPISODE_ID,
+            slug: "midnight-signal-s01e01",
+            type: "episode",
+            title: "Midnight Signal S01E01",
+            maturityRating: "tv14",
+            genres: ["Sci-Fi"],
+            editorialStatus: "published",
+            version: 3,
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+      }),
+    );
+
+    const { container } = render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    const table = await screen.findByTestId("content-catalog-table");
+    expect(within(table).getAllByText(/Midnight Signal/).length).toBeGreaterThan(0);
+
+    // Server-side per-media filter: first fetch must carry type=series,season,episode.
+    const firstUrl = String(fetchSpy.mock.calls[0]?.[0]);
+    expect(firstUrl).toContain("type=series%2Cseason%2Cepisode");
+
+    // Row actions: Delete present, Archive gone, CR-031 import card removed.
+    expect(screen.getByRole("button", { name: `Delete Midnight Signal` })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Archive/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("metadata-import-card")).not.toBeInTheDocument();
+
+    // Select all visible, then bulk delete behind a confirm step.
+    fireEvent.click(screen.getByLabelText(/Select all visible titles/i));
+    const bulkBtn = await screen.findByRole("button", { name: /Delete Selected/i });
+    fireEvent.click(bulkBtn);
+
+    const confirm = await screen.findByRole("button", { name: /Confirm Delete Selected/i });
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Bulk delete complete: 1 deleted, 1 blocked/i)).toBeInTheDocument(),
+    );
+    const bulkCall = fetchSpy.mock.calls[1];
+    expect(String(bulkCall?.[0])).toContain("/api/v1/admin/titles/bulk-delete");
+    expect(JSON.parse(String((bulkCall?.[1] as RequestInit)?.body))).toEqual({
+      ids: [SERIES_ID, EPISODE_ID],
+    });
+
+    const axeResults = await axe.run(container);
+    expect(axeResults.violations).toHaveLength(0);
+  });
+
+  it("single Delete uses confirm then DELETE endpoint and removes Archive affordances", async () => {
+    signInContentEditor();
+    currentPathname = "/content/live";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          {
+            id: "33333333-3333-4333-8333-333333333333",
+            slug: "news-24",
+            type: "live_tv",
+            title: "News 24",
+            maturityRating: "pg",
+            genres: [],
+            editorialStatus: "draft",
+            version: 1,
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+      }),
+    );
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fetchSpy.mockResolvedValueOnce(
+      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
+    );
+
+    render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    expect(await screen.findByText(/News 24/)).toBeInTheDocument();
+    const firstUrl = String(fetchSpy.mock.calls[0]?.[0]);
+    expect(firstUrl).toContain("type=live_tv");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete News 24" }));
+    const confirm = await screen.findByRole("button", { name: /Confirm Delete News 24/i });
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Deleted News 24/i)).toBeInTheDocument(),
+    );
+    const delCall = fetchSpy.mock.calls[1];
+    expect(String(delCall?.[0])).toContain("/api/v1/admin/titles/33333333-3333-4333-8333-333333333333");
+    expect(((delCall?.[1] as RequestInit)?.method ?? "").toUpperCase()).toBe("DELETE");
+  });
+});

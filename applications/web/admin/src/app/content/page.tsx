@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type { ContentCollectionDto, TitleDetailDto, TitleType } from "@tongdontv/react-shared-models";
+import type {
+  ContentCollectionDto,
+  TitleDetailDto,
+  TitleType,
+} from "@tongdontv/react-shared-models";
 import {
   BadgeTag,
   Button,
@@ -17,11 +22,11 @@ import {
   type StudioViewMode,
 } from "@tongdontv/react-design-system";
 import {
-  ArchiveTrashIcon,
   CheckPublishIcon,
   EditPencilIcon,
   EyePreviewIcon,
   FilterSlidersIcon,
+  TrashDeleteIcon,
 } from "@/components/admin-icons";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
@@ -29,7 +34,7 @@ import {
   ASSET_KINDS,
   EDITORIAL_STATUSES,
   MATURITY_RATINGS,
-  TITLE_TYPES,
+  resolveMediaLibrary,
   parseCastCrewLines,
   parseCsvList,
   statusBadgeTone,
@@ -47,6 +52,9 @@ const DEFAULT_CONTENT_FILTERS = {
 
 export default function ContentStudioPage(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
+  const pathname = usePathname();
+  // CR-032: one parameterized library per media (Movies at /content).
+  const library = resolveMediaLibrary(pathname ?? "/content");
   const { filters, setFilter, resetFilters } = useBookmarkableFilters(DEFAULT_CONTENT_FILTERS);
 
   const [titles, setTitles] = useState<TitleDetailDto[]>([]);
@@ -59,13 +67,24 @@ export default function ContentStudioPage(): JSX.Element {
 
   const [slug, setSlug] = useState("");
   const [titleText, setTitleText] = useState("");
-  const [createType, setCreateType] = useState<TitleType>("movie");
+  const [createType, setCreateType] = useState<TitleType>(library.defaultCreateType);
+  useEffect(() => {
+    setCreateType(library.defaultCreateType);
+    setSelectedIds([]);
+    setPendingDelete(null);
+    setBulkDeleteConfirmOpen(false);
+  }, [library.id, library.defaultCreateType]);
   const [parentTitleId, setParentTitleId] = useState("");
   const [maturityRating, setMaturityRating] = useState("pg13");
   const [synopsis, setSynopsis] = useState("");
   const [genresText, setGenresText] = useState("");
   const [castCrewText, setCastCrewText] = useState("");
   const [relatedIdsText, setRelatedIdsText] = useState("");
+
+  // CR-032 delete confirms: title pending single delete + bulk pending flag.
+  const [pendingDelete, setPendingDelete] = useState<TitleDetailDto | null>(null);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
@@ -87,7 +106,11 @@ export default function ContentStudioPage(): JSX.Element {
     setLoadingTitles(true);
     setLoadError(null);
     try {
-      const res = await createAdminApiClient().adminListTitles({ page: 1, limit: 50 });
+      const res = await createAdminApiClient().adminListTitles({
+        type: library.types.join(","),
+        page: 1,
+        limit: 50,
+      });
       setTitles(res.data);
     } catch (err) {
       setLoadError(
@@ -96,7 +119,7 @@ export default function ContentStudioPage(): JSX.Element {
     } finally {
       setLoadingTitles(false);
     }
-  }, []);
+  }, [library.types]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -104,7 +127,7 @@ export default function ContentStudioPage(): JSX.Element {
     setLoadingTitles(true);
     setLoadError(null);
     createAdminApiClient()
-      .adminListTitles({ page: 1, limit: 50 })
+      .adminListTitles({ type: library.types.join(","), page: 1, limit: 50 })
       .then((res) => {
         if (active) setTitles(res.data);
       })
@@ -121,7 +144,7 @@ export default function ContentStudioPage(): JSX.Element {
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, library.types]);
 
   const filteredTitles = useMemo(() => {
     const query = filters.q.trim().toLowerCase();
@@ -278,6 +301,47 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setDeleting(true);
+    try {
+      await createAdminApiClient().adminDeleteTitle(pendingDelete.id);
+      setStatusMessage(`Deleted ${pendingDelete.title}`);
+      setPendingDelete(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== pendingDelete.id));
+      await refreshTitles();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Delete failed.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handleConfirmBulkDelete() {
+    if (selectedIds.length === 0) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setDeleting(true);
+    try {
+      const res = await createAdminApiClient().adminBulkDeleteTitles({ ids: selectedIds });
+      const deleted = res.data.filter((r) => r.status === "deleted").length;
+      const blocked = res.data.filter((r) => r.status === "error");
+      setBulkDeleteConfirmOpen(false);
+      setStatusMessage(`Bulk delete complete: ${deleted} deleted, ${blocked.length} blocked.`);
+      if (blocked.length > 0) {
+        setErrorMessage(blocked.map((r) => r.error ?? r.id).join(" · "));
+      }
+      setSelectedIds([]);
+      await refreshTitles();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk delete failed.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function handleTransition(id: string, title: string, targetStatus: string) {
     setErrorMessage(null);
     setStatusMessage(null);
@@ -340,10 +404,19 @@ export default function ContentStudioPage(): JSX.Element {
 
   return (
     <AdminShell
-      title="Content Studio"
+      title={library.label}
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
       <div className="admin-stack-lg">
+        <section aria-labelledby="content-library-heading" data-testid="content-library-heading">
+          <h1 id="content-library-heading" className="admin-page-title">
+            {library.label}
+          </h1>
+          <p className="admin-page-subtitle">
+            Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
+            switch libraries or open <Link href="/content/import">Import</Link>.
+          </p>
+        </section>
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
         <section className="td-card admin-studio-toolbar" data-testid="content-toolbar">
           <div className="admin-toolbar-cluster admin-toolbar-cluster--left">
@@ -357,6 +430,14 @@ export default function ContentStudioPage(): JSX.Element {
               onClick={() => void handleBulkSubmitReview()}
             >
               Submit Selected for Review
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={selectedIds.length === 0 || busy || deleting}
+              hint="Delete all selected titles (published titles are blocked)"
+              onClick={() => setBulkDeleteConfirmOpen(true)}
+            >
+              Delete Selected ({selectedIds.length})
             </Button>
           </div>
 
@@ -443,7 +524,7 @@ export default function ContentStudioPage(): JSX.Element {
                     onChange={(e) => setFilter("type", e.target.value)}
                   >
                     <option value="all">All types</option>
-                    {TITLE_TYPES.map((t) => (
+                    {library.types.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>
@@ -681,13 +762,13 @@ export default function ContentStudioPage(): JSX.Element {
                               <button
                                 type="button"
                                 className="admin-icon-btn"
-                                aria-label={`Archive ${item.title}`}
-                                title={`Archive ${item.title}`}
-                                data-hint="Archive title"
+                                aria-label={`Delete ${item.title}`}
+                                title={`Delete ${item.title}`}
+                                data-hint="Delete title"
                                 data-hint-pos="left"
-                                onClick={() => void handleTransition(item.id, item.title, "archived")}
+                                onClick={() => setPendingDelete(item)}
                               >
-                                <ArchiveTrashIcon />
+                                <TrashDeleteIcon />
                               </button>
                             </div>
                           </td>
@@ -700,6 +781,76 @@ export default function ContentStudioPage(): JSX.Element {
             )}
           </div>
         </Card>
+
+        {pendingDelete ? (
+          <div className="admin-filter-drawer-backdrop" role="presentation">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-delete-title"
+              className="admin-card"
+              data-testid="confirm-delete-dialog"
+              style={{ maxWidth: "480px", margin: "10vh auto" }}
+            >
+              <h2 id="confirm-delete-title">Delete?</h2>
+              <p>
+                Delete <strong>{pendingDelete.title}</strong>? This permanently removes the
+                title and cannot be undone. Published titles must be unpublished first.
+              </p>
+              <div className="admin-row-actions">
+                <Button
+                  variant="secondary"
+                  disabled={deleting}
+                  onClick={() => setPendingDelete(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={deleting}
+                  onClick={() => void handleConfirmDelete()}
+                >
+                  Confirm Delete {pendingDelete.title}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {bulkDeleteConfirmOpen ? (
+          <div className="admin-filter-drawer-backdrop" role="presentation">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-bulk-delete-title"
+              className="admin-card"
+              data-testid="confirm-bulk-delete-dialog"
+              style={{ maxWidth: "480px", margin: "10vh auto" }}
+            >
+              <h2 id="confirm-bulk-delete-title">Delete selected titles?</h2>
+              <p>
+                Permanently delete <strong>{selectedIds.length}</strong> selected titles?
+                Published titles will be blocked and reported; the rest are removed.
+              </p>
+              <div className="admin-row-actions">
+                <Button
+                  variant="secondary"
+                  disabled={deleting}
+                  onClick={() => setBulkDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={deleting || selectedIds.length === 0}
+                  onClick={() => void handleConfirmBulkDelete()}
+                >
+                  Confirm Delete Selected ({selectedIds.length})
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {previewUrl ? (
           <Card title="Admin Preview Player">
@@ -724,7 +875,7 @@ export default function ContentStudioPage(): JSX.Element {
                     value={createType}
                     onChange={(e) => setCreateType(e.target.value as TitleType)}
                   >
-                    {TITLE_TYPES.map((t) => (
+                    {library.types.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>
