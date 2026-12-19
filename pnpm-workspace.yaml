@@ -7,3 +7,9 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+# CR-033 / TASK-098: force the patched postcss line so the four open advisories
+# inherited through `next` (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849 and two
+# moderate ones) all resolve. pnpm 10+ reads `overrides` here, not in package.json.
+overrides:
+  postcss: ">=8.5.23"

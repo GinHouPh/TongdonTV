@@ -1011,10 +1011,6 @@ interface TitleRow {
   created_at: Date;
 }
 
-/** Full-column list for title selects (keeps the many queries in sync). */
-const TITLE_COLUMNS =
-  "id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at";
-
 function toDateOnly(value: string | Date | null | undefined): string | null {
   if (!value) return null;
   if (value instanceof Date) return value.toISOString().slice(0, 10);
