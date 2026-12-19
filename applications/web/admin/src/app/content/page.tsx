@@ -328,6 +328,31 @@ export default function ContentStudioPage(): JSX.Element {
     }
   }
 
+  // Published titles cannot be hard-deleted (server 409). The lifecycle graph
+  // allows published -> draft, so this unpublishes first and then deletes in
+  // one confirmed step instead of leaving editors at a dead end.
+  async function handleUnpublishAndDelete() {
+    if (!pendingDelete) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setDeleting(true);
+    try {
+      const client = createAdminApiClient();
+      await client.adminTransitionTitle(pendingDelete.id, { targetStatus: "draft" });
+      await client.adminDeleteTitle(pendingDelete.id);
+      setStatusMessage(`Unpublished and deleted ${pendingDelete.title}`);
+      setPendingDelete(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== pendingDelete.id));
+      await refreshTitles();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Unpublish & delete failed.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function handleConfirmBulkDelete() {
     if (selectedIds.length === 0) return;
     setErrorMessage(null);
@@ -834,7 +859,10 @@ export default function ContentStudioPage(): JSX.Element {
               <h2 id="confirm-delete-title">Delete?</h2>
               <p>
                 Delete <strong>{pendingDelete.title}</strong>? This permanently removes the
-                title and cannot be undone. Published titles must be unpublished first.
+                title and cannot be undone.{" "}
+                {pendingDelete.editorialStatus === "published"
+                  ? "This title is published — unpublish it first, or use “Unpublish & delete” to do both steps."
+                  : "Published titles must be unpublished first."}
               </p>
               <div className="admin-row-actions">
                 <Button
@@ -844,6 +872,17 @@ export default function ContentStudioPage(): JSX.Element {
                 >
                   Cancel
                 </Button>
+                {pendingDelete.editorialStatus === "published" ? (
+                  <Button
+                    variant="secondary"
+                    disabled={deleting}
+                    loading={deleting}
+                    hint="Return the title to draft, then delete it"
+                    onClick={() => void handleUnpublishAndDelete()}
+                  >
+                    Unpublish &amp; Delete {pendingDelete.title}
+                  </Button>
+                ) : null}
                 <Button
                   variant="primary"
                   disabled={deleting}

@@ -192,4 +192,66 @@ describe("CR-032 per-media Content Libraries (TASK-096)", () => {
     expect(String(delCall?.[0])).toContain("/api/v1/admin/titles/33333333-3333-4333-8333-333333333333");
     expect(((delCall?.[1] as RequestInit)?.method ?? "").toUpperCase()).toBe("DELETE");
   });
+
+  it("published titles offer Unpublish & Delete (transition to draft, then DELETE)", async () => {
+    signInContentEditor();
+    currentPathname = "/content/live";
+    const publishedId = "44444444-4444-4444-8444-444444444444";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      json({
+        data: [
+          {
+            id: publishedId,
+            slug: "news-24",
+            type: "live_tv",
+            title: "News 24",
+            maturityRating: "pg",
+            genres: [],
+            editorialStatus: "published",
+            version: 3,
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+      }),
+    );
+    // 1. Transition published -> draft (unpublish)
+    fetchSpy.mockResolvedValueOnce(
+      json({ data: { id: publishedId, editorialStatus: "draft", version: 4 } }),
+    );
+    // 2. DELETE the now-draft title
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    // 3. Refresh list
+    fetchSpy.mockResolvedValueOnce(
+      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
+    );
+
+    render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    expect(await screen.findByText(/News 24/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete News 24" }));
+
+    const unpublishDelete = await screen.findByRole("button", {
+      name: /Unpublish & Delete News 24/i,
+    });
+    fireEvent.click(unpublishDelete);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Unpublished and deleted News 24/i)).toBeInTheDocument(),
+    );
+    const transitionCall = fetchSpy.mock.calls[1];
+    expect(String(transitionCall?.[0])).toContain(
+      `/api/v1/admin/titles/${publishedId}/transition`,
+    );
+    expect(JSON.parse(String((transitionCall?.[1] as RequestInit)?.body))).toEqual({
+      targetStatus: "draft",
+    });
+    const delCall = fetchSpy.mock.calls[2];
+    expect(String(delCall?.[0])).toContain(`/api/v1/admin/titles/${publishedId}`);
+    expect(((delCall?.[1] as RequestInit)?.method ?? "").toUpperCase()).toBe("DELETE");
+  });
 });

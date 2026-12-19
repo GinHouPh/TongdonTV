@@ -1705,9 +1705,11 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
           await client.query("ROLLBACK");
           throw new Error("HAS_CHILDREN");
         }
-        // Dependents (media_assets, territory_rights, collection_items,
-        // watch_progress, watchlists) cascade from titles already; the
-        // explicit deletes keep intent clear if constraints loosen.
+        // Dependents mostly cascade from titles; delete playback_sessions
+        // explicitly because its FK historically lacked ON DELETE CASCADE
+        // (migration 20261219200000 fixes the constraint, but this keeps
+        // delete working on databases that have not applied it yet).
+        await client.query(`DELETE FROM playback_sessions WHERE title_id = $1`, [id]);
         const res = await client.query(`DELETE FROM titles WHERE id = $1`, [id]);
         await client.query("COMMIT");
         return (res.rowCount ?? 0) > 0;
