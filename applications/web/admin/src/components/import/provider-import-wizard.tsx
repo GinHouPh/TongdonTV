@@ -11,7 +11,7 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Toast } from "@tongdontv/react-design-system";
 import { createAdminApiClient } from "@/lib/api";
-import { mediaLibraryForType } from "@/lib/content-helpers";
+import { mediaLibraryForType, type MediaLibraryConfig } from "@/lib/content-helpers";
 import { parseBulkIds, parseBulkIdsCsv } from "./bulk-ids";
 import {
   IMPORT_VIEW_MODES,
@@ -38,12 +38,30 @@ const SEARCH_TABS_OMDB: readonly { id: SearchTab; label: string }[] = [
 
 interface ProviderImportWizardProps {
   source: MetadataImportSource;
+  /** CR-032 follow-up: wizard lives inside one library page and is scoped to
+   *  that library's types. Movies/TV libraries can import from the provider;
+   *  other libraries (live_tv/short/trailer/audio) have no provider equivalent,
+   *  so the wizard shows a CSV/Create notice instead of searching. */
+  library?: MediaLibraryConfig;
 }
 
-export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX.Element {
+/** Provider media type a library maps to, or null when the provider has no
+ *  equivalent (live_tv, videos, shorts). */
+function libraryProviderMediaType(library: MediaLibraryConfig): MetadataImportMediaType | null {
+  if (library.types.includes("movie")) return "movie";
+  if (library.types.includes("series")) return "series";
+  return null;
+}
+
+export function ProviderImportWizard({ source, library }: ProviderImportWizardProps): JSX.Element {
   const isTmdb = source === "tmdb";
   const providerName = isTmdb ? "TMDb" : "OMDb";
-  const tabs = isTmdb ? SEARCH_TABS_TMDB : SEARCH_TABS_OMDB;
+  const scopedMediaType = library ? libraryProviderMediaType(library) : undefined;
+  const supported = scopedMediaType !== undefined && scopedMediaType !== null;
+  // Legacy standalone pages pass no library: unchanged (all tabs available).
+  const tabs = (isTmdb ? SEARCH_TABS_TMDB : SEARCH_TABS_OMDB).filter((t) =>
+    library && library.id !== "movies" && library.id !== "tv" ? t.id !== "movies-tv" : true,
+  );
 
   const [tab, setTab] = useState<SearchTab>("title");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -64,12 +82,16 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
   const [importingSelection, setImportingSelection] = useState(false);
   const [confirmResult, setConfirmResult] = useState<MetadataImportSearchResultDto | null>(null);
 
-  // Movie/TV tab radio choice
-  const [moviesTvChoice, setMoviesTvChoice] = useState<MetadataImportMediaType>("movie");
+  // Movie/TV tab radio choice (scoped libraries default to their own type)
+  const [moviesTvChoice, setMoviesTvChoice] = useState<MetadataImportMediaType>(
+    scopedMediaType ?? "movie",
+  );
 
   // ID tab
   const [providerId, setProviderId] = useState("");
-  const [providerIdMediaType, setProviderIdMediaType] = useState<MetadataImportMediaType>("movie");
+  const [providerIdMediaType, setProviderIdMediaType] = useState<MetadataImportMediaType>(
+    scopedMediaType ?? "movie",
+  );
   const [importingIdTab, setImportingIdTab] = useState(false);
 
   // Bulk tab
@@ -81,6 +103,18 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
     () => results.filter((r) => selected.has(resultKey(r))),
     [results, selected],
   );
+
+  // Library scope: a Movies library only accepts provider "movie" results;
+  // a TV library only accepts "series". Everything else is filtered out of
+  // the display list (search itself is also pinned server-side below).
+  const scopedResults = useMemo(
+    () =>
+      scopedMediaType
+        ? results.filter((r) => r.mediaType === scopedMediaType)
+        : results,
+    [results, scopedMediaType],
+  );
+  const scopedOutCount = results.length - scopedResults.length;
 
   function switchTab(next: SearchTab) {
     setTab(next);
@@ -98,7 +132,7 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
   }
 
   function toggleAll(checked: boolean) {
-    setSelected(checked ? new Set(results.map(resultKey)) : new Set());
+    setSelected(checked ? new Set(scopedResults.map(resultKey)) : new Set());
   }
 
   async function runSearch(mediaType?: MetadataImportMediaType) {
@@ -114,7 +148,8 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
       const res = await createAdminApiClient().adminSearchMetadataImport({
         source,
         query: query.trim(),
-        ...(mediaType ? { mediaType } : {}),
+        // Library scope pins the upstream search to this library's type.
+        ...(mediaType ?? scopedMediaType ? { mediaType: (mediaType ?? scopedMediaType)! } : {}),
       });
       setResults(res.data);
       setSelected(new Set());
@@ -201,7 +236,7 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
       const res = await createAdminApiClient().adminImportMetadataTitle({
         source,
         externalId: trimmed,
-        ...(isTmdb ? { mediaType: providerIdMediaType } : {}),
+        ...(isTmdb ? { mediaType: scopedMediaType ?? providerIdMediaType } : {}),
       });
       setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}).`);
       setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
@@ -237,9 +272,18 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
       );
       return;
     }
+    // Library scope: pin every bare TMDb id to this library's media type so
+    // bulk imports land in the current library (explicit movie:/tv: hints
+    // that conflict with the scope are dropped with an error above).
+    const scopedItems = scopedMediaType
+      ? items.map((item) => ({ ...item, mediaType: scopedMediaType }))
+      : items;
     setImportingBulk(true);
     try {
-      const res = await createAdminApiClient().adminBulkImportMetadataTitles({ source, items });
+      const res = await createAdminApiClient().adminBulkImportMetadataTitles({
+        source,
+        items: scopedItems,
+      });
       setBulkResults(res.data);
       const created = res.data.filter((r) => r.status === "created").length;
       setStatusMessage(
@@ -253,10 +297,15 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
   }
 
   function renderResults() {
-    if (searched && results.length === 0) {
-      return <p>No {providerName} matches found. Try a different title.</p>;
+    if (searched && scopedResults.length === 0) {
+      return (
+        <p>
+          No {providerName} matches found in the {library?.label ?? "selected"} library. Try a
+          different title.
+        </p>
+      );
     }
-    if (results.length === 0) return null;
+    if (scopedResults.length === 0) return null;
     return (
       <div className="admin-stack-md">
         <div className="admin-row-actions" role="group" aria-label="Results view mode">
@@ -272,8 +321,13 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
             </Button>
           ))}
         </div>
+        {scopedOutCount > 0 ? (
+          <p className="admin-muted-small">
+            {scopedOutCount} result(s) outside the {library?.label} library were hidden.
+          </p>
+        ) : null}
         <ImportResults
-          results={results}
+          results={scopedResults}
           viewMode={viewMode}
           selected={selected}
           onToggle={toggleResult}
@@ -283,6 +337,24 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
           onImportOne={(result) => setConfirmResult(result)}
           onImportSelected={() => void importSelected()}
         />
+      </div>
+    );
+  }
+
+  // Library has no provider equivalent (Live TV / Videos / Shorts): keep the
+  // section present in the layout but guide editors to Create/CSV instead of
+  // running a search that can only import movies/series into the wrong library.
+  if (library && !supported) {
+    return (
+      <div data-testid={`${source}-import-wizard`}>
+        <Card title={`${providerName} Import`}>
+          <p>
+            {providerName} has no {library.label.toLowerCase()} catalog to import from. Use{" "}
+            <strong>Create</strong> below to add a {library.label.toLowerCase()} title by hand,
+            or use the <strong>CSV</strong> import tab to bulk-add {library.label.toLowerCase()}{" "}
+            titles (rows with type <code>{library.types.join("/")}</code>).
+          </p>
+        </Card>
       </div>
     );
   }
@@ -356,7 +428,12 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
                 onChange={(e) => setProviderId(e.target.value)}
                 placeholder={isTmdb ? "603" : "tt0133093"}
               />
-              {isTmdb ? (
+              {isTmdb && scopedMediaType ? (
+                <p className="admin-muted-small">
+                  Media type is locked to this library:{" "}
+                  {scopedMediaType === "movie" ? "Movie" : "TV Show"}.
+                </p>
+              ) : isTmdb ? (
                 <label htmlFor="tmdb-id-media-type" className="td-field">
                   <span className="td-label">Media type</span>
                   <select
@@ -445,7 +522,9 @@ export function ProviderImportWizard({ source }: ProviderImportWizardProps): JSX
             <div className="admin-stack-md" data-testid={`${source}-bulk-import`}>
               <p>
                 {isTmdb
-                  ? "One numeric TMDb id per line (or comma-separated). Prefix tv: for series "
+                  ? scopedMediaType
+                    ? `One numeric TMDb id per line (or comma-separated). Imports are pinned to this library's media type (${scopedMediaType === "movie" ? "Movie" : "TV Show"}). `
+                    : "One numeric TMDb id per line (or comma-separated). Prefix tv: for series "
                   : "One IMDb id (tt…) per line (or comma-separated). "}
                 Up to 100 ids per run; each becomes a draft with per-id results.
               </p>

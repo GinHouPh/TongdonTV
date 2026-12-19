@@ -5,14 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
-  usePathname: () => "/content/import",
+  usePathname: () => "/content",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-// CR-032: the CR-031 import card moved from /content to the /content/import wizards.
-import ContentImportPage from "@/app/content/import/page";
+// CR-032 follow-up: import lives inside each library page
+// (Content Studio > Movies/TV Shows/... > Import), not on a separate
+// top-level page. These tests render the Movies library page.
+import ContentStudioPage from "@/app/content/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -39,11 +41,15 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () => {
+describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)", () => {
   it("searches TMDb, imports a result as draft, and passes axe-core", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
+    // 0: library titles list (empty)
+    fetchSpy.mockResolvedValueOnce(
+      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
+    );
     // 1: metadata search
     fetchSpy.mockResolvedValueOnce(
       json({
@@ -87,7 +93,7 @@ describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () 
 
     const { container } = render(
       <AdminProviders>
-        <ContentImportPage />
+        <ContentStudioPage />
       </AdminProviders>,
     );
 
@@ -97,23 +103,23 @@ describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () 
     });
     fireEvent.click(within(wizard).getByRole("button", { name: /Search TMDb/i }));
 
-    const results = await within(wizard).findByTestId("metadata-import-results");
+    const results = await within(wizard).findByTestId("metadata-import-results-table");
     expect(within(results).getAllByText(/The Matrix/).length).toBeGreaterThan(0);
 
-    const searchCall = fetchSpy.mock.calls[0];
+    const searchCall = fetchSpy.mock.calls[1];
     expect(String(searchCall?.[0])).toContain("/api/v1/admin/titles/import/search");
     expect(JSON.parse(String((searchCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       query: "The Matrix",
     });
 
-    fireEvent.click(within(results).getByRole("button", { name: /Review The Matrix/i }));
+    fireEvent.click(within(results).getByRole("button", { name: /^Import$/i }));
     const dialog = await screen.findByTestId("import-confirm-dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /Confirm Import The Matrix/i }));
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[1];
+    const importCall = fetchSpy.mock.calls[2];
     expect(String(importCall?.[0])).toContain("/api/v1/admin/titles/import");
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
@@ -128,6 +134,11 @@ describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () 
   it("imports directly by OMDb IMDb id", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
+    // 0: library titles list (empty)
+    fetchSpy.mockResolvedValueOnce(
+      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
+    );
+    // 1: OMDb id import
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -154,12 +165,14 @@ describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () 
 
     const { container } = render(
       <AdminProviders>
-        <ContentImportPage />
+        <ContentStudioPage />
       </AdminProviders>,
     );
 
-    fireEvent.click(await screen.findByRole("tab", { name: /OMDb Import/i }));
+    const section = await screen.findByTestId("library-import-section");
+    fireEvent.click(within(section).getByRole("tab", { name: /^OMDb$/i }));
     const wizard = await screen.findByTestId("omdb-import-wizard");
+    fireEvent.click(within(wizard).getByRole("tab", { name: /^ID$/i }));
     fireEvent.change(within(wizard).getByLabelText(/IMDb ID/i), {
       target: { value: "tt0133093" },
     });
@@ -167,7 +180,7 @@ describe("CR-031 TMDb/OMDb import (now on /content/import wizards, CR-032)", () 
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[0];
+    const importCall = fetchSpy.mock.calls[1];
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "omdb",
       externalId: "tt0133093",

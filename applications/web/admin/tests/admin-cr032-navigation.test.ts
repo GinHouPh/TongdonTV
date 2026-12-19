@@ -8,17 +8,46 @@ import {
 describe("CR-032 Content Studio navigation (TASK-095)", () => {
   const content = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
 
-  it("exposes the five per-media libraries + Import as level-2 entries", () => {
+  it("exposes the five per-media libraries as level-2 entries (no top-level Import)", () => {
     const level2 = content.level2.map((item) => ({ label: item.label, href: item.href }));
     expect(level2).toContainEqual({ label: "Movies", href: "/content" });
     expect(level2).toContainEqual({ label: "TV Shows", href: "/content/tv" });
     expect(level2).toContainEqual({ label: "Live TV", href: "/content/live" });
     expect(level2).toContainEqual({ label: "Videos", href: "/content/videos" });
     expect(level2).toContainEqual({ label: "Shorts", href: "/content/shorts" });
-    expect(level2).toContainEqual({ label: "Import", href: "/content/import" });
+    // Import now lives inside each library — not a top-level page.
+    expect(level2.map((i) => i.label)).not.toContain("Import");
+    expect(level2.some((i) => i.href.startsWith("/content/import"))).toBe(false);
     // Collections + Assets groups remain.
     expect(level2.map((i) => i.label)).toContain("Categories & Collections");
     expect(level2.map((i) => i.label)).toContain("Media Assets Manager");
+  });
+
+  it("puts Import + Create under every library", () => {
+    const level3Of = (label: string) =>
+      content.level2.find((i) => i.label === label)?.level3 ?? [];
+    const cases: Array<[string, string, string]> = [
+      ["Movies", "/content", "movie"],
+      ["TV Shows", "/content/tv", "series"],
+      ["Live TV", "/content/live", "live_tv"],
+      ["Videos", "/content/videos", "trailer"],
+      ["Shorts", "/content/shorts", "short"],
+    ];
+    for (const [label, route] of cases) {
+      const items = level3Of(label);
+      expect(
+        items.some(
+          (i) => /Import/i.test(i.label) && i.href === `${route}?section=import`,
+        ),
+        `${label} Import entry`,
+      ).toBe(true);
+      expect(
+        items.some(
+          (i) => /Create/i.test(i.label) && i.href === `${route}?section=create`,
+        ),
+        `${label} Create entry`,
+      ).toBe(true);
+    }
   });
 
   it("removes the Content Library & Filters entry everywhere", () => {
@@ -39,7 +68,8 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     expect(resolveActiveLevel2(content, "/content/live").label).toBe("Live TV");
     expect(resolveActiveLevel2(content, "/content/videos").label).toBe("Videos");
     expect(resolveActiveLevel2(content, "/content/shorts").label).toBe("Shorts");
-    expect(resolveActiveLevel2(content, "/content/import").label).toBe("Import");
+    // Legacy import route resolves to the Movies library (longest prefix).
+    expect(resolveActiveLevel2(content, "/content/import").label).toBe("Movies");
     expect(resolveActiveLevel2(content, "/content").label).toBe("Movies");
   });
 });

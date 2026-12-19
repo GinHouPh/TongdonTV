@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type JSX,
+} from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
   ContentCollectionDto,
@@ -38,6 +46,8 @@ import {
   parseCsvList,
   statusBadgeTone,
 } from "@/lib/content-helpers";
+import { CsvImportWizard } from "@/components/import/csv-import-wizard";
+import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -48,9 +58,13 @@ const DEFAULT_CONTENT_FILTERS = {
   maturity: "all",
 };
 
-export default function ContentStudioPage(): JSX.Element {
+export function ContentStudioPageInner(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const pathname = usePathname();
+  // ?section=import|create and ?source=tmdb|omdb|csv deep-links (sidebar
+  // Import/Create entries + legacy /content/import redirects) scroll to the
+  // right section and preselect the import source.
+  const searchParams = useSearchParams();
   // CR-032: one parameterized library per media (Movies at /content).
   const library = resolveMediaLibrary(pathname ?? "/content");
   const { filters, setFilter, resetFilters } = useBookmarkableFilters(DEFAULT_CONTENT_FILTERS);
@@ -88,6 +102,30 @@ export default function ContentStudioPage(): JSX.Element {
   const [pendingDelete, setPendingDelete] = useState<TitleDetailDto | null>(null);
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Per-library Import section (CR-032 follow-up): source tab state for the
+  // embedded wizards. The wizards are scoped to this library's types.
+  const [importSource, setImportSource] = useState<"tmdb" | "omdb" | "csv">("tmdb");
+
+  // Sidebar Import/Create deep-links: ?section=import|create (+ optional
+  // ?source=tmdb|omdb|csv from legacy redirects) preselects the source tab
+  // and scrolls to the matching section once on mount / param change.
+  useEffect(() => {
+    const sourceParam = searchParams?.get("source");
+    if (sourceParam === "omdb" || sourceParam === "csv" || sourceParam === "tmdb") {
+      setImportSource(sourceParam);
+    }
+    const section = searchParams?.get("section");
+    const anchor =
+      section === "create"
+        ? "create-editorial-draft"
+        : section === "import"
+          ? "library-import"
+          : null;
+    if (anchor) {
+      document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+    }
+  }, [searchParams]);
 
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
@@ -450,7 +488,9 @@ export default function ContentStudioPage(): JSX.Element {
           </h1>
           <p className="admin-page-subtitle">
             Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
-            switch libraries or open <Link href="/content/import/tmdb">Import</Link>.
+            switch libraries, or <a href="#library-import">import</a> /{" "}
+            <a href="#create-editorial-draft">create</a> {library.label.toLowerCase()} titles
+            below.
           </p>
         </section>
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
@@ -516,6 +556,15 @@ export default function ContentStudioPage(): JSX.Element {
                 <BadgeTag tone="coral">{advancedFilterCount}</BadgeTag>
               ) : null}
             </button>
+
+            <a
+              href="#library-import"
+              className="admin-header-chip-btn"
+              title={`Import ${library.label} titles`}
+              data-hint={`Import ${library.label} titles`}
+            >
+              Import
+            </a>
 
             <a
               href="#create-editorial-draft"
@@ -944,9 +993,72 @@ export default function ContentStudioPage(): JSX.Element {
           </Card>
         ) : null}
 
+        {/* Per-library Import + Create (CR-032 follow-up): every library
+            carries its own Import (TMDb/OMDb/CSV, scoped to its types) and
+            Create options — no separate top-level import pages. */}
+        <section id="library-import" data-testid="library-import-section">
+          <h2 className="admin-section-title">
+            Import {library.label} titles
+          </h2>
+          <p className="admin-muted-small">
+            Imports are scoped to the {library.label} library (
+            <code>{library.types.join(", ")}</code>) and always create drafts.
+          </p>
+          <nav aria-label="Import source" className="admin-tabs" role="tablist">
+            {(
+              [
+                { id: "tmdb", label: "TMDb" },
+                { id: "omdb", label: "OMDb" },
+                { id: "csv", label: "CSV" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`library-import-tab-${t.id}`}
+                aria-selected={importSource === t.id}
+                aria-controls={`library-import-panel-${t.id}`}
+                className="admin-tab"
+                data-active={importSource === t.id ? "true" : "false"}
+                onClick={() => setImportSource(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          {importSource === "tmdb" ? (
+            <div
+              id="library-import-panel-tmdb"
+              role="tabpanel"
+              aria-labelledby="library-import-tab-tmdb"
+            >
+              <ProviderImportWizard source="tmdb" library={library} />
+            </div>
+          ) : null}
+          {importSource === "omdb" ? (
+            <div
+              id="library-import-panel-omdb"
+              role="tabpanel"
+              aria-labelledby="library-import-tab-omdb"
+            >
+              <ProviderImportWizard source="omdb" library={library} />
+            </div>
+          ) : null}
+          {importSource === "csv" ? (
+            <div
+              id="library-import-panel-csv"
+              role="tabpanel"
+              aria-labelledby="library-import-tab-csv"
+            >
+              <CsvImportWizard library={library} />
+            </div>
+          ) : null}
+        </section>
+
         <div className="admin-grid-2">
           <div id="create-editorial-draft">
-            <Card title="Create Editorial Draft">
+            <Card title={`Create ${library.label} Draft`}>
               <form onSubmit={(e) => void handleCreateTitle(e)} className="admin-form-grid-2">
                 <label htmlFor="create-title-type" className="td-field">
                   <span className="td-label">New title type</span>
@@ -1147,5 +1259,15 @@ export default function ContentStudioPage(): JSX.Element {
         </div>
       </div>
     </AdminShell>
+  );
+}
+
+// useSearchParams() in the inner component requires a Suspense boundary
+// for static prerendering (Next.js csr-bailout rule).
+export default function ContentStudioPage(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <ContentStudioPageInner />
+    </Suspense>
   );
 }

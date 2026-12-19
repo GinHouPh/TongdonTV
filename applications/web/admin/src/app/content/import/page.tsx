@@ -6,9 +6,10 @@ import { Suspense } from "react";
 
 /**
  * Legacy entry point: /content/import used to host all three wizards as
- * tabs. They now live on their own pages (/content/import/tmdb|omdb|csv),
- * so this route redirects — honoring the old ?source=tmdb|omdb|csv
- * deep-links from the sidebar/bookmarks.
+ * tabs. Import now lives inside each library page (Content Studio >
+ * Movies/TV Shows/Live TV/Videos/Shorts > Import), so this route redirects
+ * to the Movies library import section — keeping the old ?source=tmdb|omdb|csv
+ * deep-links working by carrying the chosen source along as ?source=.
  */
 function LegacyImportRedirect(): JSX.Element {
   const router = useRouter();
@@ -17,11 +18,15 @@ function LegacyImportRedirect(): JSX.Element {
 
   useEffect(() => {
     const target =
-      source === "omdb" ? "/content/import/omdb" : source === "csv" ? "/content/import/csv" : "/content/import/tmdb";
+      source === "omdb"
+        ? "/content?section=import&source=omdb"
+        : source === "csv"
+          ? "/content?section=import&source=csv"
+          : "/content?section=import&source=tmdb";
     router.replace(target);
   }, [router, source]);
 
-  return <p>Redirecting to the import page…</p>;
+  return <p>Redirecting to the import section…</p>;
 }
 
 export default function ContentImportPage(): JSX.Element {

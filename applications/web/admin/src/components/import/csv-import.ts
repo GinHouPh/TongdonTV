@@ -123,7 +123,11 @@ function setCsvField(row: CsvRow, column: string, value: unknown): void {
   (row as unknown as Record<string, unknown>)[column] = value;
 }
 
-export function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } {
+export function parseCsvText(
+  raw: string,
+  allowedTypes?: readonly string[],
+  defaultType?: string,
+): { rows: CsvRow[]; errors: string[] } {
   const records = parseCsvRecords(raw);
   if (records.length === 0) return { rows: [], errors: ["CSV is empty."] };
   const header = records[0]!.map((h) => h.toLowerCase().trim());
@@ -147,7 +151,7 @@ export function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } 
     const rowNumber = index + 2;
     const slug = cells[slugIdx] ?? "";
     const title = cells[titleIdx] ?? "";
-    const type = (typeIdx >= 0 ? cells[typeIdx] : "") || "movie";
+    const type = (typeIdx >= 0 ? cells[typeIdx] : "") || defaultType || "movie";
     const maturityRating = ((maturityIdx >= 0 ? cells[maturityIdx] : "") || "pg13").trim();
     if (!slug || !title) {
       errors.push(`Row ${rowNumber}: slug and title are required.`);
@@ -168,6 +172,12 @@ export function parseCsvText(raw: string): { rows: CsvRow[]; errors: string[] } 
     }
     if (!(TITLE_TYPES as readonly string[]).includes(type)) {
       errors.push(`Row ${rowNumber}: unknown type "${type}".`);
+      return;
+    }
+    if (allowedTypes && !allowedTypes.includes(type)) {
+      errors.push(
+        `Row ${rowNumber}: type "${type}" is outside this library (allowed: ${allowedTypes.join(", ")}).`,
+      );
       return;
     }
     const row: CsvRow = { slug, type, title, maturityRating };

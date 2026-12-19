@@ -142,6 +142,12 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-mov-import",
+            label: "Import Movies",
+            href: "/content?section=import",
+            description: "Import movie drafts from TMDb, OMDb, or CSV (scoped to Movies)",
+          },
+          {
             id: "cnt-mov-create",
             label: "Create Movie Draft",
             href: "/content?section=create",
@@ -162,8 +168,14 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-tv-import",
+            label: "Import TV Shows",
+            href: "/content/tv?section=import",
+            description: "Import series drafts from TMDb, OMDb, or CSV (scoped to TV Shows)",
+          },
+          {
             id: "cnt-tv-hierarchy",
-            label: "Series, Seasons & Episodes",
+            label: "Create Series, Seasons & Episodes",
             href: "/content/tv?section=create",
             description: "Create series/season/episode hierarchy and per-episode metadata",
           },
@@ -182,8 +194,14 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-live-import",
+            label: "Import Live TV",
+            href: "/content/live?section=import",
+            description: "Bulk-import live channels from CSV (TMDb/OMDb have no live catalog)",
+          },
+          {
             id: "cnt-live-channels",
-            label: "Channels & Streams",
+            label: "Create Channel & Stream",
             href: "/content/live?section=create",
             description: "Create live channel titles and manage stream metadata",
           },
@@ -196,8 +214,14 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-vid-import",
+            label: "Import Videos",
+            href: "/content/videos?section=import",
+            description: "Bulk-import trailers/audio from CSV (scoped to Videos)",
+          },
+          {
             id: "cnt-vid-create",
-            label: "Trailers & Audio",
+            label: "Create Trailer & Audio",
             href: "/content/videos?section=create",
             description: "Create trailer and audio titles",
           },
@@ -210,88 +234,16 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-short-import",
+            label: "Import Shorts",
+            href: "/content/shorts?section=import",
+            description: "Bulk-import shorts from CSV (scoped to Shorts)",
+          },
+          {
             id: "cnt-short-create",
             label: "Create Short",
             href: "/content/shorts?section=create",
             description: "Create vertical short-form titles",
-          },
-        ],
-      },
-      {
-        id: "cnt-import-tmdb",
-        label: "Import from TMDb",
-        href: "/content/import/tmdb",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-imp-tmdb-title",
-            label: "Search by Title",
-            href: "/content/import/tmdb",
-            description: "Search TMDb by title, review matches, and import as drafts",
-          },
-          {
-            id: "cnt-imp-tmdb-id",
-            label: "Import by TMDb ID",
-            href: "/content/import/tmdb",
-            description: "Paste one numeric TMDb id and import it as a draft",
-          },
-          {
-            id: "cnt-imp-tmdb-movies-tv",
-            label: "Movies / TV Shows",
-            href: "/content/import/tmdb",
-            description: "Search TMDb restricted to movies or TV shows",
-          },
-          {
-            id: "cnt-imp-tmdb-bulk",
-            label: "Bulk Import by ID",
-            href: "/content/import/tmdb",
-            description: "Paste many TMDb ids (or upload a CSV of ids) and import in bulk",
-          },
-        ],
-      },
-      {
-        id: "cnt-import-omdb",
-        label: "Import from OMDb",
-        href: "/content/import/omdb",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-imp-omdb-title",
-            label: "Search by Title",
-            href: "/content/import/omdb",
-            description: "Search OMDb by title and import matches as drafts",
-          },
-          {
-            id: "cnt-imp-omdb-id",
-            label: "Import by IMDb ID",
-            href: "/content/import/omdb",
-            description: "Paste one IMDb id (tt…) and import it as a draft",
-          },
-          {
-            id: "cnt-imp-omdb-movies-tv",
-            label: "Movies / TV Shows",
-            href: "/content/import/omdb",
-            description: "Search OMDb restricted to movies or TV shows",
-          },
-          {
-            id: "cnt-imp-omdb-bulk",
-            label: "Bulk Import by IMDb ID",
-            href: "/content/import/omdb",
-            description: "Paste many IMDb ids (or upload a CSV of ids) and import in bulk",
-          },
-        ],
-      },
-      {
-        id: "cnt-import-csv",
-        label: "Import from CSV",
-        href: "/content/import/csv",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-imp-csv-upload",
-            label: "Upload or Paste CSV",
-            href: "/content/import/csv",
-            description: "Upload a CSV catalog and create draft titles in bulk",
           },
         ],
       },

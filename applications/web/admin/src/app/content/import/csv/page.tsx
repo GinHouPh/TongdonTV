@@ -1,16 +1,19 @@
 "use client";
 
-import type { JSX } from "react";
-import { AdminShell } from "@/components/admin-shell";
-import { CsvImportWizard } from "@/components/import/csv-import-wizard";
+import { useEffect, type JSX } from "react";
+import { useRouter } from "next/navigation";
 
-export default function CsvImportPage(): JSX.Element {
-  return (
-    <AdminShell
-      title="CSV Import"
-      requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
-    >
-      <CsvImportWizard />
-    </AdminShell>
-  );
+/**
+ * Legacy entry point: import now lives inside each library page
+ * (Content Studio > Movies/TV Shows/Live TV/Videos/Shorts > Import).
+ * This route redirects to the Movies library import section.
+ */
+export default function LegacyCsvImportRedirect(): JSX.Element {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace("/content?section=import");
+  }, [router]);
+
+  return <p>Redirecting to Movies import…</p>;
 }

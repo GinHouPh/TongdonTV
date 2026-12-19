@@ -3,17 +3,17 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+let currentPathname = "/content";
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
-  usePathname: () => "/content/import/tmdb",
+  usePathname: () => currentPathname,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-import TmdbImportPage from "@/app/content/import/tmdb/page";
-import OmdbImportPage from "@/app/content/import/omdb/page";
-import CsvImportPage from "@/app/content/import/csv/page";
+import ContentStudioPage from "@/app/content/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -21,7 +21,33 @@ afterEach(() => {
   useAdminSessionStore.getState().clearSession();
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
+  currentPathname = "/content";
 });
+
+/** Render the library page (Movies by default) and switch its embedded
+ *  Import section to the requested source tab. The library's titles fetch
+ *  is the first fetch call; it resolves to an empty catalog. */
+async function renderLibraryImport(source: "tmdb" | "omdb" | "csv") {
+  signInContentEditor();
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  fetchSpy.mockResolvedValueOnce(
+    json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
+  );
+  const utils = render(
+    <AdminProviders>
+      <ContentStudioPage />
+    </AdminProviders>,
+  );
+  const section = await screen.findByTestId("library-import-section");
+  if (source !== "tmdb") {
+    fireEvent.click(
+      within(section).getByRole("tab", {
+        name: source === "omdb" ? /^OMDb$/i : /^CSV$/i,
+      }),
+    );
+  }
+  return { ...utils, fetchSpy, section };
+}
 
 function signInContentEditor() {
   useAdminSessionStore.getState().setSession({
@@ -69,21 +95,14 @@ const MATRIX_RESULT = {
   posterUrl: "https://image.tmdb.org/t/p/w500/matrix.jpg",
 };
 
-describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
-  it("TMDb page: title search -> table results -> confirm import creates a draft; axe 0", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+describe("per-library import (Content Studio > library > Import)", () => {
+  it("Movies library: title search -> table results -> confirm import creates a draft; axe 0", async () => {
+    const { container, fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(json({ data: [MATRIX_RESULT] }));
     fetchSpy.mockResolvedValueOnce(json(CREATED, 201));
 
-    const { container } = render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
-    );
-
     const wizard = await screen.findByTestId("tmdb-import-wizard");
-    // Header removed: no big "Import Content" heading block.
+    // No big "Import Content" header block on the library page either.
     expect(screen.queryByText("Import Content")).not.toBeInTheDocument();
 
     fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
@@ -103,7 +122,7 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[2]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       externalId: "603",
       mediaType: "movie",
@@ -113,16 +132,9 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     expect(axeResults.violations).toHaveLength(0);
   });
 
-  it("TMDb page: view modes switch between table, list and cards", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library: view modes switch between table, list and cards", async () => {
+    const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(json({ data: [MATRIX_RESULT] }));
-
-    render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
-    );
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
     fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
@@ -141,9 +153,8 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     expect(await within(wizard).findByTestId("metadata-import-results-table")).toBeInTheDocument();
   });
 
-  it("TMDb page: select-all + import selected sends a bulk import", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library: select-all + import selected sends a scoped bulk import (series result hidden)", async () => {
+    const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -164,15 +175,8 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
       json({
         data: [
           { externalId: "603", status: "created", titleId: "55555555-5555-4555-8555-555555555555", slug: "the-matrix" },
-          { externalId: "1399", status: "created", titleId: "66666666-6666-4666-8666-666666666666", slug: "game-of-thrones" },
         ],
       }),
-    );
-
-    render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
     );
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
@@ -182,59 +186,49 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     fireEvent.click(within(wizard).getByRole("button", { name: /Search TMDb/i }));
     const table = await within(wizard).findByTestId("metadata-import-results-table");
 
+    // Library scope: the series result is hidden (1 of 2), only the movie can
+    // be selected/imported from the Movies library.
+    expect(within(wizard).getByText(/1 result\(s\) outside the Movies library were hidden/i)).toBeInTheDocument();
+    expect(within(table).queryByText(/Game of Thrones/)).not.toBeInTheDocument();
+
     fireEvent.click(within(table).getByLabelText(/Select all results/i));
-    fireEvent.click(within(table).getByRole("button", { name: /Import Selected \(2\)/i }));
+    fireEvent.click(within(table).getByRole("button", { name: /Import Selected \(1\)/i }));
 
     await waitFor(() =>
-      expect(screen.getByText(/Imported 2 of 2 selected title/i)).toBeInTheDocument(),
+      expect(screen.getByText(/Imported 1 of 1 selected title/i)).toBeInTheDocument(),
     );
-    const bulkBody = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
+    // calls[0]=titles list, calls[1]=search, calls[2]=bulk import
+    const bulkBody = JSON.parse(String((fetchSpy.mock.calls[2]?.[1] as RequestInit)?.body));
     expect(bulkBody).toEqual({
       source: "tmdb",
-      items: [
-        { externalId: "603", mediaType: "movie" },
-        { externalId: "1399", mediaType: "series" },
-      ],
+      items: [{ externalId: "603", mediaType: "movie" }],
     });
   });
 
-  it("TMDb page: Movie/TV tab restricts the search to series", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("TV Shows library: Movie/TV tab restricts the search to series (library scope)", async () => {
+    currentPathname = "/content/tv";
+    const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(json({ data: [] }));
-
-    render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
-    );
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
     fireEvent.click(within(wizard).getByRole("tab", { name: /Movie \/ TV Show/i }));
     fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
       target: { value: "Matrix" },
     });
-    fireEvent.click(within(wizard).getByRole("radio", { name: /TV Show/i }));
     fireEvent.click(within(wizard).getByRole("button", { name: /Search TMDb/i }));
 
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
+    // calls[0]=titles list, calls[1]=search. Library scope pins mediaType.
+    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(1));
+    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       query: "Matrix",
       mediaType: "series",
     });
   });
 
-  it("TMDb page: ID tab imports a single numeric id with its media type", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library: ID tab imports a single numeric id (media type locked to Movie)", async () => {
+    const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(json(CREATED, 201));
-
-    render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
-    );
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
     fireEvent.click(within(wizard).getByRole("tab", { name: /^ID$/i }));
@@ -246,16 +240,15 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       externalId: "603",
       mediaType: "movie",
     });
   });
 
-  it("OMDb page: ID tab imports a single IMDb id and links the draft", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library > OMDb tab: ID tab imports a single IMDb id and links the draft", async () => {
+    const { fetchSpy } = await renderLibraryImport("omdb");
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -268,12 +261,6 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
       ),
     );
 
-    render(
-      <AdminProviders>
-        <OmdbImportPage />
-      </AdminProviders>,
-    );
-
     const wizard = await screen.findByTestId("omdb-import-wizard");
     fireEvent.click(within(wizard).getByRole("tab", { name: /^ID$/i }));
     fireEvent.change(within(wizard).getByLabelText(/^IMDb ID$/i), {
@@ -284,16 +271,15 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "omdb",
       externalId: "tt0133093",
     });
     expect(screen.getByTestId("created-draft-links")).toBeInTheDocument();
   });
 
-  it("bulk-imports TMDb ids from the Bulk tab textbox with per-id results", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("bulk-imports TMDb ids from the Bulk tab textbox with per-id results (library-scoped)", async () => {
+    const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -306,12 +292,6 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
           { externalId: "999999", status: "error", error: "TMDb title not found" },
         ],
       }),
-    );
-
-    render(
-      <AdminProviders>
-        <TmdbImportPage />
-      </AdminProviders>,
     );
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
@@ -328,29 +308,21 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     expect(within(results).getByText(/Open draft/i)).toBeInTheDocument();
     expect(within(results).getByText(/TMDb title not found/)).toBeInTheDocument();
 
-    const bulkCall = fetchSpy.mock.calls[0];
+    const bulkCall = fetchSpy.mock.calls[1];
     expect(String(bulkCall?.[0])).toContain("/api/v1/admin/titles/import/bulk");
-    // Deduped: the bare 603 and movie:603 collapse into one entry that
-    // keeps the explicit movie hint (603 ≠ tv:1399).
+    // Deduped and library-scoped: every id is pinned to "movie" for Movies.
     expect(JSON.parse(String((bulkCall?.[1] as RequestInit)?.body))).toEqual({
       source: "tmdb",
       items: [
         { externalId: "603", mediaType: "movie" },
-        { externalId: "1399", mediaType: "series" },
-        { externalId: "999999" },
+        { externalId: "1399", mediaType: "movie" },
+        { externalId: "999999", mediaType: "movie" },
       ],
     });
   });
 
   it("bulk import rejects malformed IMDb ids before submitting", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-
-    render(
-      <AdminProviders>
-        <OmdbImportPage />
-      </AdminProviders>,
-    );
+    const { fetchSpy } = await renderLibraryImport("omdb");
 
     const wizard = await screen.findByTestId("omdb-import-wizard");
     fireEvent.click(within(wizard).getByRole("tab", { name: /Bulk Import by IMDb ID/i }));
@@ -362,12 +334,12 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     await waitFor(() =>
       expect(screen.getByText(/is not an IMDb id/i)).toBeInTheDocument(),
     );
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // Only the initial titles-list fetch happened; no import was submitted.
+    expect(fetchSpy.mock.calls.length).toBe(1);
   });
 
-  it("CSV page: paste -> preview -> import sends normalized rows and shows per-row results", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library > CSV tab: paste -> preview -> import sends normalized rows and shows per-row results", async () => {
+    const { fetchSpy } = await renderLibraryImport("csv");
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -375,12 +347,6 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
           { index: 1, slug: "the-matrix", status: "error", error: "DUPLICATE_SLUG" },
         ],
       }),
-    );
-
-    render(
-      <AdminProviders>
-        <CsvImportPage />
-      </AdminProviders>,
     );
 
     const wizard = await screen.findByTestId("csv-import-wizard");
@@ -407,21 +373,43 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
       "/content/33333333-3333-4333-8333-333333333333",
     );
 
-    const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
+    const body = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
     expect(body.rows).toHaveLength(2);
     expect(body.rows[0]).toMatchObject({ slug: "the-matrix", type: "movie", title: "The Matrix" });
     expect(body.rows[0].genres).toEqual(["Action", "Sci-Fi"]);
   });
 
-  it("CSV page: preview rejects over-long fields and >500 rows before submit", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Live TV library: CSV import rejects rows outside the live_tv type; provider tabs show a notice", async () => {
+    currentPathname = "/content/live";
+    const { fetchSpy } = await renderLibraryImport("csv");
 
-    render(
-      <AdminProviders>
-        <CsvImportPage />
-      </AdminProviders>,
-    );
+    const wizard = await screen.findByTestId("csv-import-wizard");
+    fireEvent.change(within(wizard).getByLabelText(/paste CSV content/i), {
+      target: {
+        value:
+          "slug,type,title,maturityRating\nthe-matrix,movie,The Matrix,r\nnews-24,live_tv,News 24,pg",
+      },
+    });
+    fireEvent.click(within(wizard).getByRole("button", { name: /Preview CSV/i }));
+
+    const preview = await within(wizard).findByTestId("csv-preview");
+    expect(
+      within(preview).getByText(/type "movie" is outside this library \(allowed: live_tv\)/i),
+    ).toBeInTheDocument();
+    expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
+    // Only the initial titles-list fetch; nothing submitted.
+    expect(fetchSpy.mock.calls.length).toBe(1);
+
+    // The TMDb tab exists on Live TV but explains there is no provider catalog.
+    const section = screen.getByTestId("library-import-section");
+    fireEvent.click(within(section).getByRole("tab", { name: /^TMDb$/i }));
+    expect(
+      await within(screen.getByTestId("tmdb-import-wizard")).findByText(/has no live tv catalog/i),
+    ).toBeInTheDocument();
+  });
+
+  it("Movies library > CSV tab: preview rejects over-long fields and >500 rows before submit", async () => {
+    const { fetchSpy } = await renderLibraryImport("csv");
 
     const wizard = await screen.findByTestId("csv-import-wizard");
 
@@ -436,7 +424,8 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     const preview = await within(wizard).findByTestId("csv-preview");
     expect(within(preview).getByText(/Row 2: slug exceeds 160 characters/)).toBeInTheDocument();
     expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // Only the initial titles-list fetch; no import submitted.
+    expect(fetchSpy.mock.calls.length).toBe(1);
 
     // >500 rows is rejected in preview with no importable rows.
     const manyRows = Array.from({ length: 501 }, (_, i) => `bulk-${i},movie,Bulk ${i},pg13`).join(
@@ -449,24 +438,17 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
 
     expect(within(preview).getByText(/maximum is 500 per import/)).toBeInTheDocument();
     expect(within(wizard).queryByRole("button", { name: /Import \d+ Title/i })).not.toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy.mock.calls.length).toBe(1);
   });
 
-  it("CSV page: multi-line quoted synopsis parses as one row", async () => {
-    signInContentEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("Movies library > CSV tab: multi-line quoted synopsis parses as one row", async () => {
+    const { fetchSpy } = await renderLibraryImport("csv");
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
           { index: 0, slug: "multi-line", status: "created", titleId: "33333333-3333-4333-8333-333333333333" },
         ],
       }),
-    );
-
-    render(
-      <AdminProviders>
-        <CsvImportPage />
-      </AdminProviders>,
     );
 
     const wizard = await screen.findByTestId("csv-import-wizard");
@@ -484,7 +466,7 @@ describe("split import pages (/content/import/tmdb|omdb|csv)", () => {
     fireEvent.click(within(preview).getByRole("button", { name: /Import 1 Title/i }));
     await within(wizard).findByTestId("csv-import-results");
 
-    const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
+    const body = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
     expect(body.rows).toHaveLength(1);
     expect(body.rows[0].synopsis).toContain("Line one");
     expect(body.rows[0].synopsis).toContain("Line two, with comma");

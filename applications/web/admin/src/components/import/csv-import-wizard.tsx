@@ -5,10 +5,16 @@ import { useState, type ChangeEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import { Button, Card, Toast } from "@tongdontv/react-design-system";
 import { createAdminApiClient } from "@/lib/api";
-import { mediaLibraryForType } from "@/lib/content-helpers";
+import { mediaLibraryForType, type MediaLibraryConfig } from "@/lib/content-helpers";
 import { parseCsvText, type CsvRow } from "./csv-import";
 
-export function CsvImportWizard(): JSX.Element {
+interface CsvImportWizardProps {
+  /** CR-032 follow-up: embedded in one library page; rows must use this
+   *  library's types and default to its create type. Omit on legacy pages. */
+  library?: MediaLibraryConfig;
+}
+
+export function CsvImportWizard({ library }: CsvImportWizardProps = {}): JSX.Element {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -23,7 +29,7 @@ export function CsvImportWizard(): JSX.Element {
     if (!file) return;
     void file.text().then((text) => {
       setCsvText(text);
-      setCsvPreview(parseCsvText(text));
+      setCsvPreview(parseCsvText(text, library?.types, library?.defaultCreateType));
       setCsvResults(null);
       setErrorMessage(null);
       setStatusMessage(null);
@@ -33,7 +39,7 @@ export function CsvImportWizard(): JSX.Element {
   function handleCsvPreview() {
     setErrorMessage(null);
     setStatusMessage(null);
-    setCsvPreview(parseCsvText(csvText));
+    setCsvPreview(parseCsvText(csvText, library?.types, library?.defaultCreateType));
     setCsvResults(null);
   }
 
@@ -68,6 +74,13 @@ export function CsvImportWizard(): JSX.Element {
     <Card title="CSV Import">
       <div data-testid="csv-import-wizard" className="admin-stack-md">
         <p>
+          {library ? (
+            <>
+              This import adds titles to the <strong>{library.label}</strong> library only — every
+              row must use one of: <code>{library.types.join(", ")}</code> (rows with a blank type
+              default to <code>{library.defaultCreateType}</code>).
+            </>
+          ) : null}{" "}
           Required columns: <code>slug,type,title,maturityRating</code>. Optional columns match
           the TMDb metadata model (see TitleMetadataDto):{" "}
           <code>
