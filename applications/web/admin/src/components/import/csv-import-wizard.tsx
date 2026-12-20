@@ -8,6 +8,39 @@ import { createAdminApiClient } from "@/lib/api";
 import { mediaLibraryForType, type MediaLibraryConfig } from "@/lib/content-helpers";
 import { parseCsvText, type CsvRow } from "./csv-import";
 
+/** Sample CSV per library: required columns plus the key optional metadata
+ *  columns. List cells are `;`-separated; `castCrew` is `Name:Role;…`.
+ *  Every sample is checked by the preview (`parseCsvText`) before import. */
+export const SAMPLE_CSV_BY_LIBRARY: Record<string, string> = {
+  movies: [
+    "slug,type,title,maturityRating,synopsis,genres,year,runtimeMinutes,rating,voteCount,tmdbId,imdbId,tagline,originalTitle,originalLanguage,releaseDate,posterUrl,backdropUrl,homepage,originCountries,languages,productionCompanies,collectionName,castCrew",
+    'the-matrix,movie,The Matrix,r,"A computer hacker learns the shocking truth about his reality.",Action;Sci-Fi,1999,136,8.7,24000,603,tt0133093,Welcome to the Real World,The Matrix,en,1999-03-31,https://example.com/posters/the-matrix.jpg,https://example.com/backdrops/the-matrix.jpg,https://example.com/movies/the-matrix,US,en,Warner Bros.,The Matrix Collection,Keanu Reeves:Neo;Laurence Fishburne:Morpheus',
+    'spirited-away,movie,Spirited Away,pg,"A young girl wanders into a bathhouse for spirits.",Animation;Adventure;Family,2001,125,8.6,15000,129,tt0245429,The tunnel led Chihiro to a mysterious town,Spirited Away,ja,2001-07-20,https://example.com/posters/spirited-away.jpg,https://example.com/backdrops/spirited-away.jpg,,JP,ja,Studio Ghibli,,Rumi Hiiragi:Chihiro;Miyu Irino:Haku',
+  ].join("\n"),
+  tv: [
+    "slug,type,title,maturityRating,synopsis,genres,year,rating,voteCount,tmdbId,imdbId,originalTitle,originalLanguage,releaseDate,lastAirDate,posterUrl,originCountries,languages,networks,numberOfSeasons,numberOfEpisodes,inProduction,castCrew",
+    'breaking-bad,series,Breaking Bad,tv14,"A chemistry teacher turned meth kingpin.",Crime;Drama;Thriller,2008,9.5,22000,1396,tt0903747,Breaking Bad,en,2008-01-20,2013-09-29,https://example.com/posters/breaking-bad.jpg,US,en,AMC,5,62,true,Bryan Cranston:Walter White;Anna Gunn:Skyler White',
+    'galaxy-chronicles-s1,season,Galaxy Chronicles Season 1,pg13,"The crew of the Meridian begins its voyage.",Sci-Fi;Adventure,2024,8.9,3200,,,Galaxy Chronicles,en,2024-02-01,2024-04-25,,US,en,StreamOne,1,8,true,Aria Lin:Captain Vale',
+    'galaxy-pilot,episode,Galaxy Pilot,pg13,"The Meridian answers a distress call from a lost colony.",Sci-Fi;Adventure,2024,9.1,1800,,,,2024-02-01,,,,,,,,,false,Aria Lin:Captain Vale;Sam Park:Director',
+  ].join("\n"),
+  live: [
+    "slug,type,title,maturityRating,synopsis,genres,channelNumber,streamUrl,originalLanguage,originCountries",
+    'world-news-24,live_tv,World News 24,pg,"24-hour world news channel.",News;Live,101,https://streams.example.com/news24/index.m3u8,en,US',
+    'sports-arena,live_tv,Sports Arena Live,pg,"Live sports coverage and analysis.",Sports;Live,202,https://streams.example.com/sports/index.m3u8,en,GB',
+    'cinema-classics,live_tv,Cinema Classics,pg13,"Classic films around the clock.",Movies;Live,303,https://streams.example.com/cinema/index.m3u8,en,US',
+  ].join("\n"),
+  videos: [
+    "slug,type,title,maturityRating,synopsis,genres,year,runtimeMinutes,posterUrl,homepage",
+    'the-matrix-official-trailer,trailer,The Matrix Official Trailer,pg13,"The theatrical trailer for The Matrix.",Action;Sci-Fi,1999,2,https://example.com/posters/matrix-trailer.jpg,https://example.com/trailers/the-matrix',
+    'midnight-drive-audio,audio,Midnight Drive (Audio),pg,"Original synthwave track from the Midnight Drive session.",Electronic;Audio,2024,4,https://example.com/posters/midnight-drive.jpg,',
+  ].join("\n"),
+  shorts: [
+    "slug,type,title,maturityRating,synopsis,genres,year,runtimeMinutes,posterUrl",
+    'city-in-sixty-seconds,short,City in Sixty Seconds,pg,"A vertical tour of the city from dawn to midnight.",Documentary;Travel,2024,1,https://example.com/posters/city-sixty.jpg',
+    'one-minute-chef,short,One-Minute Chef: Pasta,g,"Perfect pasta in sixty seconds.",Food;How-To,2024,1,https://example.com/posters/one-minute-chef.jpg',
+  ].join("\n"),
+};
+
 interface CsvImportWizardProps {
   /** CR-032 follow-up: embedded in one library page; rows must use this
    *  library's types and default to its create type. Omit on legacy pages. */
@@ -37,6 +70,27 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
       setErrorMessage(null);
       setStatusMessage(null);
     });
+  }
+
+  const sampleCsv = library ? SAMPLE_CSV_BY_LIBRARY[library.id] : undefined;
+
+  function useSampleCsv() {
+    if (!sampleCsv) return;
+    setCsvText(sampleCsv);
+    setCsvPreview(parseCsvText(sampleCsv, library?.types, library?.defaultCreateType));
+    setCsvResults(null);
+    setErrorMessage(null);
+    setStatusMessage(null);
+  }
+
+  function downloadSampleCsv() {
+    if (!sampleCsv || !library) return;
+    const url = URL.createObjectURL(new Blob([sampleCsv], { type: "text/csv" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `sample-${library.id}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   function handleCsvPreview() {
@@ -117,9 +171,21 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
             placeholder={"slug,type,title,maturityRating\nthe-matrix,movie,The Matrix,r"}
           />
         </label>
-        <Button variant="secondary" onClick={handleCsvPreview}>
-          Preview CSV
-        </Button>
+        <div className="admin-row-actions">
+          <Button variant="secondary" onClick={handleCsvPreview}>
+            Preview CSV
+          </Button>
+          {sampleCsv ? (
+            <>
+              <Button variant="secondary" onClick={useSampleCsv}>
+                Use sample CSV
+              </Button>
+              <Button variant="ghost" onClick={downloadSampleCsv}>
+                Download sample (.csv)
+              </Button>
+            </>
+          ) : null}
+        </div>
 
         {csvPreview ? (
           <div data-testid="csv-preview">
@@ -169,10 +235,7 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
                   variant="primary"
                   onClick={async () => {
                     await onImported?.();
-                    const heading = document.getElementById("content-library-heading");
-                    if (heading) {
-                      heading.scrollIntoView({ block: "start" });
-                    } else if (library) {
+                    if (library) {
                       // Standalone import page: link back to the library list.
                       window.location.href = library.route;
                     }

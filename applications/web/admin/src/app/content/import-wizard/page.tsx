@@ -33,13 +33,23 @@ function ImportWizardPageInner(): JSX.Element {
   const searchParams = useSearchParams();
   const library = resolveLibrary(searchParams?.get("library"));
   const sourceParam = searchParams?.get("source");
-  const [importSource, setImportSource] = useState<ImportSource>("tmdb");
+  // TMDb/OMDb only catalog movies & TV. Live TV, Videos and Shorts import by
+  // CSV only — force the CSV source and ignore any provider ?source=.
+  const csvOnly = library.csvOnlyImport === true;
+  const [importSource, setImportSource] = useState<ImportSource>(csvOnly ? "csv" : "tmdb");
 
   useEffect(() => {
+    if (csvOnly) {
+      setImportSource("csv");
+      return;
+    }
     if (sourceParam === "omdb" || sourceParam === "csv" || sourceParam === "tmdb") {
       setImportSource(sourceParam);
     }
-  }, [sourceParam]);
+  }, [sourceParam, csvOnly]);
+  const visibleSources = csvOnly
+    ? IMPORT_SOURCES.filter((s) => s.id === "csv")
+    : IMPORT_SOURCES;
 
   return (
     <AdminShell
@@ -54,6 +64,9 @@ function ImportWizardPageInner(): JSX.Element {
           <p className="admin-page-subtitle">
             Imports are scoped to the {library.label} library (
             <code>{library.types.join(", ")}</code>) and always create drafts.{" "}
+            {csvOnly
+              ? "TMDb and OMDb do not catalog this library — import by CSV. "
+              : null}
             <Link href={library.route}>Back to {library.label} list</Link> ·{" "}
             <Link href={`/content/new?library=${library.id}`}>Create by hand instead</Link>
           </p>
@@ -74,7 +87,7 @@ function ImportWizardPageInner(): JSX.Element {
 
         <section id="library-import" data-testid="library-import-section">
           <nav aria-label="Import source" className="admin-tabs" role="tablist">
-            {IMPORT_SOURCES.map((t) => (
+            {visibleSources.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -90,7 +103,7 @@ function ImportWizardPageInner(): JSX.Element {
               </button>
             ))}
           </nav>
-          {importSource === "tmdb" ? (
+          {!csvOnly && importSource === "tmdb" ? (
             <div
               id="library-import-panel-tmdb"
               role="tabpanel"
@@ -99,7 +112,7 @@ function ImportWizardPageInner(): JSX.Element {
               <ProviderImportWizard source="tmdb" library={library} />
             </div>
           ) : null}
-          {importSource === "omdb" ? (
+          {!csvOnly && importSource === "omdb" ? (
             <div
               id="library-import-panel-omdb"
               role="tabpanel"
