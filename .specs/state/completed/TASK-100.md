@@ -92,3 +92,22 @@ e2e workspace, but provisioned **no PostgreSQL or Redis** — the helper aborts 
 `postgresql://tongdontv:tongdontv_dev@127.0.0.1:15432/postgres`, `redis://127.0.0.1:16379`). The workspace job
 therefore could never pass in CI. `ci.yml` now declares `postgres:16` and `redis:7` service containers on those
 ports with matching credentials and health checks.
+
+**Final CI status on PR #33 (`f2ee28c` → `+ playwright step`):**
+
+| Workflow | Result |
+|---|---|
+| `ci` → Specs Strict Check & Docker Compose Validation | **pass** |
+| `specs-check` → strict check + agent scope check | **pass** |
+| `security` → secret scan, clean-room, licenses, `pnpm audit --prod` | **pass** |
+| `ci` → Workspace job | steps *install, lint, typecheck, build, install Playwright, start Postgres/Redis* all **pass**; fails at **Run unit & foundation tests** |
+
+The workspace job previously could not pass at all: it had no Postgres/Redis (e2e aborts at `CREATE DATABASE`),
+no Playwright browsers (`Command "playwright" not found` at the repo root — Playwright is a workspace dependency,
+so it must be installed via `--filter @tongdontv/e2e`), and `typecheck` resolved unbuilt `@tongdontv/*` types.
+All three are fixed here. What remains red is test *content*, not test infrastructure: the five
+`/content` Content Studio suites (`admin-cr006-workflows`, `admin-cr012-layout`, `admin-m2-hardening`,
+`admin-s002`, `admin-cr016-content-edit`) still assert the pre-split inline import layout, and that lane is
+owned by session `xx-20261220-065041` (`claim/TASK-099`). Whether the e2e workspace now passes on the runner was
+not confirmable — the step log was not retrievable on the last run — so it is reported as unverified rather than
+claimed green.
