@@ -68,5 +68,7 @@ jobs:
         run: pnpm run typecheck
       - name: Build workspaces
         run: pnpm run build
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
       - name: Run unit & foundation tests
         run: pnpm run test
