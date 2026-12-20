@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-import ContentStudioPage from "@/app/content/page";
+import CollectionsPage from "@/app/content/collections/page";
 import { CreateTitleForm } from "@/components/import/create-title-form";
 import { MEDIA_LIBRARIES } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
@@ -42,20 +42,6 @@ function jsonResponse(body: object, status = 200): Response {
     headers: { "content-type": "application/json" },
   });
 }
-
-const SERIES_ROW = {
-  id: seriesId,
-  slug: "galaxy-chronicles",
-  type: "series",
-  title: "Galaxy Chronicles",
-  synopsis: "Deep space",
-  maturityRating: "pg13",
-  genres: ["sci-fi"],
-  castCrew: [{ name: "Aria Lin", role: "Creator" }],
-  relatedTitleIds: [],
-  editorialStatus: "draft",
-  version: 1,
-};
 
 const EPISODE_CREATED = {
   id: episodeId,
@@ -111,51 +97,46 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
     expect(results.violations).toEqual([]);
   }, 30000);
 
-  it("supports Collections CRUD on the library page with 0 axe violations", async () => {
+  it("supports Collections CRUD on its own /content/collections page with 0 axe violations", async () => {
     signInEditor();
 
+    // Sequence note: the page auto-loads on mount (StrictMode may invoke the
+    // effect twice in dev tests), then the Load button reloads, then create,
+    // then delete.
     const fetchSpy = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        jsonResponse({
-          data: [SERIES_ROW],
-          pagination: { total: 1, page: 1, limit: 50, pages: 1 },
-        }),
-      )
-      .mockResolvedValueOnce(jsonResponse({ data: [] }))
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            data: {
-              id: colId,
-              slug: "sci-fi-essentials",
-              title: "Sci-Fi Essentials",
-              kind: "genre",
-              sortOrder: 1,
-              isActive: true,
-              titleIds: [seriesId],
-            },
-          },
-          201,
-        ),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValue(jsonResponse({ data: [] }));
     vi.stubGlobal("fetch", fetchSpy);
 
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <CollectionsPage />
       </AdminProviders>,
     );
 
-    expect(await screen.findByText("Galaxy Chronicles")).toBeInTheDocument();
-
-    expect(screen.getByRole("link", { name: "Edit Galaxy Chronicles" })).toHaveAttribute(
-      "href",
-      `/content/${seriesId}`,
-    );
+    // The page loads collections on mount; the button reloads them.
+    expect(await screen.findByText("No collections created yet.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Load Categories & Collections" }));
+    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(1));
+
+    fetchSpy.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          data: {
+            id: colId,
+            slug: "sci-fi-essentials",
+            title: "Sci-Fi Essentials",
+            kind: "genre",
+            sortOrder: 1,
+            isActive: true,
+            titleIds: [seriesId],
+          },
+        },
+        201,
+      ),
+    );
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
     fireEvent.change(screen.getByLabelText("Collection title"), {
       target: { value: "Sci-Fi Essentials" },
     });

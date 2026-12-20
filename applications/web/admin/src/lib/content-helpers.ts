@@ -26,6 +26,9 @@ export interface MediaLibraryConfig {
   defaultCreateType: TitleType;
   /** Extra columns shown in the library table for this media. */
   showParentColumn: boolean;
+  /** TMDb/OMDb only catalog movies & TV: Live TV, Videos and Shorts import
+   *  by CSV only (no provider catalog exists for them). */
+  csvOnlyImport?: boolean;
 }
 
 export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
@@ -52,6 +55,7 @@ export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
     types: ["live_tv"],
     defaultCreateType: "live_tv",
     showParentColumn: false,
+    csvOnlyImport: true,
   },
   {
     id: "videos",
@@ -60,6 +64,7 @@ export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
     types: ["trailer", "audio"],
     defaultCreateType: "trailer",
     showParentColumn: false,
+    csvOnlyImport: true,
   },
   {
     id: "shorts",
@@ -68,6 +73,7 @@ export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
     types: ["short"],
     defaultCreateType: "short",
     showParentColumn: false,
+    csvOnlyImport: true,
   },
 ];
 

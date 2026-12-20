@@ -388,15 +388,24 @@ describe("per-library import (Content Studio > library > Import)", () => {
     expect(body.rows[0].genres).toEqual(["Action", "Sci-Fi"]);
   });
 
-  it("Live TV library: CSV import rejects rows outside the live_tv type; provider tabs show a notice", async () => {
+  it("Live TV library is CSV-only: no provider tabs; CSV import rejects rows outside the live_tv type", async () => {
     currentPathname = "/content/live";
     const { fetchSpy } = await renderLibraryImport("csv");
 
     const wizard = await screen.findByTestId("csv-import-wizard");
+    // Only the CSV tab exists — TMDb/OMDb have no live catalog, so the page
+    // hides the provider tabs entirely instead of showing a dead-end notice.
+    const section = screen.getByTestId("library-import-section");
+    expect(within(section).queryByRole("tab", { name: /^TMDb$/i })).not.toBeInTheDocument();
+    expect(within(section).queryByRole("tab", { name: /^OMDb$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/TMDb and OMDb do not catalog this library/i),
+    ).toBeInTheDocument();
+
     fireEvent.change(within(wizard).getByLabelText(/paste CSV content/i), {
       target: {
         value:
-          "slug,type,title,maturityRating\nthe-matrix,movie,The Matrix,r\nnews-24,live_tv,News 24,pg",
+          "slug,type,title,maturityRating,channelNumber,streamUrl\nthe-matrix,movie,The Matrix,r,,\nnews-24,live_tv,News 24,pg,101,https://streams.example.com/news24/index.m3u8",
       },
     });
     fireEvent.click(within(wizard).getByRole("button", { name: /Preview CSV/i }));
@@ -408,13 +417,33 @@ describe("per-library import (Content Studio > library > Import)", () => {
     expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
     // Nothing submitted.
     expect(fetchSpy.mock.calls.length).toBe(0);
+  });
 
-    // The TMDb tab exists on Live TV but explains there is no provider catalog.
-    const section = screen.getByTestId("library-import-section");
-    fireEvent.click(within(section).getByRole("tab", { name: /^TMDb$/i }));
-    expect(
-      await within(screen.getByTestId("tmdb-import-wizard")).findByText(/has no live tv catalog/i),
-    ).toBeInTheDocument();
+  it("Videos and Shorts are CSV-only too (no TMDb/OMDb tabs)", async () => {
+    for (const pathname of ["/content/videos", "/content/shorts"]) {
+      cleanup();
+      currentPathname = pathname;
+      await renderLibraryImport("csv");
+      const section = screen.getByTestId("library-import-section");
+      expect(within(section).queryByRole("tab", { name: /^TMDb$/i })).not.toBeInTheDocument();
+      expect(within(section).queryByRole("tab", { name: /^OMDb$/i })).not.toBeInTheDocument();
+      expect(await screen.findByTestId("csv-import-wizard")).toBeInTheDocument();
+    }
+  });
+
+  it("every library's sample CSV parses cleanly in the CSV wizard preview", async () => {
+    for (const pathname of Object.keys(LIBRARY_BY_PATHNAME)) {
+      cleanup();
+      currentPathname = pathname;
+      await renderLibraryImport("csv");
+
+      const wizard = await screen.findByTestId("csv-import-wizard");
+      fireEvent.click(within(wizard).getByRole("button", { name: /Use sample CSV/i }));
+
+      const preview = await within(wizard).findByTestId("csv-preview");
+      expect(within(preview).queryByText(/Row \d+:/)).not.toBeInTheDocument();
+      expect(within(preview).getByText(/valid row\(s\) ready to import/)).toBeInTheDocument();
+    }
   });
 
   it("Movies library > CSV tab: preview rejects over-long fields and >500 rows before submit", async () => {

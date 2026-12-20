@@ -148,12 +148,6 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             description: "Filter, browse & manage the movie catalog (Editorial Catalog)",
           },
           {
-            id: "cnt-mov-import",
-            label: "Import Movies",
-            href: "/content/import-wizard?library=movies",
-            description: "Import movie drafts from TMDb, OMDb, or CSV (scoped to Movies)",
-          },
-          {
             id: "cnt-mov-create",
             label: "Create Movie Draft",
             href: "/content/new?library=movies",
@@ -168,10 +162,10 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
-            id: "cnt-tv-import",
-            label: "Import TV Shows",
-            href: "/content/import-wizard?library=tv",
-            description: "Import series drafts from TMDb, OMDb, or CSV (scoped to TV Shows)",
+            id: "cnt-tv-list",
+            label: "TV Shows",
+            href: "/content/tv",
+            description: "Filter, browse & manage series, seasons & episodes (Editorial Catalog)",
           },
           {
             id: "cnt-tv-hierarchy",
@@ -188,10 +182,10 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
-            id: "cnt-live-import",
-            label: "Import Live TV",
-            href: "/content/import-wizard?library=live",
-            description: "Bulk-import live channels from CSV (TMDb/OMDb have no live catalog)",
+            id: "cnt-live-list",
+            label: "Live TV",
+            href: "/content/live",
+            description: "Filter, browse & manage live channels (Editorial Catalog)",
           },
           {
             id: "cnt-live-channels",
@@ -208,10 +202,10 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
-            id: "cnt-vid-import",
-            label: "Import Videos",
-            href: "/content/import-wizard?library=videos",
-            description: "Bulk-import trailers/audio from CSV (scoped to Videos)",
+            id: "cnt-vid-list",
+            label: "Videos",
+            href: "/content/videos",
+            description: "Filter, browse & manage trailers & audio (Editorial Catalog)",
           },
           {
             id: "cnt-vid-create",
@@ -228,10 +222,10 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
-            id: "cnt-short-import",
-            label: "Import Shorts",
-            href: "/content/import-wizard?library=shorts",
-            description: "Bulk-import shorts from CSV (scoped to Shorts)",
+            id: "cnt-short-list",
+            label: "Shorts",
+            href: "/content/shorts",
+            description: "Filter, browse & manage shorts (Editorial Catalog)",
           },
           {
             id: "cnt-short-create",
@@ -242,21 +236,59 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         ],
       },
       {
+        id: "cnt-import",
+        label: "Import",
+        href: "/content/import-wizard",
+        status: "live",
+        level3: [
+          {
+            id: "cnt-imp-movies",
+            label: "Import Movies",
+            href: "/content/import-wizard?library=movies",
+            description: "Import movie drafts from TMDb, OMDb, or CSV (scoped to Movies)",
+          },
+          {
+            id: "cnt-imp-tv",
+            label: "Import TV Shows",
+            href: "/content/import-wizard?library=tv",
+            description: "Import series drafts from TMDb, OMDb, or CSV (scoped to TV Shows)",
+          },
+          {
+            id: "cnt-imp-live",
+            label: "Import Live TV",
+            href: "/content/import-wizard?library=live",
+            description: "Bulk-import live channels from CSV (TMDb/OMDb have no live catalog)",
+          },
+          {
+            id: "cnt-imp-videos",
+            label: "Import Videos",
+            href: "/content/import-wizard?library=videos",
+            description: "Bulk-import trailers/audio from CSV (scoped to Videos)",
+          },
+          {
+            id: "cnt-imp-shorts",
+            label: "Import Shorts",
+            href: "/content/import-wizard?library=shorts",
+            description: "Bulk-import shorts from CSV (scoped to Shorts)",
+          },
+        ],
+      },
+      {
         id: "cnt-collections",
         label: "Categories & Collections",
-        href: "/content?section=collections",
+        href: "/content/collections",
         status: "live",
         level3: [
           {
             id: "cnt-col-crud",
             label: "Collections CRUD",
-            href: "/content?section=collections",
+            href: "/content/collections",
             description: "Create, update, and organize curated catalog collections",
           },
           {
             id: "cnt-col-order",
             label: "Title Assignment & Order",
-            href: "/content?section=collections",
+            href: "/content/collections",
             description: "Attach catalog titles and manage display sorting",
           },
         ],
