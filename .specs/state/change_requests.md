@@ -710,7 +710,8 @@ Approved by: human owner (directive "proceed" on the 2026-12-19 analysis, A2 aut
 4. Delete the 13 `.specs/coordination/claims/*.claim.md` files that were merged into `main`
    (`TASK-004`, `-005`, `-006`, `-044`, `-076`, `-088`, `-089`..`-092`, `-094`..`-096`). Protocol §3.3 states a
    claim file lives only on its claim branch and is never merged into `main`.
-5. Add `TASK-098` (this repair) and `TASK-099` (deferred admin test-harness repair, `Depends on: TASK-088`).
+5. Add `TASK-100` (this repair). IDs `TASK-098` and `TASK-099` are already taken by concurrent sessions
+   (a direct-to-main admin fix and a live `claim/TASK-099`), so this change uses the next free range.
 
 **Why:** `main` has not had a green CI run since 2026-12-12T18:52Z — 283 failures / 14 successes in the last
 300 runs — while 80+ task PRs merged. CI now fails at its first step, so lint, tests, build and audit have been
@@ -718,9 +719,10 @@ unverified on trunk for a week, and the protocol §7 "green CI" merge preconditi
 
 **Impact analysis:**
   Requirements/stories: none — no user-visible behaviour changes.
-  Slices and tasks: `TASK-098` (new, in flight), `TASK-099` (new, blocked on `TASK-088`); ordering edits touch
+  Slices and tasks: `TASK-100` (new, in flight) · `TASK-088` gains `TASK-100` as a dependency; ordering edits touch
     done tasks `TASK-027`, `-060`, `-065`, `-070`, `-072`, `-077`, `-080` (description only, no rework).
   Contracts and ADRs: none. `ADR-007`/`ADR-008` (Next/Drizzle) unaffected by a transitive `postcss` pin.
-  Tests: none weakened or removed; `TASK-099` tracks the two currently failing admin harness tests.
+  Tests: none weakened or removed. The `@tongdontv/admin` suites are being repaired by a concurrent
+    session (`claim/TASK-099`), so this change does not touch them.
   Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
     green, verified in this task; a postcss major beyond 8.x would be a separate CR.
