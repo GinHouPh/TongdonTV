@@ -86,3 +86,9 @@ local `specs.sh check` limitation recorded above — the gate now runs and passe
 The two orphan-evidence failures reported by CI (`evidence file for unknown task TASK-098` / `TASK-099`) were
 real and are fixed here: both tasks were merged directly to `main` without definitions, so minimal
 definitions were reconstructed from their merged evidence files, which is what the strict validator requires.
+
+**Additional defect fixed after the first CI run.** The `workspace-ci` job ran `pnpm run test`, which includes the
+e2e workspace, but provisioned **no PostgreSQL or Redis** — the helper aborts at `CREATE DATABASE` (default
+`postgresql://tongdontv:tongdontv_dev@127.0.0.1:15432/postgres`, `redis://127.0.0.1:16379`). The workspace job
+therefore could never pass in CI. `ci.yml` now declares `postgres:16` and `redis:7` service containers on those
+ports with matching credentials and health checks.
