@@ -692,3 +692,37 @@ Options: A (wire domain subpaths in `@tongdontv/services` and `@tongdontv/api` c
 Recommended: A
 Decision: Auto-approved local technical wiring (zero contract/scope/budget change per `change_requests.md` §1)
 Outcome: Applied on `main` prior to `TASK-008` implementation commits.
+
+## CR-033: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup
+Status: approved
+Class: technical
+Proposed by: builder (`xx-20261219-184639`)   Date: 2026-12-19   Raised from: trunk verification of `main` at `a523b8b`
+Approved by: human owner (directive "proceed" on the 2026-12-19 analysis, A2 autonomy)
+
+**Change:**
+1. `.specs/execution/tasks.md`: add the missing ordering edges so no two tasks share an identical `INCLUDED`
+   scope without a dependency path — `TASK-077` depends on `TASK-027`; `TASK-080` depends on `TASK-060`,
+   `TASK-065`, `TASK-070`, `TASK-072` (its dependants `TASK-083` → `TASK-086` → `TASK-088` inherit the order).
+2. `applications/backend/api/src/modules/content/content.repository.ts`: delete the unused `TITLE_COLUMNS`
+   constant (`@typescript-eslint/no-unused-vars`).
+3. `package.json` + `pnpm-lock.yaml`: add `pnpm.overrides.postcss: ">=8.5.23"` so all four open `postcss`
+   advisories (GHSA via `next`) resolve.
+4. Delete the 13 `.specs/coordination/claims/*.claim.md` files that were merged into `main`
+   (`TASK-004`, `-005`, `-006`, `-044`, `-076`, `-088`, `-089`..`-092`, `-094`..`-096`). Protocol §3.3 states a
+   claim file lives only on its claim branch and is never merged into `main`.
+5. Add `TASK-100` (this repair). IDs `TASK-098` and `TASK-099` are already taken by concurrent sessions
+   (a direct-to-main admin fix and a live `claim/TASK-099`), so this change uses the next free range.
+
+**Why:** `main` has not had a green CI run since 2026-12-12T18:52Z — 283 failures / 14 successes in the last
+300 runs — while 80+ task PRs merged. CI now fails at its first step, so lint, tests, build and audit have been
+unverified on trunk for a week, and the protocol §7 "green CI" merge precondition is de facto unenforced.
+
+**Impact analysis:**
+  Requirements/stories: none — no user-visible behaviour changes.
+  Slices and tasks: `TASK-100` (new, in flight) · `TASK-088` gains `TASK-100` as a dependency; ordering edits touch
+    done tasks `TASK-027`, `-060`, `-065`, `-070`, `-072`, `-077`, `-080` (description only, no rework).
+  Contracts and ADRs: none. `ADR-007`/`ADR-008` (Next/Drizzle) unaffected by a transitive `postcss` pin.
+  Tests: none weakened or removed. The `@tongdontv/admin` suites are being repaired by a concurrent
+    session (`claim/TASK-099`), so this change does not touch them.
+  Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
+    green, verified in this task; a postcss major beyond 8.x would be a separate CR.

@@ -1415,7 +1415,7 @@ updated: 2026-12-15
 **Slice:** S-009   **Lane:** flutter-desktop   **Complexity:** L
 **Governs:** CAP-006, US-008, DR-002, DR-005, DR-006
 **Objective:** Replace the legacy Desktop NavigationRail shell in applications/flutter/desktop with a custom borderless rounded window shell whose three-area header carries the Admin-configured logo, navigation menus loaded from App Experience bootstrap data (filtered for platform=desktop/all and active items, sorted and nested), header action buttons (search, library, playlist, account) and minimize/restore/close window controls. Render every Admin-authored page either dynamically from ExperienceBootstrapDto or through native Desktop templates for Mix, Movies, TV Shows, Videos, Shorts, Live TV, Genres and Dramas (with separate genre and drama regional classifications) when a page is unpublished for desktop. Hero banners fill the available width; section titles are centered without container chrome; title cards are rounded portrait posters with title and hover actions, slight hover zoom and neighboring-card push; all 12 existing section widget types render natively. Preserve existing auth, profile, device registration, search, plans/checkout, playback, resume, codec redaction and keyboard shortcut flows. Do not modify shared Flutter packages, backend, Admin, Mobile or contracts; consume existing DTO fields (section artworkUrl or placeholders) without CR-021.
-**Depends on:** TASK-013, TASK-020, TASK-073, TASK-075
+**Depends on:** TASK-013, TASK-020, TASK-027, TASK-073, TASK-075
 **Required capabilities:** desktop, flutter, frontend, testing
 **Execution mode:** ai_executable
 **Spec refs:** contracts/api_contracts.md, contracts/ui_contracts.md, contracts/design_system.md, docs/platform-plans/client-desktop/EXECUTION_PLAN.md, implementation/frontend_guide.md, implementation/testing_strategy.md, state/decisions_log.md (ADR-010)
@@ -1473,7 +1473,7 @@ updated: 2026-12-15
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** L
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-006 · NFR-A11Y-001
 **Objective:** Apply the `CR-023` Crimson-Obsidian Studio visual system to `applications/web/admin/**` while preserving the 3-level Dock/Sidebar/Sub-Sidebar + compact Header architecture: load `Plus Jakarta Sans` + `JetBrains Mono` in `layout.tsx`, initialize `initStudioTheme()` client-side, update `globals.css` & shell/cards/tables/modals/inputs to obsidian glass (`rgba(13,13,17,0.82)` + ambient radial `.studio-backdrop` / `.login-backdrop`, `28px`/`20px`/`12px` radii, `.accent-btn`), integrate `ThemeSwatchPicker` (15 live swatches) in Header/Experience Appearance, and integrate `ViewModeToggle` (`List` · `Thumbnail` · `Square Grid`) + `CoverCard` cards in Content Studio (`/content`).
-**Depends on:** TASK-079, TASK-055
+**Depends on:** TASK-055, TASK-060, TASK-065, TASK-070, TASK-072, TASK-079
 **Required capabilities:** frontend, testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-023`)
@@ -1617,7 +1617,7 @@ updated: 2026-12-15
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** S
 **Governs:** CAP-001 · CAP-002 · US-001 · US-003 · NFR-A11Y-001
 **Objective:** Make the operator profile area in `applications/web/admin/src/components/admin-shell.tsx` link to `/profile` (keeping `"Sign out"` icon button as a valid sibling), style `.admin-profile-link` in `src/app/globals.css`, and create `applications/web/admin/src/app/profile/page.tsx` displaying operator identity, assigned roles, MFA/session status, and `ThemeSwatchPicker`.
-**Depends on:** TASK-086
+**Depends on:** TASK-086, TASK-100
 **Required capabilities:** frontend, testing
 **Execution mode:** ai_executable
 **Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-026`)
@@ -1796,3 +1796,57 @@ updated: 2026-12-15
 
 
 
+
+### TASK-100: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup (`CR-033`)
+**Slice:** S-011   **Lane:** platform (devops)   **Complexity:** S
+**Governs:** CAP-001 · DR-005 · DR-006
+**Objective:** Return `main` to a green CI baseline by (a) adding the missing `Depends on` edges for every pair of tasks whose `INCLUDED` scopes are identical (`TASK-077` → `TASK-027`; `TASK-080` → `TASK-060`, `TASK-065`, `TASK-070`, `TASK-072`), (b) deleting the unused `TITLE_COLUMNS` constant in `content.repository.ts`, (c) pinning `pnpm.overrides.postcss` to `>=8.5.23` in the root manifest and regenerating the lockfile so all four open `postcss` advisories resolve, and (d) removing the 13 `.specs/coordination/claims/*.claim.md` artifacts that were wrongly merged into `main` (protocol §3.3). No application behaviour may change.
+**Depends on:** —
+**Required capabilities:** devops, backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `coordination/protocol.md` (§3.3 claim branches, §4 scope enforcement, §7 merge authority), `implementation/infrastructure.md` (CI/CD gates), `state/change_requests.md` (`CR-033`)
+**Context pack:** Verified failing gates on trunk: `specs.sh check --strict` (17 identical-scope pairs), `pnpm run lint` (unused `TITLE_COLUMNS`), `pnpm audit --prod --audit-level=high` (2 high + 2 moderate `postcss` via `next`, patched at `>=8.5.23`). The two red admin harness tests are deliberately out of scope; they belong to `TASK-099` because `applications/web/admin/**` is claimed by `TASK-088`. Do not weaken or skip any check; do not touch `.specs/tools/specs.sh`.
+**Scope boundary:**
+  - INCLUDED: `.specs/execution/tasks.md`, `.specs/state/change_requests.md`, `.specs/coordination/claims/**`, `applications/backend/api/src/modules/content/content.repository.ts`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `e2e/**`, `packages/**`, `design-evidence/**`, `.specs/tools/**`
+**Tests first:** Re-run `bash .specs/tools/specs.sh check --strict`, `pnpm run lint` and `pnpm audit --prod --audit-level=high` to capture the failures before editing, then prove each goes green after.
+**Verification target:** `bash .specs/tools/specs.sh check --strict`, `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run build` and `pnpm audit --prod --audit-level=high` all exit 0. The two `@tongdontv/admin` harness suites that abort on a duplicate React instance are excluded here by design and are owned by the concurrent admin-lane session; `pnpm -r test` must show only those two known failures and nothing else.
+**Done when:** Trunk gates above are green, `specs.sh scope TASK-098` shows no out-of-scope file, and `.specs/state/completed/TASK-098.md` is merged.
+**Budget:** Active effort 1–2h (confidence: high) · max_iterations: 3 · escalate_if: the `postcss` override breaks `next build`
+**Review required:** yes   **Risk:** low
+
+### TASK-098: Standalone New Title page and import workflow fixes (`CR-032` follow-up)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-002
+**Objective:** Move the manual title-creation form out of the Content Studio library page into its own `/content/new` route (`?library=movies|tv|live|videos|shorts`), extract it as `components/import/create-title-form.tsx`, redirect legacy `?section=create` deep-links to it, and fix the TMDb/OMDb/CSV import workflow so a completed import refreshes the visible library.
+**Depends on:** TASK-097
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-098.md` so the spec set and the evidence set stay consistent (`specs.sh check --strict` fails on evidence files with no task definition).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/new/**`, `applications/web/admin/src/components/import/**`, `applications/web/admin/src/app/content/page.tsx`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin tests covering the new-title route, the legacy `?section=create` redirect, and post-import library refresh.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Works on `main` and `.specs/state/completed/TASK-098.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
+**Review required:** no   **Risk:** low
+
+### TASK-099: Separate List, Edit and Import surfaces; resolve WF-001 menu (`CR-032` follow-up)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-002
+**Objective:** Make every Content Studio library route list-only, move the import wizards onto a dedicated `/content/import-wizard` route with its own library switcher and `?source=tmdb|omdb|csv` preselection, redirect legacy `?section=import` deep-links there, and keep editing on `/content/[id]`.
+**Depends on:** TASK-098
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-099.md`. Several `/content` suites still assert the pre-split inline import section (see `state/known_issues.md`) and are being repaired separately.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/import-wizard/**`, `applications/web/admin/src/app/content/page.tsx`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin tests asserting the list-only library page, the import-wizard route, and the legacy deep-link redirects.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Works on `main` and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
+**Review required:** no   **Risk:** low
