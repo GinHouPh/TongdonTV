@@ -619,6 +619,27 @@ Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps
 Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
 Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
 
+## CR-034: Automated WF-001 Scheduled Publish & Rights-Expiry Worker (`TASK-099`)
+Status: proposed
+Class: technical
+Proposed by: builder/xx-20261220-065041   Date: 2026-12-20   Raised from: human review of WF-001 pending implementation (gaps: `scheduled → published` automation, rights-window expiry unpublish)
+Change:
+1. New worker module `applications/backend/workers/media/publish_scheduler.ts` (exported via `media/index.ts`): a periodic sweep (default every 60s, injectable clock + interval for tests) that (a) promotes `scheduled` titles whose `publish_at <= now` to `published` **only when the server-side publish blockers still pass at fire time** (ready `video_source` asset, primary artwork, at least one active allowed territory right — reuses `evaluatePublishBlockers` semantics), and (b) unpublishes `published` titles whose territory rights have all expired (no currently-active allowed right), moving them to `draft` (the code's existing unpublished-equivalent; no `unpublished` enum/migration in this task).
+2. Every automatic transition writes an append-only `audit_events` row (`actor_role = 'system'`, action `cms.title.transition`, metadata `{ fromStatus, toStatus, reason: 'scheduled_publish' | 'rights_expired', blockers? }`) per DR-004; skipped promotions (blockers reappeared) are logged, not silently dropped.
+3. Transitions are conditional/optimistic (`WHERE editorial_status = <expected>`), version-bumped, and idempotent: a re-run over already-transitioned titles is a no-op. Consumer visibility remains read-side (`isTitleVisibleToConsumer`) so a missed sweep never leaks content.
+4. Postgres + in-memory repositories mirroring `transcode_worker.ts` patterns (`PostgresClient` pool, `createRedactedLogger`, Zod-validated config); standalone entrypoint script pattern follows the existing workers package (no new dependencies).
+Why: WF-001/domain_rules require `scheduled → published` at `publish_at` and rights-expiry unpublish (`published → unpublished` on expiry), but no scheduler exists: scheduled titles never formally publish and expired-rights titles stay `published` indefinitely (hidden read-side only). `implementation/backend_guide.md` already anticipates a "scheduled publish/expiry" worker.
+Impact analysis:
+  Requirements/stories: CAP-003, US-005, DR-002, DR-004
+  Slices and tasks: Adds `TASK-099` (new lane `media-publishing`, depends on TASK-014); no existing task scope changes
+  Contracts and ADRs: none — no API, schema, status-enum, or DTO change; `unpublished` enum introduction and tightening `review → published` remain separate follow-ups (noted, not silently changed)
+  Tests: failing-first Vitest in `publish_scheduler.test.ts` (due promotion, blocker-recheck skip + audit, expiry unpublish, partial-rights still-active no-op, idempotent re-run, audit rows, in-memory repo parity); workers package test/typecheck/lint/build
+  Effort / schedule / risk: ~1.5-2h in 1 task, low risk (additive worker; read-side visibility unchanged; conditional updates prevent double-transition)
+Options: A (dedicated scheduler worker with blocker re-check + audit, `published → draft` on expiry) | B (lazy read-side only, status quo) | C (full `unpublished` enum + migration now)
+Recommended: A — closes the WF-001 automation gap without a contract migration; C can follow as its own CR
+Decision: Human project owner said "proceed" on 2026-12-20 after the WF-001 pending-implementation review identified this as the highest-value gap.
+Outcome: Proposed; queued as `TASK-099` under session `xx-20261220-065041`.
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->

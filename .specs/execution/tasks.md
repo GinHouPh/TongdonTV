@@ -1793,6 +1793,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
 **Review required:** no   **Risk:** low
 
+### TASK-099: WF-001 Scheduled Publish & Rights-Expiry Worker (`CR-034`)
+**Slice:** S-010   **Lane:** media-publishing   **Complexity:** M
+**Governs:** CAP-003 · US-005 · DR-002 · DR-004
+**Objective:** Close the WF-001 automation gaps: add a periodic publish scheduler in the workers package (`applications/backend/workers/media/publish_scheduler.ts`, exported from `media/index.ts`) that (1) promotes `scheduled` titles with `publish_at <= now` to `published` only after re-evaluating the server-side publish blockers at fire time (ready `video_source`, primary artwork, ≥1 active allowed territory right), skipping + audit-logging titles whose blockers reappeared; (2) unpublishes `published` titles with no currently-active allowed territory right (all rights expired/not yet valid/disallowed) to `draft` (existing unpublished-equivalent; no `unpublished` enum/migration); (3) writes an append-only `system` audit event per automatic transition (DR-004) with `reason: scheduled_publish | rights_expired | publish_blocked`; (4) uses conditional optimistic updates (`WHERE editorial_status = <expected>`, version bump) so concurrent manual transitions and re-runs are safe no-ops. Postgres repository (pool queries over `titles`/`media_assets`/`territory_rights`/`audit_events`, batched sweep with `FOR UPDATE SKIP LOCKED` or equivalent) + in-memory repository parity, mirroring `transcode_worker.ts`; injectable clock/interval; redacted logging; no new dependencies, no API/schema/DTO changes.
+**Depends on:** TASK-014
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md` (`WF-001`), `domain/domain_rules.md` (Title editorial lifecycle, DR-002, DR-004), `domain/user_stories.md` (`US-005`), `state/change_requests.md` (`CR-034`), `implementation/backend_guide.md`, `implementation/infrastructure.md`
+**Context pack:** `applications/backend/workers/media/transcode_worker.ts` (repository interfaces, Postgres/InMemory parity, idempotency), `applications/backend/services/content/editorial.ts` (`evaluatePublishBlockers`, `EditorialStatus`), `applications/backend/api/src/modules/content/content.service.ts` (`transitionTitle` audit/redaction pattern), baseline schema `titles`/`media_assets`/`territory_rights`/`audit_events` (`applications/backend/api/migrations/20261212040000_baseline.sql`), workers `package.json` scripts (vitest config `media/vitest.config.ts`, eslint `media/eslint.config.mjs`).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/workers/media/publish_scheduler.ts`, `applications/backend/workers/media/publish_scheduler.test.ts`, `applications/backend/workers/media/index.ts`
+  - EXCLUDED: `applications/backend/api/**`, `applications/backend/services/**`, `applications/web/**`, `applications/flutter/**`, `packages/**`, `e2e/**`, `infrastructure/**`
+**Tests first:** Failing-first Vitest against the in-memory repository: due scheduled title promotes when blockers pass; not-yet-due title untouched; due title with reappeared blocker stays `scheduled` with `publish_blocked` audit; published title with all rights expired → `draft` + audit; published title with ≥1 active right untouched; disallowed-only rights count as expired; re-run/idempotent second sweep changes nothing and adds no duplicate transitions; manual-transition race (status changed between list and update) is a safe no-op; every transition emits exactly one redacted system audit event (no secrets/PII in metadata).
+**Verification target:** `pnpm --filter @tongdontv/workers test && typecheck && lint && build` exits 0, plus `bash .specs/tools/specs.sh scope TASK-099` clean.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: baseline schema lacks a needed column/index for the sweep, or blocker semantics in `editorial.ts` cannot be reused without contract change
+**Review required:** yes   **Risk:** low
+
 
 
 
