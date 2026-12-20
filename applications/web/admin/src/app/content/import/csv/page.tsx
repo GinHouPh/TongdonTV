@@ -4,15 +4,15 @@ import { useEffect, type JSX } from "react";
 import { useRouter } from "next/navigation";
 
 /**
- * Legacy entry point: import now lives inside each library page
- * (Content Studio > Movies/TV Shows/Live TV/Videos/Shorts > Import).
- * This route redirects to the Movies library import section.
+ * Legacy entry point: import lives on the clean /content/import-wizard page
+ * (scoped per library via ?library=). This route redirects there with the
+ * CSV source preselected.
  */
 export default function LegacyCsvImportRedirect(): JSX.Element {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/content?section=import");
+    router.replace("/content/import-wizard?library=movies&source=csv");
   }, [router]);
 
   return <p>Redirecting to Movies import…</p>;

@@ -142,9 +142,15 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-mov-list",
+            label: "Movies",
+            href: "/content",
+            description: "Filter, browse & manage the movie catalog (Editorial Catalog)",
+          },
+          {
             id: "cnt-mov-import",
             label: "Import Movies",
-            href: "/content?section=import",
+            href: "/content/import-wizard?library=movies",
             description: "Import movie drafts from TMDb, OMDb, or CSV (scoped to Movies)",
           },
           {
@@ -152,12 +158,6 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             label: "Create Movie Draft",
             href: "/content/new?library=movies",
             description: "Create movie drafts with metadata, genres & cast/crew",
-          },
-          {
-            id: "cnt-mov-workflow",
-            label: "Publishing Workflow (WF-001)",
-            href: "/content?section=workflow",
-            description: "Blocker checklist, preview playback & approve/publish gates",
           },
         ],
       },
@@ -170,7 +170,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-tv-import",
             label: "Import TV Shows",
-            href: "/content/tv?section=import",
+            href: "/content/import-wizard?library=tv",
             description: "Import series drafts from TMDb, OMDb, or CSV (scoped to TV Shows)",
           },
           {
@@ -178,12 +178,6 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             label: "Create Series, Seasons & Episodes",
             href: "/content/new?library=tv",
             description: "Create series/season/episode hierarchy and per-episode metadata",
-          },
-          {
-            id: "cnt-tv-workflow",
-            label: "Publishing Workflow (WF-001)",
-            href: "/content/tv?section=workflow",
-            description: "Blocker checklist, preview playback & approve/publish gates",
           },
         ],
       },
@@ -196,7 +190,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-live-import",
             label: "Import Live TV",
-            href: "/content/live?section=import",
+            href: "/content/import-wizard?library=live",
             description: "Bulk-import live channels from CSV (TMDb/OMDb have no live catalog)",
           },
           {
@@ -216,7 +210,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-vid-import",
             label: "Import Videos",
-            href: "/content/videos?section=import",
+            href: "/content/import-wizard?library=videos",
             description: "Bulk-import trailers/audio from CSV (scoped to Videos)",
           },
           {
@@ -236,7 +230,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-short-import",
             label: "Import Shorts",
-            href: "/content/shorts?section=import",
+            href: "/content/import-wizard?library=shorts",
             description: "Bulk-import shorts from CSV (scoped to Shorts)",
           },
           {

@@ -43,7 +43,10 @@ function NewTitlePageInner(): JSX.Element {
         <CreateTitleForm library={library} />
         <p className="admin-muted-small">
           Or import instead:{" "}
-          <Link href={`${library.route}?section=import`}>Import {library.label} titles</Link> ·{" "}
+          <Link href={`/content/import-wizard?library=${library.id}`}>
+            Import {library.label} titles
+          </Link>{" "}
+          ·{" "}
           <Link href={library.route}>Back to {library.label}</Link>
         </p>
       </section>

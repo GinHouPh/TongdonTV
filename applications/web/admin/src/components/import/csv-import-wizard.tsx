@@ -169,9 +169,13 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
                   variant="primary"
                   onClick={async () => {
                     await onImported?.();
-                    document
-                      .getElementById("content-library-heading")
-                      ?.scrollIntoView({ block: "start" });
+                    const heading = document.getElementById("content-library-heading");
+                    if (heading) {
+                      heading.scrollIntoView({ block: "start" });
+                    } else if (library) {
+                      // Standalone import page: link back to the library list.
+                      window.location.href = library.route;
+                    }
                   }}
                 >
                   View drafts

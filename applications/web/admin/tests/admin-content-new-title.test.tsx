@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 
 import { AdminProviders } from "@/components/admin-providers";
 import AdminShellProbe from "@/app/content/new/page";
+import ImportWizardPage from "@/app/content/import-wizard/page";
 import ContentStudioPage from "@/app/content/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -108,15 +109,36 @@ describe("Content Studio: standalone New Title page", () => {
     );
   });
 
-  it("import success offers View drafts and refreshes the library table", async () => {
+  it("redirects legacy ?section=import deep-links to the import-wizard page", async () => {
     signInEditor();
-    currentPathname = "/content";
+    currentPathname = "/content/tv";
+    currentSearch = "section=import&source=csv";
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    // 1) initial titles list
-    fetchSpy.mockResolvedValueOnce(
+    fetchSpy.mockResolvedValue(
       json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
     );
-    // 2) provider search
+
+    render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    await waitFor(() =>
+      expect(routerReplace).toHaveBeenCalledWith(
+        "/content/import-wizard?library=tv&source=csv",
+      ),
+    );
+    // The library page itself is list-only: no embedded import section.
+    expect(screen.queryByTestId("library-import-section")).not.toBeInTheDocument();
+  });
+
+  it("import success offers View drafts linking back to the library list", async () => {
+    signInEditor();
+    currentPathname = "/content/import-wizard";
+    currentSearch = "library=movies";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    // 1) provider search
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -132,7 +154,7 @@ describe("Content Studio: standalone New Title page", () => {
         ],
       }),
     );
-    // 3) import create
+    // 2) import create
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -149,27 +171,10 @@ describe("Content Studio: standalone New Title page", () => {
         201,
       ),
     );
-    // 4) library refresh after import
-    fetchSpy.mockResolvedValueOnce(
-      json({
-        data: [
-          {
-            id: "33333333-3333-4333-8333-333333333333",
-            slug: "the-matrix",
-            type: "movie",
-            title: "The Matrix",
-            maturityRating: "r",
-            editorialStatus: "draft",
-            version: 1,
-          },
-        ],
-        pagination: { total: 1, page: 1, limit: 50, pages: 1 },
-      }),
-    );
 
     render(
       <AdminProviders>
-        <ContentStudioPage />
+        <ImportWizardPage />
       </AdminProviders>,
     );
 
@@ -184,10 +189,15 @@ describe("Content Studio: standalone New Title page", () => {
     const dialog = await screen.findByTestId("import-confirm-dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /Confirm Import The Matrix/i }));
 
-    // Success copy points at the drafts; the table refresh re-lists titles.
+    // Success shows the draft link; "View drafts" (no embedded list here)
+    // links back to the Movies list page where the draft landed.
     expect(await screen.findByText(/Created draft title The Matrix/i)).toBeInTheDocument();
     const links = await screen.findByTestId("created-draft-links");
     expect(within(links).getByRole("button", { name: /View drafts/i })).toBeInTheDocument();
-    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(4));
+    expect(within(links).getByRole("link", { name: /Open The Matrix/i })).toHaveAttribute(
+      "href",
+      "/content/33333333-3333-4333-8333-333333333333",
+    );
+    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(2));
   });
 });

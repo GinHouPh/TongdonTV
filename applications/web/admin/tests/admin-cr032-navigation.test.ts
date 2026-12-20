@@ -15,7 +15,8 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     expect(level2).toContainEqual({ label: "Live TV", href: "/content/live" });
     expect(level2).toContainEqual({ label: "Videos", href: "/content/videos" });
     expect(level2).toContainEqual({ label: "Shorts", href: "/content/shorts" });
-    // Import now lives inside each library — not a top-level page.
+    // Import is its own page (/content/import-wizard) — not a level-2 entry
+    // and not linked from any level-2 href.
     expect(level2.map((i) => i.label)).not.toContain("Import");
     expect(level2.some((i) => i.href.startsWith("/content/import"))).toBe(false);
     // Collections + Assets groups remain.
@@ -26,20 +27,20 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
   it("puts Import + Create under every library", () => {
     const level3Of = (label: string) =>
       content.level2.find((i) => i.label === label)?.level3 ?? [];
-    // Create-by-hand now lives on its own page (/content/new?library=…);
-    // Import stays embedded in each library (?section=import).
-    const cases: Array<[string, string, string]> = [
-      ["Movies", "/content", "movies"],
-      ["TV Shows", "/content/tv", "tv"],
-      ["Live TV", "/content/live", "live"],
-      ["Videos", "/content/videos", "videos"],
-      ["Shorts", "/content/shorts", "shorts"],
+    // Create-by-hand lives on /content/new?library=…; Import lives on the
+    // clean /content/import-wizard page scoped by ?library=.
+    const cases: Array<[string, string]> = [
+      ["Movies", "movies"],
+      ["TV Shows", "tv"],
+      ["Live TV", "live"],
+      ["Videos", "videos"],
+      ["Shorts", "shorts"],
     ];
-    for (const [label, route, libraryId] of cases) {
+    for (const [label, libraryId] of cases) {
       const items = level3Of(label);
       expect(
         items.some(
-          (i) => /Import/i.test(i.label) && i.href === `${route}?section=import`,
+          (i) => /Import/i.test(i.label) && i.href === `/content/import-wizard?library=${libraryId}`,
         ),
         `${label} Import entry`,
       ).toBe(true);
@@ -50,6 +51,26 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
         `${label} Create entry`,
       ).toBe(true);
     }
+  });
+
+  it("adds a Movies list entry (Movies > Movies) pointing at the list page", () => {
+    const movies = content.level2.find((i) => i.label === "Movies")!;
+    expect(movies.level3.some((i) => i.label === "Movies" && i.href === "/content")).toBe(true);
+  });
+
+  it("has no dead Publishing Workflow (WF-001) menu entries", () => {
+    // WF-001's real surface is the title editor's "Publishing & WF-001" tab
+    // (/content/[id]?section=publishing). The old sidebar entries pointed at
+    // ?section=workflow, which never existed on the library page — removed.
+    const allHrefs: string[] = [];
+    for (const dockModule of ADMIN_NAVIGATION_TREE) {
+      for (const level2 of dockModule.level2) {
+        allHrefs.push(level2.href);
+        for (const level3 of level2.level3 ?? []) allHrefs.push(level3.href);
+      }
+    }
+    expect(allHrefs.some((h) => h.includes("section=workflow"))).toBe(false);
+    expect(allHrefs.some((h) => /Publishing Workflow/i.test(h))).toBe(false);
   });
 
   it("removes the Content Library & Filters entry everywhere", () => {

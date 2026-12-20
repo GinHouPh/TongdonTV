@@ -44,8 +44,6 @@ import {
   parseCsvList,
   statusBadgeTone,
 } from "@/lib/content-helpers";
-import { CsvImportWizard } from "@/components/import/csv-import-wizard";
-import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -59,10 +57,10 @@ const DEFAULT_CONTENT_FILTERS = {
 function ContentStudioPageInner(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const pathname = usePathname();
-  // ?section=import and ?source=tmdb|omdb|csv deep-links (sidebar Import
-  // entries + legacy /content/import redirects) scroll to the import section
-  // and preselect the import source. ?section=create deep-links now land on
-  // the dedicated /content/new page (redirected below).
+  // This route is the list-only library surface (filter/action bar +
+  // Editorial Catalog). Importing lives on /content/import-wizard and manual
+  // creation on /content/new; legacy ?section=import|create deep-links below
+  // redirect to those pages, carrying ?source= / ?library= through.
   const searchParams = useSearchParams();
   // CR-032: one parameterized library per media (Movies at /content).
   const library = resolveMediaLibrary(pathname ?? "/content");
@@ -92,33 +90,23 @@ function ContentStudioPageInner(): JSX.Element {
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Per-library Import section (CR-032 follow-up): source tab state for the
-  // embedded wizards. The wizards are scoped to this library's types.
-  const [importSource, setImportSource] = useState<"tmdb" | "omdb" | "csv">("tmdb");
-
-  // Sidebar Import/Create deep-links: ?section=import|create (+ optional
-  // ?source=tmdb|omdb|csv from legacy redirects) preselects the source tab
-  // and scrolls to the matching section once on mount / param change.
-  useEffect(() => {
-    const sourceParam = searchParams?.get("source");
-    if (sourceParam === "omdb" || sourceParam === "csv" || sourceParam === "tmdb") {
-      setImportSource(sourceParam);
-    }
-    if (searchParams?.get("section") === "import") {
-      document.getElementById("library-import")?.scrollIntoView({ block: "start" });
-    }
-  }, [searchParams]);
-
-  // Legacy ?section=create deep-links (old bookmarks/sidebar entries) route to
-  // the dedicated new-title page for this library.
+  // Legacy deep-links into the old singleton page: ?section=import routes to
+  // the clean import-wizard page (carrying ?source= through), ?section=create
+  // routes to the dedicated new-title page for this library.
   const sectionParam = searchParams?.get("section");
+  const sourceParam = searchParams?.get("source");
+  const shouldRedirectToImport = sectionParam === "import";
   const shouldRedirectToCreate = sectionParam === "create";
   const router = useRouter();
   useEffect(() => {
-    if (shouldRedirectToCreate) {
+    if (shouldRedirectToImport) {
+      const source =
+        sourceParam === "omdb" || sourceParam === "csv" ? `&source=${sourceParam}` : "";
+      router.replace(`/content/import-wizard?library=${library.id}${source}`);
+    } else if (shouldRedirectToCreate) {
       router.replace(`/content/new?library=${library.id}`);
     }
-  }, [shouldRedirectToCreate, router, library.id]);
+  }, [shouldRedirectToImport, shouldRedirectToCreate, sourceParam, router, library.id]);
 
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [collectionsLoaded, setCollectionsLoaded] = useState(false);
@@ -441,9 +429,10 @@ function ContentStudioPageInner(): JSX.Element {
           </h1>
           <p className="admin-page-subtitle">
             Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
-            switch libraries, or <a href="#library-import">import</a> /{" "}
+            switch libraries, or{" "}
+            <Link href={`/content/import-wizard?library=${library.id}`}>import</Link> /{" "}
             <Link href={`/content/new?library=${library.id}`}>create</Link>{" "}
-            {library.label.toLowerCase()} titles.
+            {library.label.toLowerCase()} titles, or open one below to edit it.
           </p>
         </section>
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
@@ -510,14 +499,14 @@ function ContentStudioPageInner(): JSX.Element {
               ) : null}
             </button>
 
-            <a
-              href="#library-import"
+            <Link
+              href={`/content/import-wizard?library=${library.id}`}
               className="admin-header-chip-btn"
               title={`Import ${library.label} titles`}
               data-hint={`Import ${library.label} titles`}
             >
               Import
-            </a>
+            </Link>
 
             <Link
               href={`/content/new?library=${library.id}`}
@@ -945,86 +934,6 @@ function ContentStudioPageInner(): JSX.Element {
             />
           </Card>
         ) : null}
-
-        {/* Per-library Import (CR-032 follow-up): every library carries its
-            own Import (TMDb/OMDb/CSV, scoped to its types) — no separate
-            top-level import pages. Create-by-hand lives on /content/new. */}
-        <section id="library-import" data-testid="library-import-section">
-          <h2 className="admin-section-title">
-            Import {library.label} titles
-          </h2>
-          <p className="admin-muted-small">
-            Imports are scoped to the {library.label} library (
-            <code>{library.types.join(", ")}</code>) and always create drafts.
-          </p>
-          <nav aria-label="Import source" className="admin-tabs" role="tablist">
-            {(
-              [
-                { id: "tmdb", label: "TMDb" },
-                { id: "omdb", label: "OMDb" },
-                { id: "csv", label: "CSV" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`library-import-tab-${t.id}`}
-                aria-selected={importSource === t.id}
-                aria-controls={`library-import-panel-${t.id}`}
-                className="admin-tab"
-                data-active={importSource === t.id ? "true" : "false"}
-                onClick={() => setImportSource(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-          {importSource === "tmdb" ? (
-            <div
-              id="library-import-panel-tmdb"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-tmdb"
-            >
-              <ProviderImportWizard
-                source="tmdb"
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-          {importSource === "omdb" ? (
-            <div
-              id="library-import-panel-omdb"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-omdb"
-            >
-              <ProviderImportWizard
-                source="omdb"
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-          {importSource === "csv" ? (
-            <div
-              id="library-import-panel-csv"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-csv"
-            >
-              <CsvImportWizard
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-        </section>
 
         <div className="admin-grid-2">
           <Card title="Categories & Collections">

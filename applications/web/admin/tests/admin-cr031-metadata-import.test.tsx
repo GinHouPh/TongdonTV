@@ -11,10 +11,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-// CR-032 follow-up: import lives inside each library page
-// (Content Studio > Movies/TV Shows/... > Import), not on a separate
-// top-level page. These tests render the Movies library page.
-import ContentStudioPage from "@/app/content/page";
+// Import lives on its own clean page (/content/import-wizard?library=…),
+// scoped per library. These tests render the Movies import page.
+import ImportWizardPage from "@/app/content/import-wizard/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -41,16 +40,12 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)", () => {
+describe("CR-031 TMDb/OMDb import (clean Movies import page, CR-032 follow-up)", () => {
   it("searches TMDb, imports a result as draft, and passes axe-core", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    // 0: library titles list (empty)
-    fetchSpy.mockResolvedValueOnce(
-      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
-    );
-    // 1: metadata search
+    // 0: metadata search
     fetchSpy.mockResolvedValueOnce(
       json({
         data: [
@@ -66,7 +61,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
         ],
       }),
     );
-    // 2: import
+    // 1: import
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -93,7 +88,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
 
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <ImportWizardPage />
       </AdminProviders>,
     );
 
@@ -106,7 +101,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
     const results = await within(wizard).findByTestId("metadata-import-results-table");
     expect(within(results).getAllByText(/The Matrix/).length).toBeGreaterThan(0);
 
-    const searchCall = fetchSpy.mock.calls[1];
+    const searchCall = fetchSpy.mock.calls[0];
     expect(String(searchCall?.[0])).toContain("/api/v1/admin/titles/import/search");
     expect(JSON.parse(String((searchCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
@@ -119,7 +114,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[2];
+    const importCall = fetchSpy.mock.calls[1];
     expect(String(importCall?.[0])).toContain("/api/v1/admin/titles/import");
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
@@ -134,11 +129,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
   it("imports directly by OMDb IMDb id", async () => {
     signInContentEditor();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    // 0: library titles list (empty)
-    fetchSpy.mockResolvedValueOnce(
-      json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
-    );
-    // 1: OMDb id import
+    // 0: OMDb id import
     fetchSpy.mockResolvedValueOnce(
       json(
         {
@@ -165,7 +156,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
 
     const { container } = render(
       <AdminProviders>
-        <ContentStudioPage />
+        <ImportWizardPage />
       </AdminProviders>,
     );
 
@@ -180,7 +171,7 @@ describe("CR-031 TMDb/OMDb import (now inside the Movies library page, CR-032)",
 
     await waitFor(() => expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument());
 
-    const importCall = fetchSpy.mock.calls[1];
+    const importCall = fetchSpy.mock.calls[0];
     expect(JSON.parse(String((importCall?.[1] as RequestInit)?.body))).toMatchObject({
       source: "omdb",
       externalId: "tt0133093",

@@ -393,9 +393,14 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
                 variant="primary"
                 onClick={async () => {
                   await onImported?.();
-                  document
-                    .getElementById("content-library-heading")
-                    ?.scrollIntoView({ block: "start" });
+                  const heading = document.getElementById("content-library-heading");
+                  if (heading) {
+                    heading.scrollIntoView({ block: "start" });
+                  } else if (library) {
+                    // Standalone import page: no embedded list to scroll to —
+                    // navigate back to the library list where the drafts landed.
+                    window.location.href = library.route;
+                  }
                 }}
               >
                 View drafts

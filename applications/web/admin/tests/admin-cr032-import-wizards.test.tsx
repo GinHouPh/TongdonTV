@@ -4,16 +4,17 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let currentPathname = "/content";
+let currentSearch = "";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
   usePathname: () => currentPathname,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-import ContentStudioPage from "@/app/content/page";
+import ImportWizardPage from "@/app/content/import-wizard/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 afterEach(() => {
@@ -22,20 +23,28 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   vi.restoreAllMocks();
   currentPathname = "/content";
+  currentSearch = "";
 });
 
-/** Render the library page (Movies by default) and switch its embedded
- *  Import section to the requested source tab. The library's titles fetch
- *  is the first fetch call; it resolves to an empty catalog. */
+const LIBRARY_BY_PATHNAME: Record<string, string> = {
+  "/content": "movies",
+  "/content/tv": "tv",
+  "/content/live": "live",
+  "/content/videos": "videos",
+  "/content/shorts": "shorts",
+};
+
+/** Render the standalone import page scoped to the current library (Movies by
+ *  default) and switch it to the requested source tab. The import page makes
+ *  no titles fetch, so the first fetch call is the wizard's own request. */
 async function renderLibraryImport(source: "tmdb" | "omdb" | "csv") {
   signInContentEditor();
   const fetchSpy = vi.spyOn(globalThis, "fetch");
-  fetchSpy.mockResolvedValueOnce(
-    json({ data: [], pagination: { total: 0, page: 1, limit: 50, pages: 0 } }),
-  );
+  const libraryId = LIBRARY_BY_PATHNAME[currentPathname] ?? "movies";
+  currentSearch = `library=${libraryId}${source !== "tmdb" ? `&source=${source}` : ""}`;
   const utils = render(
     <AdminProviders>
-      <ContentStudioPage />
+      <ImportWizardPage />
     </AdminProviders>,
   );
   const section = await screen.findByTestId("library-import-section");
@@ -102,7 +111,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     fetchSpy.mockResolvedValueOnce(json(CREATED, 201));
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
-    // No big "Import Content" header block on the library page either.
+    // No big "Import Content" header block on the import page either.
     expect(screen.queryByText("Import Content")).not.toBeInTheDocument();
 
     fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
@@ -122,7 +131,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[2]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       externalId: "603",
       mediaType: "movie",
@@ -197,8 +206,8 @@ describe("per-library import (Content Studio > library > Import)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Imported 1 of 1 selected title/i)).toBeInTheDocument(),
     );
-    // calls[0]=titles list, calls[1]=search, calls[2]=bulk import
-    const bulkBody = JSON.parse(String((fetchSpy.mock.calls[2]?.[1] as RequestInit)?.body));
+    // calls[0]=search, calls[1]=bulk import
+    const bulkBody = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
     expect(bulkBody).toEqual({
       source: "tmdb",
       items: [{ externalId: "603", mediaType: "movie" }],
@@ -217,9 +226,9 @@ describe("per-library import (Content Studio > library > Import)", () => {
     });
     fireEvent.click(within(wizard).getByRole("button", { name: /Search TMDb/i }));
 
-    // calls[0]=titles list, calls[1]=search. Library scope pins mediaType.
-    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(1));
-    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
+    // calls[0]=search. Library scope pins mediaType.
+    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(0));
+    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       query: "Matrix",
       mediaType: "series",
@@ -240,7 +249,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "tmdb",
       externalId: "603",
       mediaType: "movie",
@@ -271,7 +280,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     await waitFor(() =>
       expect(screen.getByText(/Created draft title The Matrix/i)).toBeInTheDocument(),
     );
-    expect(JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body))).toMatchObject({
+    expect(JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body))).toMatchObject({
       source: "omdb",
       externalId: "tt0133093",
     });
@@ -308,7 +317,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     expect(within(results).getByText(/Open draft/i)).toBeInTheDocument();
     expect(within(results).getByText(/TMDb title not found/)).toBeInTheDocument();
 
-    const bulkCall = fetchSpy.mock.calls[1];
+    const bulkCall = fetchSpy.mock.calls[0];
     expect(String(bulkCall?.[0])).toContain("/api/v1/admin/titles/import/bulk");
     // Deduped and library-scoped: every id is pinned to "movie" for Movies.
     expect(JSON.parse(String((bulkCall?.[1] as RequestInit)?.body))).toEqual({
@@ -334,8 +343,8 @@ describe("per-library import (Content Studio > library > Import)", () => {
     await waitFor(() =>
       expect(screen.getByText(/is not an IMDb id/i)).toBeInTheDocument(),
     );
-    // Only the initial titles-list fetch happened; no import was submitted.
-    expect(fetchSpy.mock.calls.length).toBe(1);
+    // No import was submitted.
+    expect(fetchSpy.mock.calls.length).toBe(0);
   });
 
   it("Movies library > CSV tab: paste -> preview -> import sends normalized rows and shows per-row results", async () => {
@@ -373,7 +382,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
       "/content/33333333-3333-4333-8333-333333333333",
     );
 
-    const body = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
+    const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
     expect(body.rows).toHaveLength(2);
     expect(body.rows[0]).toMatchObject({ slug: "the-matrix", type: "movie", title: "The Matrix" });
     expect(body.rows[0].genres).toEqual(["Action", "Sci-Fi"]);
@@ -397,8 +406,8 @@ describe("per-library import (Content Studio > library > Import)", () => {
       within(preview).getByText(/type "movie" is outside this library \(allowed: live_tv\)/i),
     ).toBeInTheDocument();
     expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
-    // Only the initial titles-list fetch; nothing submitted.
-    expect(fetchSpy.mock.calls.length).toBe(1);
+    // Nothing submitted.
+    expect(fetchSpy.mock.calls.length).toBe(0);
 
     // The TMDb tab exists on Live TV but explains there is no provider catalog.
     const section = screen.getByTestId("library-import-section");
@@ -424,8 +433,8 @@ describe("per-library import (Content Studio > library > Import)", () => {
     const preview = await within(wizard).findByTestId("csv-preview");
     expect(within(preview).getByText(/Row 2: slug exceeds 160 characters/)).toBeInTheDocument();
     expect(within(preview).getByText(/1 valid row/)).toBeInTheDocument();
-    // Only the initial titles-list fetch; no import submitted.
-    expect(fetchSpy.mock.calls.length).toBe(1);
+    // No import submitted.
+    expect(fetchSpy.mock.calls.length).toBe(0);
 
     // >500 rows is rejected in preview with no importable rows.
     const manyRows = Array.from({ length: 501 }, (_, i) => `bulk-${i},movie,Bulk ${i},pg13`).join(
@@ -438,7 +447,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
 
     expect(within(preview).getByText(/maximum is 500 per import/)).toBeInTheDocument();
     expect(within(wizard).queryByRole("button", { name: /Import \d+ Title/i })).not.toBeInTheDocument();
-    expect(fetchSpy.mock.calls.length).toBe(1);
+    expect(fetchSpy.mock.calls.length).toBe(0);
   });
 
   it("Movies library > CSV tab: multi-line quoted synopsis parses as one row", async () => {
@@ -466,7 +475,7 @@ describe("per-library import (Content Studio > library > Import)", () => {
     fireEvent.click(within(preview).getByRole("button", { name: /Import 1 Title/i }));
     await within(wizard).findByTestId("csv-import-results");
 
-    const body = JSON.parse(String((fetchSpy.mock.calls[1]?.[1] as RequestInit)?.body));
+    const body = JSON.parse(String((fetchSpy.mock.calls[0]?.[1] as RequestInit)?.body));
     expect(body.rows).toHaveLength(1);
     expect(body.rows[0].synopsis).toContain("Line one");
     expect(body.rows[0].synopsis).toContain("Line two, with comma");
