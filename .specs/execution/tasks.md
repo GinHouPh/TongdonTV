@@ -1814,3 +1814,39 @@ updated: 2026-12-15
 **Done when:** Trunk gates above are green, `specs.sh scope TASK-098` shows no out-of-scope file, and `.specs/state/completed/TASK-098.md` is merged.
 **Budget:** Active effort 1–2h (confidence: high) · max_iterations: 3 · escalate_if: the `postcss` override breaks `next build`
 **Review required:** yes   **Risk:** low
+
+### TASK-098: Standalone New Title page and import workflow fixes (`CR-032` follow-up)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-002
+**Objective:** Move the manual title-creation form out of the Content Studio library page into its own `/content/new` route (`?library=movies|tv|live|videos|shorts`), extract it as `components/import/create-title-form.tsx`, redirect legacy `?section=create` deep-links to it, and fix the TMDb/OMDb/CSV import workflow so a completed import refreshes the visible library.
+**Depends on:** TASK-097
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-098.md` so the spec set and the evidence set stay consistent (`specs.sh check --strict` fails on evidence files with no task definition).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/new/**`, `applications/web/admin/src/components/import/**`, `applications/web/admin/src/app/content/page.tsx`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin tests covering the new-title route, the legacy `?section=create` redirect, and post-import library refresh.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Works on `main` and `.specs/state/completed/TASK-098.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
+**Review required:** no   **Risk:** low
+
+### TASK-099: Separate List, Edit and Import surfaces; resolve WF-001 menu (`CR-032` follow-up)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-002
+**Objective:** Make every Content Studio library route list-only, move the import wizards onto a dedicated `/content/import-wizard` route with its own library switcher and `?source=tmdb|omdb|csv` preselection, redirect legacy `?section=import` deep-links there, and keep editing on `/content/[id]`.
+**Depends on:** TASK-098
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-099.md`. Several `/content` suites still assert the pre-split inline import section (see `state/known_issues.md`) and are being repaired separately.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/import-wizard/**`, `applications/web/admin/src/app/content/page.tsx`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin tests asserting the list-only library page, the import-wizard route, and the legacy deep-link redirects.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Works on `main` and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
+**Review required:** no   **Risk:** low

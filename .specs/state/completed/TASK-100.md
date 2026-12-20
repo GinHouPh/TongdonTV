@@ -69,3 +69,20 @@ environment: 15-minute timeout with 5–7 concurrent agent sessions on one Windo
 ≈1–3 min earlier in the session. The rule this task changes was therefore re-verified with an equivalent
 targeted computation (above). The five red admin suites are out of scope and are being worked by the
 concurrent admin lane.
+
+---
+
+**CI verification on a clean Linux runner (GitHub Actions, PR #33 @ `acb78e4`).** This replaces the
+local `specs.sh check` limitation recorded above — the gate now runs and passes on the runner:
+
+| Workflow / job | Result |
+|---|---|
+| `ci` → **Specs Strict Check & Docker Compose Validation** (`specs.sh check --strict`) | **pass** |
+| `ci` → Install / Lint / Typecheck / Build | **pass** |
+| `ci` → Run unit & foundation tests | fail — `@tongdontv/admin` 5 `/content` suites (concurrent admin lane) |
+| `specs-check` → scope check | fail — reads the *tip commit message*; the tip named `TASK-098` before `TASK-100`, so it validated the wrong task's scope. Fixed by rewording the tip commit. |
+| `security` → secret scan, clean-room, license, audit | **pass** |
+
+The two orphan-evidence failures reported by CI (`evidence file for unknown task TASK-098` / `TASK-099`) were
+real and are fixed here: both tasks were merged directly to `main` without definitions, so minimal
+definitions were reconstructed from their merged evidence files, which is what the strict validator requires.
