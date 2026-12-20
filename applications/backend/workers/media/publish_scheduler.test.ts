@@ -213,14 +213,20 @@ describe("WF-001 publish scheduler", () => {
       assets: readyAssets("title-scheduled"),
       territoryRights: [activeRight("title-scheduled")],
     });
-    // Simulate an editor manually publishing the title between list and update.
-    repo.forceStatus("title-scheduled", "published");
+    // Simulate an editor manually moving the title out of `scheduled`
+    // after the sweep lists it but before its conditional update lands.
+    const originalGetAssets = repo.getTitleAssets.bind(repo);
+    repo.getTitleAssets = async (titleId: string) => {
+      const assets = await originalGetAssets(titleId);
+      repo.forceStatus(titleId, "draft");
+      return assets;
+    };
 
     const result = await runPublishSweep({ repository: repo, now: NOW });
 
     expect(result).toMatchObject({ promoted: 0, raced: 1 });
     const title = repo.getTitle("title-scheduled");
-    expect(title?.editorialStatus).toBe("published");
+    expect(title?.editorialStatus).toBe("draft");
     expect(title?.version).toBe(3);
     expect(repo.auditEvents).toHaveLength(0);
   });
