@@ -233,10 +233,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
 
-    // Checkout pending verification
-    await tester.tap(find.byKey(const Key('desktop-nav-plans')));
+    // Checkout pending verification (Subscription Plans live in Account)
+    await tester.tap(find.byKey(const Key('desktop-nav-account')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('desktop-subscribe-plan-1')));
+    final subscribeButton = find.byKey(const Key('desktop-subscribe-plan-1'));
+    await tester.ensureVisible(subscribeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(subscribeButton);
     await tester.pumpAndSettle();
     expect(find.textContaining('Pending'), findsOneWidget);
 
