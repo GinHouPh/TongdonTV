@@ -13,6 +13,7 @@ import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
 import 'desktop_live_tv.dart';
 import 'desktop_login.dart';
+import 'desktop_playlist_scope.dart';
 import 'desktop_playlists.dart';
 import 'desktop_renderer.dart';
 import 'desktop_smooth_scroll.dart';
@@ -79,6 +80,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   List<DesktopPlaylist> _playlists = const [];
   bool _playlistsLoaded = false;
   bool _playlistsLoading = false;
+  Future<void>? _playlistsLoadFuture;
   String? _openPlaylistId;
   int _playlistIdSeq = 0;
   final Map<String, DesktopTitleExtras> _playlistExtras = {};
@@ -826,11 +828,18 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                         // header bar. The three header capsules float over it.
                         _DesktopPageTransition(
                           transitionKey: _bodyTransitionKey(),
-                          child: _buildAuthenticatedBody(
-                            session,
-                            controller,
-                            codecMatrix,
-                            accent,
+                          child: DesktopPlaylistScope(
+                            slugs: {
+                              for (final playlist in _playlists)
+                                for (final item in playlist.items) item.slug,
+                            },
+                            add: _addTitleToPlaylist,
+                            child: _buildAuthenticatedBody(
+                              session,
+                              controller,
+                              codecMatrix,
+                              accent,
+                            ),
                           ),
                         ),
                         Positioned(
@@ -1390,8 +1399,23 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
   }
 
-  Future<void> _ensurePlaylistsLoaded() async {
-    if (_playlistsLoading || _playlistsLoaded) return;
+  Future<void> _ensurePlaylistsLoaded() {
+    if (_playlistsLoaded) return Future<void>.value();
+    final inFlight = _playlistsLoadFuture;
+    if (inFlight != null) return inFlight;
+    final future = _loadPlaylists();
+    _playlistsLoadFuture = future;
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_playlistsLoadFuture, future)) {
+          _playlistsLoadFuture = null;
+        }
+      }),
+    );
+    return future;
+  }
+
+  Future<void> _loadPlaylists() async {
     _playlistsLoading = true;
     if (mounted) setState(() {});
     try {
@@ -1538,6 +1562,76 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         updatedAt: DateTime.now().toUtc(),
       );
     });
+  }
+
+  /// Opens the playlist picker for [title], saves it into the chosen (or
+  /// newly created) playlist, and lands on that playlist's detail page.
+  Future<String?> _addTitleToPlaylist(TitleSummaryDto title) async {
+    await _ensurePlaylistsLoaded();
+    if (!mounted) return null;
+    final pick = await showDesktopAddToPlaylistDialog(
+      context,
+      playlists: _playlists,
+      title: title,
+      accentColor: desktopAccentColor(_bootstrap?.appearance),
+    );
+    if (pick == null || !mounted) return null;
+
+    final extras = await _loadPlaylistExtras([title]);
+    if (!mounted) return null;
+    final entry = DesktopPlaylistEntry.fromTitle(
+      title,
+      extras[title.slug] ?? DesktopTitleExtras.empty,
+    );
+    final now = DateTime.now().toUtc();
+    DesktopPlaylist? target;
+
+    final existingId = pick.playlistId;
+    if (existingId != null) {
+      for (final playlist in _playlists) {
+        if (playlist.id != existingId) continue;
+        final contains = playlist.items.any((item) => item.slug == title.slug);
+        final updated = playlist.copyWith(
+          items: contains
+              ? playlist.items
+              : List.unmodifiable([...playlist.items, entry]),
+          updatedAt: now,
+        );
+        setState(() {
+          _playlists = [
+            for (final item in _playlists)
+              item.id == updated.id ? updated : item,
+          ];
+        });
+        target = updated;
+        break;
+      }
+    } else if (pick.draft != null) {
+      _playlistIdSeq++;
+      final created = DesktopPlaylist(
+        id: 'playlist-${now.microsecondsSinceEpoch}-$_playlistIdSeq',
+        name: pick.draft!.name,
+        kind: DesktopPlaylistKind.custom,
+        description: pick.draft!.description,
+        createdAt: now,
+        updatedAt: now,
+        items: List.unmodifiable([entry]),
+      );
+      setState(() => _playlists = [created, ..._playlists]);
+      target = created;
+    }
+    final resolved = target;
+    if (resolved == null) return null;
+
+    await _persistPlaylists();
+    if (!mounted) return resolved.name;
+    setState(() {
+      _panel = _DesktopPanel.playlist;
+      _selectedTitle = null;
+      _openPlaylistId = resolved.id;
+      _flowError = null;
+    });
+    return resolved.name;
   }
 
   Future<void> _addMoviesToPlaylist(String id, List<String> slugs) async {

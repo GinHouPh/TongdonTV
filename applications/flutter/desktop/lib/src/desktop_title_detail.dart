@@ -8,6 +8,7 @@ import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
 import 'desktop_mock_artwork.dart';
+import 'desktop_playlist_scope.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_extras.dart';
 
@@ -322,8 +323,16 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     });
   }
 
-  void _onAddToQueue() {
-    _setNotice('${widget.title.title} added to your playlist.');
+  Future<void> _onAddToQueue() async {
+    final scope = DesktopPlaylistScope.read(context);
+    if (scope == null) {
+      // Standalone rendering (no shell): keep the local confirmation notice.
+      _setNotice('${widget.title.title} added to your playlist.');
+      return;
+    }
+    final playlistName = await scope.add(widget.title);
+    if (!mounted || playlistName == null) return;
+    _setNotice('${widget.title.title} added to $playlistName.');
   }
 
   void _onDownload() {
@@ -504,6 +513,8 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
   Widget _buildBannerContent({required bool compact}) {
     final title = widget.title;
     final extras = widget.extras;
+    final inPlaylist =
+        DesktopPlaylistScope.maybeOf(context)?.contains(title.slug) ?? false;
     final synopsis = title.synopsis?.trim();
     final hasSynopsis = synopsis != null && synopsis.isNotEmpty;
     final showReadMore = hasSynopsis && synopsis.length > 150;
@@ -722,9 +733,12 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
             ),
             _CircleAction(
               key: const Key('desktop-title-add'),
-              icon: Icons.playlist_add_rounded,
-              tooltip: 'Add to playlist',
-              onTap: _onAddToQueue,
+              icon: inPlaylist
+                  ? Icons.playlist_add_check_rounded
+                  : Icons.playlist_add_rounded,
+              tooltip: inPlaylist ? 'In playlist' : 'Add to playlist',
+              active: inPlaylist,
+              onTap: () => unawaited(_onAddToQueue()),
             ),
             _CircleAction(
               key: const Key('desktop-title-download'),

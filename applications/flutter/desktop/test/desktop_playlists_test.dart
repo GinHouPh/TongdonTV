@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:dio/dio.dart';
 // ignore: deprecated_member_use
@@ -1321,7 +1322,252 @@ void main() {
     });
   });
 
+  group('add to playlist picker', () {
+    testWidgets('picker returns existing, new or cancelled selection',
+        (tester) async {
+      final title = _title('orbit', 'Orbit Zero');
+      final playlists = [
+        _playlist(
+          id: 'sci-fi',
+          name: 'Sci-Fi Marathon',
+          items: [_entry('orbit', 'Orbit Zero')],
+        ),
+        _playlist(id: 'action', name: 'Weekend Action'),
+      ];
+      DesktopPlaylistPick? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TongdonTheme.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  key: const Key('open-picker'),
+                  onPressed: () async {
+                    result = await showDesktopAddToPlaylistDialog(
+                      context,
+                      playlists: playlists,
+                      title: title,
+                      accentColor: TongdonDesignTokens.accent,
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Existing playlist that already contains the title is marked.
+      await tester.tap(find.byKey(const Key('open-picker')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('desktop-add-to-playlist-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('Add to Playlist'), findsOneWidget);
+      expect(find.textContaining('(Already added)'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('desktop-add-to-playlist-option-action')),
+      );
+      await tester.pumpAndSettle();
+      expect(result?.playlistId, 'action');
+      expect(result?.draft, isNull);
+
+      // New playlist path opens the editor and returns the draft.
+      result = null;
+      await tester.tap(find.byKey(const Key('open-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('desktop-add-to-playlist-new')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('desktop-playlist-editor-dialog')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('desktop-playlist-name-field')),
+        'Weekend Queue',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('desktop-playlist-dialog-save')));
+      await tester.pumpAndSettle();
+      expect(result?.playlistId, isNull);
+      expect(result?.draft?.name, 'Weekend Queue');
+
+      // Cancel dismisses without a pick.
+      result = null;
+      await tester.tap(find.byKey(const Key('open-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('desktop-add-to-playlist-cancel')));
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+    });
+  });
+
   group('playlist shell integration', () {
+    Future<void> pumpSignedInShell(
+      WidgetTester tester, {
+      required _PlaylistShellAdapter adapter,
+      required InMemoryDesktopPlaylistStore store,
+      required List<TitleSummaryDto> catalog,
+      required DesktopTitleExtrasSource extras,
+    }) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'));
+      dio.httpClientAdapter = adapter;
+      final client = TongdonDioClient(dio: dio);
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tongdonClientProvider.overrideWithValue(client),
+            desktopCatalogSourceProvider
+                .overrideWithValue(StaticDesktopCatalogSource(catalog)),
+            desktopTitleExtrasSourceProvider.overrideWithValue(extras),
+            desktopPlaylistStoreProvider.overrideWithValue(store),
+            desktopResumeStoreProvider
+                .overrideWithValue(InMemoryDesktopResumeStore()),
+          ],
+          child: const TongdonDesktopApp(),
+        ),
+      );
+      await tester.enterText(
+        find.byKey(const Key('desktop-login-email')),
+        'desk@tongdontv.local',
+      );
+      await tester.enterText(
+        find.byKey(const Key('desktop-login-password')),
+        'VeryStrongPassword!123',
+      );
+      await tester.tap(find.byKey(const Key('desktop-login-submit')));
+      await tester.pumpAndSettle();
+    }
+
+    List<TitleSummaryDto> shellCatalog() => [
+          _title('orbit-zero', 'Orbit Zero'),
+          _title('neon-meridian', 'Neon Meridian'),
+          _title('solar-forge', 'Solar Forge'),
+        ];
+
+    DesktopTitleExtrasSource shellExtras() => _MapExtrasSource({
+          'neon-meridian': _extras(
+            genres: ['Sci-Fi', 'Thriller'],
+            year: 2022,
+            runtime: 165,
+            rating: 8.4,
+          ),
+          'solar-forge': _extras(
+            genres: ['Sci-Fi', 'Action'],
+            year: 2024,
+            runtime: 140,
+            rating: 7.8,
+          ),
+        });
+
+    testWidgets(
+        'title card add action saves the title and opens playlist detail',
+        (tester) async {
+      final store = InMemoryDesktopPlaylistStore();
+      await pumpSignedInShell(
+        tester,
+        adapter: _PlaylistShellAdapter(),
+        store: store,
+        catalog: shellCatalog(),
+        extras: shellExtras(),
+      );
+
+      final card = find.byKey(const ValueKey('desktop-card-r-1-t-1'));
+      expect(card, findsOneWidget);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await gesture.moveTo(tester.getCenter(card));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      await tester.tap(
+        find.byKey(const ValueKey('desktop-card-add-r-1-t-1')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('desktop-add-to-playlist-dialog')),
+        findsOneWidget,
+      );
+
+      // Orbit Zero is not yet part of the sci-fi seed playlist.
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const ValueKey(
+              'desktop-add-to-playlist-option-seed-sci-fi-marathon',
+            ),
+          ),
+          matching: find.textContaining('(Already added)'),
+        ),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(
+          const ValueKey('desktop-add-to-playlist-option-seed-sci-fi-marathon'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('desktop-playlist-detail')), findsOneWidget);
+      expect(find.text('Sci-Fi Marathon'), findsWidgets);
+      expect(find.text('Orbit Zero'), findsOneWidget);
+      final saved = await store.load();
+      final sciFi = saved.firstWhere((p) => p.id == 'seed-sci-fi-marathon');
+      expect(sciFi.items.any((item) => item.slug == 'orbit-zero'), isTrue);
+    });
+
+    testWidgets(
+        'title detail add action creates a playlist and opens its detail',
+        (tester) async {
+      final store = InMemoryDesktopPlaylistStore();
+      await pumpSignedInShell(
+        tester,
+        adapter: _PlaylistShellAdapter(),
+        store: store,
+        catalog: shellCatalog(),
+        extras: shellExtras(),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('desktop-card-r-1-t-1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('desktop-title-add')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('desktop-title-add')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('desktop-add-to-playlist-dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('desktop-add-to-playlist-new')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('desktop-playlist-editor-dialog')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('desktop-playlist-name-field')),
+        'Favorites',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('desktop-playlist-dialog-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('desktop-playlist-detail')), findsOneWidget);
+      expect(find.text('Favorites'), findsWidgets);
+      expect(find.text('Orbit Zero'), findsOneWidget);
+      final saved = await store.load();
+      final favorites = saved.firstWhere((p) => p.name == 'Favorites');
+      expect(favorites.items.single.slug, 'orbit-zero');
+    });
+
     testWidgets(
         'header action seeds local playlists, create/add/play flow works',
         (tester) async {

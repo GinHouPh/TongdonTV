@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,7 @@ import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
 import 'desktop_mock_artwork.dart';
+import 'desktop_playlist_scope.dart';
 
 /// Renders Admin-authored App Experience sections with Desktop-native Flutter
 /// layout, centred section titles, hero banners and hover-zooming poster cards.
@@ -706,6 +709,8 @@ class _DesktopTitleCardState extends State<DesktopTitleCard> {
 
   @override
   Widget build(BuildContext context) {
+    final playlistScope = DesktopPlaylistScope.maybeOf(context);
+    final inPlaylist = playlistScope?.contains(widget.item.slug) ?? _inPlaylist;
     final showActions = _hovered || _focused;
     final posterHeight =
         widget.landscape ? widget.width * 9 / 16 : widget.width * 3 / 2;
@@ -809,13 +814,18 @@ class _DesktopTitleCardState extends State<DesktopTitleCard> {
                         _PosterAction(
                           key: ValueKey(
                               'desktop-card-add-${widget.sectionId}-${widget.item.id}'),
-                          icon: _inPlaylist
+                          icon: inPlaylist
                               ? Icons.check_rounded
                               : Icons.add_rounded,
                           tooltip:
-                              _inPlaylist ? 'In playlist' : 'Add to playlist',
-                          onTap: () =>
-                              setState(() => _inPlaylist = !_inPlaylist),
+                              inPlaylist ? 'In playlist' : 'Add to playlist',
+                          onTap: () {
+                            if (playlistScope != null) {
+                              unawaited(playlistScope.add(widget.item));
+                            } else {
+                              setState(() => _inPlaylist = !_inPlaylist);
+                            }
+                          },
                         ),
                         const SizedBox(width: 6),
                         _PosterAction(

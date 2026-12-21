@@ -2893,3 +2893,221 @@ class _AddMoviesDialogState extends State<_AddMoviesDialog> {
     );
   }
 }
+
+/// Result of the add-to-playlist picker: either an existing playlist id or a
+/// new playlist draft that must be created before adding the title.
+class DesktopPlaylistPick {
+  const DesktopPlaylistPick.existing(String this.playlistId) : draft = null;
+  const DesktopPlaylistPick.newPlaylist(DesktopPlaylistDraft this.draft)
+      : playlistId = null;
+
+  final String? playlistId;
+  final DesktopPlaylistDraft? draft;
+}
+
+/// Lets a title card or the title detail page pick which playlist receives
+/// [title]. Resolves to `null` when the user cancels.
+Future<DesktopPlaylistPick?> showDesktopAddToPlaylistDialog(
+  BuildContext context, {
+  required List<DesktopPlaylist> playlists,
+  required TitleSummaryDto title,
+  Color accentColor = TongdonDesignTokens.accent,
+}) {
+  return showDialog<DesktopPlaylistPick>(
+    context: context,
+    builder: (_) => _AddToPlaylistDialog(
+      playlists: playlists,
+      title: title,
+      accentColor: accentColor,
+    ),
+  );
+}
+
+class _AddToPlaylistDialog extends StatelessWidget {
+  const _AddToPlaylistDialog({
+    required this.playlists,
+    required this.title,
+    required this.accentColor,
+  });
+
+  final List<DesktopPlaylist> playlists;
+  final TitleSummaryDto title;
+  final Color accentColor;
+
+  Future<void> _createAndPick(BuildContext context) async {
+    final draft = await showDialog<DesktopPlaylistDraft>(
+      context: context,
+      builder: (_) => const _PlaylistEditorDialog(
+        title: 'Create Playlist',
+        confirmLabel: 'Create & Add',
+      ),
+    );
+    if (draft == null || !context.mounted) return;
+    Navigator.of(context).pop(DesktopPlaylistPick.newPlaylist(draft));
+  }
+
+  Widget _buildOption(
+    BuildContext context,
+    DesktopPlaylist playlist,
+    bool contains,
+  ) {
+    final count = playlist.items.length;
+    final subtitle =
+        '$count ${count == 1 ? 'title' : 'titles'}${contains ? ' (Already added)' : ''}';
+    return Material(
+      color: TongdonDesignTokens.surfaceDarkSubtle,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('desktop-add-to-playlist-option-${playlist.id}'),
+        onTap: () => Navigator.of(context).pop(
+          DesktopPlaylistPick.existing(playlist.id),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: TongdonDesignTokens.line),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                playlist.kind == DesktopPlaylistKind.smart
+                    ? Icons.auto_awesome_rounded
+                    : Icons.playlist_play_rounded,
+                size: 18,
+                color: TongdonDesignTokens.mutedAa,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      playlist.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TongdonDesignTokens.headline,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TongdonDesignTokens.mutedAa,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                contains
+                    ? Icons.check_circle_rounded
+                    : Icons.add_circle_outline_rounded,
+                size: 18,
+                color: contains ? accentColor : TongdonDesignTokens.mutedAa,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const Key('desktop-add-to-playlist-dialog'),
+      backgroundColor: TongdonDesignTokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: TongdonDesignTokens.line),
+      ),
+      title: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Add to Playlist',
+            style: TextStyle(
+              color: TongdonDesignTokens.headline,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: TongdonDesignTokens.mutedAa,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (playlists.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'No playlists yet. Create one to start saving titles.',
+                  style: TextStyle(
+                    color: TongdonDesignTokens.mutedAa,
+                    fontSize: 13,
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 300),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: playlists.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final playlist = playlists[index];
+                    final contains =
+                        playlist.items.any((item) => item.slug == title.slug);
+                    return _buildOption(context, playlist, contains);
+                  },
+                ),
+              ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _OutlineActionButton(
+                key: const Key('desktop-add-to-playlist-new'),
+                label: 'New Playlist',
+                icon: Icons.add_rounded,
+                onPressed: () => _createAndPick(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('desktop-add-to-playlist-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
