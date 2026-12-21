@@ -3,7 +3,7 @@ import { createRedactedLogger, type PostgresClient } from "@tongdontv/services/c
 import { z } from "zod";
 
 /**
- * WF-001 scheduled publish & rights-expiry sweep (CR-034 / TASK-099).
+ * WF-001 scheduled publish & rights-expiry sweep (CR-034 / TASK-103).
  *
  * - `scheduled` titles whose `publish_at <= now` promote to `published` only
  *   when the server-side publish blockers still pass at fire time
@@ -505,3 +505,4 @@ export function startPublishScheduler(input: {
     tick,
   };
 }
+

@@ -726,3 +726,20 @@ unverified on trunk for a week, and the protocol §7 "green CI" merge preconditi
     session (`claim/TASK-099`), so this change does not touch them.
   Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
     green, verified in this task; a postcss major beyond 8.x would be a separate CR.
+
+## CR-034: Automated WF-001 Scheduled Publish & Rights-Expiry Worker (`TASK-103`)
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261220-065041   Date: 2026-12-20   Raised from: human review of WF-001 pending implementation (scheduled-publish automation, rights-window expiry unpublish)
+Change: Add the periodic worker `applications/backend/workers/media/publish_scheduler.ts` to promote due scheduled titles only after fire-time publish-blocker evaluation, unpublish published titles with no active allowed territory right to the existing `draft` status, write append-only system audit rows, and perform conditional/versioned updates for race safety and idempotency. No API, schema, enum, or DTO changes.
+Why: WF-001 requires scheduled publish and expiry processing; no scheduler existed.
+Impact analysis:
+  Requirements/stories: CAP-003, US-005, DR-002, DR-004
+  Slices and tasks: TASK-103 (renumbered from the draft TASK-099 because TASK-099 was already assigned on main to the CR-032 Content Studio follow-up); depends on TASK-014.
+  Contracts and ADRs: none.
+  Tests: failing-first worker sweep tests for due/not-due, blocker recheck, rights validity, idempotency, races, and redacted audit metadata.
+  Effort / schedule / risk: ~1.5–2h, low risk.
+Options: A (dedicated scheduler worker; expired rights return to draft) | B (read-side hiding only) | C (new unpublished status and migration)
+Recommended: A; a new unpublished status is a separate schema change.
+Decision: Human project owner said "proceed" on 2026-12-20; task ID renumbering to TASK-103 is a collision-avoidance correction, with behavior unchanged.
+Outcome: Implemented in this PR; evidence recorded in `.specs/state/completed/TASK-103.md`.
