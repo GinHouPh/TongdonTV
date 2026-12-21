@@ -1,0 +1,104 @@
+{
+  "platform": "mobile",
+  "pageSlug": "movies",
+  "page": {
+    "id": "published-mobile-movies",
+    "pageSlug": "movies",
+    "platform": "mobile",
+    "status": "published",
+    "version": 3,
+    "hero": null,
+    "rails": [],
+    "sections": [
+      {
+        "id": "mobile-hero",
+        "type": "main_banner",
+        "title": "Mobile Hero Section",
+        "headline": "Mobile Movie Hub",
+        "subheadline": "Published from Admin for mobile",
+        "ctaLabel": "Browse features",
+        "ctaHref": "/browse",
+        "items": []
+      },
+      {
+        "id": "mobile-top-ten",
+        "type": "top_ten_slider",
+        "title": "Mobile Top Ten",
+        "showRankNumbers": true,
+        "titleIds": ["live-title-1"],
+        "items": [
+          {
+            "id": "live-title-1",
+            "slug": "live-feature",
+            "type": "movie",
+            "title": "Live Feature Title",
+            "maturityRating": "PG"
+          }
+        ]
+      },
+      {
+        "id": "mobile-continue-watching",
+        "type": "continue_watching",
+        "title": "Continue Watching",
+        "items": [
+          {
+            "id": "live-title-1",
+            "slug": "live-feature",
+            "type": "movie",
+            "title": "Live Feature Title",
+            "maturityRating": "PG"
+          }
+        ]
+      }
+    ]
+  },
+  "navigation": {
+    "platform": "all",
+    "status": "published",
+    "version": 2,
+    "items": [
+      {
+        "id": "mobile-root",
+        "label": "Browse",
+        "targetPageSlug": "home",
+        "sortOrder": 1,
+        "isActive": true,
+        "platforms": ["mobile"],
+        "parentId": null
+      },
+      {
+        "id": "mobile-child",
+        "label": "Movies",
+        "targetPageSlug": "movies",
+        "sortOrder": 1,
+        "isActive": true,
+        "platforms": ["mobile"],
+        "parentId": "mobile-root"
+      }
+    ],
+    "header": {
+      "logoShape": "text",
+      "logoText": "TongdonTV",
+      "styleVariant": "compact",
+      "actions": []
+    }
+  },
+  "appearance": {
+    "platform": "all",
+    "status": "published",
+    "version": 2,
+    "theme": {
+      "presetName": "Editorial Crimson",
+      "accentColor": "#d90429",
+      "surfaceMode": "dark",
+      "bannerText": "Admin-published mobile collection"
+    },
+    "popups": [],
+    "footer": {
+      "companyName": "TongdonTV",
+      "companyDescription": "Stories for every screen.",
+      "copyrightText": "© TongdonTV",
+      "columns": []
+    }
+  }
+}
