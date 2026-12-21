@@ -1922,3 +1922,21 @@ updated: 2026-12-15
 **Budget:** Active effort 4h (confidence: medium) · max_iterations: 3 · escalate_if: Button component cannot render icon-only without design-system change (use native icon buttons instead)
 **Review required:** no   **Risk:** low-medium
 
+
+### TASK-103: WF-001 Scheduled Publish & Rights-Expiry Worker (`CR-034`)
+**Slice:** S-010   **Lane:** media-publishing   **Complexity:** M
+**Governs:** CAP-003 · US-005 · DR-002 · DR-004
+**Objective:** Add a periodic worker sweep that promotes due `scheduled` titles only after re-evaluating server-side publish blockers, unpublishes titles whose allowed territory rights are no longer active, and records append-only system audit events. Use conditional status updates for race safety and idempotency; provide in-memory and PostgreSQL repository implementations without changing APIs, schema, status enums, or DTOs.
+**Depends on:** TASK-014
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md` (`WF-001`), `domain/domain_rules.md` (editorial lifecycle, DR-002, DR-004), `domain/user_stories.md` (`US-005`), `state/change_requests.md` (`CR-034`), `implementation/backend_guide.md`, `implementation/infrastructure.md`
+**Context pack:** Follow `transcode_worker.ts` repository patterns; reuse `evaluatePublishBlockers`, audit metadata redaction, and the existing `titles`/`media_assets`/`territory_rights`/`audit_events` schema. Rights expiry transitions to existing `draft` status; a new `unpublished` status is out of scope.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/workers/media/publish_scheduler.ts`, `applications/backend/workers/media/publish_scheduler.test.ts`, `applications/backend/workers/media/index.ts`
+  - EXCLUDED: `applications/backend/api/**`, `applications/backend/services/**`, `applications/web/**`, `applications/flutter/**`, `packages/**`, `e2e/**`, `infrastructure/**`
+**Tests first:** Cover due/not-due promotion, fire-time blockers, expired/active/disallowed rights, idempotency, manual-transition race, audit rows, and redacted metadata.
+**Verification target:** `pnpm --filter @tongdontv/workers test && typecheck && lint && build` exits 0; scope check is clean.
+**Done when:** Verification passes and `.specs/state/completed/TASK-103.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: schema lacks a required field or blocker semantics require a contract change
+**Review required:** yes   **Risk:** low
