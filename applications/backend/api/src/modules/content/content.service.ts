@@ -169,6 +169,25 @@ const TITLE_METADATA_KEYS = [
   "numberOfEpisodes",
   "inProduction",
   "networks",
+  "author",
+  "excerpt",
+  "thumbnailUrl",
+  "seoDescription",
+  "trailerUrl",
+  "viewCount",
+  "notificationEnabled",
+  "upcoming",
+  "adsEnabled",
+  "censorRating",
+  "tagIds",
+  "categoryId",
+  "collectionIds",
+  "relatedProductIds",
+  "assetSourceMode",
+  "videoSources",
+  "audioSources",
+  "subtitleSources",
+  "artworkSources",
 ] as const;
 
 /** Copies only the defined metadata fields from a write payload. */
@@ -243,6 +262,28 @@ function serializeTitleSummary(t: ContentTitleRecord) {
       numberOfEpisodes: t.numberOfEpisodes,
       inProduction: t.inProduction,
       networks: t.networks,
+      author: t.author,
+      excerpt: t.excerpt,
+      thumbnailUrl: t.thumbnailUrl,
+      seoDescription: t.seoDescription,
+      trailerUrl: t.trailerUrl,
+      viewCount: t.viewCount,
+      notificationEnabled: t.notificationEnabled,
+      upcoming: t.upcoming,
+      adsEnabled: t.adsEnabled,
+      censorRating: t.censorRating,
+      tagIds: t.tagIds,
+      categoryId: t.categoryId,
+      // collectionIds is projected by serializeWithCollections(); the
+      // placeholder below is overwritten there. Default [] keeps the
+      // metadata shape stable for every other serializer caller.
+      collectionIds: [] as string[],
+      relatedProductIds: t.relatedProductIds,
+      assetSourceMode: t.assetSourceMode,
+      videoSources: t.videoSources,
+      audioSources: t.audioSources,
+      subtitleSources: t.subtitleSources,
+      artworkSources: t.artworkSources,
     },
   };
 }
@@ -254,6 +295,87 @@ function serializeTitleDetail(t: ContentTitleRecord) {
     publishAt: t.publishAt ? t.publishAt.toISOString() : null,
     version: t.version,
   };
+}
+
+/**
+ * CR-036: projects canonical `collection_items` membership onto
+ * `metadata.collectionIds` (synced by the service on title writes). The
+ * spread overrides the `[]` placeholder from serializeTitleSummary.
+ */
+async function serializeWithCollections(
+  record: ContentTitleRecord,
+  repository: ContentRepository,
+): Promise<ReturnType<typeof serializeTitleDetail>> {
+  const map = await repository.getCollectionIdsByTitleIds([record.id]);
+  const summary = serializeTitleSummary(record);
+  return {
+    ...serializeTitleDetail(record),
+    metadata: { ...summary.metadata, collectionIds: map.get(record.id) ?? [] },
+  };
+}
+
+async function serializeListWithCollections(
+  records: ContentTitleRecord[],
+  repository: ContentRepository,
+): Promise<Array<ReturnType<typeof serializeTitleDetail>>> {
+  const map = await repository.getCollectionIdsByTitleIds(records.map((r) => r.id));
+  return records.map((record) => {
+    const summary = serializeTitleSummary(record);
+    return {
+      ...serializeTitleDetail(record),
+      metadata: { ...summary.metadata, collectionIds: map.get(record.id) ?? [] },
+    };
+  });
+}
+
+/**
+ * CR-036 validation: referenced category/collections must exist before a
+ * title write lands (a dangling id would otherwise surface as an FK error
+ * or silently-empty membership). Mirrors the Person category check.
+ *
+ * CR-037: genres are assignment-only on title writes — every assigned name
+ * must be a managed genre (created from the library menus). Unknown names
+ * are rejected instead of being silently stored as free-text.
+ */
+async function validateTitleTaxonomy(
+  repository: ContentRepository,
+  metadata: Pick<TitleMetadataFields, "categoryId" | "collectionIds"> & {
+    genres?: string[] | undefined;
+  },
+): Promise<void> {
+  if (metadata.categoryId) {
+    const exists = await repository.categoryExists(metadata.categoryId);
+    if (!exists) {
+      throw new AppError(400, "ERR_VALIDATION", `Category ${metadata.categoryId} does not exist`, {
+        issues: [{ path: "categoryId", message: "Category does not exist" }],
+      });
+    }
+  }
+  if (metadata.collectionIds && metadata.collectionIds.length > 0) {
+    const all = await repository.listCollections();
+    const known = new Set(all.map((c) => c.id));
+    const unknown = metadata.collectionIds.filter((id) => !known.has(id));
+    if (unknown.length > 0) {
+      throw new AppError(
+        400,
+        "ERR_VALIDATION",
+        `Unknown collection id(s): ${unknown.join(", ")}`,
+        { issues: [{ path: "collectionIds", message: "Collection does not exist" }] },
+      );
+    }
+  }
+  if (metadata.genres && metadata.genres.length > 0) {
+    const known = new Set(await repository.listGenreNames());
+    const unknown = metadata.genres.filter((g) => !known.has(g));
+    if (unknown.length > 0) {
+      throw new AppError(
+        400,
+        "ERR_VALIDATION",
+        `Unknown genre(s): ${unknown.join(", ")}. Create the genre from the library menu first (CR-037).`,
+        { issues: [{ path: "genres", message: "Genre is not a managed genre" }] },
+      );
+    }
+  }
 }
 
 export interface ExperiencePageMetaRecord {
@@ -496,7 +618,7 @@ export class ContentService {
       limit: input.limit,
     });
     return {
-      data: res.items.map(serializeTitleDetail),
+      data: await serializeListWithCollections(res.items, this.repository),
       pagination: buildPagination(res.total, input.page, input.limit),
     };
   }
@@ -513,7 +635,7 @@ export class ContentService {
     if (!title) {
       throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
     }
-    return serializeTitleDetail(title);
+    return serializeWithCollections(title, this.repository);
   }
 
   /**
@@ -609,6 +731,168 @@ export class ContentService {
         deleted: deletedCount,
       }),
     });
+    return { data: results };
+  }
+
+  /**
+   * Bulk WF-001 transitions (approve / publish / send to draft / review).
+   * Each title goes through `transitionTitle` unchanged, so role checks,
+   * transition rules, publish blockers and per-title audit events behave
+   * exactly as the single-title action; failures are reported per id and
+   * never abort the batch.
+   */
+  async bulkTransitionTitles(input: {
+    claims: AccessTokenClaims;
+    ids: string[];
+    targetStatus: EditorialStatus;
+    publishAt?: string | undefined;
+    correlationId: string;
+  }) {
+    const requiresPublisher =
+      input.targetStatus === "approved" ||
+      input.targetStatus === "scheduled" ||
+      input.targetStatus === "published" ||
+      input.targetStatus === "archived";
+    await this.requireRole(input.claims, requiresPublisher ? PUBLISHER_ROLES : EDITOR_ROLES, {
+      action: "cms.title.bulk_transition",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+
+    const results: Array<{
+      id: string;
+      status: "updated" | "error";
+      error?: string;
+      blockers?: string[];
+    }> = [];
+    let updatedCount = 0;
+
+    for (const id of input.ids) {
+      try {
+        await this.transitionTitle({
+          claims: input.claims,
+          id,
+          targetStatus: input.targetStatus,
+          publishAt: input.publishAt,
+          correlationId: input.correlationId,
+        });
+        results.push({ id, status: "updated" });
+        updatedCount += 1;
+      } catch (err) {
+        if (err instanceof AppError) {
+          const rawBlockers = err.details?.blockers;
+          const blockers = Array.isArray(rawBlockers)
+            ? rawBlockers.filter((b): b is string => typeof b === "string")
+            : undefined;
+          results.push({
+            id,
+            status: "error",
+            error: err.message,
+            ...(blockers && blockers.length > 0 ? { blockers } : {}),
+          });
+        } else {
+          results.push({ id, status: "error", error: "Transition failed" });
+        }
+      }
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: "content_editor",
+      action: "cms.title.bulk_transition",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        targetStatus: input.targetStatus,
+        requested: input.ids.length,
+        updated: updatedCount,
+      }),
+    });
+
+    return { data: results };
+  }
+
+  /**
+   * Bulk territorial-rights edit: upserts the same access terms for every
+   * requested country on each selected title. Per-title results; a bad id
+   * never aborts the batch.
+   */
+  async bulkUpsertTerritoryRights(input: {
+    claims: AccessTokenClaims;
+    ids: string[];
+    countryCodes: string[];
+    accessType: string;
+    validFrom?: string | undefined;
+    validUntil?: string | null | undefined;
+    isAllowed: boolean;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.territory.bulk_upsert",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+
+    const countryCodes = Array.from(
+      new Set(input.countryCodes.map((code) => code.trim().toUpperCase())),
+    );
+    const results: Array<{
+      id: string;
+      status: "updated" | "error";
+      countriesUpdated?: number;
+      error?: string;
+    }> = [];
+    let titlesUpdated = 0;
+    let rightsUpserted = 0;
+
+    for (const id of input.ids) {
+      try {
+        const existing = await this.repository.getTitleById(id);
+        if (!existing) throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+        for (const countryCode of countryCodes) {
+          await this.repository.upsertTerritoryRight({
+            titleId: id,
+            countryCode,
+            accessType: input.accessType,
+            validFrom: input.validFrom ? new Date(input.validFrom) : new Date(),
+            validUntil: input.validUntil ? new Date(input.validUntil) : null,
+            isAllowed: input.isAllowed,
+          });
+          rightsUpserted += 1;
+        }
+        titlesUpdated += 1;
+        results.push({ id, status: "updated", countriesUpdated: countryCodes.length });
+      } catch (err) {
+        results.push({
+          id,
+          status: "error",
+          error: err instanceof AppError ? err.message : "Territory update failed",
+        });
+      }
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.territory.bulk_upsert",
+      targetType: "title",
+      targetId: null,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        requested: input.ids.length,
+        titlesUpdated,
+        rightsUpserted,
+        countryCodes,
+        accessType: input.accessType,
+        isAllowed: input.isAllowed,
+      }),
+    });
+
     return { data: results };
   }
 
@@ -723,6 +1007,7 @@ export class ContentService {
     });
 
     try {
+      await validateTitleTaxonomy(this.repository, input);
       const created = await this.repository.createTitle({
         slug: input.slug,
         type: input.type,
@@ -738,6 +1023,9 @@ export class ContentService {
         ...pickTitleMetadata(input),
       });
 
+      await this.repository.syncTitleCollections(created.id, input.collectionIds);
+      await this.repository.syncPersonsFromCastCrew(created.castCrew);
+
       await this.repository.insertAuditEvent({
         actorUserId: input.claims.sub,
         actorRole: roles[0] ?? "content_editor",
@@ -748,7 +1036,7 @@ export class ContentService {
         outcome: "success",
         metadataRedacted: redactAuditMetadata({ slug: created.slug, type: created.type }),
       });
-      return serializeTitleDetail(created);
+      return serializeWithCollections(created, this.repository);
     } catch (err) {
       if (err instanceof Error && err.message === "DUPLICATE_SLUG") {
         throw new AppError(409, "ERR_CONFLICT", "Title slug already exists");
@@ -886,6 +1174,8 @@ export class ContentService {
       }
     }
 
+    await this.repository.syncPersonsFromCastCrew(created.castCrew);
+
     await this.repository.insertAuditEvent({
       actorUserId: input.claims.sub,
       actorRole: roles[0] ?? "content_editor",
@@ -998,6 +1288,7 @@ export class ContentService {
       correlationId: input.correlationId,
     });
 
+    await validateTitleTaxonomy(this.repository, input);
     const result = await this.repository.updateTitle({
       id: input.id,
       slug: input.slug,
@@ -1022,6 +1313,9 @@ export class ContentService {
       throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
     }
 
+    await this.repository.syncTitleCollections(result.title.id, input.collectionIds);
+    await this.repository.syncPersonsFromCastCrew(result.title.castCrew);
+
     await this.repository.insertAuditEvent({
       actorUserId: input.claims.sub,
       actorRole: roles[0] ?? "content_editor",
@@ -1033,7 +1327,7 @@ export class ContentService {
       metadataRedacted: redactAuditMetadata({ version: result.title.version }),
     });
 
-    return serializeTitleDetail(result.title);
+    return serializeWithCollections(result.title, this.repository);
   }
 
   async transitionTitle(input: {

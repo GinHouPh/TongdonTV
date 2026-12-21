@@ -74,16 +74,43 @@ class DesktopTitleExtras {
       cast.where((member) => !_isCastRole(member.role)).toList(growable: false);
 
   factory DesktopTitleExtras.fromApiData(Map<String, dynamic> data) {
+    // The public catalog payload nests TMDb-style fields under `metadata`;
+    // fall back to those values whenever the top-level field is absent.
+    final metadata = data['metadata'] is Map<String, dynamic>
+        ? data['metadata'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     return DesktopTitleExtras(
-      tagline: _optionalText(data['tagline']),
+      tagline:
+          _optionalText(data['tagline']) ?? _optionalText(metadata['tagline']),
       genres: _stringList(data['genres']),
-      publishAt: _optionalDate(data['publishAt']),
-      runtimeMinutes: _optionalInt(data['runtimeMinutes'] ?? data['runtime']),
-      viewCount: _optionalInt(data['viewCount'] ?? data['views']),
-      rating: _optionalRating(data['rating'] ?? data['imdbRating']),
-      spokenLanguages: _stringList(data['spokenLanguages']),
-      productionCountries: _stringList(data['productionCountries']),
-      productionCompanies: _stringList(data['productionCompanies']),
+      publishAt: _optionalDate(data['publishAt']) ??
+          _optionalDate(metadata['releaseDate']),
+      runtimeMinutes: _optionalInt(
+        data['runtimeMinutes'] ?? data['runtime'] ?? metadata['runtimeMinutes'],
+      ),
+      viewCount: _optionalInt(
+        data['viewCount'] ?? data['views'] ?? metadata['viewCount'],
+      ),
+      rating: _optionalRating(
+        data['rating'] ?? data['imdbRating'] ?? metadata['rating'],
+      ),
+      spokenLanguages: _stringList(
+        data['spokenLanguages'] != null && data['spokenLanguages'] is List
+            ? data['spokenLanguages']
+            : metadata['spokenLanguages'],
+      ),
+      productionCountries: _stringList(
+        data['productionCountries'] != null &&
+                data['productionCountries'] is List
+            ? data['productionCountries']
+            : metadata['productionCountries'],
+      ),
+      productionCompanies: _stringList(
+        data['productionCompanies'] != null &&
+                data['productionCompanies'] is List
+            ? data['productionCompanies']
+            : metadata['productionCompanies'],
+      ),
       cast: _castList(data['castCrew']),
       relatedTitleIds: _stringList(data['relatedTitleIds']),
       parentTitleId: _optionalText(data['parentTitleId']),

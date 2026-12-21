@@ -28,7 +28,7 @@ const EnvSchema = z.object({
       "Must be a Redis connection URL",
     ),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
+  CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3101"),
   PG_QUERY_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(5000),
   REDIS_COMMAND_TIMEOUT_MS: z.coerce.number().int().min(50).max(10000).default(1000),
 });

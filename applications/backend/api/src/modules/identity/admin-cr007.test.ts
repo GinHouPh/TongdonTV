@@ -30,6 +30,8 @@ describe("TASK-036 CR-007 Backend Admin Endpoints (Modules 14, 1, 2)", () => {
     ]);
     const identityRepo = createInMemoryIdentityRepository(encKey);
     const contentRepo = new InMemoryContentRepository({ rolesByUserId });
+    // CR-037: genres must be managed items before titles can assign them.
+    for (const g of ["sci-fi", "drama", "soundtrack"]) contentRepo.seedGenre(g);
     const commerceRepo = new InMemoryCommerceRepository({ rolesByUserId });
     const playbackRepo = new InMemoryPlaybackRepository({ rolesByUserId });
     const mediaRepo = new InMemoryMediaRepository({ rolesByUserId });

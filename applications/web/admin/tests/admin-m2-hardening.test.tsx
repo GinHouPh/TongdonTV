@@ -11,6 +11,13 @@ import ProvidersSettingsPage from "@/app/settings/providers/page";
 import { maskProviderConfig } from "@/lib/mask-secrets";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
+vi.mock("next/navigation", () => ({
+  useParams: () => ({}),
+  usePathname: () => "/content",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 afterEach(() => {
   cleanup();
   useAdminSessionStore.getState().clearSession();
@@ -75,14 +82,34 @@ describe("TASK-024 PLAT-ADMIN Hardening", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            data: {
-              id: "11111111-1111-4111-8111-111111111111",
-              slug: "nebula-run",
-              type: "movie",
-              title: "Nebula Run",
-              maturityRating: "pg13",
-              editorialStatus: "review",
-            },
+            data: [{ id: "11111111-1111-4111-8111-111111111111", status: "updated" }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "11111111-1111-4111-8111-111111111111",
+                slug: "nebula-run",
+                type: "movie",
+                title: "Nebula Run",
+                synopsis: "Sci-fi cut",
+                maturityRating: "pg13",
+                editorialStatus: "review",
+              },
+              {
+                id: "22222222-2222-4222-8222-222222222222",
+                slug: "solar-drift",
+                type: "series",
+                title: "Solar Drift",
+                synopsis: "Deep space",
+                maturityRating: "pg13",
+              },
+            ],
+            pagination: { total: 2, page: 1, limit: 20, pages: 1 },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         ),
@@ -106,8 +133,10 @@ describe("TASK-024 PLAT-ADMIN Hardening", () => {
     expect(screen.queryByText("Solar Drift")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Select Nebula Run"));
-    fireEvent.click(screen.getByRole("button", { name: "Submit Selected for Review" }));
-    expect(await screen.findByText(/Bulk transition: 1 succeeded, 0 blocked/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Submit for Review/i }));
+    expect(
+      await screen.findByText(/Submitted for review: 1 updated, 0 blocked/i),
+    ).toBeInTheDocument();
 
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
@@ -153,6 +182,7 @@ describe("TASK-024 PLAT-ADMIN Hardening", () => {
       </AdminProviders>,
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "Open TV preview" }));
     expect(await screen.findByText(/10-Foot TV Safe-Area Preview/i)).toBeInTheDocument();
     expect(screen.getByTestId("device-preview-tv")).toBeInTheDocument();
     expect(screen.getByText("Cosmos One")).toBeInTheDocument();

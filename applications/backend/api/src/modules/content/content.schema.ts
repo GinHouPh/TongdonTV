@@ -18,6 +18,40 @@ export const CastCrewItemSchema = z
   })
   .strict();
 
+// Media Assets & Quality lists (stored as jsonb on titles so every source
+// travels with the title record and stays editable without a join).
+export const VideoSourceSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(160),
+    url: z.string().trim().max(2048),
+    isAffiliate: z.boolean().default(false),
+    language: z.string().trim().max(32).default(""),
+    quality: z.string().trim().max(32).default(""),
+    dateAdded: z.string().trim().max(40).default(""),
+    downloadUrl: z.string().trim().max(2048).default(""),
+  })
+  .strict();
+
+export const UploadSourceSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    label: z.string().trim().min(1).max(160),
+    fileName: z.string().trim().max(260).optional(),
+    storageKey: z.string().trim().max(512).optional(),
+    url: z.string().trim().max(2048).optional(),
+  })
+  .strict();
+
+export const ArtworkSourceSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    kind: z.enum(["poster", "landscape", "tv_artwork", "thumbnail", "backdrop"]),
+    label: z.string().trim().max(160).default(""),
+    url: z.string().trim().min(1).max(2048),
+  })
+  .strict();
+
 export const TitleWriteSchema = z
   .object({
     slug: z.string().min(1).max(160),
@@ -68,6 +102,28 @@ export const TitleWriteSchema = z
     numberOfEpisodes: z.number().int().min(0).nullable().optional(),
     inProduction: z.boolean().nullable().optional(),
     networks: z.array(z.string().min(1).max(128)).max(50).optional(),
+    // Content Studio metadata & assets extras (Dec 2026).
+    author: z.string().trim().max(160).nullable().optional(),
+    excerpt: z.string().max(2000).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
+    seoDescription: z.string().max(1000).nullable().optional(),
+    trailerUrl: z.string().trim().max(2048).nullable().optional(),
+    viewCount: z.number().int().min(0).nullable().optional(),
+    notificationEnabled: z.boolean().nullable().optional(),
+    upcoming: z.boolean().nullable().optional(),
+    adsEnabled: z.boolean().nullable().optional(),
+    censorRating: z.string().trim().max(16).nullable().optional(),
+    tagIds: z.array(z.string().uuid()).max(100).optional(),
+    // CR-036: per-item taxonomy copied from Person > Category/Tag. categoryId
+    // is a single Category FK; collectionIds sync canonical collection_items.
+    categoryId: z.string().uuid().nullable().optional(),
+    collectionIds: z.array(z.string().uuid()).max(100).optional(),
+    relatedProductIds: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
+    assetSourceMode: z.enum(["upload", "embed", "url"]).optional(),
+    videoSources: z.array(VideoSourceSchema).max(100).optional(),
+    audioSources: z.array(UploadSourceSchema).max(100).optional(),
+    subtitleSources: z.array(UploadSourceSchema).max(100).optional(),
+    artworkSources: z.array(ArtworkSourceSchema).max(200).optional(),
     version: z.number().int().min(1).optional(),
   })
   .strict();
@@ -271,6 +327,34 @@ export const AdminTitlesQuerySchema = z.object({
 export const BulkDeleteTitlesSchema = z
   .object({
     ids: z.array(z.string().uuid()).min(1).max(500),
+  })
+  .strict();
+
+export const BulkTransitionTitlesSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(500),
+    targetStatus: z.enum(["review", "approved", "scheduled", "published", "draft"]),
+    publishAt: z.string().datetime().optional(),
+  })
+  .strict();
+
+export const BulkTerritoryRightsSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(500),
+    countryCodes: z
+      .array(
+        z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z]{2}$/, "Country code must be 2 letters (e.g. US)")
+          .transform((v) => v.toUpperCase()),
+      )
+      .min(1)
+      .max(50),
+    accessType: z.enum(["svod", "tvod", "avod", "free"]).default("svod"),
+    validFrom: z.string().datetime().optional(),
+    validUntil: z.string().datetime().nullable().optional(),
+    isAllowed: z.boolean().default(true),
   })
   .strict();
 

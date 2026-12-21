@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
-import { generateEphemeralEd25519Keys, verifyAccessToken } from "@tongdontv/services/identity";
+import { verifyAccessToken } from "@tongdontv/services/identity";
+import { resolveJwtPublicKey } from "../../core/jwt_keys.js";
 import type { BackendModule } from "../../core/module_registry.js";
 import { MediaController } from "./media.controller.js";
 import {
@@ -24,12 +25,10 @@ export interface MediaRouterOptions {
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
-  const pub = explicit ?? process.env.JWT_PUBLIC_KEY;
-  if (pub) return pub;
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {
-    throw new Error("JWT_PUBLIC_KEY is required in staging/production");
-  }
-  return generateEphemeralEd25519Keys().publicKeyPem;
+  // Must share the identity module's key resolution (placeholder handling and
+  // the single dev fallback keypair) — a private ephemeral key here rejected
+  // every real access token ("Invalid or expired access token").
+  return resolveJwtPublicKey(explicit);
 }
 
 export function createInMemoryMediaRepository(

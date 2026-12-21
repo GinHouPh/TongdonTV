@@ -337,6 +337,160 @@ export function CheckPublishIcon(): JSX.Element {
   );
 }
 
+function IconSvg({ children }: { children: React.ReactNode }): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function SendReviewIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M22 2L11 13" />
+      <path d="M22 2L15 22L11 13L2 9Z" />
+    </IconSvg>
+  );
+}
+
+export function ApproveCheckIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 12.5L11 15L15.5 9.5" />
+    </IconSvg>
+  );
+}
+
+export function PublishRocketIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M12 15V3M8 7L12 3L16 7" />
+      <path d="M4 15V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V15" />
+    </IconSvg>
+  );
+}
+
+export function SendDraftIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M9 14L4 9L9 4" />
+      <path d="M4 9H10A8 8 0 0 1 18 17V20H20V17A10 10 0 0 0 10 7H4Z" />
+    </IconSvg>
+  );
+}
+
+export function GlobeTerritoryIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12H21M12 3C14 5.5 15 8.5 15 12C15 15.5 14 18.5 12 21C10 18.5 9 15.5 9 12C9 8.5 10 5.5 12 3Z" />
+    </IconSvg>
+  );
+}
+
+export function ImportDownloadIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M12 3V15M8 11L12 15L16 11" />
+      <path d="M4 17V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V17" />
+    </IconSvg>
+  );
+}
+
+export function PlusCreateIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M12 5V19M5 12H19" />
+    </IconSvg>
+  );
+}
+
+export function SelectAllIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M9 6H21M9 12H21M9 18H21" />
+      <path d="M3 6L4.5 7.5L8 3.5M3 12L4.5 13.5L8 9.5M3 18L4.5 19.5L8 15.5" />
+    </IconSvg>
+  );
+}
+
+export function MonitorDeviceIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20H16M12 16V20" />
+    </IconSvg>
+  );
+}
+
+export function MobileDeviceIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+      <path d="M11 18.5H13" />
+    </IconSvg>
+  );
+}
+
+export function TabletDeviceIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <rect x="4.5" y="2.5" width="15" height="19" rx="2.5" />
+      <path d="M11 18.5H13" />
+    </IconSvg>
+  );
+}
+
+export function TvDeviceIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <rect x="3" y="5" width="18" height="12" rx="2" />
+      <path d="M8 21H16M12 17V21M17 2.8L12 5L7 2.8" />
+    </IconSvg>
+  );
+}
+
+export function ChevronDownIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M6 9L12 15L18 9" />
+    </IconSvg>
+  );
+}
+
+export function ChevronRightIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <path d="M9 6L15 12L9 18" />
+    </IconSvg>
+  );
+}
+
+export function DragHandleIcon(): JSX.Element {
+  return (
+    <IconSvg>
+      <circle cx="9" cy="6" r="1" fill="currentColor" />
+      <circle cx="15" cy="6" r="1" fill="currentColor" />
+      <circle cx="9" cy="12" r="1" fill="currentColor" />
+      <circle cx="15" cy="12" r="1" fill="currentColor" />
+      <circle cx="9" cy="18" r="1" fill="currentColor" />
+      <circle cx="15" cy="18" r="1" fill="currentColor" />
+    </IconSvg>
+  );
+}
+
 export function TrashDeleteIcon(): JSX.Element {
   return (
     <svg

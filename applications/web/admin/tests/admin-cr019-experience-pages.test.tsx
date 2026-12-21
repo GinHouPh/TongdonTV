@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminProviders } from "@/components/admin-providers";
 import ExperiencePagesDirectoryPage from "@/app/experience/page";
+import ExperiencePagesManagerPage from "@/app/experience/pages/page";
 import ExperienceStudioPage from "@/app/experience/studio/page";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -350,13 +351,33 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
     expect(results.violations).toEqual([]);
   });
 
-  it("renders /experience/studio with Back to Pages breadcrumb link", async () => {
+  it("renders /experience/studio with Back to Pages breadcrumb link and Created pages tabs including newly added pages", async () => {
     signInEditor();
     window.history.replaceState(null, "", "/experience/studio?pageSlug=movies&platform=web");
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = resolveFetchUrl(input);
-      if (url.includes("/api/v1/admin/experience/pages")) return jsonOk({ data: [] });
+      if (url.includes("/api/v1/admin/experience/pages")) {
+        return jsonOk({
+          data: [
+            {
+              pageSlug: "festival",
+              pageName: "Festival Hub",
+              platform: "web",
+              status: "draft",
+              version: 1,
+              sectionCount: 1,
+            },
+            {
+              pageSlug: "uncaptioned-page",
+              platform: "web",
+              status: "draft",
+              version: 1,
+              sectionCount: 1,
+            },
+          ],
+        });
+      }
       if (url.includes("/api/v1/admin/experience/history")) return jsonOk({ data: [] });
       if (url.includes("/api/v1/admin/experience")) {
         return jsonOk({
@@ -386,5 +407,64 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
 
     expect(await screen.findByRole("link", { name: /Back to Pages/i })).toHaveAttribute("href", "/experience");
     expect(await screen.findByTestId("exp-widget-toolbox")).toBeInTheDocument();
+
+    // Top-middle "Created pages" tabs include defaults plus recently added pages.
+    const tabs = await screen.findByRole("navigation", { name: "Created pages" });
+    await waitFor(() =>
+      expect(within(tabs).getByRole("button", { name: "Festival Hub" })).toBeInTheDocument(),
+    );
+    expect(within(tabs).getByRole("button", { name: "Mix" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("button", { name: "Movies" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("button", { name: "uncaptioned-page" })).toBeInTheDocument();
+    expect(
+      fetchSpy.mock.calls.some(([u]) =>
+        resolveFetchUrl(u as RequestInfo).includes("/api/v1/admin/experience/pages"),
+      ),
+    ).toBe(true);
+  });
+
+  it("loads all platforms into a scrollable Created Pages Browser on /experience/pages", async () => {
+    signInEditor();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = resolveFetchUrl(input);
+      if (url.includes("/api/v1/admin/experience/pages")) {
+        return jsonOk({
+          data: [
+            { pageSlug: "home", pageName: "Mix", platform: "all", status: "published", version: 2, sectionCount: 4 },
+            { pageSlug: "festival", pageName: "Festival Hub", platform: "web", status: "draft", version: 1, sectionCount: 1 },
+            { pageSlug: "sports", pageName: "   ", platform: "mobile", status: "draft", version: 1, sectionCount: 1 },
+          ],
+        });
+      }
+      if (url.includes("/api/v1/admin/experience/navigation")) {
+        return jsonOk({ id: "nav-1", platform: "all", status: "draft", version: 1, items: [] });
+      }
+      return jsonOk({});
+    });
+
+    render(
+      <AdminProviders>
+        <ExperiencePagesManagerPage />
+      </AdminProviders>,
+    );
+
+    const browser = await screen.findByTestId("wp-pages-browser");
+    const list = await within(browser).findByTestId("wp-pages-list");
+    // Scrollable list container so long page lists remain browsable.
+    expect(list.style.overflowY).toBe("auto");
+    expect(list.style.maxHeight).not.toBe("");
+
+    // Recently added non-core pages are listed with human names (or slug fallback).
+    expect(within(list).getByText("Festival Hub")).toBeInTheDocument();
+    expect(within(list).getByText("sports")).toBeInTheDocument();
+    // Core pages are still present and de-duplicated with the "home" row.
+    expect(within(list).getAllByText("Mix")).toHaveLength(1);
+
+    // "all" platform loads every page (no platform filter in the request).
+    const pageCall = fetchSpy.mock.calls
+      .map(([u]) => resolveFetchUrl(u as RequestInfo))
+      .find((url) => url.includes("/api/v1/admin/experience/pages"));
+    expect(pageCall).toBeTruthy();
+    expect(pageCall).not.toContain("platform=");
   });
 });

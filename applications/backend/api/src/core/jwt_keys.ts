@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { generateEphemeralEd25519Keys } from "@tongdontv/services/identity";
 
 /**
@@ -14,19 +16,59 @@ import { generateEphemeralEd25519Keys } from "@tongdontv/services/identity";
  */
 let cachedDevKeys: { privateKeyPem: string; publicKeyPem: string } | null = null;
 
+/**
+ * Persisted dev keypair location. Without persistence, every API restart
+ * generated a new keypair and invalidated all signed-in sessions
+ * ("Invalid or expired access token" mid-edit). Stored under the gitignored
+ * node_modules/.cache directory (override with JWT_DEV_KEY_FILE).
+ */
+function devKeysFilePath(): string {
+  return (
+    process.env.JWT_DEV_KEY_FILE ??
+    path.join(process.cwd(), "node_modules", ".cache", "tongdontv-dev-jwt-keys.json")
+  );
+}
+
 function devKeys(): { privateKeyPem: string; publicKeyPem: string } {
-  if (!cachedDevKeys) {
-    cachedDevKeys = generateEphemeralEd25519Keys();
+  if (cachedDevKeys) return cachedDevKeys;
+  const file = devKeysFilePath();
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as {
+      privateKeyPem?: unknown;
+      publicKeyPem?: unknown;
+    };
+    if (typeof parsed.privateKeyPem === "string" && typeof parsed.publicKeyPem === "string") {
+      cachedDevKeys = { privateKeyPem: parsed.privateKeyPem, publicKeyPem: parsed.publicKeyPem };
+      return cachedDevKeys;
+    }
+  } catch {
+    // No persisted keypair yet (or unreadable) — generate one below.
+  }
+  const generated = generateEphemeralEd25519Keys();
+  cachedDevKeys = generated;
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(generated), { encoding: "utf8", mode: 0o600 });
+  } catch {
+    // Read-only filesystem: fall back to the in-process keypair.
   }
   return cachedDevKeys;
+}
+
+/** Treats `.env.example` placeholders (`REPLACE_WITH_…`) and empty values as unset. */
+function usableEnvKey(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith("REPLACE_WITH_")) return undefined;
+  return trimmed;
 }
 
 export function resolveJwtKeyPair(
   explicitPrivate?: string,
   explicitPublic?: string,
 ): { privateKeyPem: string; publicKeyPem: string } {
-  const privateKeyPem = explicitPrivate ?? process.env.JWT_PRIVATE_KEY;
-  const publicKeyPem = explicitPublic ?? process.env.JWT_PUBLIC_KEY;
+  const privateKeyPem = usableEnvKey(explicitPrivate ?? process.env.JWT_PRIVATE_KEY);
+  const publicKeyPem = usableEnvKey(explicitPublic ?? process.env.JWT_PUBLIC_KEY);
 
   if (!privateKeyPem || !publicKeyPem) {
     if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") {

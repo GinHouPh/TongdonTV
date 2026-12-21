@@ -95,6 +95,7 @@ test("M2 PLAT-ADMIN: bookmarkable filters, 10-foot TV preview, masked providers,
   await page.getByRole("link", { name: "3-Pane Widget Studio" }).click();
   await page.getByLabel("Target platform").selectOption("tv");
   await expect(page).toHaveURL(/platform=tv/);
+  await page.getByRole("button", { name: "Open TV preview" }).click();
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Streaming Infra" }).click();

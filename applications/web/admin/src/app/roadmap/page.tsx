@@ -43,7 +43,6 @@ export default function AdminRoadmapPage(): JSX.Element {
                   {l2.level3.map((l3) => (
                     <li key={l3.id}>
                       <strong>{l3.label}</strong>
-                      <span> — {l3.description}</span>
                     </li>
                   ))}
                 </ul>

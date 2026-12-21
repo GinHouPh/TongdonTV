@@ -713,3 +713,139 @@ Options: A (wire domain subpaths in `@tongdontv/services` and `@tongdontv/api` c
 Recommended: A
 Decision: Auto-approved local technical wiring (zero contract/scope/budget change per `change_requests.md` §1)
 Outcome: Applied on `main` prior to `TASK-008` implementation commits.
+
+## CR-033: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup
+Status: approved
+Class: technical
+Proposed by: builder (`xx-20261219-184639`)   Date: 2026-12-19   Raised from: trunk verification of `main` at `a523b8b`
+Approved by: human owner (directive "proceed" on the 2026-12-19 analysis, A2 autonomy)
+
+**Change:**
+1. `.specs/execution/tasks.md`: add the missing ordering edges so no two tasks share an identical `INCLUDED`
+   scope without a dependency path — `TASK-077` depends on `TASK-027`; `TASK-080` depends on `TASK-060`,
+   `TASK-065`, `TASK-070`, `TASK-072` (its dependants `TASK-083` → `TASK-086` → `TASK-088` inherit the order).
+2. `applications/backend/api/src/modules/content/content.repository.ts`: delete the unused `TITLE_COLUMNS`
+   constant (`@typescript-eslint/no-unused-vars`).
+3. `package.json` + `pnpm-lock.yaml`: add `pnpm.overrides.postcss: ">=8.5.23"` so all four open `postcss`
+   advisories (GHSA via `next`) resolve.
+4. Delete the 13 `.specs/coordination/claims/*.claim.md` files that were merged into `main`
+   (`TASK-004`, `-005`, `-006`, `-044`, `-076`, `-088`, `-089`..`-092`, `-094`..`-096`). Protocol §3.3 states a
+   claim file lives only on its claim branch and is never merged into `main`.
+5. Add `TASK-100` (this repair). IDs `TASK-098` and `TASK-099` are already taken by concurrent sessions
+   (a direct-to-main admin fix and a live `claim/TASK-099`), so this change uses the next free range.
+
+**Why:** `main` has not had a green CI run since 2026-12-12T18:52Z — 283 failures / 14 successes in the last
+300 runs — while 80+ task PRs merged. CI now fails at its first step, so lint, tests, build and audit have been
+unverified on trunk for a week, and the protocol §7 "green CI" merge precondition is de facto unenforced.
+
+**Impact analysis:**
+  Requirements/stories: none — no user-visible behaviour changes.
+  Slices and tasks: `TASK-100` (new, in flight) · `TASK-088` gains `TASK-100` as a dependency; ordering edits touch
+    done tasks `TASK-027`, `-060`, `-065`, `-070`, `-072`, `-077`, `-080` (description only, no rework).
+  Contracts and ADRs: none. `ADR-007`/`ADR-008` (Next/Drizzle) unaffected by a transitive `postcss` pin.
+  Tests: none weakened or removed. The `@tongdontv/admin` suites are being repaired by a concurrent
+    session (`claim/TASK-099`), so this change does not touch them.
+  Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
+    green, verified in this task; a postcss major beyond 8.x would be a separate CR.
+## CR-036: Per-item Category/Collections/Genres/Tags on every Content Studio item; remove standalone Categories & Collections surface (`TASK-101`)
+Status: approved
+Class: scope
+Proposed by: builder (xx session, 2026-12-21)  Raised from: human owner directive ("remove Categories and Collections; add Categories, Collections, Genres, Tags on all Content studio item - Movies, Tv Shows, Live Tv, Videos, Shorts; copy the implementation from Person > Category/Tag")
+
+**Change:**
+1. Remove the standalone "Categories & Collections" Admin surface: delete `applications/web/admin/src/app/content/collections/page.tsx` and the `cnt-collections` level-2 nav group (Collections CRUD / Title Assignment & Order) from `admin-navigation.ts`; legacy `/content?section=collections` deep-links redirect to the Movies library (`/content`, stripped of the section param) instead of the removed route. The backend collections CRUD API (`/admin/collections`) and its repository stay — collection curation moves onto the item edit page.
+2. Titles gain `metadata.categoryId` (single Category, copied from Person > Category in `content/persons/[id]/page.tsx`: `adminListCategories()` dropdown with "None" + link to the Category page) and `metadata.collectionIds` (multi-select Collections checkboxes with search, copied from the Person Tags pattern). Genres (`editGenres`) and Tags (`metadata.tagIds`) already exist on the shared `/content/[id]` editor and keep working unchanged.
+3. Backend: new migration adds `titles.category_id` (FK to `categories`, ON DELETE SET NULL) — collection membership stays canonical in `collection_items`, serialized read-side as `metadata.collectionIds` via a repository lookup so the two representations never diverge. `TitleWriteSchema` (strict) gains `categoryId: uuid|null` and `collectionIds: uuid[]`; the service validates referenced category/collections exist (`404`-style validation error via `ApiError` BAD_REQUEST/422 contract) and syncs `collection_items` on title create/update; `serializeTitleSummary` exposes both fields. Shared models (`TitleMetadataDto`) gain `categoryId`/`collectionIds`.
+4. The shared `/content/[id]` editor serves all five libraries (Movies/TV Shows/Live TV/Videos/Shorts) plus create-draft entry, so the four fields appear on every Content Studio item with no per-library duplication.
+
+**Why:** Operators assign taxonomy at the item, not on a separate page; the standalone page lists raw title UUIDs and forces context-switching. Person edit already proves the dropdown + searchable-checkbox pattern.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, US-005
+  Slices and tasks: adds `TASK-101`; no existing task scope changes (done tasks keep history)
+  Contracts and ADRs: additive OpenAPI/DTO fields on title write/read (`categoryId`, `collectionIds` in metadata); `contracts/ui_contracts.md` checked for the removed nav group
+  Tests: failing-first API tests (category/collections round-trip on create+update, unknown ids rejected, collection_items sync both directions), admin tests (fields present + save payload on edit page for a non-movie type, nav group gone, legacy redirect), updated CR-007 module-2/cr009 shell/cr032 navigation + E2E specs that referenced the removed surface
+  Effort / schedule / risk: ~2h, low-medium risk (repository SQL touches every title read path; mitigated by memory-repo parity tests + typecheck)
+Options: A (canonical `collection_items` + service sync, category FK column) | B (denormalized `collection_ids` jsonb on titles, collections API becomes derived) | C (UI-only quick toggles writing via collections API, no title fields)
+Recommended: A — single source of truth stays `collection_items` (experience widgets already resolve it); B duplicates membership and drifts.
+Decision: Human owner directive 2026-12-21 (this request adopts it verbatim).
+Outcome: Approved; queued as `TASK-101`.
+
+## CR-037: Manage Collections, Genres & Tags from every library menu; media edit only assigns existing items (`TASK-102`)
+Status: approved
+Class: scope
+Proposed by: builder (xx session, 2026-12-21)  Raised from: human owner directive ("Implementation of genres, tags, collections is different from Media edit mode to Main Menu items... Collections, Genres, Tags should be available on each Menu items - Movies, TV Shows, Live TV, shorts, Videos... they are mean to create a custom collections, genres, and tags while editing media only choose the create items to assigned that particular media a collection and genre and tag items"; scope confirmed: shared sets reachable from every menu, not per-library silos)
+
+**Change:**
+1. Each of the five library menus (Movies, TV Shows, Live TV, Videos, Shorts) gains level-3 management entries: Collections, Genres, Tags — linking to the shared management pages scoped by the originating library (`?from=<libraryId>`), so operators create/rename/delete taxonomy items from any menu. Management is shared (not per-library silos): items created once can be assigned to any media type.
+2. Restored Collections management page (`/content/collections`) with per-library usage counts (titles in this library vs total), CRUD (rename, slug, kind, sort order, active flag, title assignment), replacing the removed CR-036 standalone surface as a *management* page (assignment to a specific media still happens on `/content/[id]`).
+3. New Genres management: first-class `genres` table (migration) + CRUD API (`/admin/genres`) mirroring the tags/categories taxonomy module; `titles.genres` jsonb stays the canonical assignment storage but is now assignment-only (validated against the genres table on title write, unknown names rejected with `ERR_VALIDATION`).
+4. Media edit (`/content/[id]`) becomes assignment-only for Genres and Tags: the free-text "type a new genre/tag and press Enter" affordances are removed — editors pick from existing managed items (search + checkbox/chip pickers), with links to the management pages. Categories/Collections sections (CR-036) already follow this pattern and stay.
+5. Tags management page gains a "Library" chip row (All libraries + the five menus) showing per-library usage counts, mirroring Collections; Categories management stays under Person (unchanged — out of this CR's directive which names Collections, Genres, Tags).
+
+**Why:** CR-036 made edit-mode the only taxonomy surface, which conflates creating taxonomy items with assigning them. Operators expect to curate Collections/Genres/Tags from the library menus and only pick existing items while editing a media.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, US-005
+  Slices and tasks: adds `TASK-102`; `TASK-101` history kept (its nav-absence assertions are repointed to the new per-library level-3 entries, coverage not deleted)
+  Contracts and ADRs: additive — new `/admin/genres` CRUD endpoints + `GenreDto`; title write now validates `genres[]` against the genres table (behaviour change: previously free-form strings). OpenAPI updated.
+  Tests: failing-first API tests (genre CRUD, unknown-genre rejection on title write); admin tests (level-3 entries under all five libraries, assign-only editor with no free-text genre entry, management pages reachable via `?from=` chip); updated CR-007/CR-009/CR-016/CR-032 suites + live E2E where they asserted assign-only or absent surfaces
+  Effort / schedule / risk: ~3h, low-medium risk (genres table + validation touches every title write path; mitigated by memory-repo parity tests)
+Options: A (shared taxonomy, per-menu entry points, assign-only editor) | B (per-library siloed taxonomy tables) | C (keep CR-036 edit-mode creation)
+Recommended: A — matches the directive and the confirmed "shared per menu" scope decision; B fragments assignments across types.
+Decision: Human owner directive 2026-12-21; shared-vs-silo question answered "Shared per menu" by the owner.
+Outcome: Approved; queued as `TASK-102`.
+
+## CR-035: Correct Admin Console CORS origin port in environment schema
+Status: proposed
+Class: bug
+Proposed by: builder/cc-20261220-001637   Date: 2026-12-20   Raised from: human (README review)
+Change: Update the `CORS_ORIGINS` example row in `.specs/implementation/infrastructure.md` (section "Environment variable schema") from `http://localhost:3000,http://localhost:3001` to `http://localhost:3000,http://localhost:3101` to match the Admin Console dev server port (`next dev -p 3101`).
+Why: The Admin Console dev script runs on port 3101, but the spec example, the API config default (`applications/backend/api/src/core/config.ts`), `.env.example`, the root `.env` template, and `applications/web/frontend/scripts/demo-s000.mjs` all list port 3001, so a stock local setup blocks Admin Console browser requests with CORS errors.
+Impact analysis:
+  Requirements/stories: CAP-001 (local development tooling only)
+  Slices and tasks: no task scope change; TASK-004/TASK-005 artifacts corrected in place
+  Contracts and ADRs: none — example row correction only, no behavior contract change
+  Tests: `pnpm --filter @tongdontv/api typecheck` (config default change); no test pins the old default
+  Effort / schedule / risk: negligible (< 10 min), low risk
+Options: A (align all references to port 3101) | B (move Admin dev server to port 3001)
+Recommended: A — `current_state.md` and completed TASK-034+ E2E evidence already reference 3101
+Decision:
+Outcome:
+
+## CR-038: Admin Panel UI Cleanup and Improvement (Global shell, Content Studio, App Experience Widget Studio)
+Status: approved
+Class: scope
+Proposed by: integrator session, 2026-12-21  Raised from: human owner directive (Admin Panel UI Cleanup and Improvement; work on main)
+
+**Change:**
+1. Global shell: remove "Admin Studio" logo sub-label; remove Level-3 menu descriptions (and the `description` field) from all menu items; remove "Level 3 Sections" kicker from the 2nd sidebar; header shows breadcrumbs only (drop the duplicated H1 title row); more left/right padding on sidebar + sub-sidebar; improved spacing/padding throughout.
+2. Content Studio: all library action buttons (Submit for review, Bulk Approve/Publish, Send to Draft, Territorial Rights, Delete Selected, Advanced Filter, Import, New Draft) become icon-only with hover tooltips (`aria-label`+`title`+`data-hint`), enabling one-row toolbar; remove duplicated in-page breadcrumbs (header breadcrumbs are canonical); Person > Collections/Category/Tags and New Title/New Draft creation become library-independent (Person route resolves to Person, not Movies; shell "+ New Title" is scoped to the active library); implement a real Global "Media & Assets Manager" page at `/content/assets` (presigned multi-kind upload + asset processing drawer) replacing the dead `/content?section=assets` link.
+3. App Experience: Pages list view fullwidth; rename Section -> Widget in the 3-Pane Widget Studio (toolbox, stack, properties); toolbox + properties panes sticky/static while the stack scrolls; widget categories expand/collapse; widgets as square thumbnails in two columns (icon + add button + name); draggable widget stack (existing HTML5 DnD formalised with drop indicators + up/down fallback retained); Widget Properties controls grouped into tabs; Device Layout Preview removed from inline position — combined desktop/mobile/tablet/TV icon group in the page header opens a dimmed/blurred modal preview.
+
+**Why:** duplication and verbose labels waste vertical space; icon toolbar fits one row; Person/library routing collisions send operators to Movies; Assets Manager menu points at a non-existent section; Widget Studio needs focusable sticky panes and a modal device preview.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006
+  Slices and tasks: adds `TASK-104`; no contract/API change except the new `/content/assets` Admin page reusing existing presigned-upload endpoints
+  Contracts: `contracts/ui_contracts.md` reviewed; Level3 `description` field removed (roadmap page renders it — updated)
+  Tests: new `admin-ui-cleanup` suite; repoint CR-009 shell / CR-016 / CR-019 / bulk-actions / navigation suites that asserted removed labels/descriptions (coverage repointed, not deleted)
+  Effort / schedule / risk: ~4h, low-medium risk (toolbar Button API is text-based; icon-only uses native buttons with the existing `data-hint` tooltip system)
+Options: A (this CR) | B (keep labels, CSS-only compaction)
+Recommended: A — matches directive verbatim.
+Decision: Human owner directive 2026-12-21.
+Outcome: Approved; queued as `TASK-104`.
+
+## CR-034: Automated WF-001 Scheduled Publish & Rights-Expiry Worker (`TASK-103`)
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261220-065041   Date: 2026-12-20   Raised from: human review of WF-001 pending implementation (scheduled-publish automation, rights-window expiry unpublish)
+Change: Add the periodic worker `applications/backend/workers/media/publish_scheduler.ts` to promote due scheduled titles only after fire-time publish-blocker evaluation, unpublish published titles with no active allowed territory right to the existing `draft` status, write append-only system audit rows, and perform conditional/versioned updates for race safety and idempotency. No API, schema, enum, or DTO changes.
+Why: WF-001 requires scheduled publish and expiry processing; no scheduler existed.
+Impact analysis:
+  Requirements/stories: CAP-003, US-005, DR-002, DR-004
+  Slices and tasks: TASK-103 (renumbered from the draft TASK-099 because TASK-099 was already assigned on main to the CR-032 Content Studio follow-up); depends on TASK-014.
+  Contracts and ADRs: none.
+  Tests: failing-first worker sweep tests for due/not-due, blocker recheck, rights validity, idempotency, races, and redacted audit metadata.
+  Effort / schedule / risk: ~1.5–2h, low risk.
+Options: A (dedicated scheduler worker; expired rights return to draft) | B (read-side hiding only) | C (new unpublished status and migration)
+Recommended: A; a new unpublished status is a separate schema change.
+Decision: Human project owner said "proceed" on 2026-12-20; task ID renumbering to TASK-103 is a collision-avoidance correction, with behavior unchanged.
+Outcome: Implemented in this PR; evidence recorded in `.specs/state/completed/TASK-103.md`.

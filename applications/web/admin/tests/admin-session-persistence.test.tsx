@@ -113,14 +113,14 @@ describe("Admin session persistence across refresh (logout-on-refresh fix)", () 
       </AdminProviders>,
     );
 
-    // Rehydrated session: library import section renders (no sign-in gate)
-    // and only the titles-list fetch happened (no refresh call needed).
+    // Rehydrated session: list toolbar renders (no sign-in gate) and only
+    // the titles-list fetch happened (no refresh call needed).
     // Rehydration is async (persist.rehydrate): wait for the token to land.
     await waitFor(() =>
       expect(useAdminSessionStore.getState().accessToken).toBeTruthy(),
     );
     expect(useAdminSessionStore.getState().hydrating).toBe(false);
-    expect(await screen.findByTestId("library-import-section")).toBeInTheDocument();
+    expect(await screen.findByTestId("content-toolbar")).toBeInTheDocument();
     expect(screen.queryByText(/Administrator sign-in required/i)).not.toBeInTheDocument();
     expect(
       fetchSpy.mock.calls.some(([url]) => String(url).includes("/auth/refresh")),
@@ -152,7 +152,7 @@ describe("Admin session persistence across refresh (logout-on-refresh fix)", () 
       expect(useAdminSessionStore.getState().refreshToken).toBe("refresh-new"),
     );
     expect(useAdminSessionStore.getState().accessToken).toBe(freshToken);
-    expect(await screen.findByTestId("library-import-section")).toBeInTheDocument();
+    expect(await screen.findByTestId("content-toolbar")).toBeInTheDocument();
 
     // The rotated refresh token is what got persisted for the next reload.
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as {

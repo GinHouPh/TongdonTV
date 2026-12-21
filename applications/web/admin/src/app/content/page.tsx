@@ -8,14 +8,10 @@ import {
   useEffect,
   useMemo,
   useState,
-  type FormEvent,
   type JSX,
 } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import type {
-  ContentCollectionDto,
-  TitleDetailDto,
-} from "@tongdontv/react-shared-models";
+import type { TitleDetailDto } from "@tongdontv/react-shared-models";
 import {
   BadgeTag,
   Button,
@@ -29,10 +25,18 @@ import {
   type StudioViewMode,
 } from "@tongdontv/react-design-system";
 import {
+  ApproveCheckIcon,
   CheckPublishIcon,
   EditPencilIcon,
   EyePreviewIcon,
   FilterSlidersIcon,
+  GlobeTerritoryIcon,
+  ImportDownloadIcon,
+  PlusCreateIcon,
+  PublishRocketIcon,
+  SelectAllIcon,
+  SendDraftIcon,
+  SendReviewIcon,
   TrashDeleteIcon,
 } from "@/components/admin-icons";
 import { AdminShell } from "@/components/admin-shell";
@@ -41,11 +45,8 @@ import {
   EDITORIAL_STATUSES,
   MATURITY_RATINGS,
   resolveMediaLibrary,
-  parseCsvList,
   statusBadgeTone,
 } from "@/lib/content-helpers";
-import { CsvImportWizard } from "@/components/import/csv-import-wizard";
-import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { useBookmarkableFilters } from "@/lib/url-filters";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -59,10 +60,10 @@ const DEFAULT_CONTENT_FILTERS = {
 function ContentStudioPageInner(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const pathname = usePathname();
-  // ?section=import and ?source=tmdb|omdb|csv deep-links (sidebar Import
-  // entries + legacy /content/import redirects) scroll to the import section
-  // and preselect the import source. ?section=create deep-links now land on
-  // the dedicated /content/new page (redirected below).
+  // This route is the list-only library surface (filter/action bar +
+  // Editorial Catalog). Importing lives on /content/import-wizard and manual
+  // creation on /content/new; legacy ?section=import|create deep-links below
+  // redirect to those pages, carrying ?source= / ?library= through.
   const searchParams = useSearchParams();
   // CR-032: one parameterized library per media (Movies at /content).
   const library = resolveMediaLibrary(pathname ?? "/content");
@@ -84,6 +85,8 @@ function ContentStudioPageInner(): JSX.Element {
     setSelectedIds([]);
     setPendingDelete(null);
     setBulkDeleteConfirmOpen(false);
+    setBulkTerritoryOpen(false);
+    setBulkTerritoryType("all");
     setPage(1);
   }, [library.id]);
 
@@ -92,44 +95,48 @@ function ContentStudioPageInner(): JSX.Element {
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Per-library Import section (CR-032 follow-up): source tab state for the
-  // embedded wizards. The wizards are scoped to this library's types.
-  const [importSource, setImportSource] = useState<"tmdb" | "omdb" | "csv">("tmdb");
+  // Bulk territorial-rights editor: applies one access term (country set +
+  // access type + allowed flag) to all selected titles, optionally narrowed to
+  // a single media type within the current library.
+  const [bulkTerritoryOpen, setBulkTerritoryOpen] = useState(false);
+  const [bulkTerritoryCountries, setBulkTerritoryCountries] = useState("US, GB");
+  const [bulkTerritoryAccessType, setBulkTerritoryAccessType] = useState<
+    "svod" | "tvod" | "avod" | "free"
+  >("svod");
+  const [bulkTerritoryAllowed, setBulkTerritoryAllowed] = useState(true);
+  const [bulkTerritoryType, setBulkTerritoryType] = useState<string>("all");
+  const [bulkTerritoryValidUntil, setBulkTerritoryValidUntil] = useState("");
 
-  // Sidebar Import/Create deep-links: ?section=import|create (+ optional
-  // ?source=tmdb|omdb|csv from legacy redirects) preselects the source tab
-  // and scrolls to the matching section once on mount / param change.
-  useEffect(() => {
-    const sourceParam = searchParams?.get("source");
-    if (sourceParam === "omdb" || sourceParam === "csv" || sourceParam === "tmdb") {
-      setImportSource(sourceParam);
-    }
-    if (searchParams?.get("section") === "import") {
-      document.getElementById("library-import")?.scrollIntoView({ block: "start" });
-    }
-  }, [searchParams]);
-
-  // Legacy ?section=create deep-links (old bookmarks/sidebar entries) route to
-  // the dedicated new-title page for this library.
+  // Legacy deep-links into the old singleton page: ?section=import routes to
+  // the clean import-wizard page (carrying ?source= through), ?section=create
+  // routes to the dedicated new-title page for this library.
   const sectionParam = searchParams?.get("section");
+  const sourceParam = searchParams?.get("source");
+  const shouldRedirectToImport = sectionParam === "import";
   const shouldRedirectToCreate = sectionParam === "create";
+  // CR-037: ?section=collections deep-links land on the restored Collections
+  // management page, scoped to the current library (?from=). Media edit mode
+  // only assigns existing collections (CR-036 sections retained there).
+  const shouldRedirectToCollections = sectionParam === "collections";
   const router = useRouter();
   useEffect(() => {
-    if (shouldRedirectToCreate) {
+    if (shouldRedirectToImport) {
+      const source =
+        sourceParam === "omdb" || sourceParam === "csv" ? `&source=${sourceParam}` : "";
+      router.replace(`/content/import-wizard?library=${library.id}${source}`);
+    } else if (shouldRedirectToCreate) {
       router.replace(`/content/new?library=${library.id}`);
+    } else if (shouldRedirectToCollections) {
+      router.replace(`/content/collections?from=${library.id}`);
     }
-  }, [shouldRedirectToCreate, router, library.id]);
-
-  const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
-  const [collectionsLoaded, setCollectionsLoaded] = useState(false);
-  const [loadingCollections, setLoadingCollections] = useState(false);
-  const [savingCollection, setSavingCollection] = useState(false);
-  const [editingCollection, setEditingCollection] = useState<ContentCollectionDto | null>(null);
-  const [collectionTitle, setCollectionTitle] = useState("");
-  const [collectionSlug, setCollectionSlug] = useState("");
-  const [collectionKind, setCollectionKind] = useState("genre");
-  const [collectionSortOrder, setCollectionSortOrder] = useState("1");
-  const [collectionTitleIdsCsv, setCollectionTitleIdsCsv] = useState("");
+  }, [
+    shouldRedirectToImport,
+    shouldRedirectToCreate,
+    shouldRedirectToCollections,
+    sourceParam,
+    router,
+    library.id,
+  ]);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -226,81 +233,6 @@ function ContentStudioPageInner(): JSX.Element {
     );
   }
 
-  async function loadCollections() {
-    setErrorMessage(null);
-    setLoadingCollections(true);
-    try {
-      const res = await createAdminApiClient().adminListCollections();
-      setCollections(res.data);
-      setCollectionsLoaded(true);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : "Failed to load collections.",
-      );
-    } finally {
-      setLoadingCollections(false);
-    }
-  }
-
-  async function handleSaveCollection(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setStatusMessage(null);
-    if (!collectionTitle.trim() || !collectionSlug.trim()) {
-      setErrorMessage("Collection title and slug are required.");
-      return;
-    }
-    const payload = {
-      slug: collectionSlug.trim(),
-      title: collectionTitle.trim(),
-      kind: collectionKind.trim() || "genre",
-      sortOrder: Number.parseInt(collectionSortOrder, 10) || 0,
-      isActive: true,
-      titleIds: parseCsvList(collectionTitleIdsCsv),
-    };
-    setSavingCollection(true);
-    try {
-      if (editingCollection) {
-        const res = await createAdminApiClient().adminUpdateCollection(
-          editingCollection.id,
-          payload,
-        );
-        setCollections((prev) =>
-          prev.map((c) => (c.id === editingCollection.id ? res.data : c)),
-        );
-        setStatusMessage(`Updated collection ${res.data.title}.`);
-        setEditingCollection(null);
-      } else {
-        const res = await createAdminApiClient().adminCreateCollection(payload);
-        setCollections((prev) => [...prev, res.data]);
-        setCollectionsLoaded(true);
-        setStatusMessage(`Created collection ${res.data.title}.`);
-      }
-      setCollectionTitle("");
-      setCollectionSlug("");
-      setCollectionTitleIdsCsv("");
-    } catch (err) {
-      setErrorMessage(err instanceof ApiClientError ? err.message : "Failed to save collection.");
-    } finally {
-      setSavingCollection(false);
-    }
-  }
-
-  async function handleDeleteCollection(col: ContentCollectionDto) {
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setBusy(true);
-    try {
-      await createAdminApiClient().adminDeleteCollection(col.id);
-      setCollections((prev) => prev.filter((c) => c.id !== col.id));
-      setStatusMessage(`Deleted collection ${col.title}.`);
-    } catch (err) {
-      setErrorMessage(err instanceof ApiClientError ? err.message : "Delete collection failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
     setErrorMessage(null);
@@ -386,34 +318,163 @@ function ContentStudioPageInner(): JSX.Element {
     }
   }
 
-  async function handleBulkSubmitReview() {
+  const BULK_STATUS_LABEL: Record<string, string> = {
+    review: "Submitted for review",
+    approved: "Approved",
+    published: "Published",
+    draft: "Sent to draft",
+  };
+
+  async function handleBulkTransition(targetStatus: "review" | "approved" | "published" | "draft") {
     if (selectedIds.length === 0) return;
     setErrorMessage(null);
     setStatusMessage(null);
     setBusy(true);
-    let succeeded = 0;
-    let blocked = 0;
-    const blockerNotes: string[] = [];
-
-    for (const id of selectedIds) {
-      try {
-        await createAdminApiClient().adminTransitionTitle(id, { targetStatus: "review" });
-        succeeded += 1;
-      } catch (err) {
-        blocked += 1;
-        if (err instanceof ApiClientError) {
-          blockerNotes.push(`${id}: ${err.message}`);
-        }
+    try {
+      const res = await createAdminApiClient().adminBulkTransitionTitles({
+        ids: selectedIds,
+        targetStatus,
+      });
+      const updated = res.data.filter((r) => r.status === "updated");
+      const failed = res.data.filter((r) => r.status === "error");
+      setSelectedIds([]);
+      await refreshTitles();
+      setStatusMessage(
+        `${BULK_STATUS_LABEL[targetStatus] ?? `Moved to ${targetStatus}`}: ${updated.length} updated, ${failed.length} blocked.`,
+      );
+      if (failed.length > 0) {
+        const labelById = new Map(filteredTitles.map((t) => [t.id, t.title]));
+        const notes = failed
+          .slice(0, 10)
+          .map((f) => {
+            const blockers = f.blockers && f.blockers.length > 0 ? ` (${f.blockers.join(", ")})` : "";
+            return `${labelById.get(f.id) ?? f.id}: ${f.error ?? "Blocked"}${blockers}`;
+          });
+        if (failed.length > 10) notes.push(`+${failed.length - 10} more`);
+        setErrorMessage(notes.join(" · "));
       }
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk transition failed.");
+    } finally {
+      setBusy(false);
     }
+  }
 
-    setBusy(false);
-    setSelectedIds([]);
-    // Deep-scan fix: reload so statuses reflect the transitions just applied.
-    await refreshTitles();
-    setStatusMessage(`Bulk transition: ${succeeded} succeeded, ${blocked} blocked.`);
-    if (blockerNotes.length > 0) {
-      setErrorMessage(blockerNotes.join(" · "));
+  /** Every title in the current library matching the active filters (all pages). */
+  async function fetchAllFilteredTitles(): Promise<TitleDetailDto[]> {
+    const client = createAdminApiClient();
+    const query = filters.q.trim().toLowerCase();
+    const out: TitleDetailDto[] = [];
+    let p = 1;
+    let pages = 1;
+    do {
+      const res = await client.adminListTitles({
+        type: library.types.join(","),
+        page: p,
+        limit: 100,
+      });
+      pages = res.pagination.pages;
+      for (const item of res.data) {
+        if (query) {
+          const hay = `${item.title} ${item.slug} ${item.synopsis ?? ""}`.toLowerCase();
+          if (!hay.includes(query)) continue;
+        }
+        if (filters.status !== "all" && (item.editorialStatus ?? "draft") !== filters.status) continue;
+        if (filters.type !== "all" && item.type !== filters.type) continue;
+        if (filters.maturity !== "all" && item.maturityRating !== filters.maturity) continue;
+        out.push(item);
+      }
+      p += 1;
+    } while (p <= pages && p <= 100);
+    return out;
+  }
+
+  async function handleSelectAllMatching() {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setBusy(true);
+    try {
+      const all = await fetchAllFilteredTitles();
+      setSelectedIds(all.map((t) => t.id));
+      setStatusMessage(`Selected all ${all.length} title(s) matching current filters.`);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Unable to select all matching titles.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleApplyBulkTerritories() {
+    if (selectedIds.length === 0) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const codes = Array.from(
+      new Set(
+        bulkTerritoryCountries
+          .split(/[\s,;]+/)
+          .map((c) => c.trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    );
+    const invalid = codes.filter((c) => !/^[A-Z]{2}$/.test(c));
+    if (codes.length === 0) {
+      setErrorMessage("Enter at least one 2-letter territory code (e.g. US, GB).");
+      return;
+    }
+    if (invalid.length > 0) {
+      setErrorMessage(`Invalid territory code(s): ${invalid.join(", ")}. Use 2-letter ISO codes.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      let targetIds = selectedIds;
+      if (bulkTerritoryType !== "all") {
+        // Resolve types across all pages so "Select all matching" selections
+        // can be narrowed by media type too.
+        const all = await fetchAllFilteredTitles();
+        const typeById = new Map(all.map((t) => [t.id, t.type]));
+        targetIds = selectedIds.filter((id) => {
+          const known = typeById.get(id);
+          if (known) return known === bulkTerritoryType;
+          return filteredTitles.find((t) => t.id === id)?.type === bulkTerritoryType;
+        });
+      }
+      if (targetIds.length === 0) {
+        setErrorMessage(`No selected titles match media type "${bulkTerritoryType}".`);
+        return;
+      }
+      const res = await createAdminApiClient().adminBulkUpsertTerritoryRights({
+        ids: targetIds,
+        countryCodes: codes,
+        accessType: bulkTerritoryAccessType,
+        isAllowed: bulkTerritoryAllowed,
+        ...(bulkTerritoryValidUntil
+          ? { validUntil: new Date(`${bulkTerritoryValidUntil}T23:59:59.000Z`).toISOString() }
+          : {}),
+      });
+      const updated = res.data.filter((r) => r.status === "updated");
+      const failed = res.data.filter((r) => r.status === "error");
+      setBulkTerritoryOpen(false);
+      setStatusMessage(
+        `Territory rights (${codes.join(", ")} · ${bulkTerritoryAccessType}${bulkTerritoryAllowed ? "" : " · blocked"}): ${updated.length} title(s) updated, ${failed.length} failed.`,
+      );
+      if (failed.length > 0) {
+        const labelById = new Map(filteredTitles.map((t) => [t.id, t.title]));
+        setErrorMessage(
+          failed
+            .slice(0, 10)
+            .map((f) => `${labelById.get(f.id) ?? f.id}: ${f.error ?? "failed"}`)
+            .join(" · "),
+        );
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Bulk territory update failed.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -435,62 +496,123 @@ function ContentStudioPageInner(): JSX.Element {
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
       <div className="admin-stack-lg">
-        <section aria-labelledby="content-library-heading" data-testid="content-library-heading">
-          <h1 id="content-library-heading" className="admin-page-title">
-            {library.label}
-          </h1>
-          <p className="admin-page-subtitle">
-            Browse, edit, and manage {library.label.toLowerCase()} titles. Use the sidebar to
-            switch libraries, or <a href="#library-import">import</a> /{" "}
-            <Link href={`/content/new?library=${library.id}`}>create</Link>{" "}
-            {library.label.toLowerCase()} titles.
-          </p>
-        </section>
+        {/* Per-library header block removed: the AdminShell title + toolbar
+            carry the page; lists open straight into the filter/action bar. */}
         {/* StreamIt-Inspired Opposed 2-Cluster Studio Action & Filter Toolbar */}
         <section className="td-card admin-studio-toolbar" data-testid="content-toolbar">
           <div className="admin-toolbar-cluster admin-toolbar-cluster--left">
             <BadgeTag tone={selectedIds.length > 0 ? "coral" : "neutral"}>
               {selectedIds.length} selected
             </BadgeTag>
-            <Button
-              variant="secondary"
-              disabled={selectedIds.length === 0 || busy}
-              hint="Submit all selected titles for editorial review"
-              onClick={() => void handleBulkSubmitReview()}
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={busy || loadingTitles || totalTitles === 0}
+              aria-label="Select all matching"
+              title="Select every title matching the current filters across all pages"
+              data-hint="Select all matching"
+              data-hint-pos="bottom"
+              onClick={() => void handleSelectAllMatching()}
             >
-              Submit Selected for Review
-            </Button>
-            <Button
-              variant="secondary"
+              <SelectAllIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={selectedIds.length === 0 || busy}
+              aria-label="Submit for review"
+              title="Submit all selected titles for editorial review"
+              data-hint="Submit for review"
+              data-hint-pos="bottom"
+              onClick={() => void handleBulkTransition("review")}
+            >
+              <SendReviewIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={selectedIds.length === 0 || busy}
+              aria-label={`Bulk approve (${selectedIds.length})`}
+              title="Approve all selected titles (reviewer/publisher role)"
+              data-hint="Bulk approve"
+              data-hint-pos="bottom"
+              onClick={() => void handleBulkTransition("approved")}
+            >
+              <ApproveCheckIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={selectedIds.length === 0 || busy}
+              aria-label={`Bulk publish (${selectedIds.length})`}
+              title="Publish all selected titles (reviewer/publisher role; territory right required)"
+              data-hint="Bulk publish"
+              data-hint-pos="bottom"
+              onClick={() => void handleBulkTransition("published")}
+            >
+              <PublishRocketIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={selectedIds.length === 0 || busy}
+              aria-label={`Send to draft (${selectedIds.length})`}
+              title="Send all selected titles back to draft"
+              data-hint="Send to draft"
+              data-hint-pos="bottom"
+              onClick={() => void handleBulkTransition("draft")}
+            >
+              <SendDraftIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              disabled={selectedIds.length === 0 || busy}
+              aria-label={`Territorial rights (${selectedIds.length})`}
+              title="Edit territorial rights for all selected titles"
+              data-hint="Territorial rights"
+              data-hint-pos="bottom"
+              onClick={() => setBulkTerritoryOpen(true)}
+            >
+              <GlobeTerritoryIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
               disabled={selectedIds.length === 0 || busy || deleting}
-              hint="Delete all selected titles (published titles are blocked)"
+              aria-label={`Delete selected (${selectedIds.length})`}
+              title="Delete all selected titles (published titles are blocked)"
+              data-hint="Delete selected"
+              data-hint-pos="bottom"
               onClick={() => setBulkDeleteConfirmOpen(true)}
             >
-              Delete Selected ({selectedIds.length})
-            </Button>
+              <TrashDeleteIcon />
+            </button>
           </div>
 
           <div className="admin-toolbar-cluster admin-toolbar-cluster--right">
-            <label htmlFor="content-status-filter" className="td-field">
-              <span className="td-label">Editorial Status</span>
-              <select
-                id="content-status-filter"
-                className="td-input"
-                value={filters.status}
-                onChange={(e) => setFilter("status", e.target.value)}
-              >
-                <option value="all">All statuses</option>
-                {EDITORIAL_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <select
+              id="content-status-filter"
+              aria-label="Editorial Status"
+              className="td-input"
+              style={{ width: "auto", minWidth: 132 }}
+              value={filters.status}
+              onChange={(e) => setFilter("status", e.target.value)}
+            >
+              <option value="all">All statuses</option>
+              {EDITORIAL_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
 
-            <Input
-              label="Search titles"
+            <input
+              type="search"
+              aria-label="Search titles"
               name="contentSearch"
+              className="td-input"
+              style={{ width: "auto", minWidth: 190 }}
               value={filters.q}
               onChange={(e) => setFilter("q", e.target.value)}
               placeholder="Search title, slug, synopsis"
@@ -498,34 +620,38 @@ function ContentStudioPageInner(): JSX.Element {
 
             <button
               type="button"
-              className="admin-header-chip-btn"
+              className="admin-icon-action admin-icon-action-count"
               aria-expanded={advancedFilterOpen}
-              data-hint="Open advanced catalog filters"
+              aria-label="Advanced filter"
+              title="Open advanced catalog filters"
+              data-hint="Advanced filter"
+              data-hint-pos="bottom"
+              data-count={advancedFilterCount > 0 ? advancedFilterCount : undefined}
               onClick={() => setAdvancedFilterOpen(true)}
             >
               <FilterSlidersIcon />
-              <span>Advanced Filter</span>
-              {advancedFilterCount > 0 ? (
-                <BadgeTag tone="coral">{advancedFilterCount}</BadgeTag>
-              ) : null}
             </button>
 
-            <a
-              href="#library-import"
-              className="admin-header-chip-btn"
+            <Link
+              href={`/content/import-wizard?library=${library.id}`}
+              className="admin-icon-action"
+              aria-label={`Import ${library.label} titles`}
               title={`Import ${library.label} titles`}
               data-hint={`Import ${library.label} titles`}
+              data-hint-pos="bottom"
             >
-              Import
-            </a>
+              <ImportDownloadIcon />
+            </Link>
 
             <Link
               href={`/content/new?library=${library.id}`}
-              className="admin-header-cta"
+              className="admin-icon-action admin-icon-action--cta"
+              aria-label="New draft"
               title="Create new editorial draft"
-              data-hint="Create new editorial draft"
+              data-hint="New draft"
+              data-hint-pos="bottom"
             >
-              + New Draft
+              <PlusCreateIcon />
             </Link>
           </div>
         </section>
@@ -640,6 +766,11 @@ function ContentStudioPageInner(): JSX.Element {
                     key={item.id}
                     seed={item.id}
                     orientation={viewMode === "thumbnail" ? "portrait" : "landscape"}
+                    imageUrl={
+                      item.metadata?.posterUrl ??
+                      item.metadata?.backdropUrl ??
+                      null
+                    }
                     title={item.title}
                     subtitle={`${item.type} · ${item.maturityRating}`}
                     caption={item.slug}
@@ -714,6 +845,8 @@ function ContentStudioPageInner(): JSX.Element {
                         .slice(0, 2)
                         .map((w) => w[0]?.toUpperCase() ?? "")
                         .join("");
+                      const artworkUrl =
+                        item.metadata?.posterUrl ?? item.metadata?.backdropUrl ?? null;
                       return (
                         <tr key={item.id}>
                           <td className="admin-table-check-col">
@@ -726,8 +859,15 @@ function ContentStudioPageInner(): JSX.Element {
                           </td>
                           <td>
                             <div className="admin-media-identity">
-                              <div className="admin-media-thumb" aria-hidden="true">
-                                <span>{initials || "TD"}</span>
+                              <div
+                                className={`admin-media-thumb${artworkUrl ? " admin-media-thumb--image" : ""}`}
+                                aria-hidden="true"
+                              >
+                                {artworkUrl ? (
+                                  <img src={artworkUrl} alt="" loading="lazy" />
+                                ) : (
+                                  <span>{initials || "TD"}</span>
+                                )}
                               </div>
                               <div className="admin-media-details">
                                 <Link
@@ -935,6 +1075,111 @@ function ContentStudioPageInner(): JSX.Element {
           </div>
         ) : null}
 
+        {bulkTerritoryOpen ? (
+          <div className="admin-filter-drawer-backdrop" role="presentation">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="bulk-territory-title"
+              className="admin-card"
+              data-testid="bulk-territory-dialog"
+              style={{ maxWidth: "560px", margin: "8vh auto" }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && !busy) setBulkTerritoryOpen(false);
+              }}
+            >
+              <h2 id="bulk-territory-title">Bulk edit territorial rights</h2>
+              <p className="admin-media-meta">
+                Apply the same access terms to <strong>{selectedIds.length}</strong> selected
+                title(s). Existing rights for the chosen territories are overwritten.
+              </p>
+              <div className="admin-stack-md">
+                <Input
+                  label="Territories (2-letter codes, comma separated)"
+                  name="bulkTerritoryCountries"
+                  value={bulkTerritoryCountries}
+                  onChange={(e) => setBulkTerritoryCountries(e.target.value)}
+                  placeholder="US, GB, NG"
+                />
+                <label htmlFor="bulk-territory-type" className="td-field">
+                  <span className="td-label">Media type</span>
+                  <select
+                    id="bulk-territory-type"
+                    className="td-input"
+                    value={bulkTerritoryType}
+                    onChange={(e) => setBulkTerritoryType(e.target.value)}
+                  >
+                    <option value="all">All selected types</option>
+                    {library.types.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label htmlFor="bulk-territory-access" className="td-field">
+                  <span className="td-label">Access type</span>
+                  <select
+                    id="bulk-territory-access"
+                    className="td-input"
+                    value={bulkTerritoryAccessType}
+                    onChange={(e) =>
+                      setBulkTerritoryAccessType(
+                        e.target.value as "svod" | "tvod" | "avod" | "free",
+                      )
+                    }
+                  >
+                    <option value="svod">SVOD</option>
+                    <option value="tvod">TVOD</option>
+                    <option value="avod">AVOD</option>
+                    <option value="free">Free</option>
+                  </select>
+                </label>
+                <label htmlFor="bulk-territory-until" className="td-field">
+                  <span className="td-label">Valid until (optional)</span>
+                  <input
+                    id="bulk-territory-until"
+                    type="date"
+                    className="td-input"
+                    value={bulkTerritoryValidUntil}
+                    onChange={(e) => setBulkTerritoryValidUntil(e.target.value)}
+                  />
+                </label>
+                <label
+                  htmlFor="bulk-territory-allowed"
+                  className="admin-toolbar-group"
+                  style={{ gap: "8px", alignItems: "center" }}
+                >
+                  <input
+                    id="bulk-territory-allowed"
+                    type="checkbox"
+                    checked={bulkTerritoryAllowed}
+                    onChange={(e) => setBulkTerritoryAllowed(e.target.checked)}
+                  />
+                  <span>Allowed in these territories (uncheck to block)</span>
+                </label>
+              </div>
+              <div className="admin-row-actions">
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setBulkTerritoryOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={busy || selectedIds.length === 0}
+                  loading={busy}
+                  onClick={() => void handleApplyBulkTerritories()}
+                >
+                  Apply Territory Rights
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {previewUrl ? (
           <Card title="Admin Preview Player">
             <video
@@ -946,203 +1191,6 @@ function ContentStudioPageInner(): JSX.Element {
           </Card>
         ) : null}
 
-        {/* Per-library Import (CR-032 follow-up): every library carries its
-            own Import (TMDb/OMDb/CSV, scoped to its types) — no separate
-            top-level import pages. Create-by-hand lives on /content/new. */}
-        <section id="library-import" data-testid="library-import-section">
-          <h2 className="admin-section-title">
-            Import {library.label} titles
-          </h2>
-          <p className="admin-muted-small">
-            Imports are scoped to the {library.label} library (
-            <code>{library.types.join(", ")}</code>) and always create drafts.
-          </p>
-          <nav aria-label="Import source" className="admin-tabs" role="tablist">
-            {(
-              [
-                { id: "tmdb", label: "TMDb" },
-                { id: "omdb", label: "OMDb" },
-                { id: "csv", label: "CSV" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`library-import-tab-${t.id}`}
-                aria-selected={importSource === t.id}
-                aria-controls={`library-import-panel-${t.id}`}
-                className="admin-tab"
-                data-active={importSource === t.id ? "true" : "false"}
-                onClick={() => setImportSource(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-          {importSource === "tmdb" ? (
-            <div
-              id="library-import-panel-tmdb"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-tmdb"
-            >
-              <ProviderImportWizard
-                source="tmdb"
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-          {importSource === "omdb" ? (
-            <div
-              id="library-import-panel-omdb"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-omdb"
-            >
-              <ProviderImportWizard
-                source="omdb"
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-          {importSource === "csv" ? (
-            <div
-              id="library-import-panel-csv"
-              role="tabpanel"
-              aria-labelledby="library-import-tab-csv"
-            >
-              <CsvImportWizard
-                library={library}
-                onImported={async () => {
-                  await refreshTitles();
-                }}
-              />
-            </div>
-          ) : null}
-        </section>
-
-        <div className="admin-grid-2">
-          <Card title="Categories & Collections">
-            <div className="admin-stack-md">
-              <div>
-                <Button
-                  variant="secondary"
-                  loading={loadingCollections}
-                  hint="Fetch curated genres, editorial rails & franchises"
-                  onClick={() => void loadCollections()}
-                >
-                  Load Categories &amp; Collections
-                </Button>
-              </div>
-              {collectionsLoaded ? (
-                collections.length === 0 ? (
-                  <p style={{ margin: 0 }}>No collections created yet.</p>
-                ) : (
-                  <ul className="admin-clean-list">
-                    {collections.map((col) => (
-                      <li key={col.id} className="admin-clean-list-row">
-                        <span>
-                          <strong>{col.title}</strong> ({col.slug} · {col.kind} ·{" "}
-                          {col.titleIds.length} title(s))
-                        </span>
-                        <div className="admin-toolbar-group">
-                          <Button
-                            variant="ghost"
-                            onClick={() => {
-                              setEditingCollection(col);
-                              setCollectionTitle(col.title);
-                              setCollectionSlug(col.slug);
-                              setCollectionKind(col.kind);
-                              setCollectionSortOrder(String(col.sortOrder));
-                              setCollectionTitleIdsCsv(col.titleIds.join(", "));
-                            }}
-                          >
-                            Edit {col.slug}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            aria-label={`Delete collection ${col.slug}`}
-                            onClick={() => void handleDeleteCollection(col)}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : null}
-
-              <form onSubmit={(e) => void handleSaveCollection(e)} className="admin-form-grid-2">
-                <Input
-                  label="Collection title"
-                  name="collectionTitle"
-                  value={collectionTitle}
-                  onChange={(e) => setCollectionTitle(e.target.value)}
-                />
-                <Input
-                  label="Collection slug"
-                  name="collectionSlug"
-                  value={collectionSlug}
-                  onChange={(e) => setCollectionSlug(e.target.value)}
-                />
-                <label htmlFor="collection-kind-select" className="td-field">
-                  <span className="td-label">Collection kind</span>
-                  <select
-                    id="collection-kind-select"
-                    className="td-input"
-                    value={collectionKind}
-                    onChange={(e) => setCollectionKind(e.target.value)}
-                  >
-                    <option value="genre">Genre</option>
-                    <option value="editorial">Editorial</option>
-                    <option value="franchise">Franchise</option>
-                    <option value="playlist">Playlist</option>
-                  </select>
-                </label>
-                <Input
-                  label="Sort order"
-                  name="collectionSortOrder"
-                  type="number"
-                  value={collectionSortOrder}
-                  onChange={(e) => setCollectionSortOrder(e.target.value)}
-                />
-                <div className="admin-col-span-2">
-                  <Input
-                    label="Collection title IDs (comma-separated UUIDs)"
-                    name="collectionTitleIds"
-                    value={collectionTitleIdsCsv}
-                    onChange={(e) => setCollectionTitleIdsCsv(e.target.value)}
-                  />
-                </div>
-                <div className="admin-toolbar-group admin-col-span-2">
-                  <Button type="submit" loading={savingCollection} hint="Persist collection items & order">
-                    Save Collection
-                  </Button>
-                  {editingCollection ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingCollection(null);
-                        setCollectionTitle("");
-                        setCollectionSlug("");
-                        setCollectionTitleIdsCsv("");
-                      }}
-                    >
-                      Cancel Collection Edit
-                    </Button>
-                  ) : null}
-                </div>
-              </form>
-            </div>
-          </Card>
-        </div>
       </div>
     </AdminShell>
   );

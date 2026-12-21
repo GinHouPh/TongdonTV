@@ -13,6 +13,7 @@ import 'desktop_experience.dart';
 import 'desktop_hardening.dart';
 import 'desktop_live_tv.dart';
 import 'desktop_login.dart';
+import 'desktop_playlists.dart';
 import 'desktop_renderer.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_detail.dart';
@@ -75,6 +76,12 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   int _titleExtrasSeq = 0;
   List<PlanDto> _plans = const [];
   List<EntitlementDto> _entitlements = const [];
+  List<DesktopPlaylist> _playlists = const [];
+  bool _playlistsLoaded = false;
+  bool _playlistsLoading = false;
+  String? _openPlaylistId;
+  int _playlistIdSeq = 0;
+  final Map<String, DesktopTitleExtras> _playlistExtras = {};
   CheckoutResponseDto? _pendingCheckout;
   int? _savedResumeSeconds;
   String? _flowError;
@@ -213,15 +220,17 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _selectedTitle = null;
       _flowError = null;
     });
+    unawaited(_loadPlans());
   }
 
   void _openPlaylistPanel() {
     setState(() {
       _panel = _DesktopPanel.playlist;
+      _openPlaylistId = null;
       _selectedTitle = null;
       _flowError = null;
     });
-    unawaited(_loadPlans());
+    unawaited(_ensurePlaylistsLoaded());
   }
 
   void _onHeaderActionSelected(String kind, String? href) {
@@ -433,17 +442,19 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       final plans = await client.listPlans(currency: 'USD');
       if (!mounted) return;
       setState(() => _plans = plans);
-    } on ApiException catch (err) {
+      // Entitlements are secondary: keep plans usable even if this call fails.
+      try {
+        final ents = await client.listMyEntitlements();
+        if (mounted) setState(() => _entitlements = ents);
+      } catch (_) {
+        // Non-blocking; plans remain available for checkout.
+      }
+    } catch (err) {
       if (!mounted) return;
-      setState(() => _flowError = sanitizeDesktopError(err.message));
-    }
-    // Entitlements are secondary: keep plans usable even if this call fails.
-    try {
-      final ents = await client.listMyEntitlements();
-      if (!mounted) return;
-      setState(() => _entitlements = ents);
-    } on ApiException {
-      // Non-blocking; plans remain available for checkout.
+      final message = err is ApiException
+          ? err.message
+          : 'Unable to load subscription plans.';
+      setState(() => _flowError = sanitizeDesktopError(message));
     } finally {
       if (mounted) {
         setState(() => _loadingFlow = false);
@@ -475,7 +486,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     }
   }
 
-  Future<void> _openTitle(String slug) async {
+  Future<void> _openTitle(String slug, {bool autoPlay = false}) async {
     final client = ref.read(tongdonClientProvider);
     final resumeStore = ref.read(desktopResumeStoreProvider);
     final profileId = ref.read(sessionControllerProvider).activeProfile?.id;
@@ -496,6 +507,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             : null;
         _loadingFlow = false;
       });
+      if (autoPlay) {
+        unawaited(_startPlayback(detail));
+      }
       // Enrich the detail page with catalog metadata best-effort; summary
       // fields already render immediately while this resolves.
       final extrasSource = ref.read(desktopTitleExtrasSourceProvider);
@@ -666,6 +680,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           _browseReturnFocusNode.requestFocus();
         }
       });
+    } else if (_panel == _DesktopPanel.playlist && _openPlaylistId != null) {
+      setState(() => _openPlaylistId = null);
     } else if (_panel != null) {
       setState(() {
         _panel = null;
@@ -904,7 +920,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       case _DesktopPanel.account:
         return 'panel:account';
       case _DesktopPanel.playlist:
-        return 'panel:playlist';
+        return 'panel:playlist:${_openPlaylistId ?? 'grid'}';
       case null:
         return 'page:${_target.pageSlug}:${_target.region ?? ''}';
     }
@@ -941,7 +957,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       case _DesktopPanel.playlist:
         return Padding(
           padding: EdgeInsets.only(top: topClearance),
-          child: _buildPlaylistView(),
+          child: _buildPlaylistView(accent),
         );
       case null:
         return _buildPageView(accent, topClearance);
@@ -950,6 +966,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   Widget _buildPageView(Color accent, double topClearance) {
     final bootstrap = _pageBootstrap;
+    final authored = _authoredSections(bootstrap);
     final sections = _resolveSections(bootstrap);
     final footer = _bootstrap?.appearance.footer;
     final leadsWithBanner = sections.isNotEmpty &&
@@ -957,11 +974,18 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             sections.first.type == 'hero_banner' ||
             sections.first.type == 'simple_banner' ||
             sections.first.type == 'promo_banner');
-    // The built-in Live TV template is the dedicated schedule screen; an
-    // Admin-published desktop layout for the page stays authoritative.
+    // A published Admin layout is authoritative when it binds content. The
+    // default starter Live TV page is only a placeholder hero with no bound
+    // titles/genres/tags/people, so the built-in Live TV screen takes over
+    // instead of showing an empty banner.
+    final authoredHasContent = authored.any((section) =>
+        section.items.isNotEmpty ||
+        section.genres.isNotEmpty ||
+        section.tags.isNotEmpty ||
+        section.persons.isNotEmpty);
     final builtInLiveTv =
         desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
-            _authoredSections(bootstrap).isEmpty;
+            !authoredHasContent;
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,
@@ -1352,6 +1376,13 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              Text(
+                'Subscription Plans',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              _buildSubscriptionPlansSection(),
             ],
           ),
         ),
@@ -1359,116 +1390,349 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
   }
 
-  Widget _buildPlaylistView() {
+  Future<void> _ensurePlaylistsLoaded() async {
+    if (_playlistsLoading || _playlistsLoaded) return;
+    _playlistsLoading = true;
+    if (mounted) setState(() {});
+    try {
+      final store = ref.read(desktopPlaylistStoreProvider);
+      var loaded = await store.load();
+      if (loaded.isEmpty) {
+        await _ensureCatalogLoaded();
+        var catalog = _catalog;
+        if (catalog.isEmpty) {
+          try {
+            final titles = await ref
+                .read(desktopCatalogSourceProvider)
+                .listPublishedTitles();
+            if (titles.isNotEmpty) {
+              if (mounted) setState(() => _catalog = titles);
+              catalog = titles;
+            }
+          } catch (_) {
+            // Catalog is best-effort; playlists stay available without seeds.
+          }
+        }
+        if (catalog.isNotEmpty) {
+          final extras = await _loadPlaylistExtras(catalog);
+          loaded = buildDesktopSeedPlaylists(catalog, extras);
+          if (loaded.isNotEmpty) await store.save(loaded);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _playlists = loaded;
+        _playlistsLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _playlistsLoaded = true);
+    } finally {
+      _playlistsLoading = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<Map<String, DesktopTitleExtras>> _loadPlaylistExtras(
+    List<TitleSummaryDto> titles,
+  ) async {
+    final source = ref.read(desktopTitleExtrasSourceProvider);
+    final missing = [
+      for (final title in titles)
+        if (!_playlistExtras.containsKey(title.slug)) title,
+    ];
+    if (missing.isNotEmpty) {
+      final fetched = await Future.wait(
+        missing.map((title) async {
+          try {
+            return MapEntry(title.slug, await source.fetchExtras(title.slug));
+          } catch (_) {
+            return MapEntry(title.slug, DesktopTitleExtras.empty);
+          }
+        }),
+      );
+      for (final entry in fetched) {
+        _playlistExtras[entry.key] = entry.value;
+      }
+    }
+    return _playlistExtras;
+  }
+
+  Future<void> _persistPlaylists() async {
+    await ref.read(desktopPlaylistStoreProvider).save(_playlists);
+  }
+
+  void _updatePlaylist(
+    String id,
+    DesktopPlaylist Function(DesktopPlaylist playlist) transform,
+  ) {
+    final next = <DesktopPlaylist>[];
+    var changed = false;
+    for (final playlist in _playlists) {
+      if (playlist.id == id) {
+        next.add(transform(playlist));
+        changed = true;
+      } else {
+        next.add(playlist);
+      }
+    }
+    if (!changed) return;
+    setState(() => _playlists = next);
+    unawaited(_persistPlaylists());
+  }
+
+  void _createPlaylist(DesktopPlaylistDraft draft) {
+    final now = DateTime.now().toUtc();
+    _playlistIdSeq++;
+    final playlist = DesktopPlaylist(
+      id: 'playlist-${now.microsecondsSinceEpoch}-$_playlistIdSeq',
+      name: draft.name,
+      kind: DesktopPlaylistKind.custom,
+      description: draft.description,
+      createdAt: now,
+      updatedAt: now,
+    );
+    setState(() {
+      _playlists = [playlist, ..._playlists];
+      _openPlaylistId = playlist.id;
+    });
+    unawaited(_persistPlaylists());
+  }
+
+  void _openPlaylistDetail(String id) {
+    setState(() {
+      _openPlaylistId = id;
+      _selectedTitle = null;
+      _flowError = null;
+    });
+  }
+
+  void _closePlaylistDetail() {
+    setState(() => _openPlaylistId = null);
+  }
+
+  void _renamePlaylist(String id, DesktopPlaylistDraft draft) {
+    _updatePlaylist(
+      id,
+      (playlist) => playlist.copyWith(
+        name: draft.name,
+        description: draft.description,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  void _deletePlaylist(String id) {
+    setState(() {
+      _playlists = _playlists
+          .where((playlist) => playlist.id != id)
+          .toList(growable: false);
+      if (_openPlaylistId == id) _openPlaylistId = null;
+    });
+    unawaited(_persistPlaylists());
+  }
+
+  void _togglePlaylistFavorite(String id) {
+    _updatePlaylist(id, (playlist) {
+      return playlist.copyWith(
+        favorite: !playlist.favorite,
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  Future<void> _addMoviesToPlaylist(String id, List<String> slugs) async {
+    if (slugs.isEmpty) return;
+    final bySlug = {for (final title in _catalog) title.slug: title};
+    final titles = [
+      for (final slug in slugs)
+        if (bySlug[slug] != null) bySlug[slug]!,
+    ];
+    if (titles.isEmpty) return;
+    final extras = await _loadPlaylistExtras(titles);
+    if (!mounted) return;
+    _updatePlaylist(id, (playlist) {
+      final existing = {for (final item in playlist.items) item.slug};
+      final added = <DesktopPlaylistEntry>[];
+      for (final title in titles) {
+        if (!existing.add(title.slug)) continue;
+        added.add(
+          DesktopPlaylistEntry.fromTitle(
+            title,
+            extras[title.slug] ?? DesktopTitleExtras.empty,
+          ),
+        );
+      }
+      if (added.isEmpty) return playlist;
+      return playlist.copyWith(
+        items: List.unmodifiable([...playlist.items, ...added]),
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  void _removePlaylistItem(String id, String slug) {
+    _updatePlaylist(id, (playlist) {
+      final remaining = playlist.items
+          .where((item) => item.slug != slug)
+          .toList(growable: false);
+      if (remaining.length == playlist.items.length) return playlist;
+      return playlist.copyWith(
+        items: List.unmodifiable(remaining),
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  void _reorderPlaylistItems(String id, int oldIndex, int newIndex) {
+    _updatePlaylist(id, (playlist) {
+      final items = List<DesktopPlaylistEntry>.of(playlist.items);
+      if (oldIndex < 0 || oldIndex >= items.length) return playlist;
+      final clamped = newIndex.clamp(0, items.length - 1);
+      if (clamped == oldIndex) return playlist;
+      final moved = items.removeAt(oldIndex);
+      items.insert(clamped, moved);
+      return playlist.copyWith(
+        items: List.unmodifiable(items),
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  void _clearPlaylist(String id) {
+    _updatePlaylist(id, (playlist) {
+      if (playlist.items.isEmpty) return playlist;
+      return playlist.copyWith(
+        items: const [],
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  void _playPlaylist(DesktopPlaylist playlist) {
+    if (playlist.items.isEmpty) return;
+    unawaited(_openTitle(playlist.items.first.slug, autoPlay: true));
+  }
+
+  void _shufflePlaylist(DesktopPlaylist playlist) {
+    if (playlist.items.isEmpty) return;
+    var shuffled = shuffleDesktopPlaylistEntries(playlist.items);
+    if (shuffled.length > 1 &&
+        shuffled.first.slug == playlist.items.first.slug) {
+      shuffled = [...shuffled.skip(1), shuffled.first];
+    }
+    _updatePlaylist(
+      playlist.id,
+      (current) => current.copyWith(
+        items: List.unmodifiable(shuffled),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+    unawaited(_openTitle(shuffled.first.slug, autoPlay: true));
+  }
+
+  Widget _buildPlaylistView(Color accent) {
+    return DesktopPlaylistsPage(
+      key: const Key('desktop-playlists-page'),
+      playlists: _playlists,
+      catalog: _catalog,
+      openPlaylistId: _openPlaylistId,
+      accentColor: accent,
+      now: null,
+      loading: _playlistsLoading,
+      onOpenPlaylist: _openPlaylistDetail,
+      onClosePlaylist: _closePlaylistDetail,
+      onCreatePlaylist: _createPlaylist,
+      onRenamePlaylist: _renamePlaylist,
+      onDeletePlaylist: _deletePlaylist,
+      onToggleFavorite: _togglePlaylistFavorite,
+      onOpenTitle: (slug) => unawaited(_openTitle(slug)),
+      onPlayAll: _playPlaylist,
+      onShuffle: _shufflePlaylist,
+      onAddMovies: (id, slugs) => unawaited(_addMoviesToPlaylist(id, slugs)),
+      onRemoveItem: _removePlaylistItem,
+      onReorderItems: _reorderPlaylistItems,
+      onClearPlaylist: _clearPlaylist,
+    );
+  }
+
+  Widget _buildSubscriptionPlansSection() {
     final activeEnt = _entitlements.any((e) => e.status == 'active');
-    return DesktopSmoothScrollView(
-      key: const Key('desktop-playlist-scroll'),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'My Playlist',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Saved titles and subscription plans for this account.',
-                style: TextStyle(color: TongdonDesignTokens.mutedAa),
-              ),
-              const SizedBox(height: TongdonDesignTokens.space4),
-              const TongdonStateBanner(
-                message:
-                    'Use the add button on any title card to build your Desktop playlist.',
-              ),
-              const SizedBox(height: TongdonDesignTokens.space5),
-              Text('Subscription Plans',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: TongdonDesignTokens.space3),
-              if (_pendingCheckout != null && !activeEnt) ...[
-                TongdonStateBanner(
-                  message:
-                      'Pending webhook confirmation for ${_pendingCheckout!.checkoutSessionId} (${_pendingCheckout!.provider}).',
-                ),
-                const SizedBox(height: TongdonDesignTokens.space3),
-              ],
-              if (activeEnt) ...[
-                const TongdonStateBanner(message: 'Subscription active.'),
-                const SizedBox(height: TongdonDesignTokens.space3),
-              ],
-              if (_loadingFlow && _plans.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              if (_plans.isNotEmpty)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final cardWidth = constraints.maxWidth < 700
-                        ? constraints.maxWidth
-                        : ((constraints.maxWidth - 36) / 3).clamp(220.0, 320.0);
-                    return Wrap(
-                      spacing: 18,
-                      runSpacing: 18,
-                      children: [
-                        for (final plan in _plans)
-                          Container(
-                            width: cardWidth,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: TongdonDesignTokens.surfaceDarkSubtle,
-                              borderRadius: BorderRadius.circular(18),
-                              border:
-                                  Border.all(color: TongdonDesignTokens.line),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  plan.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  '\$${(plan.priceMinor / 100).toStringAsFixed(2)} ${plan.currency} / ${plan.billingInterval}',
-                                  style: const TextStyle(
-                                    color: TongdonDesignTokens.headline,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                TongdonButton(
-                                  key: Key('desktop-subscribe-${plan.id}'),
-                                  label: 'Subscribe ${plan.name}',
-                                  loading: _loadingFlow,
-                                  onPressed: () =>
-                                      unawaited(_startCheckout(plan)),
-                                ),
-                              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_pendingCheckout != null && !activeEnt) ...[
+          TongdonStateBanner(
+            message:
+                'Pending webhook confirmation for ${_pendingCheckout!.checkoutSessionId} (${_pendingCheckout!.provider}).',
+          ),
+          const SizedBox(height: TongdonDesignTokens.space3),
+        ],
+        if (activeEnt) ...[
+          const TongdonStateBanner(message: 'Subscription active.'),
+          const SizedBox(height: TongdonDesignTokens.space3),
+        ],
+        if (_loadingFlow && _plans.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (_plans.isNotEmpty)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = constraints.maxWidth < 700
+                  ? constraints.maxWidth
+                  : ((constraints.maxWidth - 36) / 3).clamp(220.0, 320.0);
+              return Wrap(
+                spacing: 18,
+                runSpacing: 18,
+                children: [
+                  for (final plan in _plans)
+                    Container(
+                      width: cardWidth,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: TongdonDesignTokens.surfaceDarkSubtle,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: TongdonDesignTokens.line),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            plan.name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '\$${(plan.priceMinor / 100).toStringAsFixed(2)} ${plan.currency} / ${plan.billingInterval}',
+                            style: const TextStyle(
+                              color: TongdonDesignTokens.headline,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                      ],
-                    );
-                  },
-                ),
-              if (_flowError != null) ...[
-                const SizedBox(height: TongdonDesignTokens.space3),
-                TongdonStateBanner(message: _flowError!, isError: true),
-              ],
-            ],
+                          const SizedBox(height: 16),
+                          TongdonButton(
+                            key: Key('desktop-subscribe-${plan.id}'),
+                            label: 'Subscribe ${plan.name}',
+                            loading: _loadingFlow,
+                            onPressed: () => unawaited(_startCheckout(plan)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-        ),
-      ),
+        if (_flowError != null) ...[
+          const SizedBox(height: TongdonDesignTokens.space3),
+          TongdonStateBanner(message: _flowError!, isError: true),
+        ],
+      ],
     );
   }
 }

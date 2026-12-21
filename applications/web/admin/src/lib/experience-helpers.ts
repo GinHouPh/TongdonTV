@@ -277,6 +277,24 @@ export function sanitizePageSlug(value: string): string {
   return cleaned.slice(0, 80) || "home";
 }
 
+/**
+ * CR-038 follow-up: the "Every page begins with a Hero / Banner" client rule
+ * applies to catalog/library pages only. Live TV and non-library pages
+ * (Genres, Playlist, Library) do not require a leading hero widget.
+ */
+const NO_LEADING_HERO_SLUG_PATTERNS: readonly RegExp[] = [
+  /^live(?:-tv)?(?:-|$)/,
+  /^genres?(?:-|$)/,
+  /^playlists?(?:-|$)/,
+  /^my-list(?:-|$)/,
+  /^librar(?:y|ies)(?:-|$)/,
+];
+
+export function pageRequiresLeadingHero(pageSlug: string): boolean {
+  const slug = sanitizePageSlug(pageSlug);
+  return !NO_LEADING_HERO_SLUG_PATTERNS.some((pattern) => pattern.test(slug));
+}
+
 export function createSectionDraft(type: ExperienceSectionType): ExperienceSectionDto {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const meta = SECTION_TYPE_META[type];

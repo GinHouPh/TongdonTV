@@ -612,7 +612,7 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
 
   return (
     <AdminShell title="Pages" requiredRoles={["content_editor", "super_admin"]}>
-      <div style={{ display: "grid", gap: "16px" }}>
+      <div className="exp-pages-fullwidth" style={{ display: "grid", gap: "16px" }}>
         {/* Header Toolbar */}
         <Card title="App Experience Pages Directory">
           <div style={{ display: "grid", gap: "12px" }}>
@@ -902,7 +902,7 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
           </div>
         ) : (
           <Card title={`Pages (${filteredPages.length})`}>
-            <div data-testid="exp-pages-table" style={{ overflowX: "auto" }}>
+            <div data-testid="exp-pages-table" className="exp-pages-table-wrap" style={{ overflowX: "auto" }}>
               <table className="admin-table">
                 <thead>
                   <tr>
