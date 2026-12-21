@@ -966,6 +966,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   Widget _buildPageView(Color accent, double topClearance) {
     final bootstrap = _pageBootstrap;
+    final authored = _authoredSections(bootstrap);
     final sections = _resolveSections(bootstrap);
     final footer = _bootstrap?.appearance.footer;
     final leadsWithBanner = sections.isNotEmpty &&
@@ -973,11 +974,18 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             sections.first.type == 'hero_banner' ||
             sections.first.type == 'simple_banner' ||
             sections.first.type == 'promo_banner');
-    // The built-in Live TV template is the dedicated schedule screen; an
-    // Admin-published desktop layout for the page stays authoritative.
+    // A published Admin layout is authoritative when it binds content. The
+    // default starter Live TV page is only a placeholder hero with no bound
+    // titles/genres/tags/people, so the built-in Live TV screen takes over
+    // instead of showing an empty banner.
+    final authoredHasContent = authored.any((section) =>
+        section.items.isNotEmpty ||
+        section.genres.isNotEmpty ||
+        section.tags.isNotEmpty ||
+        section.persons.isNotEmpty);
     final builtInLiveTv =
         desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
-            _authoredSections(bootstrap).isEmpty;
+            !authoredHasContent;
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,

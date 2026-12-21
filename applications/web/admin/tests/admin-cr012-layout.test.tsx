@@ -2,6 +2,14 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/content",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
+
 import ContentStudioPage from "@/app/content/page";
 import AdminDashboardPage from "@/app/dashboard/page";
 import { AdminProviders } from "@/components/admin-providers";

@@ -192,7 +192,8 @@ test("CR-017 App Experience studio: SDUI sections, rollback, pages/navigation, a
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
   await page.getByRole("link", { name: "3-Pane Widget Studio" }).click();
   await expect(page.getByRole("heading", { name: "3-Pane Widget Studio" })).toBeVisible();
-  await expect(page.getByTestId("device-preview-web").getByText("Featured Picks")).toBeVisible();
+  await page.getByRole("button", { name: "Open desktop preview" }).click();
+  await expect(page.getByTestId("device-preview-desktop").getByText("Featured Picks")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Module sub-navigation" }).getByRole("link", { name: "Header & Menus" }).click();
   await expect(page).toHaveURL(/\/experience\/pages/);

@@ -8,7 +8,6 @@ import type {
   ExperienceCardStyle,
   ExperiencePageMetaDto,
   ExperiencePageSummaryDto,
-  ExperiencePlatform,
   ExperienceSectionDto,
   ExperienceSectionType,
   ExperienceVersionSummaryDto,
@@ -17,6 +16,15 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, MainCardSlider, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  DragHandleIcon,
+  MonitorDeviceIcon,
+  MobileDeviceIcon,
+  TabletDeviceIcon,
+  TvDeviceIcon,
+} from "@/components/admin-icons";
 import { createAdminApiClient } from "@/lib/api";
 import {
   CARD_STYLE_LABELS,
@@ -29,6 +37,7 @@ import {
   buildExperienceLayoutPayload,
   createSectionDraft,
   deriveInitialSections,
+  pageRequiresLeadingHero,
   resolvePreviewItemsForSection,
   sanitizePageSlug,
   type WidgetCategory,
@@ -47,6 +56,93 @@ const TOOLBOX_CATEGORIES: readonly WidgetCategory[] = [
   "TV Shows & Resume",
 ];
 
+/** CR-038: compact monochrome glyph per widget family for the 2-col square thumbnails. */
+function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.7,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (type === "main_banner" || type === "hero_banner") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 15L9 10L14 15L17 12L21 15" />
+      </svg>
+    );
+  }
+  if (type === "main_card_slider" || type === "hero_carousel" || type === "collection_rail") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="6" width="12" height="12" rx="2" />
+        <path d="M18 8V16M21 10V14" />
+      </svg>
+    );
+  }
+  if (type === "vertical_thumbnail_banner" || type === "persons_card_rail") {
+    return (
+      <svg {...common}>
+        <rect x="7" y="3" width="10" height="18" rx="2" />
+        <circle cx="12" cy="9" r="2" />
+        <path d="M9 17C9.5 14.8 10.7 14 12 14C13.3 14 14.5 14.8 15 17" />
+      </svg>
+    );
+  }
+  if (type === "simple_banner" || type === "promo_banner") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="7" width="18" height="10" rx="2" />
+        <path d="M7 12H13M16 12H17" />
+      </svg>
+    );
+  }
+  if (type === "top_ten_slider") {
+    return (
+      <svg {...common}>
+        <path d="M5 19V11M10 19V6M15 19V13M20 19V9" />
+      </svg>
+    );
+  }
+  if (type === "collection_grid") {
+    return (
+      <svg {...common}>
+        <rect x="4" y="4" width="7" height="7" rx="1.5" />
+        <rect x="13" y="4" width="7" height="7" rx="1.5" />
+        <rect x="4" y="13" width="7" height="7" rx="1.5" />
+        <rect x="13" y="13" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (type === "genre_tag_widget" || type === "category_filter_bar") {
+    return (
+      <svg {...common}>
+        <path d="M4 7H20M4 12H20M4 17H14" />
+        <circle cx="17" cy="17" r="2.5" />
+      </svg>
+    );
+  }
+  if (type === "tvshow_season" || type === "tvshow_tab") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="12" rx="2" />
+        <path d="M8 21H16M12 17V21M8 2.8L12 5L16 2.8" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10 8.5L16 12L10 15.5Z" />
+    </svg>
+  );
+}
+
 export default function ExperienceStudioPage(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const { filters, setFilter } = useBookmarkableFilters(DEFAULT_EXPERIENCE_FILTERS);
@@ -57,7 +153,7 @@ export default function ExperienceStudioPage(): JSX.Element {
   const [pageMeta, setPageMeta] = useState<ExperiencePageMetaDto>({});
   const [sections, setSections] = useState<ExperienceSectionDto[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
-  const [previewPlatform, setPreviewPlatform] = useState<ExperiencePlatform>(platform);
+  // CR-038: device preview is a modal opened from the page-header device icons.
   const [customPageSlug, setCustomPageSlug] = useState("");
   const [heroTitleId, setHeroTitleId] = useState("");
   const [railTitle, setRailTitle] = useState("Featured Tonight");
@@ -65,6 +161,12 @@ export default function ExperienceStudioPage(): JSX.Element {
   const [widgetSearch, setWidgetSearch] = useState("");
   const [draggedWidgetType, setDraggedWidgetType] = useState<ExperienceSectionType | null>(null);
   const [draggedSectionIdx, setDraggedSectionIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [dragOverAfter, setDragOverAfter] = useState(false);
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | "tablet" | "tv">("desktop");
+  const [propsTab, setPropsTab] = useState<"content" | "layout" | "data" | "media">("content");
 
   const [catalogTitles, setCatalogTitles] = useState<TitleDetailDto[]>([]);
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
@@ -114,12 +216,32 @@ export default function ExperienceStudioPage(): JSX.Element {
     return Array.from(set);
   }, [configuredPages, pageSlug]);
 
+  const studioPageTabs = useMemo(() => {
+    const tabs: Array<{ slug: string; label: string }> = [];
+    const seen = new Set<string>();
+    for (const core of CORE_PAGE_TABS) {
+      tabs.push({ slug: core.slug, label: core.label });
+      seen.add(core.slug);
+    }
+    for (const p of configuredPages) {
+      if (!p.pageSlug || seen.has(p.pageSlug)) continue;
+      tabs.push({ slug: p.pageSlug, label: p.pageName?.trim() || p.pageSlug });
+      seen.add(p.pageSlug);
+    }
+    if (pageSlug && !seen.has(pageSlug)) {
+      tabs.push({ slug: pageSlug, label: pageMeta.pageName?.trim() || pageSlug });
+      seen.add(pageSlug);
+    }
+    return tabs;
+  }, [configuredPages, pageSlug, pageMeta.pageName]);
+
   const selectedSection = useMemo(
     () => sections.find((s) => s.id === selectedSectionId) ?? sections[0] ?? null,
     [sections, selectedSectionId],
   );
 
   const hasHeroAtTop = sections.length > 0 && HERO_WIDGET_TYPES.has(sections[0]!.type);
+  const requiresLeadingHero = pageRequiresLeadingHero(pageSlug);
 
   const applyLoadedExperience = useCallback((res: HomeExperienceDto) => {
     setExperience(res);
@@ -186,7 +308,7 @@ export default function ExperienceStudioPage(): JSX.Element {
   );
 
   useEffect(() => {
-    setPreviewPlatform(platform === "all" ? "web" : platform);
+    setPreviewDevice(platform === "tv" ? "tv" : platform === "mobile" ? "mobile" : "desktop");
   }, [platform]);
 
   useEffect(() => {
@@ -252,24 +374,56 @@ export default function ExperienceStudioPage(): JSX.Element {
     });
   }
 
+  function resetDragState() {
+    setDraggedWidgetType(null);
+    setDraggedSectionIdx(null);
+    setDragOverIdx(null);
+    setDragOverAfter(false);
+  }
+
+  function handleCardDragOver(e: DragEvent<HTMLElement>, index: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    const isWidgetDrag = Boolean(draggedWidgetType);
+    if (!isWidgetDrag && draggedSectionIdx === null) return;
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = isWidgetDrag ? "copy" : "move";
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const after = rect.height > 0 && e.clientY > rect.top + rect.height / 2;
+    setDragOverIdx(index);
+    setDragOverAfter(after);
+  }
+
   function handleCanvasDrop(e: DragEvent<HTMLElement>, dropIndex?: number) {
     e.preventDefault();
-    const widgetRaw = e.dataTransfer?.getData("application/x-tongdon-widget") as ExperienceSectionType | "";
+    const widgetRaw = (e.dataTransfer?.getData("application/x-tongdon-widget") ?? "") as
+      | ExperienceSectionType
+      | "";
     const widgetType = widgetRaw || draggedWidgetType;
     if (widgetType) {
-      addSection(widgetType, dropIndex);
-      setDraggedWidgetType(null);
+      const target =
+        typeof dropIndex === "number"
+          ? dropIndex + (dragOverAfter ? 1 : 0)
+          : undefined;
+      addSection(widgetType, target);
+      resetDragState();
       return;
     }
-    if (draggedSectionIdx !== null && typeof dropIndex === "number" && draggedSectionIdx !== dropIndex) {
-      setSections((prev) => {
-        const copy = [...prev];
-        const [moved] = copy.splice(draggedSectionIdx, 1);
-        if (moved) copy.splice(dropIndex, 0, moved);
-        return copy;
-      });
+    if (draggedSectionIdx !== null && typeof dropIndex === "number") {
+      let target = dropIndex + (dragOverAfter ? 1 : 0);
+      if (target > draggedSectionIdx) target -= 1;
+      if (target !== draggedSectionIdx) {
+        setSections((prev) => {
+          if (draggedSectionIdx < 0 || draggedSectionIdx >= prev.length) return prev;
+          const copy = [...prev];
+          const [moved] = copy.splice(draggedSectionIdx, 1);
+          if (moved) copy.splice(target, 0, moved);
+          return copy;
+        });
+      }
     }
-    setDraggedSectionIdx(null);
+    resetDragState();
   }
 
   function assignTitleToActiveSection(titleId: string) {
@@ -373,8 +527,6 @@ export default function ExperienceStudioPage(): JSX.Element {
     }
   }
 
-  const effectivePreviewMode: ExperiencePlatform =
-    platform === "tv" ? "tv" : previewPlatform;
   const activePreviewSections: ExperienceSectionDto[] =
     sections.length > 0 ? sections : deriveInitialSections(experience);
   const heroCatalogTitle = heroTitleId ? titlesById.get(heroTitleId) : undefined;
@@ -399,6 +551,34 @@ export default function ExperienceStudioPage(): JSX.Element {
                 <code style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>/{pageSlug}</code>
               </div>
               <div className="exp-studio-quicklinks">
+                <div
+                  className="exp-device-icon-group"
+                  role="group"
+                  aria-label="Device layout preview"
+                >
+                  {([
+                    { id: "desktop", label: "Open desktop preview", Icon: MonitorDeviceIcon },
+                    { id: "mobile", label: "Open mobile preview", Icon: MobileDeviceIcon },
+                    { id: "tablet", label: "Open tablet preview", Icon: TabletDeviceIcon },
+                    { id: "tv", label: "Open TV preview", Icon: TvDeviceIcon },
+                  ] as const).map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="admin-icon-action"
+                      aria-label={label}
+                      title={label}
+                      data-hint={label}
+                      data-hint-pos="bottom"
+                      onClick={() => {
+                        setPreviewDevice(id);
+                        setPreviewOpen(true);
+                      }}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
                 <span className={`admin-status-pill admin-status-pill--${experience.status === "published" ? "live" : "partial"}`}>
                   {(experience.status ?? "draft").toUpperCase()} · v{experience.version ?? 0}
                 </span>
@@ -411,8 +591,8 @@ export default function ExperienceStudioPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="exp-core-page-tabs" role="navigation" aria-label="Core client pages">
-              {CORE_PAGE_TABS.map((tab) => (
+            <div className="exp-core-page-tabs" role="navigation" aria-label="Created pages">
+              {studioPageTabs.map((tab) => (
                 <button
                   key={tab.slug}
                   type="button"
@@ -514,72 +694,107 @@ export default function ExperienceStudioPage(): JSX.Element {
         {/* 3-Pane Elementor-Style Studio: Left Widget Toolbox | Middle Section Stack | Right Properties Inspector */}
         <div className="exp-3pane-builder">
           {/* LEFT PANE: Widget Toolbox */}
-          <Card title="Section Toolbox">
-            <div data-testid="exp-widget-toolbox" style={{ display: "grid", gap: "12px" }}>
-              <Input
-                label="Filter widgets"
-                name="widgetSearch"
-                value={widgetSearch}
-                onChange={(e) => setWidgetSearch(e.target.value)}
-                placeholder="Search banners, top 10, TV tabs..."
-              />
-              {TOOLBOX_CATEGORIES.map((category) => {
-                const q = widgetSearch.trim().toLowerCase();
-                const items = WIDGET_TOOLBOX.filter(
-                  (w) =>
-                    w.category === category &&
-                    (!q ||
-                      w.label.toLowerCase().includes(q) ||
-                      w.description.toLowerCase().includes(q)),
-                );
-                if (items.length === 0) return null;
-                return (
-                  <div key={category} style={{ display: "grid", gap: "6px" }}>
-                    <div className="exp-toolbox-category">{category}</div>
-                    {items.map((w) => (
-                      <div
-                        key={w.type}
-                        draggable
-                        onDragStart={(e) => {
-                          setDraggedWidgetType(w.type);
-                          e.dataTransfer?.setData("application/x-tongdon-widget", w.type);
-                        }}
-                        onDragEnd={() => setDraggedWidgetType(null)}
-                        className="exp-toolbox-card"
+          <div className="exp-pane-sticky">
+            <Card title="Widget Toolbox">
+              <div data-testid="exp-widget-toolbox" style={{ display: "grid", gap: "12px" }}>
+                <Input
+                  label="Filter widgets"
+                  name="widgetSearch"
+                  value={widgetSearch}
+                  onChange={(e) => setWidgetSearch(e.target.value)}
+                  placeholder="Search banners, top 10, TV tabs..."
+                />
+                {TOOLBOX_CATEGORIES.map((category) => {
+                  const q = widgetSearch.trim().toLowerCase();
+                  const items = WIDGET_TOOLBOX.filter(
+                    (w) =>
+                      w.category === category &&
+                      (!q ||
+                        w.label.toLowerCase().includes(q) ||
+                        w.description.toLowerCase().includes(q)),
+                  );
+                  if (items.length === 0) return null;
+                  const collapsed = Boolean(collapsedCategories[category]) && !q;
+                  const listId = `exp-widget-cat-${category.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
+                  return (
+                    <div key={category} style={{ display: "grid", gap: "8px" }}>
+                      <button
+                        type="button"
+                        className="exp-category-head"
+                        aria-expanded={!collapsed}
+                        aria-controls={listId}
+                        onClick={() =>
+                          setCollapsedCategories((prev) => ({
+                            ...prev,
+                            [category]: !prev[category],
+                          }))
+                        }
                       >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                            <strong style={{ fontSize: "0.86rem" }}>{w.label}</strong>
-                            <span className="exp-section-type-badge">{w.badge}</span>
-                          </div>
-                          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                            {w.description}
-                          </div>
+                        <span className="exp-toolbox-category" style={{ margin: 0 }}>
+                          {category}
+                        </span>
+                        {collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
+                      </button>
+                      {!collapsed ? (
+                        <div id={listId} className="exp-toolbox-grid">
+                          {items.map((w) => (
+                            <div
+                              key={w.type}
+                              draggable
+                              onDragStart={(e) => {
+                                e.stopPropagation();
+                                setDraggedSectionIdx(null);
+                                setDraggedWidgetType(w.type);
+                                setDragOverIdx(null);
+                                setDragOverAfter(false);
+                                if (e.dataTransfer) {
+                                  e.dataTransfer.effectAllowed = "copy";
+                                  e.dataTransfer.setData("application/x-tongdon-widget", w.type);
+                                  e.dataTransfer.setData("text/plain", w.type);
+                                }
+                              }}
+                              onDragEnd={() => resetDragState()}
+                              className="exp-widget-thumb"
+                              title={w.description}
+                            >
+                              <span className="exp-widget-thumb-icon">
+                                <WidgetThumbIcon type={w.type} />
+                              </span>
+                              <span className="exp-widget-thumb-name">{w.label}</span>
+                              <button
+                                type="button"
+                                className="admin-icon-action exp-widget-thumb-add"
+                                aria-label={`Add ${w.label}`}
+                                title={`Add ${w.label}`}
+                                data-hint={`Add ${w.label}`}
+                                data-hint-pos="bottom"
+                                onClick={() => addSection(w.type)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          aria-label={`Add ${w.label}`}
-                          onClick={() => addSection(w.type)}
-                        >
-                          +
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
 
           {/* MIDDLE PANE: Page Section Stack & Preview Canvas */}
-          <div style={{ display: "grid", gap: "14px", alignContent: "start" }}>
-            <Card title={`Page Section Stack (/${pageSlug})`}>
+          <div
+            className="exp-pane-sticky exp-stack-pane"
+            style={{ display: "grid", gap: "14px", alignContent: "start" }}
+          >
+            <Card title={`Widget Stack (/${pageSlug})`}>
               <form onSubmit={(e) => void handleSaveSubmit(e)} style={{ display: "grid", gap: "12px" }}>
-                {!hasHeroAtTop ? (
+                {requiresLeadingHero && !hasHeroAtTop ? (
                   <div className="exp-hero-rule-banner">
                     <span>
-                      Client rule: Every page begins with a <strong>Hero / Banner</strong> layout.
+                      Client rule: Catalog pages begin with a <strong>Hero / Banner</strong> layout.
+                      Live TV, Genres, Playlist and Library pages are exempt.
                     </span>
                     <Button
                       type="button"
@@ -594,13 +809,22 @@ export default function ExperienceStudioPage(): JSX.Element {
                 <div
                   data-testid="exp-section-canvas"
                   className="exp-section-canvas"
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (e.dataTransfer) {
+                      e.dataTransfer.dropEffect = draggedWidgetType ? "copy" : "move";
+                    }
+                    if (draggedWidgetType) {
+                      setDragOverIdx(sections.length);
+                      setDragOverAfter(true);
+                    }
+                  }}
                   onDrop={(e) => handleCanvasDrop(e)}
                 >
                   {sections.length === 0 ? (
                     <div className="exp-canvas-empty">
                       <p style={{ margin: 0 }}>
-                        Drag widgets from the Toolbox or click <strong>+</strong> to build{" "}
+                        Drag widgets from the Widget Toolbox or click <strong>+</strong> to build{" "}
                         <code>/{pageSlug}</code> row by row.
                       </p>
                     </div>
@@ -613,17 +837,38 @@ export default function ExperienceStudioPage(): JSX.Element {
                       );
                       const isSelected = selectedSection?.id === section.id;
                       const isHeroSlot = index === 0 && HERO_WIDGET_TYPES.has(section.type);
+                      const isDragging = draggedSectionIdx === index;
+                      const isDropTarget =
+                        dragOverIdx === index &&
+                        (draggedSectionIdx !== null || draggedWidgetType !== null);
+                      const dropBefore = isDropTarget && !dragOverAfter;
+                      const dropAfter = isDropTarget && dragOverAfter;
                       return (
                         <div
                           key={section.id}
                           draggable
-                          onDragStart={() => setDraggedSectionIdx(index)}
-                          onDragOver={(e) => e.preventDefault()}
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDraggedWidgetType(null);
+                            setDraggedSectionIdx(index);
+                            setDragOverIdx(null);
+                            setDragOverAfter(false);
+                            if (e.dataTransfer) {
+                              e.dataTransfer.effectAllowed = "move";
+                              e.dataTransfer.setData(
+                                "application/x-tongdon-widget-index",
+                                String(index),
+                              );
+                              e.dataTransfer.setData("text/plain", section.id);
+                            }
+                          }}
+                          onDragEnd={() => resetDragState()}
+                          onDragOver={(e) => handleCardDragOver(e, index)}
                           onDrop={(e) => {
                             e.stopPropagation();
                             handleCanvasDrop(e, index);
                           }}
-                          className={`exp-section-card${isSelected ? " exp-section-card--selected" : ""}`}
+                          className={`exp-section-card${isSelected ? " exp-section-card--selected" : ""}${isDragging ? " exp-stack-dragging" : ""}${dropBefore ? " exp-stack-drop-before" : ""}${dropAfter ? " exp-stack-drop-after" : ""}`}
                         >
                           <div className="exp-section-card-head">
                             <button
@@ -631,7 +876,8 @@ export default function ExperienceStudioPage(): JSX.Element {
                               className="exp-section-select-btn"
                               onClick={() => setSelectedSectionId(section.id)}
                             >
-                              <span className="exp-section-type-badge">
+                              <span className="exp-section-type-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                <DragHandleIcon />
                                 {isHeroSlot ? "HERO SLOT" : `#${index + 1}`} ·{" "}
                                 {SECTION_TYPE_META[section.type].label}
                               </span>
@@ -764,189 +1010,11 @@ export default function ExperienceStudioPage(): JSX.Element {
               </form>
             </Card>
 
-            <div id="preview">
-              <Card title={`Device Layout Preview (${platform.toUpperCase()})`}>
-              <div style={{ display: "grid", gap: "12px" }}>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }} role="group" aria-label="Preview viewport mode">
-                  {(["web", "desktop", "mobile", "tv"] as ExperiencePlatform[]).map((mode) => (
-                    <Button
-                      key={mode}
-                      type="button"
-                      variant={effectivePreviewMode === mode ? "primary" : "secondary"}
-                      onClick={() => {
-                        setPreviewPlatform(mode);
-                        if (mode !== platform) setFilter("platform", mode);
-                      }}
-                    >
-                      {mode.toUpperCase()}
-                    </Button>
-                  ))}
-                </div>
-
-                {loadingExperience ? (
-                  <div aria-busy="true" style={{ display: "grid", gap: "8px" }}>
-                    <Skeleton height={48} />
-                    <Skeleton height={48} />
-                  </div>
-                ) : loadError ? (
-                  <div style={{ display: "grid", gap: "10px" }}>
-                    <Toast tone="danger" message={loadError} />
-                    <div>
-                      <Button variant="secondary" onClick={() => void loadWorkspace({ explicitQuery: false })}>
-                        Retry Loading Experience
-                      </Button>
-                    </div>
-                  </div>
-                ) : effectivePreviewMode === "tv" ? (
-                  <div className="tv-safe-frame" data-testid="device-preview-tv">
-                    <strong>10-Foot TV Safe-Area Preview (5% overscan margin · D-Pad Focus)</strong>
-                    {activePreviewSections.length === 0 ? (
-                      <p style={{ margin: 0 }}>No TV rails published yet.</p>
-                    ) : (
-                      activePreviewSections.map((sec) => {
-                        const items = resolvePreviewItemsForSection(sec, titlesById, collectionsById);
-                        return (
-                          <div key={sec.id} style={{ display: "grid", gap: "8px" }}>
-                            <div>
-                              <strong>{sec.title}</strong>{" "}
-                              <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
-                                ({SECTION_TYPE_META[sec.type].badge})
-                              </span>
-                            </div>
-                            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                              {items.map((item) => (
-                                <div key={item.id} className="tv-focus-card" tabIndex={0}>
-                                  <strong>{item.title}</strong>
-                                  <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
-                                    16:9 TV Card · {item.maturityRating}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                ) : (
-                  <div
-                    data-testid={`device-preview-${platform}`}
-                    className={
-                      effectivePreviewMode === "mobile"
-                        ? "exp-device-frame exp-device-frame--mobile"
-                        : "exp-device-frame exp-device-frame--desktop"
-                    }
-                  >
-                    <p style={{ margin: 0, color: "var(--text-muted)" }}>
-                      Rendering {platform} layout preview for /{pageSlug} ({activePreviewSections.length} section(s))
-                    </p>
-                    {(() => {
-                      const heroSection = activePreviewSections.find(
-                        (s) => s.type === "main_banner" || s.type === "hero_banner",
-                      );
-                      if (heroSection) {
-                        const previewItems = resolvePreviewItemsForSection(
-                          heroSection,
-                          titlesById,
-                          collectionsById,
-                        );
-                        const firstItem = heroSection.items[0];
-                        const previewSection: ExperienceSectionDto = {
-                          ...heroSection,
-                          items: firstItem
-                            ? heroSection.items
-                            : previewItems
-                                .map((item) => item.id)
-                                .map((id) => titlesById.get(id))
-                                .filter((t): t is TitleDetailDto => Boolean(t))
-                                .map((t) => ({
-                                  id: t.id,
-                                  slug: t.slug,
-                                  type: t.type,
-                                  title: t.title,
-                                  synopsis: t.synopsis ?? null,
-                                  maturityRating: t.maturityRating,
-                                })),
-                        };
-                        return (
-                          <div data-testid="exp-preview-hero-banner">
-                            <MainHeroBanner section={previewSection} />
-                          </div>
-                        );
-                      }
-                      return heroCatalogTitle ? (
-                        <div className="exp-preview-hero">
-                          <span className="exp-section-type-badge">HERO</span>
-                          <strong>{heroCatalogTitle.title}</strong>
-                        </div>
-                      ) : null;
-                    })()}
-                    {(() => {
-                      const sliderSection = activePreviewSections.find(
-                        (s) => s.type === "main_card_slider" || s.type === "hero_carousel",
-                      );
-                      if (!sliderSection) return null;
-                      const previewItems = resolvePreviewItemsForSection(
-                        sliderSection,
-                        titlesById,
-                        collectionsById,
-                      );
-                      const previewSection: ExperienceSectionDto = {
-                        ...sliderSection,
-                        items:
-                          sliderSection.items.length > 0
-                            ? sliderSection.items
-                            : previewItems
-                                .map((item) => item.id)
-                                .map((id) => titlesById.get(id))
-                                .filter((t): t is TitleDetailDto => Boolean(t))
-                                .map((t) => ({
-                                  id: t.id,
-                                  slug: t.slug,
-                                  type: t.type,
-                                  title: t.title,
-                                  synopsis: t.synopsis ?? null,
-                                  maturityRating: t.maturityRating,
-                                })),
-                      };
-                      return (
-                        <div data-testid="exp-preview-card-slider">
-                          <MainCardSlider section={previewSection} />
-                        </div>
-                      );
-                    })()}
-                    {activePreviewSections.length === 0 ? (
-                      <p style={{ margin: 0 }}>No sections configured yet.</p>
-                    ) : (
-                      <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "8px" }}>
-                        {activePreviewSections.map((sec) => {
-                          const items = resolvePreviewItemsForSection(
-                            sec,
-                            titlesById,
-                            collectionsById,
-                          );
-                          return (
-                            <li key={sec.id}>
-                              <strong>{sec.title || SECTION_TYPE_META[sec.type].label}</strong>{" "}
-                              <span style={{ color: "var(--text-muted)" }}>
-                                [{SECTION_TYPE_META[sec.type].badge}]
-                              </span>{" "}
-                              — {items.length} item(s)
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-              </Card>
-            </div>
           </div>
 
-          {/* RIGHT PANE: Contextual Section Properties Inspector + Media Picker + Rollback */}
-          <div style={{ display: "grid", gap: "14px", alignContent: "start" }}>
-            <Card title="Section Properties Inspector">
+          {/* RIGHT PANE: Contextual Widget Properties + Media Picker + Rollback */}
+          <div className="exp-pane-sticky" style={{ display: "grid", gap: "14px", alignContent: "start" }}>
+            <Card title="Widget Properties">
               <div data-testid="exp-properties-inspector" style={{ display: "grid", gap: "12px" }}>
                 {!selectedSection ? (
                   <p style={{ margin: 0, color: "var(--text-muted)" }}>
@@ -954,6 +1022,26 @@ export default function ExperienceStudioPage(): JSX.Element {
                   </p>
                 ) : (
                   <>
+                    <div className="exp-props-tabs" role="tablist" aria-label="Widget property groups">
+                      {([
+                        { id: "content", label: "Content" },
+                        { id: "layout", label: "Layout" },
+                        { id: "data", label: "Data" },
+                        { id: "media", label: "Media" },
+                      ] as const).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={propsTab === tab.id}
+                          className="admin-tab"
+                          data-active={propsTab === tab.id ? "true" : "false"}
+                          onClick={() => setPropsTab(tab.id)}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                       <span className="exp-section-type-badge">
                         {SECTION_TYPE_META[selectedSection.type].label}
@@ -963,13 +1051,16 @@ export default function ExperienceStudioPage(): JSX.Element {
                       </span>
                     </div>
 
+                    <div className="exp-props-panel" hidden={propsTab !== "content"}>
                     <Input
                       label="Section heading"
                       name="inspectorTitle"
                       value={selectedSection.title}
                       onChange={(e) => updateSection(selectedSection.id, { title: e.target.value })}
                     />
+                    </div>
 
+                    <div className="exp-props-panel" hidden={propsTab !== "layout"}>
                     <div className="exp-section-fields">
                       <label style={{ display: "grid", gap: "4px" }}>
                         <span>Card style</span>
@@ -1043,7 +1134,9 @@ export default function ExperienceStudioPage(): JSX.Element {
                         />
                       </div>
                     ) : null}
+                    </div>
 
+                    <div className="exp-props-panel" hidden={propsTab !== "content"}>
                     {selectedSection.type === "top_ten_slider" ? (
                       <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <input
@@ -1167,7 +1260,9 @@ export default function ExperienceStudioPage(): JSX.Element {
                         ))}
                       </div>
                     ) : null}
+                    </div>
 
+                    <div className="exp-props-panel" hidden={propsTab !== "data"}>
                     <label style={{ display: "grid", gap: "4px" }}>
                       <span>Bind Catalog Collection (optional)</span>
                       <select
@@ -1186,10 +1281,12 @@ export default function ExperienceStudioPage(): JSX.Element {
                         ))}
                       </select>
                     </label>
+                    </div>
                   </>
                 )}
 
                 {/* Visual Media & Metadata Link Picker */}
+                {propsTab === "media" ? (
                 <div style={{ borderTop: "1px solid var(--border)", paddingTop: "10px", display: "grid", gap: "8px" }}>
                   <strong>Media Library Picker &amp; Metadata</strong>
                   <div style={{ display: "grid", gap: "6px" }}>
@@ -1261,6 +1358,7 @@ export default function ExperienceStudioPage(): JSX.Element {
                     </div>
                   )}
                 </div>
+                ) : null}
               </div>
             </Card>
 
@@ -1299,6 +1397,218 @@ export default function ExperienceStudioPage(): JSX.Element {
             </div>
           </div>
         </div>
+        {previewOpen ? (
+          <div
+            className="exp-device-preview-modal-backdrop"
+            onClick={() => setPreviewOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Device layout preview"
+              className="exp-device-preview-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="admin-popover-head" style={{ marginBottom: "12px" }}>
+                <strong>Device Layout Preview</strong>
+                <div
+                  className="exp-device-icon-group"
+                  role="group"
+                  aria-label="Preview viewport mode"
+                >
+                  {([
+                    { id: "desktop", label: "Desktop preview", Icon: MonitorDeviceIcon },
+                    { id: "mobile", label: "Mobile preview", Icon: MobileDeviceIcon },
+                    { id: "tablet", label: "Tablet preview", Icon: TabletDeviceIcon },
+                    { id: "tv", label: "TV preview", Icon: TvDeviceIcon },
+                  ] as const).map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`admin-icon-action${previewDevice === id ? " admin-icon-action--cta" : ""}`}
+                      aria-label={label}
+                      aria-pressed={previewDevice === id}
+                      title={label}
+                      data-hint={label}
+                      data-hint-pos="bottom"
+                      onClick={() => setPreviewDevice(id)}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="admin-icon-action"
+                  aria-label="Close device preview"
+                  title="Close device preview"
+                  onClick={() => setPreviewOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              {loadingExperience ? (
+                <div aria-busy="true" style={{ display: "grid", gap: "8px" }}>
+                  <Skeleton height={48} />
+                  <Skeleton height={48} />
+                </div>
+              ) : loadError ? (
+                <div style={{ display: "grid", gap: "10px" }}>
+                  <Toast tone="danger" message={loadError} />
+                  <div>
+                    <Button variant="secondary" onClick={() => void loadWorkspace({ explicitQuery: false })}>
+                      Retry Loading Experience
+                    </Button>
+                  </div>
+                </div>
+              ) : previewDevice === "tv" ? (
+                <div className="tv-safe-frame" data-testid="device-preview-tv">
+                  <strong>10-Foot TV Safe-Area Preview (5% overscan margin · D-Pad Focus)</strong>
+                  {activePreviewSections.length === 0 ? (
+                    <p style={{ margin: 0 }}>No TV rails published yet.</p>
+                  ) : (
+                    activePreviewSections.map((sec) => {
+                      const items = resolvePreviewItemsForSection(sec, titlesById, collectionsById);
+                      return (
+                        <div key={sec.id} style={{ display: "grid", gap: "8px" }}>
+                          <div>
+                            <strong>{sec.title}</strong>{" "}
+                            <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                              ({SECTION_TYPE_META[sec.type].badge})
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                            {items.map((item) => (
+                              <div key={item.id} className="tv-focus-card" tabIndex={0}>
+                                <strong>{item.title}</strong>
+                                <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                                  16:9 TV Card · {item.maturityRating}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              ) : (
+                <div
+                  data-testid={`device-preview-${previewDevice}`}
+                  className={
+                    previewDevice === "mobile"
+                      ? "exp-device-frame exp-device-frame--mobile"
+                      : previewDevice === "tablet"
+                        ? "exp-device-frame exp-device-frame--tablet"
+                        : "exp-device-frame exp-device-frame--desktop"
+                  }
+                >
+                  <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                    Rendering {previewDevice} layout preview for /{pageSlug} ({activePreviewSections.length} section(s))
+                  </p>
+                  {(() => {
+                    const heroSection = activePreviewSections.find(
+                      (s) => s.type === "main_banner" || s.type === "hero_banner",
+                    );
+                    if (heroSection) {
+                      const previewItems = resolvePreviewItemsForSection(
+                        heroSection,
+                        titlesById,
+                        collectionsById,
+                      );
+                      const firstItem = heroSection.items[0];
+                      const previewSection: ExperienceSectionDto = {
+                        ...heroSection,
+                        items: firstItem
+                          ? heroSection.items
+                          : previewItems
+                              .map((item) => item.id)
+                              .map((id) => titlesById.get(id))
+                              .filter((t): t is TitleDetailDto => Boolean(t))
+                              .map((t) => ({
+                                id: t.id,
+                                slug: t.slug,
+                                type: t.type,
+                                title: t.title,
+                                synopsis: t.synopsis ?? null,
+                                maturityRating: t.maturityRating,
+                              })),
+                      };
+                      return (
+                        <div data-testid="exp-preview-hero-banner">
+                          <MainHeroBanner section={previewSection} />
+                        </div>
+                      );
+                    }
+                    return heroCatalogTitle ? (
+                      <div className="exp-preview-hero">
+                        <span className="exp-section-type-badge">HERO</span>
+                        <strong>{heroCatalogTitle.title}</strong>
+                      </div>
+                    ) : null;
+                  })()}
+                  {(() => {
+                    const sliderSection = activePreviewSections.find(
+                      (s) => s.type === "main_card_slider" || s.type === "hero_carousel",
+                    );
+                    if (!sliderSection) return null;
+                    const previewItems = resolvePreviewItemsForSection(
+                      sliderSection,
+                      titlesById,
+                      collectionsById,
+                    );
+                    const previewSection: ExperienceSectionDto = {
+                      ...sliderSection,
+                      items:
+                        sliderSection.items.length > 0
+                          ? sliderSection.items
+                          : previewItems
+                              .map((item) => item.id)
+                              .map((id) => titlesById.get(id))
+                              .filter((t): t is TitleDetailDto => Boolean(t))
+                              .map((t) => ({
+                                id: t.id,
+                                slug: t.slug,
+                                type: t.type,
+                                title: t.title,
+                                synopsis: t.synopsis ?? null,
+                                maturityRating: t.maturityRating,
+                              })),
+                    };
+                    return (
+                      <div data-testid="exp-preview-card-slider">
+                        <MainCardSlider section={previewSection} />
+                      </div>
+                    );
+                  })()}
+                  {activePreviewSections.length === 0 ? (
+                    <p style={{ margin: 0 }}>No sections configured yet.</p>
+                  ) : (
+                    <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "8px" }}>
+                      {activePreviewSections.map((sec) => {
+                        const items = resolvePreviewItemsForSection(
+                          sec,
+                          titlesById,
+                          collectionsById,
+                        );
+                        return (
+                          <li key={sec.id}>
+                            <strong>{sec.title || SECTION_TYPE_META[sec.type].label}</strong>{" "}
+                            <span style={{ color: "var(--text-muted)" }}>
+                              [{SECTION_TYPE_META[sec.type].badge}]
+                            </span>{" "}
+                            — {items.length} item(s)
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
     </AdminShell>
   );

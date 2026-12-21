@@ -49,7 +49,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
       const existing = bySlug.get(p.pageSlug);
       bySlug.set(p.pageSlug, {
         slug: p.pageSlug,
-        label: existing?.label ?? p.pageSlug,
+        label: existing?.label ?? (p.pageName?.trim() || p.pageSlug),
         status: p.status,
       });
     }
@@ -67,7 +67,9 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
     const client = createAdminApiClient();
     try {
       const [pagesRes, navRes] = await Promise.all([
-        client.adminListExperiencePages(platform),
+        platform === "all"
+          ? client.adminListExperiencePages()
+          : client.adminListExperiencePages(platform),
         client.adminGetExperienceNavigation(platform),
       ]);
       setPages(pagesRes.data ?? []);
@@ -258,7 +260,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
 
   return (
     <AdminShell title="Header & Menus" requiredRoles={["content_editor", "super_admin"]}>
-      <div style={{ display: "grid", gap: "16px" }}>
+      <div className="exp-pages-fullwidth" style={{ display: "grid", gap: "16px" }}>
         {/* Live 3-Part Client Header Preview */}
         <Card title="Live 3-Part Client Header Preview (Logo · Navigation Tree · Action Area)">
           <div style={{ display: "grid", gap: "12px" }}>
@@ -357,27 +359,38 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
               <div data-testid="wp-pages-browser" style={{ display: "grid", gap: "12px" }}>
                 <div style={{ display: "grid", gap: "6px" }}>
                   <strong style={{ fontSize: "0.85rem" }}>Pages (Click to add to Menu)</strong>
-                  {browsablePages.map((p) => (
-                    <div key={p.slug} className="exp-picker-row">
-                      <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={selectedSlugs.has(p.slug)}
-                          onChange={() => togglePageChoice(p.slug)}
-                        />
-                        <span>
-                          <strong>{p.label}</strong>{" "}
-                          <code style={{ fontSize: "0.78rem" }}>/{p.slug}</code>
-                        </span>
-                      </label>
-                      <Link
-                        href={`/experience/studio?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(p.slug)}`}
-                        className="admin-header-chip-btn"
-                      >
-                        Edit
-                      </Link>
-                    </div>
-                  ))}
+                  <div
+                    data-testid="wp-pages-list"
+                    style={{
+                      display: "grid",
+                      gap: "6px",
+                      maxHeight: "min(46vh, 420px)",
+                      overflowY: "auto",
+                      paddingRight: "4px",
+                    }}
+                  >
+                    {browsablePages.map((p) => (
+                      <div key={p.slug} className="exp-picker-row">
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedSlugs.has(p.slug)}
+                            onChange={() => togglePageChoice(p.slug)}
+                          />
+                          <span>
+                            <strong>{p.label}</strong>{" "}
+                            <code style={{ fontSize: "0.78rem" }}>/{p.slug}</code>
+                          </span>
+                        </label>
+                        <Link
+                          href={`/experience/studio?platform=${encodeURIComponent(platform)}&pageSlug=${encodeURIComponent(p.slug)}`}
+                          className="admin-header-chip-btn"
+                        >
+                          Edit
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
                   <Button type="button" variant="secondary" onClick={addSelectedPagesToMenu}>
                     Add Selected to Menu
                   </Button>

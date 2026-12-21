@@ -206,12 +206,15 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
   await page.getByRole("button", { name: "Create Draft Title" }).click();
   await expect(page.getByText(/Created draft title Live Admin Episode 1/i)).toBeVisible();
 
-  await page.getByRole("button", { name: "Load Categories & Collections" }).click();
-  await page.getByLabel("Collection title", { exact: true }).fill("Live Sci-Fi Vault");
-  await page.getByLabel("Collection slug").fill("live-sci-fi-vault");
-  await page.getByLabel("Collection title IDs (comma-separated UUIDs)").fill(publishedTitleId);
-  await page.getByRole("button", { name: "Save Collection" }).click();
-  await expect(page.getByText("Live Sci-Fi Vault", { exact: true })).toBeVisible();
+  // CR-036: standalone Categories & Collections page removed. Assign the
+  // published title to a collection on its edit page instead (the live
+  // stack seeds no collections, so assert the empty-state affordance).
+  await expect(page.getByRole("link", { name: "Categories & Collections" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit Live Admin Premiere Cut" }).click();
+  await expect(page.getByRole("button", { name: /Collections(\s|$)/ })).toBeVisible();
+  await page.getByRole("button", { name: /Collections(\s|$)/ }).click();
+  await expect(page.getByText("No collections found.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Categories(\s|$)/ })).toBeVisible();
 
   // 4b. Media Queue (/jobs): Dock -> Streaming Infra -> Sidebar -> Media Queue
   await dock.getByRole("button", { name: "Streaming Infra" }).click();
@@ -307,6 +310,7 @@ test("CR-006, CR-007 & CR-013 Live Stack Admin Panel E2E (Order 14 -> 1 -> 2): P
     .getByRole("button", { name: "Mix" })
     .click();
   await page.getByLabel("Target platform").selectOption("tv");
+  await page.getByRole("button", { name: "Open TV preview" }).click();
   await expect(page.getByTestId("device-preview-tv")).toBeVisible();
   await expect(page.getByTestId("device-preview-tv").getByText("Live Editorial Spotlights")).toBeVisible();
 

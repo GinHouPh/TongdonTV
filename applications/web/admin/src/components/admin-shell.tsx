@@ -50,10 +50,36 @@ function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
 
 function getContextAction(
   dockId: string,
+  activeLevel2Id?: string,
+  pathname: string = "",
 ): { label: string; href: string } {
   switch (dockId) {
-    case "content":
-      return { label: "+ New Title", href: "/content/new" };
+    case "content": {
+      // CR-038: "+ New Title" is scoped to the active library (never silently
+      // Movies) and Person gets its own creation entry.
+      if (activeLevel2Id === "cnt-person" || pathname.startsWith("/content/person")) {
+        return { label: "+ New Person", href: "/content/persons/new" };
+      }
+      const libraryByLevel2: Record<string, string> = {
+        "cnt-movies": "movies",
+        "cnt-tv": "tv",
+        "cnt-live": "live",
+        "cnt-videos": "videos",
+        "cnt-shorts": "shorts",
+      };
+      const library =
+        libraryByLevel2[activeLevel2Id ?? ""] ??
+        (pathname.includes("/tv")
+          ? "tv"
+          : pathname.includes("/live")
+            ? "live"
+            : pathname.includes("/videos")
+              ? "videos"
+              : pathname.includes("/shorts")
+                ? "shorts"
+                : "movies");
+      return { label: "+ New Title", href: `/content/new?library=${library}` };
+    }
     case "experience":
       return { label: "10-Foot Preview", href: "/experience/studio?platform=tv" };
     case "infra":
@@ -212,7 +238,7 @@ export function AdminShell({
   }, [visibleDockModules, roles, quickJumpQuery]);
 
   const showSubSidebar = subSidebarOpen && activeLevel2.level3.length > 0;
-  const contextAction = getContextAction(activeDock.id);
+  const contextAction = getContextAction(activeDock.id, activeLevel2.id, pathname);
   const operatorInitials = (user?.email ?? "OP").slice(0, 2).toUpperCase();
 
   function handleSelectDock(mod: Level1DockModule) {
@@ -256,7 +282,6 @@ export function AdminShell({
             {!sidebarCollapsed ? (
               <span className="admin-logo-text">
                 <span className="admin-logo-name">TongdonTV</span>
-                <span className="admin-logo-sub">Admin Studio</span>
               </span>
             ) : null}
           </button>
@@ -325,7 +350,6 @@ export function AdminShell({
         <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
           <div className="admin-subsidebar-head">
             <div>
-              <span className="admin-subsidebar-kicker">Level 3 · Sections</span>
               <p className="admin-subsidebar-title">{activeLevel2.label}</p>
             </div>
             <button
@@ -352,7 +376,6 @@ export function AdminShell({
                   onClick={() => handleSelectLevel3(item)}
                 >
                   <span className="admin-subsidebar-item-title">{item.label}</span>
-                  <span className="admin-subsidebar-item-desc">{item.description}</span>
                 </Link>
               );
             })}
@@ -380,8 +403,12 @@ export function AdminShell({
                   </>
                 ) : null}
               </nav>
-              <h1 className="admin-header-title">
-                {dockOverrideId && activeDock.id !== routeResolvedDock.id ? activeDock.label : title}
+              {/* CR-038: header is breadcrumbs-only — the duplicated H1 title
+                  row was removed; `title` stays for document semantics. */}
+              <h1 className="sr-only">
+                {dockOverrideId && activeDock.id !== routeResolvedDock.id
+                  ? activeDock.label
+                  : title}
               </h1>
             </div>
           </div>

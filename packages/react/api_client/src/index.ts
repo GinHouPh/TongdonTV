@@ -7,7 +7,10 @@ import type {
   AuditEventDto,
   AuthTokensResponse,
   BusinessAnalyticsDto,
+  BulkDeleteResultDto,
   CastCrewMemberDto,
+  CategoryDto,
+  CategoryWriteDto,
   CheckoutResponseDto,
   CommerceSummaryDto,
   ContentCollectionDto,
@@ -39,6 +42,8 @@ import type {
   MetadataImportSearchResultDto,
   MetadataImportTitleDetailDto,
   PaginatedResponse,
+  PersonDto,
+  PersonWriteDto,
   PlanDto,
   PlaybackAuthorizationDto,
   ProfileDto,
@@ -51,8 +56,13 @@ import type {
   SecurityPolicyStatusDto,
   StreamingAnalyticsDto,
   SubscriptionDto,
+  GenreDto,
+  GenreWriteDto,
+  TagDto,
+  TagWriteDto,
   TerritoryRightDto,
   TitleDetailDto,
+  TitleMetadataDto,
   TitleSummaryCountsDto,
   TitleSummaryDto,
 } from "@tongdontv/react-shared-models";
@@ -83,6 +93,12 @@ export interface TongdonApiClientOptions {
   baseUrl?: string | undefined;
   fetchImpl?: typeof fetch | undefined;
   getAccessToken?: (() => string | null | undefined) | undefined;
+  /**
+   * Called once when an authenticated request returns 401 so the host app can
+   * exchange its refresh token for a new access token and retry transparently.
+   * Return the new access token, or null when refresh is not possible.
+   */
+  refreshAccessToken?: (() => Promise<string | null>) | undefined;
 }
 
 export class TongdonApiClient {
@@ -90,11 +106,13 @@ export class TongdonApiClient {
   private readonly fetchImpl: typeof fetch;
   private accessToken: string | null = null;
   private readonly getAccessTokenFn?: (() => string | null | undefined) | undefined;
+  private readonly refreshAccessTokenFn?: (() => Promise<string | null>) | undefined;
 
   constructor(options: TongdonApiClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.getAccessTokenFn = options.getAccessToken;
+    this.refreshAccessTokenFn = options.refreshAccessToken;
   }
 
   setAccessToken(token: string | null): void {
@@ -131,11 +149,24 @@ export class TongdonApiClient {
       headers.authorization = `Bearer ${token}`;
     }
 
-    const res = await this.fetchImpl(targetUrl, {
-      method,
-      headers,
-      ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-    });
+    const send = (): Promise<Response> =>
+      this.fetchImpl(targetUrl, {
+        method,
+        headers,
+        ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      });
+
+    let res = await send();
+
+    // Expired access token (15-minute TTL): refresh once and replay the request
+    // instead of surfacing "Invalid or expired access token" to the operator.
+    if (res.status === 401 && options?.auth !== false && this.refreshAccessTokenFn) {
+      const freshToken = await this.refreshAccessTokenFn().catch(() => null);
+      if (freshToken) {
+        headers.authorization = `Bearer ${freshToken}`;
+        res = await send();
+      }
+    }
 
     if (res.status === 204) {
       return undefined as T;
@@ -409,6 +440,34 @@ export class TongdonApiClient {
     return this.request("POST", "/api/v1/admin/titles/bulk-delete", { body: input });
   }
 
+  adminBulkTransitionTitles(input: {
+    ids: string[];
+    targetStatus: "review" | "approved" | "scheduled" | "published" | "draft";
+    publishAt?: string;
+  }): Promise<{
+    data: Array<{
+      id: string;
+      status: "updated" | "error";
+      error?: string;
+      blockers?: string[];
+    }>;
+  }> {
+    return this.request("POST", "/api/v1/admin/titles/bulk-transition", { body: input });
+  }
+
+  adminBulkUpsertTerritoryRights(input: {
+    ids: string[];
+    countryCodes: string[];
+    accessType?: "svod" | "tvod" | "avod" | "free";
+    validFrom?: string;
+    validUntil?: string | null;
+    isAllowed?: boolean;
+  }): Promise<{
+    data: Array<{ id: string; status: "updated" | "error"; countriesUpdated?: number; error?: string }>;
+  }> {
+    return this.request("POST", "/api/v1/admin/titles/bulk-territories", { body: input });
+  }
+
   adminImportTitlesCsv(input: {
     rows: Array<{
       slug: string;
@@ -494,8 +553,12 @@ export class TongdonApiClient {
     relatedTitleIds?: string[];
     streamUrl?: string | null;
     channelNumber?: string | null;
+    /** TMDb-aligned descriptive metadata, sent as flat body fields
+     *  (mirrors TitleMetadataDto; same field set as provider imports). */
+    metadata?: TitleMetadataDto;
   }): Promise<{ data: TitleDetailDto }> {
-    return this.request("POST", "/api/v1/admin/titles", { body: input });
+    const { metadata, ...rest } = input;
+    return this.request("POST", "/api/v1/admin/titles", { body: { ...rest, ...metadata } });
   }
 
   adminUpdateTitle(
@@ -512,10 +575,14 @@ export class TongdonApiClient {
       relatedTitleIds?: string[];
       streamUrl?: string | null;
       channelNumber?: string | null;
+      /** TMDb-aligned descriptive metadata, sent as flat body fields
+       *  (mirrors TitleMetadataDto; omitted fields keep stored values). */
+      metadata?: TitleMetadataDto;
       version: number;
     },
   ): Promise<{ data: TitleDetailDto }> {
-    return this.request("PATCH", `/api/v1/admin/titles/${id}`, { body: input });
+    const { metadata, ...rest } = input;
+    return this.request("PATCH", `/api/v1/admin/titles/${id}`, { body: { ...rest, ...metadata } });
   }
 
   adminUpsertTerritoryRight(
@@ -568,6 +635,121 @@ export class TongdonApiClient {
     return this.request("POST", `/api/v1/admin/titles/${id}/preview-playback`, {
       body: preferredProtocol ? { preferredProtocol } : {},
     });
+  }
+
+  adminListPersons(params?: {
+    q?: string;
+    status?: "draft" | "published";
+    categoryId?: string;
+    tagId?: string;
+    sort?: "name" | "createdAt" | "updatedAt" | "status";
+    order?: "asc" | "desc";
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<PersonDto>> {
+    const query: Record<string, string | number | undefined> = {
+      q: params?.q,
+      status: params?.status,
+      categoryId: params?.categoryId,
+      tagId: params?.tagId,
+      sort: params?.sort,
+      order: params?.order,
+      page: params?.page,
+      limit: params?.limit,
+    };
+    return this.request("GET", "/api/v1/admin/persons", params ? { query } : undefined);
+  }
+
+  adminGetPerson(id: string): Promise<{ data: PersonDto }> {
+    return this.request("GET", `/api/v1/admin/persons/${id}`);
+  }
+
+  adminCreatePerson(input: PersonWriteDto): Promise<{ data: PersonDto }> {
+    return this.request("POST", "/api/v1/admin/persons", { body: input });
+  }
+
+  adminUpdatePerson(id: string, input: Partial<PersonWriteDto>): Promise<{ data: PersonDto }> {
+    return this.request("PATCH", `/api/v1/admin/persons/${id}`, { body: input });
+  }
+
+  adminDeletePerson(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/persons/${id}`);
+  }
+
+  adminBulkDeletePersons(ids: string[]): Promise<{ data: BulkDeleteResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/persons/bulk-delete", { body: { ids } });
+  }
+
+  adminListCategories(params?: { q?: string }): Promise<{ data: CategoryDto[] }> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/categories",
+      params ? { query: { q: params.q } } : undefined,
+    );
+  }
+
+  adminCreateCategory(input: CategoryWriteDto): Promise<{ data: CategoryDto }> {
+    return this.request("POST", "/api/v1/admin/categories", { body: input });
+  }
+
+  adminUpdateCategory(id: string, input: Partial<CategoryWriteDto>): Promise<{ data: CategoryDto }> {
+    return this.request("PATCH", `/api/v1/admin/categories/${id}`, { body: input });
+  }
+
+  adminDeleteCategory(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/categories/${id}`);
+  }
+
+  adminBulkDeleteCategories(ids: string[]): Promise<{ data: BulkDeleteResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/categories/bulk-delete", { body: { ids } });
+  }
+
+  adminListTags(params?: { q?: string }): Promise<{ data: TagDto[] }> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/tags",
+      params ? { query: { q: params.q } } : undefined,
+    );
+  }
+
+  adminCreateTag(input: TagWriteDto): Promise<{ data: TagDto }> {
+    return this.request("POST", "/api/v1/admin/tags", { body: input });
+  }
+
+  adminUpdateTag(id: string, input: Partial<TagWriteDto>): Promise<{ data: TagDto }> {
+    return this.request("PATCH", `/api/v1/admin/tags/${id}`, { body: input });
+  }
+
+  adminDeleteTag(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/tags/${id}`);
+  }
+
+  adminBulkDeleteTags(ids: string[]): Promise<{ data: BulkDeleteResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/tags/bulk-delete", { body: { ids } });
+  }
+
+  adminListGenres(params?: { q?: string }): Promise<{ data: GenreDto[] }> {
+    return this.request(
+      "GET",
+      "/api/v1/admin/genres",
+      params ? { query: { q: params.q } } : undefined,
+    );
+  }
+
+  adminCreateGenre(input: GenreWriteDto): Promise<{ data: GenreDto }> {
+    return this.request("POST", "/api/v1/admin/genres", { body: input });
+  }
+
+  adminUpdateGenre(id: string, input: Partial<GenreWriteDto>): Promise<{ data: GenreDto }> {
+    return this.request("PATCH", `/api/v1/admin/genres/${id}`, { body: input });
+  }
+
+  adminDeleteGenre(id: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/admin/genres/${id}`);
+  }
+
+  adminBulkDeleteGenres(ids: string[]): Promise<{ data: BulkDeleteResultDto[] }> {
+    return this.request("POST", "/api/v1/admin/genres/bulk-delete", { body: { ids } });
   }
 
   adminGetExperience(params?: {

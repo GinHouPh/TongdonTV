@@ -1315,13 +1315,14 @@ void main() {
     expect(find.byKey(const ValueKey('desktop-card-fallback-movies-all-cat-1')),
         findsOneWidget);
 
-    // A published Live TV layout is authoritative too: its banner-only layout
-    // does not fall back to the 22 category chips.
+    // A placeholder-only Live TV layout (the default starter page binds no
+    // content) does not hide the built-in Live TV schedule screen.
     await tester
         .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-hero-authored-live-banner')),
-        findsOneWidget);
+        findsNothing);
     expect(find.text('Live TV Categories'), findsNothing);
     expect(
         find.byKey(const ValueKey('desktop-chip-fallback-live-categories-0')),
@@ -1654,5 +1655,46 @@ void main() {
     // Dispose the real-time ticker before the test ends.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'published Live TV layout with bound content stays authoritative over the built-in screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'live-tv') {
+          return bootstrapJson(
+            pageSlug: 'live-tv',
+            sections: [
+              {
+                'id': 'authored-live-banner',
+                'type': 'main_banner',
+                'title': 'Live TV',
+                'headline': 'Admin Live TV',
+                'items': [
+                  titleJson(id: 'live-1', slug: 'live-one', title: 'Live One'),
+                ],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('desktop-hero-authored-live-banner')),
+        findsOneWidget);
+    expect(find.text('Admin Live TV'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsNothing);
   });
 }

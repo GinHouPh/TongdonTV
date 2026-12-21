@@ -20,19 +20,17 @@ import {
   type ImportResultsViewMode,
 } from "./import-results";
 
-type SearchTab = "title" | "id" | "movies-tv" | "bulk";
+type SearchTab = "title" | "id" | "bulk";
 
 const SEARCH_TABS_TMDB: readonly { id: SearchTab; label: string }[] = [
   { id: "title", label: "Title" },
   { id: "id", label: "ID" },
-  { id: "movies-tv", label: "Movie / TV Show" },
   { id: "bulk", label: "Bulk Import by ID" },
 ];
 
 const SEARCH_TABS_OMDB: readonly { id: SearchTab; label: string }[] = [
   { id: "title", label: "Title" },
   { id: "id", label: "ID" },
-  { id: "movies-tv", label: "Movie / TV Show" },
   { id: "bulk", label: "Bulk Import by IMDb ID" },
 ];
 
@@ -61,10 +59,10 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   const providerName = isTmdb ? "TMDb" : "OMDb";
   const scopedMediaType = library ? libraryProviderMediaType(library) : undefined;
   const supported = scopedMediaType !== undefined && scopedMediaType !== null;
-  // Legacy standalone pages pass no library: unchanged (all tabs available).
-  const tabs = (isTmdb ? SEARCH_TABS_TMDB : SEARCH_TABS_OMDB).filter((t) =>
-    library && library.id !== "movies" && library.id !== "tv" ? t.id !== "movies-tv" : true,
-  );
+  // Movies and TV Shows have separate import pages (library scope pins the
+  // provider media type), so there is no mixed Movie/TV tab: the Title tab
+  // searches within the current library's type.
+  const tabs = isTmdb ? SEARCH_TABS_TMDB : SEARCH_TABS_OMDB;
 
   const [tab, setTab] = useState<SearchTab>("title");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -84,11 +82,6 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   const [importingId, setImportingId] = useState<string | null>(null);
   const [importingSelection, setImportingSelection] = useState(false);
   const [confirmResult, setConfirmResult] = useState<MetadataImportSearchResultDto | null>(null);
-
-  // Movie/TV tab radio choice (scoped libraries default to their own type)
-  const [moviesTvChoice, setMoviesTvChoice] = useState<MetadataImportMediaType>(
-    scopedMediaType ?? "movie",
-  );
 
   // ID tab
   const [providerId, setProviderId] = useState("");
@@ -125,7 +118,7 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
     setErrorMessage(null);
     // Per-tab state must not leak: clear the other tabs' inputs/results so a
     // stale query or bulk list can't be submitted against the wrong tab.
-    if (next !== "title" && next !== "movies-tv") {
+    if (next !== "title") {
       setQuery("");
       setResults([]);
       setSearched(false);
@@ -503,58 +496,6 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
                 ? "Numeric TMDb id only. Pick Movie or TV Show so the right detail endpoint is used."
                 : "IMDb id (tt…) only. The media type is detected from the OMDb record."}
             </p>
-          </section>
-        ) : null}
-
-        {tab === "movies-tv" ? (
-          <section
-            id={`${source}-panel-movies-tv`}
-            role="tabpanel"
-            aria-labelledby={`${source}-tab-movies-tv`}
-            className="admin-stack-md"
-          >
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runSearch(moviesTvChoice);
-              }}
-              className="admin-form-grid-2"
-            >
-              <Input
-                label={`Search ${providerName} by title`}
-                name={`${source}MoviesTvQuery`}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="The Matrix"
-              />
-              <fieldset className="admin-stack-sm">
-                <legend className="td-label">Media type</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name={`${source}MediaTypeChoice`}
-                    value="movie"
-                    checked={moviesTvChoice === "movie"}
-                    onChange={() => setMoviesTvChoice("movie")}
-                  />{" "}
-                  Movie
-                </label>{" "}
-                <label>
-                  <input
-                    type="radio"
-                    name={`${source}MediaTypeChoice`}
-                    value="series"
-                    checked={moviesTvChoice === "series"}
-                    onChange={() => setMoviesTvChoice("series")}
-                  />{" "}
-                  TV Show
-                </label>
-              </fieldset>
-              <Button type="submit" loading={searching} hint={`Search ${providerName}`}>
-                Search {providerName}
-              </Button>
-            </form>
-            {renderResults()}
           </section>
         ) : null}
 

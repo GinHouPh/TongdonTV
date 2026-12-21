@@ -18,11 +18,9 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     // Import is a root level-2 entry (Content Studio > Import) whose level-3s
     // scope it per library — it is not nested under any single library.
     expect(level2).toContainEqual({ label: "Import", href: "/content/import-wizard" });
-    // Collections lives on its own routed page; Assets group remains.
-    expect(level2).toContainEqual({
-      label: "Categories & Collections",
-      href: "/content/collections",
-    });
+    // CR-037: Collections management lives on its own page reached per
+    // library (level-3 ?from= entries) — not a standalone level-2 entry.
+    expect(level2.some((i) => i.href === "/content/collections")).toBe(false);
     expect(level2.map((i) => i.label)).toContain("Media Assets Manager");
   });
 
@@ -67,8 +65,36 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     }
   });
 
+  it("CR-037: puts Collections, Genres & Tags level-3 entries under every library", () => {
+    const level3Of = (label: string) =>
+      content.level2.find((i) => i.label === label)?.level3 ?? [];
+    const cases: Array<[string, string]> = [
+      ["Movies", "movies"],
+      ["TV Shows", "tv"],
+      ["Live TV", "live"],
+      ["Videos", "videos"],
+      ["Shorts", "shorts"],
+    ];
+    for (const [label, libraryId] of cases) {
+      const items = level3Of(label);
+      expect(
+        items.some((i) => i.label === "Collections" && i.href === `/content/collections?from=${libraryId}`),
+        `${label} Collections entry`,
+      ).toBe(true);
+      expect(
+        items.some((i) => i.label === "Genres" && i.href === `/content/genres?from=${libraryId}`),
+        `${label} Genres entry`,
+      ).toBe(true);
+      expect(
+        items.some((i) => i.label === "Tags" && i.href === `/content/tags?from=${libraryId}`),
+        `${label} Tags entry`,
+      ).toBe(true);
+    }
+  });
+
   it("has no dead Publishing Workflow (WF-001) menu entries", () => {
-    // WF-001's real surface is the title editor's "Publishing & WF-001" tab
+    // WF-001's real surface is the dedicated Publishing Workflow page
+    // (/content/publishing) plus the title editor's "Publishing & WF-001" tab
     // (/content/[id]?section=publishing). The old sidebar entries pointed at
     // ?section=workflow, which never existed on the library page — removed.
     const allHrefs: string[] = [];
@@ -79,7 +105,9 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
       }
     }
     expect(allHrefs.some((h) => h.includes("section=workflow"))).toBe(false);
-    expect(allHrefs.some((h) => /Publishing Workflow/i.test(h))).toBe(false);
+    // The one live Publishing Workflow entry must resolve to the real page.
+    expect(content.level2.map((i) => i.href)).toContain("/content/publishing");
+    expect(allHrefs.filter((h) => h === "/content/publishing").length).toBeGreaterThan(0);
   });
 
   it("removes the Content Library & Filters entry everywhere", () => {
@@ -102,8 +130,17 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     expect(resolveActiveLevel2(content, "/content/shorts").label).toBe("Shorts");
     // The import page resolves to the root Import level-2 (longest prefix).
     expect(resolveActiveLevel2(content, "/content/import-wizard").label).toBe("Import");
-    expect(resolveActiveLevel2(content, "/content/collections").label).toBe(
-      "Categories & Collections",
+    // CR-038: Person is independent of the Movies library — Person routes and
+    // the shared Categories/Genres/Tags/Collections managers resolve to Person.
+    expect(resolveActiveLevel2(content, "/content/collections").label).toBe("Person");
+    expect(resolveActiveLevel2(content, "/content/genres").label).toBe("Person");
+    expect(resolveActiveLevel2(content, "/content/tags").label).toBe("Person");
+    expect(resolveActiveLevel2(content, "/content/persons").label).toBe("Person");
+    expect(resolveActiveLevel2(content, "/content/publishing").label).toBe(
+      "Publishing Workflow",
+    );
+    expect(resolveActiveLevel2(content, "/content/publishing").label).toBe(
+      "Publishing Workflow",
     );
     expect(resolveActiveLevel2(content, "/content").label).toBe("Movies");
   });

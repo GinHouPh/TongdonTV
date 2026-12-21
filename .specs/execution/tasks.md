@@ -1793,6 +1793,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
 **Review required:** no   **Risk:** low
 
+### TASK-099: WF-001 Scheduled Publish & Rights-Expiry Worker (`CR-034`)
+**Slice:** S-010   **Lane:** media-publishing   **Complexity:** M
+**Governs:** CAP-003 · US-005 · DR-002 · DR-004
+**Objective:** Close the WF-001 automation gaps: add a periodic publish scheduler in the workers package (`applications/backend/workers/media/publish_scheduler.ts`, exported from `media/index.ts`) that (1) promotes `scheduled` titles with `publish_at <= now` to `published` only after re-evaluating the server-side publish blockers at fire time (ready `video_source`, primary artwork, ≥1 active allowed territory right), skipping + audit-logging titles whose blockers reappeared; (2) unpublishes `published` titles with no currently-active allowed territory right (all rights expired/not yet valid/disallowed) to `draft` (existing unpublished-equivalent; no `unpublished` enum/migration); (3) writes an append-only `system` audit event per automatic transition (DR-004) with `reason: scheduled_publish | rights_expired | publish_blocked`; (4) uses conditional optimistic updates (`WHERE editorial_status = <expected>`, version bump) so concurrent manual transitions and re-runs are safe no-ops. Postgres repository (pool queries over `titles`/`media_assets`/`territory_rights`/`audit_events`, batched sweep with `FOR UPDATE SKIP LOCKED` or equivalent) + in-memory repository parity, mirroring `transcode_worker.ts`; injectable clock/interval; redacted logging; no new dependencies, no API/schema/DTO changes.
+**Depends on:** TASK-014
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `domain/workflows.md` (`WF-001`), `domain/domain_rules.md` (Title editorial lifecycle, DR-002, DR-004), `domain/user_stories.md` (`US-005`), `state/change_requests.md` (`CR-034`), `implementation/backend_guide.md`, `implementation/infrastructure.md`
+**Context pack:** `applications/backend/workers/media/transcode_worker.ts` (repository interfaces, Postgres/InMemory parity, idempotency), `applications/backend/services/content/editorial.ts` (`evaluatePublishBlockers`, `EditorialStatus`), `applications/backend/api/src/modules/content/content.service.ts` (`transitionTitle` audit/redaction pattern), baseline schema `titles`/`media_assets`/`territory_rights`/`audit_events` (`applications/backend/api/migrations/20261212040000_baseline.sql`), workers `package.json` scripts (vitest config `media/vitest.config.ts`, eslint `media/eslint.config.mjs`).
+**Scope boundary:**
+  - INCLUDED: `applications/backend/workers/media/publish_scheduler.ts`, `applications/backend/workers/media/publish_scheduler.test.ts`, `applications/backend/workers/media/index.ts`
+  - EXCLUDED: `applications/backend/api/**`, `applications/backend/services/**`, `applications/web/**`, `applications/flutter/**`, `packages/**`, `e2e/**`, `infrastructure/**`
+**Tests first:** Failing-first Vitest against the in-memory repository: due scheduled title promotes when blockers pass; not-yet-due title untouched; due title with reappeared blocker stays `scheduled` with `publish_blocked` audit; published title with all rights expired → `draft` + audit; published title with ≥1 active right untouched; disallowed-only rights count as expired; re-run/idempotent second sweep changes nothing and adds no duplicate transitions; manual-transition race (status changed between list and update) is a safe no-op; every transition emits exactly one redacted system audit event (no secrets/PII in metadata).
+**Verification target:** `pnpm --filter @tongdontv/workers test && typecheck && lint && build` exits 0, plus `bash .specs/tools/specs.sh scope TASK-099` clean.
+**Done when:** Verification target passes, scope check clean, and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: baseline schema lacks a needed column/index for the sweep, or blocker semantics in `editorial.ts` cannot be reused without contract change
+**Review required:** yes   **Risk:** low
+
 
 
 
@@ -1833,6 +1851,42 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
 **Review required:** no   **Risk:** low
 
+### TASK-101: Per-item Categories, Collections, Genres & Tags on every Content Studio item; remove standalone Categories & Collections surface (`CR-036`)
+**Slice:** S-010   **Lane:** web-admin + api   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005
+**Objective:** Remove the standalone "Categories & Collections" Admin page/nav group (`/content/collections`, `cnt-collections`); add Category + Collections fields to the shared `/content/[id]` editor (all five libraries: Movies, TV Shows, Live TV, Videos, Shorts) copying the Person edit pattern (`content/persons/[id]/page.tsx` General card: Category dropdown from `adminListCategories()`, searchable Tag checkboxes from `adminListTags()`). Genres/Tags already exist there and stay. Backend: `titles.category_id` migration (FK to `categories`), `categoryId` + `collectionIds` accepted on title write (validated against existing category/collections), serialized in `metadata`, collection membership synced to canonical `collection_items`. Legacy `?section=collections` redirects to `/content`.
+**Depends on:** TASK-096
+**Required capabilities:** frontend, backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `state/change_requests.md` (`CR-036`)
+**Context pack:** Person General card (`content/persons/[id]/page.tsx` lines 423–488), shared editor Metadata categories (`content/[id]/page.tsx`), `content.schema.ts` `TitleWriteSchema`, `content.repository.ts` collections + `buildTitleValues`/`mapTitleRow`, `admin-navigation.ts` `cnt-collections`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/**`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/tests/**`, `applications/backend/api/src/modules/content/**`, `applications/backend/api/src/modules/taxonomy/**`, `applications/backend/api/migrations/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `e2e/tests/admin-live.spec.ts`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-101.md`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/services/**`, `packages/react/design_system/**`
+**Tests first:** API tests for category/collectionIds round-trip + unknown-id rejection + collection_items sync; admin tests for the four fields on the edit page (incl. a live_tv item), nav removal, and legacy redirect. Update the suites that asserted the removed surface (CR-007 module-2, CR-009 shell, CR-032 navigation, admin-live E2E) rather than deleting coverage.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` and `pnpm --filter @tongdontv/api test && typecheck && lint` exit 0; `bash .specs/tools/specs.sh check --strict` 0 failures.
+**Done when:** `specs.sh scope TASK-101` shows no out-of-scope file and `.specs/state/completed/TASK-101.md` evidence is written.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: the uncommitted taxonomy WIP on this tree conflicts with the new migration
+**Review required:** no   **Risk:** low-medium
+
+### TASK-102: Manage Collections, Genres & Tags from every library menu; media edit only assigns existing items (`CR-037`)
+**Slice:** S-010   **Lane:** web-admin + api   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005
+**Objective:** Follow-up to CR-036/TASK-101: taxonomy creation moves out of media edit mode into per-menu management. Each of the five library menus (Movies, TV Shows, Live TV, Videos, Shorts) gains level-3 entries — Collections, Genres, Tags — linking to shared management pages scoped by origin (`?from=<libraryId>`, shared sets not per-library silos). Restores a Collections management page (`/content/collections`) with per-library usage counts; adds a first-class `genres` table + `/admin/genres` CRUD (mirroring taxonomy/tags) with per-library usage; tags page gains a library chip row with counts. The shared `/content/[id]` editor becomes assignment-only: Genres/Tags free-text entry removed (pick from managed items, link to manage), Categories/Collections pickers unchanged. Title writes validate `genres[]` against the genres table (`ERR_VALIDATION` on unknown names).
+**Depends on:** TASK-101
+**Required capabilities:** frontend, backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `state/change_requests.md` (`CR-037`)
+**Context pack:** `admin-navigation.ts` library level-2 groups + `cnt-person` group, `/content/tags` + `/content/categories` management pages, taxonomy module (`src/modules/taxonomy/`), shared editor Genres/Tags/Categories/Collections sections (`content/[id]/page.tsx`), `content.schema.ts`, `content.repository.ts` (genres jsonb), `content.service.ts` `validateTitleTaxonomy`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/**`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/lib/content-helpers.ts`, `applications/web/admin/tests/**`, `applications/backend/api/src/modules/content/**`, `applications/backend/api/src/modules/taxonomy/**`, `applications/backend/api/migrations/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `e2e/tests/admin-live.spec.ts`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-102.md`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/services/**`, `packages/react/design_system/**`
+**Tests first:** API tests for genre CRUD + unknown-genre rejection on title write + genre assignment round-trip; admin tests for level-3 entries under all five libraries, assign-only editor (no free-text genre creation), management pages with `?from=` scoping. Repoint (don't delete) the CR-036-era assertions.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` and `pnpm --filter @tongdontv/api test && typecheck && lint` exit 0 (pre-existing unrelated failures documented in evidence); `bash .specs/tools/specs.sh check --strict` 0 failures.
+**Done when:** `specs.sh scope TASK-102` shows no CR-037 out-of-scope file (pre-existing WIP noise excluded) and `.specs/state/completed/TASK-102.md` evidence is written.
+**Budget:** Active effort 3h (confidence: medium) · max_iterations: 3 · escalate_if: the genres table conflicts with stored `titles.genres` jsonb values from imports (seed-if-missing strategy covers it)
+**Review required:** no   **Risk:** low-medium
+
 ### TASK-099: Separate List, Edit and Import surfaces; resolve WF-001 menu (`CR-032` follow-up)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** S
 **Governs:** CAP-003 · US-004 · DR-002
@@ -1850,3 +1904,21 @@ updated: 2026-12-15
 **Done when:** Works on `main` and `.specs/state/completed/TASK-099.md` is merged.
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
 **Review required:** no   **Risk:** low
+### TASK-104: Admin Panel UI Cleanup and Improvement (`CR-038`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-003 · US-004 · CAP-006
+**Objective:** Implement CR-038 verbatim on main: (1) Global — remove "Admin Studio" logo sub, all Level-3 menu descriptions + `description` field, "Level 3 Sections" kicker; header breadcrumbs-only (no H1 row); wider sidebar/sub-sidebar padding and improved spacing throughout. (2) Content Studio — icon-only + hover-tooltip action buttons on every library page (Submit for review, Bulk Approve, Bulk Publish, Send to Draft, Territorial Rights, Delete Selected, Advanced Filter, Import, New Draft) in a one-row toolbar; no in-page duplicate breadcrumbs; Person independent of Movies routing (resolveActiveLevel2/dock prefer Person for /content/persons|ategories|ags, and its level-3 Categories/Tags are Person's own); New Title/New Draft scoped per-library (shell CTA carries ?library=<active>, library pages already scoped); real Media & Assets Manager at /content/assets replacing dead ?section=assets link. (3) App Experience — Pages list fullwidth; Widget Studio Section->Widget rename, sticky toolbox/properties panes, collapsible categories, square 2-column widget thumbnails (icon+add+name), draggable stack with drop indicator, tabbed Widget Properties, device preview (desktop/mobile/tablet/TV icons in page header) opening a dimmed/blurred modal.
+**Depends on:** TASK-102
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-038`)
+**Context pack:** `components/admin-shell.tsx`, `components/admin-icons.tsx`, `lib/admin-navigation.ts`, `app/globals.css`, `app/content/**` (page.tsx toolbar, persons/*, new/*, assets), `app/experience/page.tsx`, `app/experience/studio/page.tsx`, `lib/experience-helpers.ts`, `app/roadmap/page.tsx` (renders l3.description).
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/**`, `applications/web/admin/tests/**`, `e2e/tests/admin-live.spec.ts`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-104.md`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/backend/**`, `packages/**`
+**Tests first:** new admin-ui-cleanup suite (logo sub gone, no descriptions rendered, no Level 3 kicker, header single row, icon-only toolbar buttons keep aria-labels + counts, Person resolves independent, per-library New Draft href, Assets Manager route present, Widget Studio rename + sticky panes + collapsible categories + 2-col square widgets + modal preview). Repoint CR-009/CR-019/bulk/navigation assertions to the new labels; do not delete coverage.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exit 0 (pre-existing unrelated failures documented); `bash .specs/tools/specs.sh check --strict` 0 failures.
+**Done when:** `specs.sh scope TASK-104` shows no CR-038 out-of-scope file (pre-existing WIP noise excluded) and `.specs/state/completed/TASK-104.md` evidence is written.
+**Budget:** Active effort 4h (confidence: medium) · max_iterations: 3 · escalate_if: Button component cannot render icon-only without design-system change (use native icon buttons instead)
+**Review required:** no   **Risk:** low-medium
+

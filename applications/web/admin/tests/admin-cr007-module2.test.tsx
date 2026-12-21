@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +10,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AdminProviders } from "@/components/admin-providers";
-import CollectionsPage from "@/app/content/collections/page";
 import { CreateTitleForm } from "@/components/import/create-title-form";
+import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
 import { MEDIA_LIBRARIES } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -24,7 +24,6 @@ afterEach(() => {
 
 const seriesId = "11111111-1111-4111-8111-111111111111";
 const episodeId = "22222222-2222-4222-8222-222222222222";
-const colId = "33333333-3333-4333-8333-333333333333";
 
 function signInEditor() {
   useAdminSessionStore.getState().setSession({
@@ -97,64 +96,24 @@ describe("CR-007 Module 2: Content Studio Hierarchy, Taxonomy/Collections, Cast 
     expect(results.violations).toEqual([]);
   }, 30000);
 
-  it("supports Collections CRUD on its own /content/collections page with 0 axe violations", async () => {
-    signInEditor();
-
-    // Sequence note: the page auto-loads on mount (StrictMode may invoke the
-    // effect twice in dev tests), then the Load button reloads, then create,
-    // then delete.
-    const fetchSpy = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ data: [] }));
-    vi.stubGlobal("fetch", fetchSpy);
-
-    const { container } = render(
-      <AdminProviders>
-        <CollectionsPage />
-      </AdminProviders>,
-    );
-
-    // The page loads collections on mount; the button reloads them.
-    expect(await screen.findByText("No collections created yet.")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Load Categories & Collections" }));
-    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(1));
-
-    fetchSpy.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          data: {
-            id: colId,
-            slug: "sci-fi-essentials",
-            title: "Sci-Fi Essentials",
-            kind: "genre",
-            sortOrder: 1,
-            isActive: true,
-            titleIds: [seriesId],
-          },
-        },
-        201,
-      ),
-    );
-    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    fireEvent.change(screen.getByLabelText("Collection title"), {
-      target: { value: "Sci-Fi Essentials" },
-    });
-    fireEvent.change(screen.getByLabelText("Collection slug"), {
-      target: { value: "sci-fi-essentials" },
-    });
-    fireEvent.change(screen.getByLabelText("Collection title IDs (comma-separated UUIDs)"), {
-      target: { value: seriesId },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save Collection" }));
-    expect(await screen.findByText("Sci-Fi Essentials")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete collection sci-fi-essentials" }));
-    await waitFor(() => {
-      expect(screen.queryByText("Sci-Fi Essentials")).not.toBeInTheDocument();
-    });
-
-    const results = await axe.run(container);
-    expect(results.violations).toEqual([]);
-  }, 30000);
+  // CR-036: standalone Categories & Collections page removed from both the
+  // file tree and the nav tree; taxonomy is now assigned per item on the
+  // shared /content/[id] editor (covered by admin-cr016-content-edit.test.tsx).
+  it("exposes no standalone Categories & Collections nav entry (CR-036)", () => {
+    const content = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
+    const allHrefs: string[] = [];
+    const allLabels: string[] = [];
+    for (const level2 of content.level2) {
+      allHrefs.push(level2.href);
+      allLabels.push(level2.label);
+      for (const level3 of level2.level3 ?? []) {
+        allHrefs.push(level3.href);
+        allLabels.push(level3.label);
+      }
+    }
+    // CR-037: no standalone level-2 Collections entry; per-library level-3
+    // entries (?from=) replace it (bare href never appears as a nav target).
+    expect(allHrefs.some((h) => h === "/content/collections")).toBe(false);
+    expect(allLabels.some((l) => l === "Categories & Collections")).toBe(false);
+  });
 });

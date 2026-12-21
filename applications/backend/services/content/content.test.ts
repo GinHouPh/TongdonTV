@@ -20,16 +20,34 @@ describe("content editorial state machine and publish blockers (WF-001, DR-002)"
     expect(canTransitionEditorialStatus("published", "archived")).toBe(true);
   });
 
-  it("blocks publication when ready video source, primary artwork, or territory right is missing", () => {
+  it("blocks publication only on a missing territory right; source and artwork no longer gate publishing", () => {
     const blockers = evaluatePublishBlockers({
       assets: [{ id: "a1", kind: "video_source", processingStatus: "uploaded" }],
       territoryRights: [],
       now: new Date("2026-12-12T18:00:00Z"),
     });
 
-    expect(blockers).toContain("MISSING_READY_VIDEO_SOURCE");
-    expect(blockers).toContain("MISSING_PRIMARY_ARTWORK");
     expect(blockers).toContain("MISSING_TERRITORY_RIGHT");
+    expect(blockers).not.toContain("MISSING_READY_VIDEO_SOURCE");
+    expect(blockers).not.toContain("MISSING_PRIMARY_ARTWORK");
+  });
+
+  it("allows publishing with no assets at all when an active territory right exists", () => {
+    const blockers = evaluatePublishBlockers({
+      assets: [],
+      territoryRights: [
+        {
+          countryCode: "US",
+          accessType: "svod",
+          validFrom: new Date("2026-12-01T00:00:00Z"),
+          validUntil: null,
+          isAllowed: true,
+        },
+      ],
+      now: new Date("2026-12-12T18:00:00Z"),
+    });
+
+    expect(blockers).toEqual([]);
   });
 
   it("passes publish blocker evaluation when video_source is ready, artwork exists, and an active territory right is present", () => {

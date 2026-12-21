@@ -8,7 +8,7 @@ function makeFakeJwt(roles: string[]): string {
   return `${header}.${payload}.sig`;
 }
 
-test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manager, and Collections CRUD", async ({
+test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manager, and CR-036 per-item Collections", async ({
   page,
 }) => {
   const seriesId = "11111111-1111-4111-8111-111111111111";
@@ -68,20 +68,64 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
       }),
     }),
   );
+  // CR-036: collections are read from the API and assigned per item on the
+  // edit page; the PATCH carries collectionIds flat in the body.
+  const collectionId = colId;
+  let titlePatchBody: Record<string, unknown> | null = null;
   await page.route("**/api/v1/admin/collections", (route) => {
-    if (route.request().method() === "POST") {
-      return route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            id: colId,
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: collectionId,
             slug: "featured-sci-fi",
             title: "Featured Sci-Fi",
             kind: "genre",
             sortOrder: 1,
             isActive: true,
-            titleIds: [seriesId],
+            titleIds: [],
+          },
+        ],
+      }),
+    });
+  });
+  await page.route("**/api/v1/admin/categories", (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: "cat-1",
+            name: "Sci-Fi Classics",
+            slug: "sci-fi-classics",
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: "2026-12-01T00:00:00Z",
+          },
+        ],
+      }),
+    });
+  });
+  await page.route(`**/api/v1/admin/titles/${seriesId}`, (route) => {
+    const method = route.request().method();
+    if (method === "PATCH") {
+      titlePatchBody = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            id: seriesId,
+            slug: "solar-saga",
+            type: "series",
+            title: "Solar Saga",
+            maturityRating: "pg13",
+            genres: ["sci-fi"],
+            editorialStatus: "draft",
+            version: 2,
+            metadata: { collectionIds: [collectionId], categoryId: "cat-1" },
           },
         }),
       });
@@ -89,7 +133,18 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ data: [] }),
+      body: JSON.stringify({
+        data: {
+          id: seriesId,
+          slug: "solar-saga",
+          type: "series",
+          title: "Solar Saga",
+          maturityRating: "pg13",
+          genres: ["sci-fi"],
+          editorialStatus: "draft",
+          version: 1,
+        },
+      }),
     });
   });
 
@@ -111,13 +166,24 @@ test("CR-007 Module 2 E2E: Content Studio audio/hierarchy creation, Assets Manag
   await page.getByRole("link", { name: /Back to Content Studio/i }).click();
   await expect(page).toHaveURL(/\/content$/, { timeout: 10_000 });
 
-  // Collections moved off the library page to its own routed page.
-  await page.getByRole("link", { name: "Categories & Collections" }).click();
-  await expect(page).toHaveURL(/\/content\/collections$/, { timeout: 10_000 });
+  // CR-036: standalone Categories & Collections surface removed — the nav
+  // link is gone and taxonomy is assigned per item on the edit page.
+  await expect(page.getByRole("link", { name: "Categories & Collections" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit Solar Saga" }).click();
+  await expect(page).toHaveURL(new RegExp(`/content/${seriesId}`), { timeout: 10_000 });
 
-  await page.getByRole("button", { name: "Load Categories & Collections" }).click();
-  await page.getByLabel("Collection title", { exact: true }).fill("Featured Sci-Fi");
-  await page.getByLabel("Collection slug").fill("featured-sci-fi");
-  await page.getByRole("button", { name: "Save Collection" }).click();
-  await expect(page.getByText("Featured Sci-Fi", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Collections(\s|$)/ }).click();
+  await expect(page.getByText("Featured Sci-Fi")).toBeVisible();
+  await page.getByLabel(/Featured Sci-Fi/).check();
+  await expect(page.getByRole("button", { name: "Remove collection Featured Sci-Fi" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Categories(\s|$)/ }).click();
+  await page.getByLabel("Category", { exact: true }).selectOption("cat-1");
+
+  await page.getByRole("button", { name: "Save Title Changes" }).click();
+  await expect(page.getByText(/Updated title Solar Saga/i)).toBeVisible();
+  expect(titlePatchBody).not.toBeNull();
+  const patchBody = titlePatchBody as Record<string, unknown> | null;
+  expect(patchBody?.collectionIds).toEqual([collectionId]);
+  expect(patchBody?.categoryId).toBe("cat-1");
 });

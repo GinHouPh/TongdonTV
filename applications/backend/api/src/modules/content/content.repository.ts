@@ -59,6 +59,24 @@ export interface ContentTitleRecord {
   numberOfEpisodes: number | null;
   inProduction: boolean | null;
   networks: string[];
+  author: string | null;
+  excerpt: string | null;
+  thumbnailUrl: string | null;
+  seoDescription: string | null;
+  trailerUrl: string | null;
+  viewCount: number;
+  notificationEnabled: boolean;
+  upcoming: boolean;
+  adsEnabled: boolean;
+  censorRating: string | null;
+  tagIds: string[];
+  categoryId: string | null;
+  relatedProductIds: string[];
+  assetSourceMode: string;
+  videoSources: Record<string, unknown>[];
+  audioSources: Record<string, unknown>[];
+  subtitleSources: Record<string, unknown>[];
+  artworkSources: Record<string, unknown>[];
   createdAt: Date;
 }
 
@@ -92,6 +110,25 @@ export interface TitleMetadataFields {
   numberOfEpisodes?: number | null | undefined;
   inProduction?: boolean | null | undefined;
   networks?: string[] | undefined;
+  author?: string | null | undefined;
+  excerpt?: string | null | undefined;
+  thumbnailUrl?: string | null | undefined;
+  seoDescription?: string | null | undefined;
+  trailerUrl?: string | null | undefined;
+  viewCount?: number | null | undefined;
+  notificationEnabled?: boolean | null | undefined;
+  upcoming?: boolean | null | undefined;
+  adsEnabled?: boolean | null | undefined;
+  censorRating?: string | null | undefined;
+  tagIds?: string[] | undefined;
+  categoryId?: string | null | undefined;
+  collectionIds?: string[] | undefined;
+  relatedProductIds?: string[] | undefined;
+  assetSourceMode?: string | undefined;
+  videoSources?: Record<string, unknown>[] | undefined;
+  audioSources?: Record<string, unknown>[] | undefined;
+  subtitleSources?: Record<string, unknown>[] | undefined;
+  artworkSources?: Record<string, unknown>[] | undefined;
 }
 
 export interface TitleWriteFields extends TitleMetadataFields {
@@ -346,6 +383,36 @@ export interface ContentRepository {
   getTitlesWithCountriesByIds(ids: readonly string[]): Promise<Map<string, ConsumerCatalogTitle>>;
   getCollectionsByIds(ids: readonly string[]): Promise<Map<string, ContentCollectionRecord>>;
 
+  /**
+   * CR-036: collection memberships for titles, keyed by title id. Membership
+   * is canonical in `collection_items`; the service projects it onto
+   * `metadata.collectionIds` so title payloads and collection payloads agree.
+   */
+  getCollectionIdsByTitleIds(
+    titleIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
+
+  /**
+   * CR-036: replaces a title's collection memberships (position = array order).
+   * Called by the service after a title create/update that sent
+   * `metadata.collectionIds`. No-op when the caller sent no collectionIds
+   * (`undefined`), so imports/partials never wipe memberships accidentally.
+   */
+  syncTitleCollections(
+    titleId: string,
+    collectionIds: readonly string[] | undefined,
+  ): Promise<void>;
+
+  /** CR-036: whether a taxonomy category row exists (write validation). */
+  categoryExists(id: string): Promise<boolean>;
+
+  /**
+   * CR-037: distinct managed genre names (genres table; in-memory: seeded
+   * names). Titles only assign existing genres — unknown names are rejected
+   * on title write by validateTitleTaxonomy.
+   */
+  listGenreNames(): Promise<string[]>;
+
   listCollections(): Promise<ContentCollectionRecord[]>;
   createCollection(input: {
     slug: string;
@@ -368,6 +435,13 @@ export interface ContentRepository {
   ): Promise<ContentCollectionRecord | null>;
   deleteCollection(id: string): Promise<boolean>;
 
+  /**
+   * Upserts each cast/crew name into the Person database (slugified, unique
+   * per tenant). Called after every title create/update/import so Persons
+   * stay in sync with imported media (Dec 2026).
+   */
+  syncPersonsFromCastCrew(members: CastCrewMember[]): Promise<void>;
+
   insertAuditEvent(input: ContentAuditInput): Promise<void>;
 
   /**
@@ -387,6 +461,20 @@ export class InMemoryContentRepository implements ContentRepository {
   private readonly experienceNavigations: ExperienceNavigationRecord[] = [];
   private readonly experienceAppearances: ExperienceAppearanceRecord[] = [];
   private readonly collections = new Map<string, ContentCollectionRecord>();
+  readonly syncedPersons = new Map<string, { slug: string; name: string; excerpt: string | null }>();
+  /** CR-036 test seam: category ids the taxonomy module would have created. */
+  readonly categories = new Set<string>();
+
+  seedCategory(id: string): void {
+    this.categories.add(id);
+  }
+
+  /** CR-037 test seam: managed genre names the taxonomy module would have created. */
+  readonly genreNames = new Set<string>();
+
+  seedGenre(name: string): void {
+    this.genreNames.add(name);
+  }
   private readonly rolesByUserId: Map<string, string[]>;
   private readonly profiles = new Map<
     string,
@@ -479,6 +567,24 @@ export class InMemoryContentRepository implements ContentRepository {
       numberOfEpisodes: input.numberOfEpisodes ?? null,
       inProduction: input.inProduction ?? null,
       networks: input.networks ?? [],
+      author: input.author ?? null,
+      excerpt: input.excerpt ?? null,
+      thumbnailUrl: input.thumbnailUrl ?? null,
+      seoDescription: input.seoDescription ?? null,
+      trailerUrl: input.trailerUrl ?? null,
+      viewCount: input.viewCount ?? 0,
+      notificationEnabled: input.notificationEnabled ?? false,
+      upcoming: input.upcoming ?? false,
+      adsEnabled: input.adsEnabled ?? false,
+      censorRating: input.censorRating ?? null,
+      tagIds: input.tagIds ?? [],
+      categoryId: input.categoryId ?? null,
+      relatedProductIds: input.relatedProductIds ?? [],
+      assetSourceMode: input.assetSourceMode ?? "upload",
+      videoSources: input.videoSources ?? [],
+      audioSources: input.audioSources ?? [],
+      subtitleSources: input.subtitleSources ?? [],
+      artworkSources: input.artworkSources ?? [],
       createdAt: new Date(),
     };
     this.titles.set(record.id, record);
@@ -551,6 +657,28 @@ export class InMemoryContentRepository implements ContentRepository {
           : input.numberOfEpisodes,
       inProduction: input.inProduction === undefined ? existing.inProduction : input.inProduction,
       networks: input.networks ?? existing.networks,
+      author: input.author === undefined ? existing.author : input.author,
+      excerpt: input.excerpt === undefined ? existing.excerpt : input.excerpt,
+      thumbnailUrl: input.thumbnailUrl === undefined ? existing.thumbnailUrl : input.thumbnailUrl,
+      seoDescription:
+        input.seoDescription === undefined ? existing.seoDescription : input.seoDescription,
+      trailerUrl: input.trailerUrl === undefined ? existing.trailerUrl : input.trailerUrl,
+      viewCount: input.viewCount === undefined || input.viewCount === null ? existing.viewCount : input.viewCount,
+      notificationEnabled:
+        input.notificationEnabled === undefined || input.notificationEnabled === null
+          ? existing.notificationEnabled
+          : input.notificationEnabled,
+      upcoming: input.upcoming === undefined || input.upcoming === null ? existing.upcoming : input.upcoming,
+      adsEnabled: input.adsEnabled === undefined || input.adsEnabled === null ? existing.adsEnabled : input.adsEnabled,
+      censorRating: input.censorRating === undefined ? existing.censorRating : input.censorRating,
+      tagIds: input.tagIds ?? existing.tagIds,
+      categoryId: input.categoryId === undefined ? existing.categoryId : input.categoryId,
+      relatedProductIds: input.relatedProductIds ?? existing.relatedProductIds,
+      assetSourceMode: input.assetSourceMode ?? existing.assetSourceMode,
+      videoSources: input.videoSources ?? existing.videoSources,
+      audioSources: input.audioSources ?? existing.audioSources,
+      subtitleSources: input.subtitleSources ?? existing.subtitleSources,
+      artworkSources: input.artworkSources ?? existing.artworkSources,
       version: existing.version + 1,
     };
     this.titles.set(existing.id, updated);
@@ -909,6 +1037,66 @@ export class InMemoryContentRepository implements ContentRepository {
     return map;
   }
 
+  async syncPersonsFromCastCrew(members: CastCrewMember[]): Promise<void> {
+    for (const member of members) {
+      const slug = personSlug(member.name);
+      if (!slug || this.syncedPersons.has(slug)) continue;
+      this.syncedPersons.set(slug, {
+        slug,
+        name: member.name,
+        excerpt: member.role ? `Known for ${member.role}` : null,
+      });
+    }
+  }
+
+  async getCollectionIdsByTitleIds(
+    titleIds: readonly string[],
+  ): Promise<Map<string, string[]>> {
+    const map = new Map<string, string[]>();
+    if (titleIds.length === 0) return map;
+    const wanted = new Set(titleIds);
+    for (const col of this.collections.values()) {
+      for (const titleId of col.titleIds) {
+        if (!wanted.has(titleId)) continue;
+        const list = map.get(titleId) ?? [];
+        list.push(col.id);
+        map.set(titleId, list);
+      }
+    }
+    return map;
+  }
+
+  async syncTitleCollections(
+    titleId: string,
+    collectionIds: readonly string[] | undefined,
+  ): Promise<void> {
+    if (collectionIds === undefined) return;
+    const wanted = new Set(collectionIds);
+    for (const [collectionId, col] of this.collections.entries()) {
+      const has = col.titleIds.includes(titleId);
+      const want = wanted.has(collectionId);
+      if (has && !want) {
+        this.collections.set(collectionId, {
+          ...col,
+          titleIds: col.titleIds.filter((id) => id !== titleId),
+        });
+      } else if (!has && want) {
+        this.collections.set(collectionId, {
+          ...col,
+          titleIds: [...col.titleIds, titleId],
+        });
+      }
+    }
+  }
+
+  async categoryExists(id: string): Promise<boolean> {
+    return this.categories.has(id);
+  }
+
+  async listGenreNames(): Promise<string[]> {
+    return Array.from(this.genreNames);
+  }
+
   async insertAuditEvent(input: ContentAuditInput): Promise<void> {
     this.auditEvents.push(input);
   }
@@ -1008,6 +1196,24 @@ interface TitleRow {
   number_of_episodes?: number | null;
   in_production?: boolean | null;
   networks?: unknown;
+  author?: string | null;
+  excerpt?: string | null;
+  thumbnail_url?: string | null;
+  seo_description?: string | null;
+  trailer_url?: string | null;
+  view_count?: number | null;
+  notification_enabled?: boolean | null;
+  upcoming?: boolean | null;
+  ads_enabled?: boolean | null;
+  censor_rating?: string | null;
+  tag_ids?: unknown;
+  category_id?: string | null;
+  related_product_ids?: unknown;
+  asset_source_mode?: string | null;
+  video_sources?: unknown;
+  audio_sources?: unknown;
+  subtitle_sources?: unknown;
+  artwork_sources?: unknown;
   created_at: Date;
 }
 
@@ -1067,7 +1273,70 @@ function metadataParams(
     // in_production: COALESCE keeps stored value when the caller omits it.
     scalar(input.inProduction, existing?.inProduction),
     list(input.networks, existing?.networks),
+    scalar(input.author, existing?.author),
+    scalar(input.excerpt, existing?.excerpt),
+    scalar(input.thumbnailUrl, existing?.thumbnailUrl),
+    scalar(input.seoDescription, existing?.seoDescription),
+    scalar(input.trailerUrl, existing?.trailerUrl),
+    input.viewCount === undefined || input.viewCount === null
+      ? existing
+        ? existing.viewCount
+        : 0
+      : input.viewCount,
+    input.notificationEnabled === undefined || input.notificationEnabled === null
+      ? existing
+        ? existing.notificationEnabled
+        : false
+      : input.notificationEnabled,
+    input.upcoming === undefined || input.upcoming === null
+      ? existing
+        ? existing.upcoming
+        : false
+      : input.upcoming,
+    input.adsEnabled === undefined || input.adsEnabled === null
+      ? existing
+        ? existing.adsEnabled
+        : false
+      : input.adsEnabled,
+    scalar(input.censorRating, existing?.censorRating),
+    list(input.tagIds, existing?.tagIds),
+    // Category is nullable by design (Person pattern): on update the edit
+    // page always sends the field, so `null` must clear it rather than keep
+    // the stored value. Sentinel keeps COALESCE from swallowing the clear.
+    input.categoryId === undefined
+      ? (existing?.categoryId ?? null)
+      : (input.categoryId ?? "__clear__"),
+    list(input.relatedProductIds, existing?.relatedProductIds),
+    input.assetSourceMode ?? existing?.assetSourceMode ?? "upload",
+    objects(input.videoSources, existing?.videoSources),
+    objects(input.audioSources, existing?.audioSources),
+    objects(input.subtitleSources, existing?.subtitleSources),
+    objects(input.artworkSources, existing?.artworkSources),
   ];
+}
+
+function objects(
+  value: Record<string, unknown>[] | undefined,
+  current?: Record<string, unknown>[],
+): string {
+  return JSON.stringify(value ?? current ?? []);
+}
+
+function asObjectArray(raw: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (v): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v),
+  );
+}
+
+export function personSlug(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 160);
 }
 
 function asStringArray(raw: unknown): string[] {
@@ -1130,6 +1399,24 @@ function mapTitleRow(row: TitleRow): ContentTitleRecord {
     numberOfEpisodes: row.number_of_episodes ?? null,
     inProduction: row.in_production ?? null,
     networks: asStringArray(row.networks),
+    author: row.author ?? null,
+    excerpt: row.excerpt ?? null,
+    thumbnailUrl: row.thumbnail_url ?? null,
+    seoDescription: row.seo_description ?? null,
+    trailerUrl: row.trailer_url ?? null,
+    viewCount: row.view_count ?? 0,
+    notificationEnabled: row.notification_enabled ?? false,
+    upcoming: row.upcoming ?? false,
+    adsEnabled: row.ads_enabled ?? false,
+    censorRating: row.censor_rating ?? null,
+    tagIds: asStringArray(row.tag_ids),
+    categoryId: row.category_id ?? null,
+    relatedProductIds: asStringArray(row.related_product_ids),
+    assetSourceMode: row.asset_source_mode ?? "upload",
+    videoSources: asObjectArray(row.video_sources),
+    audioSources: asObjectArray(row.audio_sources),
+    subtitleSources: asObjectArray(row.subtitle_sources),
+    artworkSources: asObjectArray(row.artwork_sources),
     createdAt: row.created_at,
   };
 }
@@ -1158,9 +1445,9 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       try {
         const res = await pool.query<TitleRow>(
           `
-          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks)
-          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30::jsonb, $31::jsonb, $32::jsonb, $33::jsonb, $34::jsonb, $35, $36, $37, $38, $39::jsonb)
-          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30::jsonb, $31::jsonb, $32::jsonb, $33::jsonb, $34::jsonb, $35, $36, $37, $38, $39::jsonb, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50::jsonb, NULLIF($51, '__clear__')::uuid, $52::jsonb, $53, $54::jsonb, $55::jsonb, $56::jsonb, $57::jsonb)
+          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
           `,
           [
             input.slug,
@@ -1229,10 +1516,28 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             number_of_episodes = COALESCE($39, number_of_episodes),
             in_production = COALESCE($40, in_production),
             networks = $41::jsonb,
+            author = $42,
+            excerpt = $43,
+            thumbnail_url = $44,
+            seo_description = $45,
+            trailer_url = $46,
+            view_count = $47,
+            notification_enabled = $48,
+            upcoming = $49,
+            ads_enabled = $50,
+            censor_rating = $51,
+            tag_ids = $52::jsonb,
+            category_id = CASE WHEN $53 = '__clear__' THEN NULL ELSE COALESCE($53::uuid, category_id) END,
+            related_product_ids = $54::jsonb,
+            asset_source_mode = $55,
+            video_sources = $56::jsonb,
+            audio_sources = $57::jsonb,
+            subtitle_sources = $58::jsonb,
+            artwork_sources = $59::jsonb,
             version = version + 1,
             updated_at = now()
         WHERE id = $1 AND version = $13
-        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
+        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
         `,
         [
           input.id,
@@ -1265,7 +1570,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleById(id) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE id = $1 LIMIT 1`,
         [id],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1273,7 +1578,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleBySlug(slug) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE slug = $1 LIMIT 1`,
         [slug],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1299,7 +1604,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const offset = (options.page - 1) * options.limit;
       const rowsRes = await pool.query<TitleRow>(
         `
-        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, created_at
+        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
         FROM titles
         ${where}
         ORDER BY created_at DESC
@@ -1964,6 +2269,23 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       }
     },
 
+    async syncPersonsFromCastCrew(members) {
+      for (const member of members) {
+        const slug = personSlug(member.name);
+        if (!slug) continue;
+        await pool.query(
+          `INSERT INTO persons (slug, name, author, status, excerpt)
+           VALUES ($1, $2, 'cast-crew import', 'draft', $3)
+           ON CONFLICT (tenant_id, slug) DO NOTHING`,
+          [
+            slug,
+            member.name.trim().slice(0, 200),
+            member.role ? `Known for ${member.role}`.slice(0, 2000) : null,
+          ],
+        );
+      }
+    },
+
     async insertAuditEvent(input) {
       await pool.query(
         `
@@ -2110,6 +2432,60 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       } finally {
         client.release();
       }
+    },
+
+    async getCollectionIdsByTitleIds(titleIds: readonly string[]) {
+      const map = new Map<string, string[]>();
+      if (titleIds.length === 0) return map;
+      const res = await pool.query<{ collection_id: string; title_id: string }>(
+        `SELECT collection_id, title_id FROM collection_items WHERE title_id = ANY($1::uuid[]) ORDER BY position ASC`,
+        [titleIds],
+      );
+      for (const row of res.rows) {
+        const list = map.get(row.title_id) ?? [];
+        list.push(row.collection_id);
+        map.set(row.title_id, list);
+      }
+      return map;
+    },
+
+    async syncTitleCollections(
+      titleId: string,
+      collectionIds: readonly string[] | undefined,
+    ): Promise<void> {
+      if (collectionIds === undefined) return;
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`DELETE FROM collection_items WHERE title_id = $1`, [titleId]);
+        for (let i = 0; i < collectionIds.length; i += 1) {
+          await client.query(
+            `INSERT INTO collection_items (collection_id, title_id, position) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [collectionIds[i], titleId, i],
+          );
+        }
+        await client.query("COMMIT");
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async categoryExists(id: string): Promise<boolean> {
+      const res = await pool.query<{ id: string }>(
+        `SELECT id FROM categories WHERE id = $1 LIMIT 1`,
+        [id],
+      );
+      return res.rows.length > 0;
+    },
+
+    async listGenreNames(): Promise<string[]> {
+      const res = await pool.query<{ name: string }>(
+        `SELECT name FROM genres ORDER BY name ASC`,
+      );
+      return res.rows.map((r) => r.name);
     },
 
     async deleteCollection(id) {

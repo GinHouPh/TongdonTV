@@ -26,6 +26,32 @@ export interface CastCrewMemberDto {
  * optional — manual/CSV titles may carry any subset. Field names mirror the
  * camelCased TMDb payload so CSV import columns line up 1:1.
  */
+export interface VideoSourceDto {
+  id: string;
+  name: string;
+  url: string;
+  isAffiliate: boolean;
+  language: string;
+  quality: string;
+  dateAdded: string;
+  downloadUrl: string;
+}
+
+export interface UploadSourceDto {
+  id: string;
+  label: string;
+  fileName?: string;
+  storageKey?: string;
+  url?: string;
+}
+
+export interface ArtworkSourceDto {
+  id: string;
+  kind: "poster" | "landscape" | "tv_artwork" | "thumbnail" | "backdrop";
+  label: string;
+  url: string;
+}
+
 export interface TitleMetadataDto {
   /** Release year (TMDb `release_date` / `first_air_date`). */
   year?: number | null;
@@ -83,6 +109,28 @@ export interface TitleMetadataDto {
   inProduction?: boolean | null;
   /** TV only: TMDb `networks[].name`. */
   networks?: string[];
+  /** Content Studio extras (Dec 2026): metadata, ads & asset lists. */
+  author?: string | null;
+  excerpt?: string | null;
+  thumbnailUrl?: string | null;
+  seoDescription?: string | null;
+  trailerUrl?: string | null;
+  viewCount?: number;
+  notificationEnabled?: boolean;
+  upcoming?: boolean;
+  adsEnabled?: boolean;
+  censorRating?: string | null;
+  tagIds?: string[];
+  /** Single taxonomy Category (Person > Category pattern, CR-036). */
+  categoryId?: string | null;
+  /** Collection memberships (canonical in `collection_items`, CR-036). */
+  collectionIds?: string[];
+  relatedProductIds?: string[];
+  assetSourceMode?: "upload" | "embed" | "url";
+  videoSources?: VideoSourceDto[];
+  audioSources?: UploadSourceDto[];
+  subtitleSources?: UploadSourceDto[];
+  artworkSources?: ArtworkSourceDto[];
 }
 
 export interface ErrorEnvelope {
@@ -691,6 +739,105 @@ export interface MediaAssetItemDto {
   checksum?: string | null;
   durationSeconds?: number | null;
   createdAt?: string;
+}
+
+export type PersonStatus = "draft" | "published";
+
+export interface PersonDto {
+  id: string;
+  name: string;
+  slug: string;
+  author: string | null;
+  status: PersonStatus;
+  excerpt: string | null;
+  biography: string | null;
+  thumbnailUrl: string | null;
+  knownAs: string | null;
+  placeOfBirth: string | null;
+  birthDate: string | null;
+  deathDate: string | null;
+  seoDescription: string | null;
+  categoryId: string | null;
+  tagIds: string[];
+  awards: string[];
+  officialSite: string | null;
+  height: string | null;
+  personalData: Record<string, string>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonWriteDto {
+  name: string;
+  slug?: string;
+  author?: string | null;
+  status?: PersonStatus;
+  excerpt?: string | null;
+  biography?: string | null;
+  thumbnailUrl?: string | null;
+  knownAs?: string | null;
+  placeOfBirth?: string | null;
+  birthDate?: string | null;
+  deathDate?: string | null;
+  seoDescription?: string | null;
+  categoryId?: string | null;
+  tagIds?: string[];
+  awards?: string[];
+  officialSite?: string | null;
+  height?: string | null;
+  personalData?: Record<string, string>;
+}
+
+export interface CategoryDto {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CategoryWriteDto {
+  name: string;
+  slug?: string;
+  parentId?: string | null;
+  description?: string | null;
+}
+
+export interface TagDto {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TagWriteDto {
+  name: string;
+  slug?: string;
+}
+
+/** Managed Genre item (CR-037): created from library menus, assigned by name on media. */
+export interface GenreDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GenreWriteDto {
+  name: string;
+  slug?: string;
+  description?: string | null;
+}
+
+export interface BulkDeleteResultDto {
+  id: string;
+  status: "deleted" | "error";
+  error?: string;
 }
 
 export interface ContentCollectionDto {

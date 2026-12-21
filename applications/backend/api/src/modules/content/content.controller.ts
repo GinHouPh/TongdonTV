@@ -8,6 +8,8 @@ import {
   AdminExperienceQuerySchema,
   AdminTitlesQuerySchema,
   BulkDeleteTitlesSchema,
+  BulkTerritoryRightsSchema,
+  BulkTransitionTitlesSchema,
   CsvImportTitlesSchema,
   BootstrapQuerySchema,
   CatalogQuerySchema,
@@ -40,6 +42,10 @@ const BODY_METADATA_KEYS = [
   "popularity", "originCountries", "languages", "productionCompanies",
   "productionCountries", "spokenLanguages", "collectionName",
   "numberOfSeasons", "numberOfEpisodes", "inProduction", "networks",
+  "author", "excerpt", "thumbnailUrl", "seoDescription", "trailerUrl",
+  "viewCount", "notificationEnabled", "upcoming", "adsEnabled", "censorRating",
+  "tagIds", "categoryId", "collectionIds", "relatedProductIds", "assetSourceMode", "videoSources",
+  "audioSources", "subtitleSources", "artworkSources",
 ] as const;
 
 /** Forwards only the defined TMDb-aligned metadata fields from a parsed body. */
@@ -183,6 +189,35 @@ export class ContentController {
     const result = await this.getService().adminBulkDeleteTitles({
       claims,
       ids: body.ids,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminBulkTransitionTitles = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(BulkTransitionTitlesSchema, request.body);
+    const result = await this.getService().bulkTransitionTitles({
+      claims,
+      ids: body.ids,
+      targetStatus: body.targetStatus,
+      publishAt: body.publishAt,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(result);
+  };
+
+  adminBulkUpsertTerritoryRights = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(BulkTerritoryRightsSchema, request.body);
+    const result = await this.getService().bulkUpsertTerritoryRights({
+      claims,
+      ids: body.ids,
+      countryCodes: body.countryCodes,
+      accessType: body.accessType,
+      validFrom: body.validFrom,
+      validUntil: body.validUntil,
+      isAllowed: body.isAllowed,
       correlationId: request.id,
     });
     return reply.status(200).send(result);

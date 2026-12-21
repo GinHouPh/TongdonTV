@@ -214,13 +214,14 @@ describe("per-library import (Content Studio > library > Import)", () => {
     });
   });
 
-  it("TV Shows library: Movie/TV tab restricts the search to series (library scope)", async () => {
+  it("TV Shows library: no Movie/TV Show tab; Title search is pinned to series (library scope)", async () => {
     currentPathname = "/content/tv";
     const { fetchSpy } = await renderLibraryImport("tmdb");
     fetchSpy.mockResolvedValueOnce(json({ data: [] }));
 
     const wizard = await screen.findByTestId("tmdb-import-wizard");
-    fireEvent.click(within(wizard).getByRole("tab", { name: /Movie \/ TV Show/i }));
+    // Separate Movies/TV import pages: the mixed Movie/TV Show tab is gone.
+    expect(within(wizard).queryByRole("tab", { name: /Movie \/ TV Show/i })).not.toBeInTheDocument();
     fireEvent.change(within(wizard).getByLabelText(/Search TMDb by title/i), {
       target: { value: "Matrix" },
     });

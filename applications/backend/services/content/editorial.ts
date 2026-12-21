@@ -26,6 +26,14 @@ export interface PublishBlockerInput {
   now?: Date;
 }
 
+/**
+ * Publish blockers that gate scheduled/published transitions.
+ *
+ * NOTE: `MISSING_READY_VIDEO_SOURCE` and `MISSING_PRIMARY_ARTWORK` were
+ * removed as hard gates (titles may publish before source upload/artwork
+ * exist) but remain in the union for backwards compatibility with stored
+ * audit events and external consumers that reference the codes.
+ */
 export type PublishBlockerCode =
   | "MISSING_READY_VIDEO_SOURCE"
   | "MISSING_PRIMARY_ARTWORK"
@@ -56,26 +64,17 @@ export function canTransitionEditorialStatus(
 
 /**
  * Evaluates server-side publish blockers required before a title enters scheduled or published states.
+ *
+ * Ready video source and primary artwork are advisory only: titles may enter
+ * scheduled/published without them (upload/artwork can be added later). The
+ * territory-right gate remains the only hard publish blocker.
  */
 export function evaluatePublishBlockers(input: PublishBlockerInput): PublishBlockerCode[] {
   const now = input.now ?? new Date();
   const blockers: PublishBlockerCode[] = [];
 
-  const hasReadyVideo = input.assets.some(
-    (asset) => asset.kind === "video_source" && asset.processingStatus === "ready",
-  );
-  if (!hasReadyVideo) {
-    blockers.push("MISSING_READY_VIDEO_SOURCE");
-  }
-
-  const hasArtwork = input.assets.some(
-    (asset) =>
-      (asset.kind === "poster" || asset.kind === "backdrop") &&
-      (asset.processingStatus === "uploaded" || asset.processingStatus === "ready"),
-  );
-  if (!hasArtwork) {
-    blockers.push("MISSING_PRIMARY_ARTWORK");
-  }
+  // Source upload and primary artwork no longer gate publishing.
+  void input.assets;
 
   const hasActiveRight = input.territoryRights.some((right) => {
     if (!right.isAllowed) return false;
