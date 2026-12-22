@@ -2079,3 +2079,21 @@ updated: 2026-12-15
 **Done when:** Verification passes and `.specs/state/completed/TASK-113.md` records evidence.
 **Budget:** Active effort 8h (confidence: medium) - max_iterations: 3 - escalate_if: Hardware Widevine L1 or FairPlay device testing requires physical runners
 **Review required:** yes   **Risk:** medium
+**Review required:** yes   **Risk:** medium
+### TASK-114: Admin Console spacing scale and layout polish (CR-045)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 - US-004 - NFR-A11Y-001
+**Objective:** Introduce Admin spacing tokens in pplications/web/admin/src/app/globals.css and fix cramped page padding, off-scale gaps, header/toolbar overflow, table scrolling, dock clearance, and tablet/phone stacking in the Admin Console only, preserving Crimson-Obsidian styling, the 3-level shell, selectors, and aria labels.
+**Depends on:** TASK-104
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** contracts/design_system.md, contracts/ui_contracts.md, state/change_requests.md (CR-045)
+**Context pack:** pplications/web/admin/src/app/globals.css, pplications/web/admin/src/app/audit/page.tsx, pplications/web/admin/src/app/jobs/page.tsx.
+**Scope boundary:**
+  - INCLUDED: pplications/web/admin/src/app/globals.css, pplications/web/admin/src/app/audit/page.tsx, pplications/web/admin/src/app/jobs/page.tsx, pplications/web/admin/tests/admin-cr045-spacing.test.ts, .specs/contracts/design_system.md, .specs/state/change_requests.md, .specs/execution/tasks.md, .specs/state/completed/TASK-114.md
+  - EXCLUDED: pplications/backend/**, pplications/web/frontend/**, pplications/flutter/**, packages/**, 2e/**, infrastructure/**
+**Tests first:** CSS token/padding/wrapping/scroll/breakpoint assertions in dmin-cr045-spacing.test.ts, seen failing before implementation.
+**Verification target:** pnpm --filter @tongdontv/admin test && typecheck && lint && build exit 0.
+**Done when:** Verification passes and .specs/state/completed/TASK-114.md records evidence.
+**Budget:** Active effort 2h (confidence: high) - max_iterations: 3 - escalate_if: Existing tests assert old pixel values that encode the bad spacing
+**Review required:** yes   **Risk:** low

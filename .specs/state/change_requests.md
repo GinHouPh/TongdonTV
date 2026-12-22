@@ -1011,3 +1011,23 @@ Options: A (Shaka Player across Web/webOS/Desktop-WebView + `better_player_plus`
 Recommended: A — satisfies Widevine/FairPlay/PlayReady across all targets with Apache 2.0 / MIT-compatible licensing and maximum code reuse.
 Decision: Human project owner ("Approved", 2026-12-23), Option A approved.
 Outcome: Applied `ADR-011` (`state/decisions_log.md`), updated `contracts/api_contracts.md` and `packages/shared/api_contracts/openapi.json`, and scheduled `TASK-110`–`TASK-113` in `execution/tasks.md`.
+<<<<<<< HEAD
+=======
+
+## CR-045: Admin Console spacing scale and layout polish (`TASK-114`)
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261223-spce   Date: 2026-12-23   Raised from: human request ("UI Improvement: Find bad UI layouts, spacings, paddings and improve", scope confirmed: Admin only)
+Change: Introduce a compact 4px-based spacing-token block in `applications/web/admin/src/app/globals.css` (`--space-1..6`, `--page-pad`, `--dock-clearance`, `--touch-min`) and apply it to the Admin shell only: main canvas padding, right-pane gap/clearance, header wrapping, toolbar/table scroll wrappers, KPI/form/grid gaps, and responsive breakpoints. No API, schema, route, or token-contract changes; Crimson-Obsidian colors/radii/typography unchanged.
+Why: Audit found `main` padding `10px 12px`, workspace padding `10px`, right-pane gap `10px`, off-scale gaps (5/6/7/14px), `white-space: nowrap` header crumbs, toolbar `flex-wrap: nowrap; overflow-x: auto` that clips actions, dock clearance `58px` that can hide content behind the fixed dock, and no tablet/phone block for grids/tables/header.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: adds `TASK-114` (depends on `TASK-104`)
+  Contracts and ADRs: `contracts/design_system.md` spacing note recorded as implementation tokens only; no frozen contract value changes
+  Tests: new `admin-cr045-spacing.test.ts` CSS assertions (tokens, page padding, dock clearance, wrapping, scroll wrappers, breakpoints); existing admin suite regression run
+  Effort / schedule / risk: ~2h, low risk (CSS-only plus audit/jobs page wrappers; selectors and aria labels preserved)
+Options: A (token-driven CSS polish in Admin only) | B (redesign shell layout) | C (patch single values without tokens)
+Recommended: A - fixes the cramped/overflow issues while preserving the approved 3-level shell and CR-038 density.
+Decision: Human project owner (2026-12-23, "Admin only"), Option A approved.
+Outcome: Implemented under `TASK-114`.
+>>>>>>> agent/xx-20261223-spce
