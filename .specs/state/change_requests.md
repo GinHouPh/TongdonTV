@@ -1011,8 +1011,6 @@ Options: A (Shaka Player across Web/webOS/Desktop-WebView + `better_player_plus`
 Recommended: A — satisfies Widevine/FairPlay/PlayReady across all targets with Apache 2.0 / MIT-compatible licensing and maximum code reuse.
 Decision: Human project owner ("Approved", 2026-12-23), Option A approved.
 Outcome: Applied `ADR-011` (`state/decisions_log.md`), updated `contracts/api_contracts.md` and `packages/shared/api_contracts/openapi.json`, and scheduled `TASK-110`–`TASK-113` in `execution/tasks.md`.
-<<<<<<< HEAD
-=======
 
 ## CR-045: Admin Console spacing scale and layout polish (`TASK-114`)
 Status: approved
@@ -1030,4 +1028,3 @@ Options: A (token-driven CSS polish in Admin only) | B (redesign shell layout) |
 Recommended: A - fixes the cramped/overflow issues while preserving the approved 3-level shell and CR-038 density.
 Decision: Human project owner (2026-12-23, "Admin only"), Option A approved.
 Outcome: Implemented under `TASK-114`.
->>>>>>> agent/xx-20261223-spce
