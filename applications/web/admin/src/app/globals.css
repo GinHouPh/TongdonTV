@@ -51,6 +51,16 @@
   --ease-cockpit: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 170ms;
   --duration-smooth: 260ms;
+  /* CR-045 Admin spacing scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --page-pad: 16px 20px 28px;
+  --dock-clearance: 88px;
+  --touch-min: 36px;
 }
 
 @keyframes adminSubSidebarIn {
@@ -375,7 +385,6 @@ body {
 .admin-logo-text {
   display: grid;
   line-height: 1.15;
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-logo-name {
@@ -404,7 +413,6 @@ body {
   border-radius: var(--radius-sharp, 0px);
   background: var(--surface);
   border: 1px solid var(--border);
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-sidebar-module-label {
@@ -480,7 +488,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-mini-badge {
@@ -541,8 +548,8 @@ body {
   margin-left: 10px;
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 10px;
-  padding-bottom: 58px;
+  gap: var(--space-3);
+  padding-bottom: var(--dock-clearance);
   transition: margin var(--duration-smooth) var(--ease-cockpit);
 }
 
@@ -557,12 +564,12 @@ body {
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--studio-glass-border, rgba(255, 255, 255, 0.08));
-  padding: 10px 20px;
+  padding: var(--space-2) var(--space-5);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: nowrap;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .admin-header-left {
@@ -589,8 +596,7 @@ body {
   letter-spacing: 0.12em;
   line-height: 1.15;
   text-transform: uppercase;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  flex-wrap: wrap;
   overflow: hidden;
 }
 
@@ -910,7 +916,6 @@ body {
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
-  animation: adminSubSidebarIn var(--duration-smooth) var(--ease-cockpit);
   transition:
     border-radius var(--duration-smooth) var(--ease-cockpit),
     border-color var(--duration-smooth) var(--ease-cockpit);
@@ -1040,11 +1045,7 @@ main,
   flex: 1;
   min-width: 0;
   width: 100%;
-  padding: 10px 12px 28px;
-}
-
-.admin-main > * {
-  animation: adminContentEnter 220ms var(--ease-cockpit);
+  padding: var(--page-pad);
 }
 
 .admin-page-eyebrow {
@@ -1344,19 +1345,19 @@ section:not(.td-card) {
 
 .admin-stack-lg {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .admin-stack-md {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .admin-stack-sm {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -1436,14 +1437,14 @@ section:not(.td-card) {
 .admin-dashboard-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
   align-items: stretch;
 }
 
 .admin-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: stretch;
 }
 
@@ -1669,7 +1670,11 @@ section:not(.td-card) {
 
 .admin-table-clean {
   width: 100%;
-  margin-top: 6px;
+  margin-top: var(--space-2);
+}
+
+.admin-table-scroll .admin-table-clean {
+  min-width: 560px;
 }
 
 .admin-table-clean th,
@@ -2089,7 +2094,7 @@ li.admin-media-row {
 .admin-form-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .admin-col-span-2 {
@@ -2251,8 +2256,8 @@ dd {
   .admin-workspace[data-sidebar-collapsed="true"],
   .admin-workspace[data-sidebar-collapsed="true"][data-subsidebar-open="true"] {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    padding: 8px;
+    gap: var(--space-3);
+    padding: var(--space-2);
   }
 
   .admin-workspace[data-subsidebar-open="true"] .admin-sidebar,
@@ -3121,7 +3126,7 @@ html[data-studio-mode="light"] .exp-dr002-badge {
 .admin-sidebar-link { padding: 10px 14px; }
 .admin-subsidebar-item { padding: 11px 14px; }
 .admin-sidebar-nav, .admin-subsidebar-nav { gap: 6px; padding-left: 2px; padding-right: 2px; }
-.admin-studio-toolbar { flex-wrap: nowrap; align-items: center; overflow-x: auto; }
+.admin-studio-toolbar { flex-wrap: wrap; align-items: center; }
 .admin-studio-toolbar .admin-toolbar-cluster { flex-wrap: nowrap; }
 .admin-icon-action {
   display: inline-flex; align-items: center; justify-content: center;
@@ -3214,4 +3219,99 @@ html[data-studio-mode="light"] .exp-dr002-badge {
   .exp-pane-sticky,
   .exp-stack-pane { position: static; max-height: none; overflow: visible; }
   .exp-stack-pane .exp-section-canvas { max-height: none; overflow-y: visible; }
+}
+
+/* CR-038 follow-up 2: viewport-locked Widget Studio workspace (desktop).
+   The 3-pane builder fills the remaining viewport height so the Widget Toolbox,
+   Widget Stack and Widget Properties panes stay on screen and each scrolls
+   inside its own pane instead of relying on page-scroll sticky behaviour. */
+.exp-studio-page { display: grid; gap: 14px; }
+.exp-stack-form { display: grid; gap: 12px; }
+
+@media (min-width: 1201px) {
+  .admin-main > .exp-studio-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: calc(100vh - 58px);
+    height: calc(100dvh - 58px);
+    min-height: 0;
+  }
+  .exp-studio-page > * { flex: 0 0 auto; min-height: 0; }
+  .exp-studio-page > .exp-3pane-builder {
+    flex: 1 1 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .exp-studio-page .exp-3pane-builder > .exp-pane-sticky {
+    position: static;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overscroll-behavior: contain;
+  }
+  .exp-studio-page .exp-toolbox-pane { overflow: hidden; }
+  .exp-studio-page .exp-props-pane { overflow-y: auto; }
+  .exp-studio-page .exp-stack-pane { overflow: hidden; }
+  .exp-studio-page .exp-toolbox-pane-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-toolbox-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .exp-studio-page .exp-stack-pane > .td-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-stack-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-stack-form .exp-section-canvas {
+    flex: 1 1 auto;
+    min-height: 80px;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* CR-045: tablet/phone stacking and compressed page padding */
+@media (max-width: 640px) {
+  main,
+  .admin-main {
+    padding: var(--space-3) var(--space-3) var(--dock-clearance);
+  }
+
+  .admin-kpi-grid,
+  .admin-form-grid-2,
+  .admin-grid-2,
+  .admin-dashboard-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-header {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .admin-header-actions {
+    flex-wrap: wrap;
+  }
+
+  .admin-toolbar-cluster--right {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
 }

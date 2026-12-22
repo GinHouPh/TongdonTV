@@ -94,6 +94,10 @@ updated: 2026-12-19
 - **Portrait Thumbnail (`3:4`):** `.studio-grid-portrait` — `grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px;`
 - **Landscape Square Grid (`16:10`):** `.studio-grid-landscape` — `grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;`
 
+### Admin Console Spacing Scale (`CR-045`, implementation tokens)
+- Admin-only tokens in `applications/web/admin/src/app/globals.css`: `--space-1: 4px`, `--space-2: 8px`, `--space-3: 12px`, `--space-4: 16px`, `--space-5: 20px`, `--space-6: 24px`, `--page-pad: 16px 20px 28px`, `--dock-clearance: 88px`, `--touch-min: 36px`.
+- Page canvas and right-pane gaps use the scale; wide tables sit in horizontally scrollable wrappers; header/toolbar wrap instead of clipping; KPI/form/grid layouts stack at tablet/phone widths. Colors, radii, and typography are unchanged.
+
 ---
 
 ## Components

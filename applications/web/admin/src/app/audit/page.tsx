@@ -55,7 +55,7 @@ export default function AuditLogsPage(): JSX.Element {
 
   return (
     <AdminShell title="Immutable Audit Logs" requiredRoles={["super_admin"]}>
-      <div style={{ display: "grid", gap: "16px" }}>
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <Card title="Filter audit events">
           <form onSubmit={handleFilter} className="admin-filter-row">
             <Input
@@ -64,13 +64,13 @@ export default function AuditLogsPage(): JSX.Element {
               value={actionInput}
               onChange={(e) => setActionInput(e.target.value)}
             />
-            <label htmlFor="audit-outcome-filter" style={{ display: "grid", gap: "6px" }}>
+            <label htmlFor="audit-outcome-filter" style={{ display: "grid", gap: "var(--space-2)" }}>
               <span>Outcome filter</span>
               <select
                 id="audit-outcome-filter"
                 value={outcomeInput}
                 onChange={(e) => setOutcomeInput(e.target.value)}
-                style={{ padding: "8px", borderRadius: "6px" }}
+                style={{ padding: "var(--space-2)", borderRadius: "6px" }}
               >
                 <option value="all">All outcomes</option>
                 <option value="success">Success</option>

@@ -1918,3 +1918,181 @@ updated: 2026-12-15
 **Done when:** Verification passes and `.specs/state/completed/TASK-103.md` is merged.
 **Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: schema lacks a required field or blocker semantics require a contract change
 **Review required:** yes   **Risk:** low
+
+### TASK-105: Admin-controllable Live TV guide widget (`CR-039`)
+**Slice:** S-010   **Lane:** api + web-admin + flutter-desktop   **Complexity:** M
+**Governs:** CAP-003 - US-004 - CAP-006
+**Objective:** Add the dedicated `live_tv_guide` experience widget end to end: additive section/starter enum values in shared models, OpenAPI, backend schema/service; Admin Studio toolbox entry, layout/data controls, starter page default and page directory description; desktop fixed Live TV screen honouring channel, genre, max-channel, hero-mode and Movies-tab bindings over the bundled mock schedule; web renderer safely ignores the widget. Schedule/EPG storage and endpoint remain a follow-up slice.
+**Depends on:** TASK-104
+**Required capabilities:** frontend, backend, flutter-desktop, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/api_contracts.md`, `state/change_requests.md` (`CR-039`)
+**Context pack:** `packages/react/shared_models/src/index.ts`, `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/content.{schema,service,test}.ts`, `applications/web/admin/src/lib/experience-helpers.ts`, `applications/web/admin/src/app/experience/{page,studio/page}.tsx`, `applications/flutter/desktop/lib/src/{desktop_app,desktop_live_tv}.dart`, `applications/flutter/desktop/test/{desktop_experience,desktop_live_tv}_test.dart`.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/shared/api_contracts/**`, `applications/backend/api/src/modules/content/**`, `applications/web/admin/src/**`, `applications/web/admin/tests/admin-live-tv-guide.test.ts`, `applications/flutter/desktop/lib/src/desktop_app.dart`, `applications/flutter/desktop/lib/src/desktop_live_tv.dart`, `applications/flutter/desktop/test/desktop_live_tv_test.dart`, `applications/flutter/desktop/test/desktop_experience_test.dart`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-105.md`
+  - EXCLUDED: `applications/web/frontend/**` (renderer already skips unknown types), `applications/backend/services/**`, `e2e/**`, `infrastructure/**`, schedule/EPG storage migrations and endpoints
+**Tests first:** desktop tests for guide channel resolution (match + synthesized unmatched, deterministic, genre filter, max channels, explicit empty source, pinned hero, hidden Movies tab) and `live_tv_guide` bootstrap bindings; API test for live_tv_guide save/hydrate/DR-002 bootstrap + starter page defaults; admin helper tests for toolbox/meta/draft/starter/payload preservation.
+**Verification target:** `flutter analyze` and `flutter test` in `applications/flutter/desktop`; `pnpm --filter @tongdontv/api test && typecheck`; `pnpm --filter @tongdontv/admin test -- tests/admin-live-tv-guide.test.ts tests/admin-cr017-experience.test.tsx tests/admin-cr019-experience-pages.test.tsx && typecheck && lint` exit 0 (pre-existing unrelated warnings/failures documented).
+**Done when:** Verification passes and `.specs/state/completed/TASK-105.md` records evidence; schedule/EPG endpoint is explicitly left for the next slice.
+**Budget:** Active effort 2h (confidence: medium) - max_iterations: 3 - escalate_if: new DTO fields or a schema migration are needed, or existing seeded published pages must change shape
+**Review required:** yes   **Risk:** low-medium
+
+### TASK-106: Live TV schedule storage, endpoints and desktop consumption (`CR-040`)
+**Slice:** S-010   **Lane:** api + flutter-desktop   **Complexity:** M
+**Governs:** CAP-003 - US-004 - CAP-006 - DR-002 - DR-004
+**Objective:** Move the Live TV schedule/EPG out of the bundled mock: add the `live_tv_programmes` table keyed to `live_tv` titles, repository methods (in-memory + PostgreSQL), a DR-002 public `GET /api/v1/live-tv/schedule` endpoint with `from`/`to`/`channel` filtering, audited admin read/replace endpoints, OpenAPI/shared-contract updates, and networking/desktop consumption that maps fetched channels to the fixed Live TV screen and falls back to the bundled mock when the request fails or returns no scheduled channels.
+**Depends on:** TASK-105
+**Required capabilities:** backend, flutter-desktop, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `contracts/database_schema.md`, `state/change_requests.md` (`CR-040`)
+**Context pack:** `applications/backend/api/src/modules/content/content.{repository,service,controller,router,schema,test}.ts`, `applications/backend/api/migrations/20261219180000_live_tv_stream_fields.sql`, `packages/flutter/networking/lib/src/{api_client,models}.dart`, `packages/flutter/networking/test/api_client_test.dart`, `applications/flutter/desktop/lib/src/{desktop_app,desktop_live_tv}.dart`, `applications/flutter/desktop/test/{desktop_live_tv,desktop_experience}_test.dart`, `packages/shared/api_contracts/openapi.json`.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/migrations/20261222000000_live_tv_schedule*.sql`, `applications/backend/api/src/modules/content/**`, `packages/flutter/networking/**`, `applications/flutter/desktop/lib/src/desktop_app.dart`, `applications/flutter/desktop/lib/src/desktop_live_tv.dart`, `applications/flutter/desktop/test/desktop_live_tv_test.dart`, `applications/flutter/desktop/test/desktop_experience_test.dart`, `packages/shared/api_contracts/openapi.json`, `.specs/contracts/api_contracts.md`, `.specs/contracts/database_schema.md`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-106.md`
+  - EXCLUDED: `applications/web/**` (Admin schedule editor UI is a later slice), `applications/web/frontend/**`, `applications/backend/services/**`, `e2e/**`, `infrastructure/**`, unrelated WIP files
+**Tests first:** backend tests for admin schedule get/replace round-trip + replacement, public window/channel filtering, DR-002 visibility (draft, future publish, territory, non-live_tv), validation (`from >= to`, `start >= end`, non-live_tv channel), role denial and success audit; networking test for `/api/v1/live-tv/schedule` parsing/query; desktop tests for schedule mapping, guide bindings over fetched channels and mock fallback on failed/empty schedule.
+**Verification target:** `pnpm --filter @tongdontv/api test && typecheck`; `flutter test` in `packages/flutter/networking` and `applications/flutter/desktop` plus `flutter analyze` in desktop; `bash .specs/tools/specs.sh check` exit clean.
+**Done when:** Verification passes, the new migration is applied locally for the live demo seed (if database reachable), and `.specs/state/completed/TASK-106.md` records evidence.
+**Budget:** Active effort 3h (confidence: medium) - max_iterations: 3 - escalate_if: existing published experience pages must change shape or the desktop fixed visual structure would need to change
+**Review required:** yes   **Risk:** low-medium
+
+### TASK-107: Admin Live TV Schedule & EPG editor (`CR-041`)
+**Slice:** S-010   **Lane:** web-admin + react-shared   **Complexity:** M
+**Governs:** CAP-003 - US-004 - CAP-006
+**Objective:** Complete the Live TV module in Admin: add shared schedule DTOs and React API-client methods for the CR-040 admin schedule endpoints, build the `/content/live/schedule` channel/programme editor (channel picker, editable programme rows, validation, save/replace, reload, toasts, loading/empty/error states), and link to it from the Live TV navigation, library toolbar and channel edit page.
+**Depends on:** TASK-106
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-041`)
+**Context pack:** `packages/react/shared_models/src/index.ts`, `packages/react/api_client/src/index.ts`, `packages/react/api_client/src/client.test.ts`, `applications/web/admin/src/app/content/{page.tsx,genres/page.tsx}`, `applications/web/admin/src/app/content/[id]/page.tsx`, `applications/web/admin/src/lib/{admin-navigation.ts,content-helpers.ts}`, `applications/web/admin/tests/admin-cr032-libraries.test.tsx`, `applications/web/admin/tests/admin-cr032-navigation.test.ts`.
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/src/index.ts`, `packages/react/api_client/src/index.ts`, `packages/react/api_client/src/client.test.ts`, `applications/web/admin/src/app/content/live/schedule/page.tsx`, `applications/web/admin/src/app/content/page.tsx`, `applications/web/admin/src/app/content/[id]/page.tsx`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/tests/admin-live-tv-schedule.test.tsx`, `applications/web/admin/tests/admin-cr032-navigation.test.ts`, `.specs/contracts/ui_contracts.md`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-107.md`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/flutter/**`, `applications/web/frontend/**`, `e2e/**`, `infrastructure/**`, unrelated WIP files (`globals.css`, `admin-ui-cleanup.test.tsx`, `TASK-104.md`, `TASK-105/106` deliverables)
+**Tests first:** api-client test for GET query encoding + PUT body; admin page tests for channel list loading (empty and populated), default/URL-selected channel schedule load, add/edit/remove programme rows, client validation (missing title, end before start, max 500), PUT replace payload with ISO timestamps, success/error toasts, channel switching, and axe-core zero violations; navigation test asserting the Live TV "Schedule & EPG" sub-entry.
+**Verification target:** `pnpm --filter @tongdontv/react-api-client test && typecheck`; `pnpm --filter @tongdontv/admin test -- tests/admin-live-tv-schedule.test.tsx tests/admin-cr032-navigation.test.ts tests/admin-cr032-libraries.test.tsx && typecheck && lint && build` exit 0 (pre-existing unrelated failures documented).
+**Done when:** Verification passes and `.specs/state/completed/TASK-107.md` records evidence.
+**Budget:** Active effort 3h (confidence: medium) - max_iterations: 3 - escalate_if: backend contract changes are needed or existing admin routes/pages must change behavior
+**Review required:** yes   **Risk:** low
+
+### TASK-108: Live TV taxonomy decision + Create Channel & Stream module (\CR-042\)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-003 - US-004 - CAP-006 - DR-002
+**Objective:** Resolve the Live TV Collections/Genres/Tags question (keep, shared taxonomy with managed genres feeding the public guide category) and implement the dedicated \/content/live/create\ "Create Channel & Stream" Admin module over the existing \POST /api/v1/admin/titles\ contract, with channel/stream fields, assign-only Category/Collections/Genres/Tags pickers, validation, loading/error/success states, and entry points from the Live TV navigation, library toolbar, legacy redirect and schedule empty state.
+**Depends on:** TASK-107
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** \contracts/ui_contracts.md\, \state/change_requests.md\ (\CR-042\), \state/change_requests.md\ (\CR-036\, \CR-037\)
+**Context pack:** \pplications/web/admin/src/app/content/{page.tsx,new/page.tsx,live/schedule/page.tsx}\, \pplications/web/admin/src/components/import/create-title-form.tsx\, \pplications/web/admin/src/app/content/[id]/page.tsx\, \pplications/web/admin/src/lib/{admin-navigation.ts,content-helpers.ts}\, \packages/react/api_client/src/index.ts\, \packages/react/shared_models/src/index.ts\, \pplications/backend/api/src/modules/content/content.service.ts\.
+**Scope boundary:**
+  - INCLUDED: \pplications/web/admin/src/app/content/live/create/page.tsx\, \pplications/web/admin/src/components/live-tv/live-tv-create-screen.tsx\, \pplications/web/admin/src/app/content/new/page.tsx\, \pplications/web/admin/src/app/content/page.tsx\, \pplications/web/admin/src/app/content/live/schedule/page.tsx\, \pplications/web/admin/src/lib/admin-navigation.ts\, \pplications/web/admin/tests/admin-live-tv-create.test.tsx\, \pplications/web/admin/tests/admin-live-tv-schedule.test.tsx\, \pplications/web/admin/tests/admin-cr032-navigation.test.ts\, \.specs/contracts/ui_contracts.md\, \.specs/state/change_requests.md\, \.specs/execution/tasks.md\, \.specs/state/completed/TASK-108.md\
+  - EXCLUDED: \pplications/backend/**\, \pplications/flutter/**\, \packages/flutter/**\, \packages/react/**\, \pplications/web/frontend/**\, \2e/**\, \infrastructure/**\, unrelated WIP files (\globals.css\, \dmin-ui-cleanup.test.tsx\, \TASK-104.md\, \packages/react/design_system/**\)
+**Tests first:** new admin page test for taxonomy loading/error+retry, auto-slug, client validation (name/slug/stream URL), ordered genre selection and guide-category note, Category/Collections/Tags assignment, POST body assertions, success links (edit/schedule/library), and axe-core zero violations; nav test asserting the Live TV "Create Channel & Stream" entry points to \/content/live/create\; schedule empty-state link expectation updated; back-compat render at \/content/new?library=live\.
+**Verification target:** \pnpm --filter @tongdontv/admin test -- tests/admin-live-tv-create.test.tsx tests/admin-live-tv-schedule.test.tsx tests/admin-cr032-navigation.test.ts tests/admin-cr032-libraries.test.tsx tests/admin-content-new-title.test.tsx && typecheck && lint && build\ exit 0 (pre-existing unrelated warnings/failures documented); \ash .specs/tools/specs.sh check\ clean.
+**Done when:** Verification passes and \.specs/state/completed/TASK-108.md\ records evidence.
+**Budget:** Active effort 3h (confidence: medium) - max_iterations: 3 - escalate_if: backend/API/schema changes are needed or Live TV taxonomy must be removed from shared taxonomy pages
+**Review required:** yes   **Risk:** low
+### TASK-109: Content Studio routing, taxonomy scope & navigation stability (CR-043)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-003 - US-004 - CAP-006
+**Objective:** Fix Content Studio routing across Movies, TV Shows, Live TV, Videos, Shorts and Person: make `resolveActiveLevel2`/level-3 resolution query-aware (`?from=`, `?library=`, `?section=`), make AdminShell react to query-only navigation and reset stale overrides, drive taxonomy pages (`/content/collections`, `/content/genres`, `/content/tags`) from the URL with chip-driven `router.replace`, remove Person > Collections and route Person taxonomy links through `/content/tags?from=persons`, scope content-edit taxonomy links to the title's library, and stop the sidebar/sub-sidebar/content blink caused by entry animations replaying on every page mount.
+**Depends on:** TASK-108
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-043`, `CR-036`, `CR-037`, `CR-042`)
+**Context pack:** `applications/web/admin/src/lib/{admin-navigation.ts,content-helpers.ts}`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/app/content/{taxonomy-library-chips.tsx,collections/page.tsx,genres/page.tsx,tags/page.tsx,persons/page.tsx,persons/[id]/page.tsx,categories/page.tsx,[id]/page.tsx}`, `applications/web/admin/src/app/globals.css`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/lib/use-location-search.ts`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/app/content/taxonomy-library-chips.tsx`, `applications/web/admin/src/app/content/collections/page.tsx`, `applications/web/admin/src/app/content/genres/page.tsx`, `applications/web/admin/src/app/content/tags/page.tsx`, `applications/web/admin/src/app/content/[id]/page.tsx`, `applications/web/admin/src/app/content/persons/page.tsx`, `applications/web/admin/src/app/content/persons/[id]/page.tsx`, `applications/web/admin/src/app/content/categories/page.tsx`, `applications/web/admin/tests/admin-cr043-routing.test.tsx`, `applications/web/admin/tests/admin-cr032-navigation.test.ts`, `applications/web/admin/tests/admin-ui-cleanup.test.tsx`, `applications/web/admin/tests/admin-cr016-content-edit.test.tsx`, `.specs/contracts/ui_contracts.md`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-109.md`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `packages/flutter/**`, `packages/react/**`, `applications/web/frontend/**`, `e2e/**`, `infrastructure/**`, unrelated WIP files (`TASK-104.md`, `TASK-105/106/107/108` deliverables)
+**Tests first:** navigation resolver tests for `parseNavQuery`, query-aware `resolveActiveLevel2` (all five libraries + Person + bare defaults + `?library=` create/import), `resolveActiveLevel3` matching path + query params, and Person > Collections removal; routing tests for taxonomy chips updating the URL via `router.replace`, same-pathname `?from=` scope reactivity, header/back/sibling links preserving scope, Person Tag scope without Collections, content-edit taxonomy links scoped to the title library, AdminShell query-only navigation via `history.replaceState` updating level-2/level-3/breadcrumb/sub-sidebar, and CSS asserting no replaying animations on shell chrome.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr043-routing.test.tsx tests/admin-cr032-navigation.test.ts tests/admin-ui-cleanup.test.tsx tests/admin-person-taxonomy.test.tsx tests/admin-cr016-content-edit.test.tsx tests/admin-cr009-shell.test.tsx tests/admin-content-new-title.test.tsx tests/admin-live-tv-create.test.tsx tests/admin-live-tv-schedule.test.tsx tests/admin-cr032-libraries.test.tsx tests/admin-cr007-module2.test.tsx tests/admin-cr007-module1.test.tsx tests/admin-cr032-import-wizards.test.tsx && typecheck && lint && build` exit 0 (pre-existing unrelated warnings documented); `bash .specs/tools/specs.sh check` clean.
+**Done when:** Verification passes and `.specs/state/completed/TASK-109.md` records evidence.
+**Budget:** Active effort 2h (confidence: high) - max_iterations: 3 - escalate_if: backend/API/schema changes are required or shared taxonomy must be removed from a library
+**Review required:** yes   **Risk:** low
+
+### TASK-110: Backend & Shared SDK Multi-DRM `PlaybackAuthorization` Contract (`CR-044`, `ADR-011`)
+**Slice:** S-011   **Lane:** backend-and-sdks   **Complexity:** M
+**Governs:** CAP-005 - CAP-007 - US-005 - NFR-SEC-001
+**Objective:** Extend `StreamingProviderAdapter` and `POST /api/v1/playback/authorize` (`applications/backend/services/streaming/`, `applications/backend/api/`) plus `packages/react/shared_models`, `packages/react/api_client`, and `packages/flutter/networking` to emit and parse optional `PlaybackDrmConfig` (`widevineLicenseUrl`, `playreadyLicenseUrl`, `fairplayLicenseUrl`, `fairplayCertificateUrl`, `headers`) with `DR-005` log/error redaction.
+**Depends on:** TASK-016
+**Required capabilities:** backend, typescript, dart, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `state/decisions_log.md` (`ADR-011`), `state/change_requests.md` (`CR-044`)
+**Context pack:** `applications/backend/services/streaming/provider_adapter.ts`, `packages/react/shared_models/src/index.ts`, `packages/flutter/networking/lib/src/models.dart`.
+**Scope boundary:**
+  - INCLUDED: `applications/backend/services/streaming/**`, `applications/backend/api/src/modules/playback/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/flutter/networking/**`, `.specs/state/completed/TASK-110.md`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `applications/tv/**`, `packages/flutter/playback/**`
+**Tests first:** Unit and contract tests for `PlaybackAuthorization` with/without `drm`, `StreamingProviderAdapter` multi-DRM license URL generation, and `DR-005` redaction of DRM license URLs and headers.
+**Verification target:** Backend streaming/playback tests, `packages/react/*` tests/typecheck, and `packages/flutter/networking` `flutter test` exit 0.
+**Done when:** Verification passes and `.specs/state/completed/TASK-110.md` records evidence.
+**Budget:** Active effort 4h (confidence: high) - max_iterations: 3 - escalate_if: OpenAPI contract shape must change beyond `CR-044`
+**Review required:** yes   **Risk:** low
+
+### TASK-111: Web & Admin Shaka Player Multi-DRM Integration (`CR-044`, `ADR-011`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-007 - US-005 - NFR-A11Y-001 - NFR-I18N-001
+**Objective:** Replace the raw HTML5 `<video>` playback in `applications/web/frontend/src/components/watch-player-client.tsx` (and Admin preview in `applications/web/admin`) with a headless **Shaka Player** (`shaka-player`, Apache 2.0) client component loaded via `next/dynamic(..., { ssr: false })`, supporting DASH + HLS, Widevine/PlayReady/FairPlay EME configuration from `PlaybackAuthorization.drm`, multi-audio/caption switching, WCAG 2.2 AA controls, `30 s` heartbeats, and `DR-005` error redaction.
+**Depends on:** TASK-110
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `domain/nfr.md` (`NFR-A11Y-001`, `NFR-I18N-001`), `state/decisions_log.md` (`ADR-011`), `state/change_requests.md` (`CR-044`)
+**Context pack:** `applications/web/frontend/src/components/watch-player-client.tsx`, `applications/web/frontend/src/lib/playback-capabilities.ts`, `applications/web/admin/src/app/content/[id]/page.tsx`.
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `applications/web/admin/src/app/content/**`, `.specs/state/completed/TASK-111.md`
+  - EXCLUDED: `applications/backend/**`, `applications/flutter/**`, `applications/tv/**`
+**Tests first:** Vitest + React Testing Library tests for Shaka Player initialization/teardown, EME `drm.servers` & FairPlay certificate mapping, `DR-005` error sanitization, and `axe-core` zero critical violations on player controls.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && typecheck && lint && build` and `@tongdontv/admin` targeted tests/typecheck/build exit 0.
+**Done when:** Verification passes and `.specs/state/completed/TASK-111.md` records evidence.
+**Budget:** Active effort 6h (confidence: high) - max_iterations: 3 - escalate_if: Next.js 16 bundler rejects `shaka-player` AST without `transpilePackages`
+**Review required:** yes   **Risk:** medium
+
+### TASK-112: Flutter Desktop WebView2/WKWebView + Shaka Multi-DRM Engine (`CR-044`, `ADR-011`, `SPK-002B`)
+**Slice:** S-011   **Lane:** flutter-desktop   **Complexity:** L
+**Governs:** CAP-007 - US-005 - NFR-A11Y-002 - NFR-I18N-001
+**Objective:** Implement `WebViewShakaPlaybackEngine` behind `PlaybackEngineAdapter` in `packages/flutter/playback` and wire it into `applications/flutter/desktop` using `webview_windows` (Windows WebView2 PlayReady `cenc` + Widevine) and macOS `WKWebView` (FairPlay), served from a secure loopback `http://127.0.0.1:<port>` origin per `SPK-002B`, with `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` in Windows `CMakeLists.txt` and `DR-005` redaction.
+**Depends on:** TASK-110
+**Required capabilities:** flutter, desktop, testing
+**Execution mode:** ai_executable
+**Spec refs:** `execution/spikes.md` (`SPK-002B`), `state/decisions_log.md` (`ADR-011`), `state/change_requests.md` (`CR-044`)
+**Context pack:** `packages/flutter/playback/lib/src/playback_controller.dart`, `packages/flutter/playback/lib/src/video_player_widget.dart`, `applications/flutter/desktop/windows/CMakeLists.txt`.
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/playback/**`, `applications/flutter/desktop/**`, `.specs/state/completed/TASK-112.md`
+  - EXCLUDED: `applications/backend/**`, `applications/web/**`, `applications/flutter/mobile/**`, `applications/tv/**`
+**Tests first:** Flutter unit/widget tests for JS–Dart bridge message handling (load, play, pause, seek, heartbeat, caption/audio track switch, `DR-005` error redaction) and Windows debug build verification.
+**Verification target:** `flutter test` in `packages/flutter/playback` and `applications/flutter/desktop`, plus `flutter build windows --debug` exit 0.
+**Done when:** Verification passes and `.specs/state/completed/TASK-112.md` records evidence.
+**Budget:** Active effort 8h (confidence: medium) - max_iterations: 3 - escalate_if: macOS `WKWebView` FairPlay verification requires a macOS build runner
+**Review required:** yes   **Risk:** medium
+
+### TASK-113: Flutter Mobile & Smart TV Multi-DRM Integration (`CR-044`, `ADR-011`)
+**Slice:** S-011   **Lane:** mobile-and-tv   **Complexity:** L
+**Governs:** CAP-007 - US-005 - NFR-A11Y-002 - NFR-I18N-001
+**Objective:** Bind `better_player_plus` (or `video_player` + native DRM channel) behind `PlaybackEngineAdapter` for `applications/flutter/mobile` (Widevine Android / FairPlay iOS), wire `MediaItem.DrmConfiguration` into `applications/tv/android-tv` (`androidx.media3:media3-exoplayer`), and integrate Shaka Player EME (with native HLS fallback) into `applications/tv/webos` (`ADR-009`).
+**Depends on:** TASK-110
+**Required capabilities:** flutter, android, tv, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/decisions_log.md` (`ADR-009`, `ADR-011`), `state/change_requests.md` (`CR-044`)
+**Context pack:** `packages/flutter/playback/lib/src/playback_controller.dart`, `applications/flutter/mobile/lib/src/mobile_app.dart`, `applications/tv/android-tv/app/src/main/kotlin/com/tongdontv/tv/MainActivity.kt`, `applications/tv/webos/webos-client.mjs`.
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/playback/**`, `applications/flutter/mobile/**`, `applications/tv/android-tv/**`, `applications/tv/webos/**`, `.specs/state/completed/TASK-113.md`
+  - EXCLUDED: `applications/backend/**`, `applications/web/**`, `applications/flutter/desktop/**`
+**Tests first:** Flutter mobile adapter tests for Widevine/FairPlay DRM config mapping, Android TV unit tests for `MediaItem.DrmConfiguration` + `TvModelsAndPolicy`, and LG webOS unit tests (`webos-client.test.mjs`) for Shaka EME + native fallback.
+**Verification target:** `flutter test` (`applications/flutter/mobile`), Android TV unit tests, and `node --test applications/tv/webos/webos-client.test.mjs` exit 0.
+**Done when:** Verification passes and `.specs/state/completed/TASK-113.md` records evidence.
+**Budget:** Active effort 8h (confidence: medium) - max_iterations: 3 - escalate_if: Hardware Widevine L1 or FairPlay device testing requires physical runners
+**Review required:** yes   **Risk:** medium
+### TASK-114: Admin Console spacing scale and layout polish (CR-045)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 - US-004 - NFR-A11Y-001
+**Objective:** Introduce Admin spacing tokens in pplications/web/admin/src/app/globals.css and fix cramped page padding, off-scale gaps, header/toolbar overflow, table scrolling, dock clearance, and tablet/phone stacking in the Admin Console only, preserving Crimson-Obsidian styling, the 3-level shell, selectors, and aria labels.
+**Depends on:** TASK-104
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** contracts/design_system.md, contracts/ui_contracts.md, state/change_requests.md (CR-045)
+**Context pack:** pplications/web/admin/src/app/globals.css, pplications/web/admin/src/app/audit/page.tsx, pplications/web/admin/src/app/jobs/page.tsx.
+**Scope boundary:**
+  - INCLUDED: pplications/web/admin/src/app/globals.css, pplications/web/admin/src/app/audit/page.tsx, pplications/web/admin/src/app/jobs/page.tsx, pplications/web/admin/tests/admin-cr045-spacing.test.ts, .specs/contracts/design_system.md, .specs/state/change_requests.md, .specs/execution/tasks.md, .specs/state/completed/TASK-114.md
+  - EXCLUDED: pplications/backend/**, pplications/web/frontend/**, pplications/flutter/**, packages/**, 2e/**, infrastructure/**
+**Tests first:** CSS token/padding/wrapping/scroll/breakpoint assertions in dmin-cr045-spacing.test.ts, seen failing before implementation.
+**Verification target:** pnpm --filter @tongdontv/admin test && typecheck && lint && build exit 0.
+**Done when:** Verification passes and .specs/state/completed/TASK-114.md records evidence.
+**Budget:** Active effort 2h (confidence: high) - max_iterations: 3 - escalate_if: Existing tests assert old pixel values that encode the bad spacing
+**Review required:** yes   **Risk:** low

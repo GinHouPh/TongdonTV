@@ -66,7 +66,7 @@ export default function MediaJobsPage(): JSX.Element {
       title="Media Processing Queue"
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
-      <div style={{ display: "grid", gap: "16px" }}>
+      <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <Toast
           tone="info"
           message="Safe retry re-queues failed or stalled transcode jobs without altering published assets."
@@ -74,13 +74,13 @@ export default function MediaJobsPage(): JSX.Element {
 
         <Card title="Filter Processing Jobs">
           <div className="admin-filter-row">
-            <label htmlFor="job-status-filter" style={{ display: "grid", gap: "6px" }}>
+            <label htmlFor="job-status-filter" style={{ display: "grid", gap: "var(--space-2)" }}>
               <span>Job status</span>
               <select
                 id="job-status-filter"
                 value={filters.status}
                 onChange={(e) => setFilter("status", e.target.value)}
-                style={{ padding: "8px", borderRadius: "6px" }}
+                style={{ padding: "var(--space-2)", borderRadius: "6px" }}
               >
                 <option value="all">All statuses</option>
                 <option value="queued">Queued</option>

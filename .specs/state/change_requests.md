@@ -849,3 +849,182 @@ Options: A (dedicated scheduler worker; expired rights return to draft) | B (rea
 Recommended: A; a new unpublished status is a separate schema change.
 Decision: Human project owner said "proceed" on 2026-12-20; task ID renumbering to TASK-103 is a collision-avoidance correction, with behavior unchanged.
 Outcome: Implemented in this PR; evidence recorded in `.specs/state/completed/TASK-103.md`.
+
+## CR-039: Admin-controllable Live TV guide widget (`TASK-105`)
+Status: approved
+Class: technical
+Proposed by: builder (2026-12-22)  Raised from: human owner directive ("Make the Flutter desktop Live TV screen controllable from Admin App Experience" via a dedicated `live_tv_guide` widget; schedule/EPG storage and endpoint to follow).
+
+**Change:**
+1. Contracts (additive): add `live_tv_guide` to `ExperienceSectionType` and `ExperienceStarterWidgetType` in `packages/react/shared_models`, `packages/shared/api_contracts/openapi.json`, the backend content service section/starter unions, and `ExperiencePageCreateSchema.starterWidgetType`. No new DTO fields: bindings reuse existing section fields.
+2. `live_tv_guide` bindings: `collectionId` / `titleIds` select the channel source (hydrated `items`); an explicit source with zero resolved channels renders an empty state. `genres` filters channels by category/genre (case-insensitive). `maxItems` caps visible channels. `layoutVariant` selects hero mode: `follow_live` (default) follows the selected programme, `pinned` keeps the hero on the first channel. `displayMode` `tabs` (default) shows the Movies tab, `grid` hides it.
+3. Starter pages: the Admin `live-tv` default starter page uses `live_tv_guide`; the backend create-page starter for `live_tv_guide` seeds `layoutVariant: "follow_live"` and `displayMode: "tabs"`.
+4. Desktop renderer: the existing fixed Live TV screen (`DesktopLiveTvPage`) honours the bindings over the bundled mock schedule. Bound channels resolve against the mock schedule by id, slug or normalized name; unmatched bound channels receive a deterministic synthesized mock schedule. A `live_tv_guide` section on any page, or the placeholder-only `live-tv` starter page, renders the dedicated Live TV screen (other authored sections on such a page are superseded in this slice). `genres` and `maxItems` are applied after channel resolution.
+5. Admin Studio: add the Live TV Guide widget to the toolbox with layout controls (Hero mode, Show Movies tab, Max channels, Category filter), a data-tab channel picker backed by `live_tv` catalog titles, collection-binding label, canvas summary chips, page directory description, and create-page starter option.
+6. Out of scope (next slice): real schedule/EPG persistence and an XMLTV/M3U schedule endpoint. This slice keeps the bundled mock schedule; web frontend safely ignores `live_tv_guide`.
+
+**Why:** The Admin Experience builder previously had no way to configure the Flutter desktop Live TV screen; operators need per-channel, category, hero-mode and tab visibility control from the existing widget studio without changing desktop visual structure.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006
+  Slices and tasks: adds `TASK-105`
+  Contracts and ADRs: additive enum values only (`live_tv_guide`); OpenAPI and shared models updated; no schema migration
+  Tests: desktop tests for guide channel resolution, empty state, pinned hero, hidden Movies tab and live_tv_guide bootstrap binding; API test for live_tv_guide round-trip, DR-002 filtering and starter section defaults; admin helper tests for toolbox/meta/draft/starter/payload
+  Effort / schedule / risk: ~2h, low-medium risk (mock schedule only; bound channel metadata has no genres so filtering uses category/genres available on resolved mock channels)
+Options: A (dedicated `live_tv_guide` widget with existing-field bindings) | B (reuse generic rails for Live TV)
+Recommended: A - keeps the desktop Live TV visual structure fixed while exposing operator bindings, without new DTO fields.
+Decision: Human owner approved ("sure proceed") the proposed plan on 2026-12-22.
+Outcome: Implemented in this slice under `TASK-105`.
+
+## CR-040: Live TV schedule storage, public/admin endpoints and desktop consumption (`TASK-106`)
+Status: approved
+Class: technical
+Proposed by: builder (2026-12-22)  Raised from: human owner directive ("start the implementation" for the follow-up slice to CR-039: move the Live TV schedule/EPG from the bundled mock into backend storage + endpoint and have desktop consume it).
+
+**Change:**
+1. Schema (additive): new table `live_tv_programmes` (`id uuid PK`, `tenant_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001'`, `channel_title_id uuid NOT NULL REFERENCES titles(id) ON DELETE CASCADE`, `title varchar(255) NOT NULL`, `description text NOT NULL DEFAULT ''`, `episode varchar(80)`, `starts_at timestamptz NOT NULL`, `ends_at timestamptz NOT NULL`, `is_movie boolean NOT NULL DEFAULT false`, `created_at`, `updated_at`, `CHECK (ends_at > starts_at)`), indexes on `(channel_title_id, starts_at, ends_at)` and `(starts_at, ends_at)`. Migration `20261222000000_live_tv_schedule.sql` + `.down.sql`. Channels remain `titles` rows of type `live_tv` using existing `slug`, `title`, `genres`, `channel_number`, `stream_url` and artwork columns.
+2. Public endpoint: `GET /api/v1/live-tv/schedule?from=&to=&channel=`. Defaults `from = now - 2h`, `to = now + 26h`; rejects `from >= to` with `400 ERR_VALIDATION`. Returns published, publish_at-due, territory-right-visible (country from `x-country-code`, default `US`; DR-002) `live_tv` channels that have at least one programme overlapping `[from, to)`, ordered by channel number then name, each with `id`, `slug`, `name`, `channelNumber`, `streamUrl`, `category` (first genre or `Live`), `genres`, `artworkUrl` (`backdropUrl ?? thumbnailUrl ?? posterUrl`), and `programmes` (`id`, `title`, `description`, `episode`, `start`, `end`, `isMovie`; ordered by start). Optional `channel` filters by channel slug. Envelope `{ data: LiveTvChannel[], window: { from, to } }`.
+3. Admin endpoints (EDITOR_ROLES): `GET /api/v1/admin/live-tv/schedule?channelId=` returns channel metadata + all programmes ordered by start (`404` when channel missing; `400` when the title is not `live_tv`); `PUT /api/v1/admin/live-tv/schedule` replaces a channel's programmes (`{ channelId, programmes: [{ title, description?, episode?, start, end, isMovie? }] }`, max 500, each `start < end`), records `cms.live_tv.schedule.replace` success audit with redacted `{ programmeCount }` (DR-004), and returns the saved channel schedule.
+4. Repository: `ContentRepository` gains `listPublishedLiveTvSchedule`, `listLiveTvProgrammes` and `replaceLiveTvProgrammes` with in-memory and PostgreSQL implementations; deleting a title also removes its programmes (FK cascade in Postgres).
+5. Desktop: `TongdonDioClient.getLiveTvSchedule` + DTOs (`LiveTvScheduleDto`, `LiveTvChannelDto`, `LiveTvProgrammeDto`). `desktop_live_tv.dart` maps fetched channels to `DesktopLiveChannel` (category and hero artwork come from bundled clean-room assets mapped by category; programmes use deterministic bundled stills when live), and `buildDesktopLiveTvGuideChannels` accepts an optional fetched channel list so all matching `live_tv_guide` bindings apply over it (unmatched explicit bindings are skipped for fetched data). `desktop_app.dart` fetches the schedule when the page is the Live TV template or contains `live_tv_guide`, uses fetched channels when non-empty, and falls back to the bundled mock when the request fails or returns no scheduled channels.
+6. Out of scope: Admin schedule editor UI (admin read/replace API only), XMLTV/M3U feeds, live channel playback changes, and seeding demo rows in a migration (local demo rows may be seeded directly into the developer database, consistent with TASK-090/091).
+
+**Why:** CR-039 made the desktop Live TV screen configurable from Admin, but its EPG still came from bundled mock data, so operators could not publish real schedules. Backend storage plus a DR-002 schedule endpoint lets desktop show real published channel schedules while keeping the visual structure fixed and the mock as a resilient fallback.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006, DR-002, DR-004
+  Slices and tasks: adds `TASK-106`
+  Contracts: additive endpoints/schemas in OpenAPI and `contracts/api_contracts.md`; new table documented in `contracts/database_schema.md`; no changes to existing DTO fields
+  Tests: backend schedule round-trip/window/DR-002/role/validation/audit tests; networking schedule parsing test; desktop fetched-schedule mapping, guide binding over fetched data and mock fallback tests
+  Effort / schedule / risk: ~3h, low-medium risk (desktop still depends on bundled assets for channel artwork; admin editor UI is a later slice)
+Options: A (new `live_tv_programmes` table keyed to `live_tv` titles + public/admin endpoints + desktop fetch with mock fallback) | B (store schedule JSON on titles) | C (XMLTV file endpoint only)
+Recommended: A - channels already live in `titles` with channel metadata, and a normalized programme table supports window queries and per-channel replacement.
+Decision: Human owner approved the plan and said "start the implementation" on 2026-12-22.
+Outcome: Implemented in this slice under `TASK-106`.
+
+## CR-041: Admin Live TV Schedule & EPG editor (`TASK-107`)
+Status: approved
+Class: technical
+Proposed by: builder (2026-12-22)  Raised from: human owner directive ("proceed implementing the Live TV module").
+
+**Change:**
+1. Shared models (additive): add `LiveTvProgrammeDto`, `LiveTvProgrammeInputDto`, `LiveTvChannelScheduleDto` and `LiveTvScheduleReplaceRequestDto` to `packages/react/shared_models/src/index.ts`, mirroring the existing CR-040 admin schedule response and replace payload. No backend contract or schema change.
+2. React API client: add `adminGetLiveTvSchedule(channelId)` (`GET /api/v1/admin/live-tv/schedule?channelId=`) and `adminReplaceLiveTvSchedule(input)` (`PUT /api/v1/admin/live-tv/schedule`) wrapping the existing CR-040 admin endpoints.
+3. Admin Console route `/content/live/schedule` ("Live TV Schedule & EPG"): channel picker backed by `adminListTitles({ type: "live_tv" })` with `?channel=<id>` selection (defaults to the first channel), channel metadata summary and edit-channel link, editable programme rows (title, start/end datetime-local, episode, description, movie flag), add/remove rows, client-side validation (required title, valid dates, end after start, field lengths, max 500 programmes), save via replace + reload/reset, success/error toasts, loading/empty/error states, and an empty-channels state linking to `/content/new?library=live`.
+4. Admin navigation & entry points: add the "Schedule & EPG" level-3 entry under Content Studio > Live TV, a Live TV library toolbar link, and an "Open schedule" link on `live_tv` edit pages.
+5. Out of scope: backend/API/schema changes, desktop/networking changes, XMLTV/M3U feeds, consumer-web changes, and bulk schedule editing across channels.
+
+**Why:** CR-040 added the schedule storage and audited admin read/replace endpoints but left the operator UI out of scope. This slice completes the Live TV module in Admin so operators can curate channel EPGs that desktop consumes via `/api/v1/live-tv/schedule`.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006
+  Slices and tasks: adds `TASK-107`
+  Contracts/ADRs: `contracts/ui_contracts.md` Admin Console route row updated for `/content/live/schedule`; no API contract or schema change
+  Tests: api-client test for schedule read/replace; admin page tests for channel loading/selection, schedule load, add/edit/remove rows, validation, PUT payload, success/error toasts and axe; navigation test for the new Live TV sub-entry
+  Effort / schedule / risk: ~2-3h, low risk (admin UI only over existing endpoints)
+Options: A (dedicated `/content/live/schedule` editor page + shared client methods) | B (embed schedule editor as a tab on `/content/[id]`) | C (JSON textarea over the API)
+Recommended: A - keeps channel metadata editing and EPG authoring separate, reuses the fixed channel list endpoint, and gives the Live TV library menu a direct surface.
+Decision: Human owner approved by saying "proceed implementing the Live TV module" on 2026-12-22.
+Outcome: Implemented in this slice under `TASK-107`.
+
+## CR-042: Live TV taxonomy decision + Create Channel & Stream module (\TASK-108\)
+Status: approved
+Class: technical
+Proposed by: builder (2026-12-22)  Raised from: human owner directive ("The Create Channel and Stream page module is not implemented yet / determine requirements of Collections, Genres and tags for LiveTV whether to keep or remove, if to keep, implement").
+
+**Change:**
+1. Live TV taxonomy decision — **keep** Collections, Genres and Tags for Live TV, consistent with the shared CR-036/CR-037 taxonomy across all five libraries including \live_tv\:
+   - Genres are operationally meaningful: genres are managed, assign-only names, and the public \GET /api/v1/live-tv/schedule\ response derives each channel's \category\ from its first genre (falling back to \Live\) and returns the full ordered \genres\ list for clients.
+   - Collections and Tags remain editorial/Admin catalog metadata attached through the existing per-title metadata fields (\categoryId\, \collectionIds\, \	agIds\); they are not part of the public Live TV schedule contract.
+   - The per-library \/content/collections?from=live\, \/content/genres?from=live\ and \/content/tags?from=live\ management pages and Live TV level-3 navigation entries stay as-is.
+2. Admin Console route \/content/live/create\ ("Create Channel & Stream"): dedicated module for creating a \live_tv\ channel draft over the existing \POST /api/v1/admin/titles\ contract (\dminCreateTitle\), with:
+   - Channel fields: Channel name, URL slug (auto-slug from name until manually edited), Channel number, Stream URL (optional; \http(s)\ URL validation when provided), Synopsis, Maturity rating.
+   - Assign-only taxonomy pickers loaded from \dminListCategories\, \dminListCollections\, \dminListGenres\ and \dminListTags\: single Category dropdown, Collections multi-select, ordered Genres picker (with a note that the first selected genre becomes the public guide category and falls back to \Live\), Tags multi-select; links to the Live TV-scoped management pages (\?from=live\) to create missing entries.
+   - Loading skeletons, taxonomy load error with retry, client validation, API error toast, success toast plus result links to edit the channel (\/content/:id\), open its schedule (\/content/live/schedule?channel=:id\) and return to Live TV (\/content/live\).
+3. Entry points: the Content Studio > Live TV "Create Channel & Stream" level-3 entry, the Live TV library toolbar "New draft" action, legacy \?section=create\ redirect for the Live TV library and the Schedule empty-channels CTA all target \/content/live/create\. \/content/new?library=live\ renders the same dedicated screen for back-compat; other libraries keep the generic create form.
+4. Out of scope: backend/API/schema changes, desktop/networking changes, consumer-web changes, and removing/renaming the existing taxonomy management pages.
+
+**Why:** The generic \/content/new?library=...\ form has no channel/stream fields and accepts free-text genres that the CR-037 backend rejects for unmanaged names, so operators could not create a valid Live TV channel from the dedicated Live TV menu entry. This slice completes the Live TV module in Admin while keeping taxonomy shared across libraries.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006, DR-002
+  Slices and tasks: adds \TASK-108\
+  Contracts/ADRs: \contracts/ui_contracts.md\ Admin Console route row updated for \/content/live/create\; no API contract or schema change
+  Tests: new admin page test for Live TV channel creation (taxonomy loading/errors, auto-slug, validation, ordered genre selection, request body, success links, axe); updated navigation, library/toolbar and schedule empty-state link expectations; \/content/new?library=live\ back-compat check
+  Effort / schedule / risk: ~2-3h, low risk (admin UI only over existing endpoints)
+Options: A (dedicated \/content/live/create\ module with assign-only taxonomy pickers over existing create endpoint) | B (extend the generic \CreateTitleForm\ with conditional Live TV fields) | C (remove taxonomies from Live TV)
+Recommended: A - keeps channel/stream creation and taxonomy assignment purpose-built for Live TV without disturbing the other libraries' create flows.
+Decision: Human owner directed the determination and implementation on 2026-12-22; resolution recorded as keep + dedicated module.
+Outcome: Implemented in this slice under \TASK-108\.
+## CR-043: Content Studio routing, taxonomy scope & navigation stability (TASK-109)
+Status: approved
+Class: technical
+Proposed by: builder (2026-12-22)  Raised from: human owner defect report ("I found alot of routing issues for all the Content Studio ... when clicking an item from Sidebar or the Sub Sidebar, the screen seems to blink or refreshes").
+
+**Change:**
+1. Query-aware Content Studio navigation resolution (`applications/web/admin/src/lib/admin-navigation.ts`):
+   - `parseNavQuery(search)` extracts `module`, `section`, `library`, `from`; `resolveActiveLevel2` accepts that context (or the legacy `?section=` string) as its third argument.
+   - Shared taxonomy routes (`/content/collections`, `/content/genres`, `/content/tags`) resolve to the library in `?from=` (`movies`, `tv`, `live`, `videos`, `shorts`); bare routes default to Movies. Person resolves only for `/content/persons*`, `/content/categories`, and `/content/tags?from=persons`. `/content/collections` and `/content/genres` never resolve to Person.
+   - `/content/new?library=<id>` resolves to that library's level-2; `/content/import-wizard?library=<id>` stays under the root Import level-2 with library-scoped level-3.
+   - Removes the `cnt-person-collections` nav entry (Person keeps Category and Tag only).
+   - `hrefMatchesLocation` + `resolveActiveLevel3` match level-3 items by pathname and all of their query params (preferring the most specific), honor a selected level-3 id only while it still matches the current URL, and otherwise fall back to the first level-3 item.
+2. Reactive shell location (`applications/web/admin/src/lib/use-location-search.ts`, `applications/web/admin/src/components/admin-shell.tsx`):
+   - Adds `useLocationSearch()` (History API pushState/replaceState patch + `popstate`/`hashchange`, `useSyncExternalStore` with SSR snapshot `""`) so AdminShell reacts to query-only navigation without requiring `useSearchParams` mocks in every page.
+   - Resets transient dock/L3 overrides on `pathname + search` changes instead of pathname-only snapshots, so `?from=`/`?library=` switches update the active level-2, level-3, breadcrumbs, sub-sidebar and context CTA immediately.
+3. Taxonomy management pages (`/content/collections`, `/content/genres`, `/content/tags`):
+   - Wrap the client page in `Suspense` and read `?from=` reactively via `useSearchParams()` (`parseFromParam` shared helper); chips call `router.replace(pathname + qs, { scroll: false })` to update/remove `from`.
+   - Collections and Genres treat legacy `?from=persons` as unscoped/all-libraries; Tags keeps Person scope (`?from=persons`) as the full shared tag list (no library-usage filter).
+   - Context-aware headers and cross-links: media scope links back to the library route/label and preserves `?from=` on sibling taxonomy links; Person scope (Tags) links back to `<< Persons` and Categories with no Collections link; unscoped scope links back to `<< Content Studio`.
+   - Content edit page taxonomy links append `?from=<libraryId>` computed from the title type; Person directory, Person edit and Categories link Tags to `/content/tags?from=persons`.
+4. Removes replay-causing entry animations from shell chrome and content wrappers in `applications/web/admin/src/app/globals.css` (`.admin-logo-text`, `.admin-sidebar-module-meta`, `.admin-sidebar-link-label`, `.admin-subsidebar`, `.admin-main > *`) while keeping the keyframes and reduced-motion rules. Every page mounts its own `AdminShell`, so these animations replayed on each client navigation and produced the blink/refresh effect.
+5. Out of scope: backend/API/schema changes, desktop/Flutter/consumer-web changes, removing shared taxonomy from any of the five libraries.
+
+**Why:** Content Studio taxonomy and create routes were resolving to Person or Movies regardless of `?from=`/`?library=` (because `resolveActiveLevel2` hardcoded taxonomy routes to Person and the shell snapshotted query params only on pathname changes), taxonomy chips did not update the URL or react to query-only navigation, and shell/content entry animations replayed on every page render.
+**Impact analysis:**
+  Requirements/stories: CAP-003, US-004, CAP-006
+  Slices and tasks: adds `TASK-109`
+  Contracts/ADRs: `contracts/ui_contracts.md` Admin Console route row updated for query-aware Content Studio shell resolution and taxonomy scoping; no API contract or schema change
+  Tests: updated navigation resolver expectations + new routing tests for `?from=`/`?library=` level-2/level-3 resolution, taxonomy chip URL updates, scope reactivity, Person Tag scope, content-edit library-scoped taxonomy links, Person Collections removal and shell animation removal; targeted admin regression suite, typecheck, lint and build
+  Effort / schedule / risk: ~2h, low risk (admin UI/navigation only)
+Options: A (query-aware nav resolver + reactive shell + URL-driven taxonomy scoping + static shell chrome) | B (per-library hardcoded taxonomy routes) | C (reload full page per navigation)
+Recommended: A - keeps one shared taxonomy surface across all five libraries while making the active navigation and page scope derive from the URL.
+Decision: Human owner directed the routing/navigation fix on 2026-12-22.
+Outcome: Implemented under `TASK-109`.
+
+## CR-044: Multi-DRM Playback Stack (Widevine, FairPlay, PlayReady) & PlaybackAuthorizationDto DRM Contract
+Status: approved
+Class: technical
+Proposed by: agent/ag-20261222   Date: 2026-12-22   Raised from: human requirement ("Reqruiements is to use Widevine/Fairplay/PlayReady")
+
+**Change:**
+1. Adopt **Shaka Player** (`shaka-player`, Apache 2.0) as the headless MSE/EME playback engine for Consumer Web (`applications/web/frontend`), Admin preview (`applications/web/admin`), LG webOS (`applications/tv/webos`, with native HLS fallback), and Flutter Desktop (`applications/flutter/desktop` via WebView2/WKWebView bridge behind `PlaybackEngineAdapter`, subject to `SPK-002B`).
+2. Adopt **`better_player_plus`** (Apache 2.0) or `video_player` + native DRM channel behind `PlaybackEngineAdapter` (`packages/flutter/playback`) for Flutter Mobile (`applications/flutter/mobile`: Widevine L1/L3 on Android, FairPlay on iOS).
+3. Retain **`androidx.media3:media3-exoplayer`** (`1.5.1`, Apache 2.0) for Android TV / Google TV (`applications/tv/android-tv`) with `MediaItem.DrmConfiguration` for Widevine L1/L3 (and PlayReady where supported).
+4. Extend `StreamingProviderAdapter`, `PlaybackAuthorizationDto` (`contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`), and shared client models (`packages/react/shared_models`, `packages/flutter/networking`) with optional `drm` configuration (`widevineLicenseUrl`, `playreadyLicenseUrl`, `fairplayLicenseUrl`, `fairplayCertificateUrl`, `headers`) while preserving `DR-005` redaction.
+5. Package protected streams as CMAF (`cenc` AES-CTR for Widevine/PlayReady and `cbcs` AES-CBC for FairPlay/modern devices) behind `StreamingProviderAdapter`.
+6. Record `ADR-011` in `state/decisions_log.md` upon approval.
+
+**Why:** Current Web (`<video>`) and Flutter (`InMemoryPlaybackEngine` stub; `SPK-002` clear-stream `media_kit` evaluation) lack commercial multi-DRM (`Widevine`, `FairPlay`, `PlayReady`) support. `media_kit` (`libmpv`) does not ship proprietary CDMs for desktop DRM, whereas browser/WebView EME (`Shaka Player`) and native mobile/TV engines (`Media3`, `AVPlayer`) provide standard-compliant Widevine, PlayReady, and FairPlay decryption under MIT/Apache-2.0-compatible licenses.
+**Impact analysis:**
+  Requirements/stories: CAP-005, CAP-007, US-005, NFR-SEC-001, NFR-A11Y-001, NFR-A11Y-002, NFR-I18N-001
+  Slices and tasks: Follow-up to `S-004` / `SPK-002`; new client/backend DRM implementation tasks to be scheduled upon approval and `SPK-002B` completion.
+  Contracts and ADRs: `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `state/decisions_log.md` (`ADR-011`)
+  Tests: Adapter contract tests, Shaka EME mock/integration tests, Flutter `PlaybackEngineAdapter` tests, `DR-005` license-URL/header redaction tests, and `SPK-002B` desktop spike verification.
+  Effort / schedule / risk: ~16–24h across backend contract + Web/Flutter/TV clients; medium risk on Desktop/TV hardware CDM & `cenc`/`cbcs` matrix (mitigated by `SPK-002B`).
+Options: A (Shaka Player across Web/webOS/Desktop-WebView + `better_player_plus` Mobile + Media3 Android TV) | B (Custom C++/WinRT PlayReady + Swift FairPlay native desktop plugins) | C (`media_kit` clear-only without DRM)
+Recommended: A — satisfies Widevine/FairPlay/PlayReady across all targets with Apache 2.0 / MIT-compatible licensing and maximum code reuse.
+Decision: Human project owner ("Approved", 2026-12-23), Option A approved.
+Outcome: Applied `ADR-011` (`state/decisions_log.md`), updated `contracts/api_contracts.md` and `packages/shared/api_contracts/openapi.json`, and scheduled `TASK-110`–`TASK-113` in `execution/tasks.md`.
+
+## CR-045: Admin Console spacing scale and layout polish (`TASK-114`)
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261223-spce   Date: 2026-12-23   Raised from: human request ("UI Improvement: Find bad UI layouts, spacings, paddings and improve", scope confirmed: Admin only)
+Change: Introduce a compact 4px-based spacing-token block in `applications/web/admin/src/app/globals.css` (`--space-1..6`, `--page-pad`, `--dock-clearance`, `--touch-min`) and apply it to the Admin shell only: main canvas padding, right-pane gap/clearance, header wrapping, toolbar/table scroll wrappers, KPI/form/grid gaps, and responsive breakpoints. No API, schema, route, or token-contract changes; Crimson-Obsidian colors/radii/typography unchanged.
+Why: Audit found `main` padding `10px 12px`, workspace padding `10px`, right-pane gap `10px`, off-scale gaps (5/6/7/14px), `white-space: nowrap` header crumbs, toolbar `flex-wrap: nowrap; overflow-x: auto` that clips actions, dock clearance `58px` that can hide content behind the fixed dock, and no tablet/phone block for grids/tables/header.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: adds `TASK-114` (depends on `TASK-104`)
+  Contracts and ADRs: `contracts/design_system.md` spacing note recorded as implementation tokens only; no frozen contract value changes
+  Tests: new `admin-cr045-spacing.test.ts` CSS assertions (tokens, page padding, dock clearance, wrapping, scroll wrappers, breakpoints); existing admin suite regression run
+  Effort / schedule / risk: ~2h, low risk (CSS-only plus audit/jobs page wrappers; selectors and aria labels preserved)
+Options: A (token-driven CSS polish in Admin only) | B (redesign shell layout) | C (patch single values without tokens)
+Recommended: A - fixes the cramped/overflow issues while preserving the approved 3-level shell and CR-038 density.
+Decision: Human project owner (2026-12-23, "Admin only"), Option A approved.
+Outcome: Implemented under `TASK-114`.
