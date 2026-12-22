@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type JSX,
+} from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { GenreDto, GenreWriteDto } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
@@ -11,7 +20,7 @@ import { MEDIA_LIBRARIES, type MediaLibraryConfig } from "@/lib/content-helpers"
 import {
   TaxonomyLibraryChips,
   libraryLabel,
-  readFromParam,
+  parseFromParam,
 } from "@/app/content/taxonomy-library-chips";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -46,6 +55,25 @@ type UsageByGenre = Map<string, Partial<Record<MediaLibraryConfig["id"], number>
  * `?from=<libraryId>`; the chip row shows per-library usage counts.
  */
 export default function GenresPage(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <GenresPageInner />
+    </Suspense>
+  );
+}
+
+function GenresPageInner(): JSX.Element {
+  const pathname = usePathname() ?? "/content/genres";
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawFrom = parseFromParam(searchParams?.get("from") ?? null);
+  // CR-043: Genres are shared library taxonomy; `?from=persons` (legacy) is
+  // unscoped — Person owns no Genres scope.
+  const activeFrom = rawFrom === "persons" ? null : rawFrom;
+  const mediaLibrary = activeFrom
+    ? MEDIA_LIBRARIES.find((lib) => lib.id === activeFrom) ?? null
+    : null;
+  const fromSuffix = activeFrom ? `?from=${activeFrom}` : "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const [genres, setGenres] = useState<GenreDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +83,6 @@ export default function GenresPage(): JSX.Element {
 
   const [q, setQ] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [activeFrom, setActiveFrom] = useState<string | null>(null);
   const [usageByGenre, setUsageByGenre] = useState<UsageByGenre | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -64,9 +91,13 @@ export default function GenresPage(): JSX.Element {
   const [slugTouched, setSlugTouched] = useState(false);
   const [description, setDescription] = useState("");
 
-  useEffect(() => {
-    setActiveFrom(readFromParam());
-  }, []);
+  function selectLibraryScope(id: MediaLibraryConfig["id"] | null) {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (id) params.set("from", id);
+    else params.delete("from");
+    const qs = params.toString();
+    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+  }
 
   const loadGenres = useCallback(async () => {
     setLoading(true);
@@ -253,13 +284,19 @@ export default function GenresPage(): JSX.Element {
     >
       <div className="admin-stack-lg" data-testid="genres-page">
         <div className="admin-toolbar-group">
-          <Link href="/content" className="admin-header-chip-btn">
-            &laquo; Content Studio
-          </Link>
-          <Link href="/content/collections" className="admin-header-chip-btn">
+          {mediaLibrary ? (
+            <Link href={mediaLibrary.route} className="admin-header-chip-btn">
+              &laquo; {mediaLibrary.label}
+            </Link>
+          ) : (
+            <Link href="/content" className="admin-header-chip-btn">
+              &laquo; Content Studio
+            </Link>
+          )}
+          <Link href={`/content/collections${fromSuffix}`} className="admin-header-chip-btn">
             Collections
           </Link>
-          <Link href="/content/tags" className="admin-header-chip-btn">
+          <Link href={`/content/tags${fromSuffix}`} className="admin-header-chip-btn">
             Tags
           </Link>
         </div>
@@ -267,7 +304,7 @@ export default function GenresPage(): JSX.Element {
         <TaxonomyLibraryChips
           counts={libraryCounts}
           activeFrom={activeFrom}
-          onSelect={(id) => setActiveFrom(id)}
+          onSelect={selectLibraryScope}
           noun="genres"
         />
         <p className="admin-muted-small" style={{ margin: 0 }}>

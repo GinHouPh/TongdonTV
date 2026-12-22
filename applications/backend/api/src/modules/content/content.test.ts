@@ -749,4 +749,499 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
 
     await app.close();
   });
+
+  it("supports CR-039 live_tv_guide sections, channel bindings, bootstrap filtering and starter pages", async () => {
+    const keys = generateEphemeralEd25519Keys();
+    const editorUserId = "11111111-1111-4111-8111-111111111111";
+    const repo = createInMemoryContentRepository({
+      rolesByUserId: new Map([[editorUserId, ["content_editor", "reviewer_publisher"]]]),
+    });
+
+    const app = await buildApp({
+      config: loadConfig({
+        NODE_ENV: "test",
+        PORT: "4000",
+        DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+        REDIS_URL: "redis://localhost:16379",
+        LOG_LEVEL: "silent",
+      }),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem })],
+    });
+
+    const editorToken = signAccessToken(
+      {
+        sub: editorUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["content_editor", "reviewer_publisher"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+
+    // Seed one published Live TV channel and one draft channel (DR-002).
+    const liveTitle = await repo.createTitle({
+      slug: "tongdon-news",
+      type: "live_tv",
+      parentTitleId: null,
+      title: "Tongdon News",
+      synopsis: "24-hour rolling news channel",
+      maturityRating: "pg",
+      genres: ["News"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+    repo.seedAsset(liveTitle.id, {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      kind: "video_source",
+      processingStatus: "ready",
+    });
+    await repo.upsertTerritoryRight({
+      titleId: liveTitle.id,
+      countryCode: "US",
+      accessType: "svod",
+      validFrom: new Date(Date.now() - 60_000),
+      validUntil: null,
+      isAllowed: true,
+    });
+    await repo.updateTitleStatus({ id: liveTitle.id, targetStatus: "published", publishAt: null });
+
+    const draftLive = await repo.createTitle({
+      slug: "coming-soon-live",
+      type: "live_tv",
+      parentTitleId: null,
+      title: "Coming Soon Live",
+      synopsis: "Unpublished channel",
+      maturityRating: "pg",
+      genres: ["News"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+
+    const colRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/collections",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        slug: "live-news-channels",
+        title: "Live News Channels",
+        kind: "curated",
+        sortOrder: 1,
+        isActive: true,
+        titleIds: [liveTitle.id, draftLive.id],
+      },
+    });
+    expect(colRes.statusCode).toBe(201);
+    const collectionId = colRes.json().data.id as string;
+
+    const putRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "live-tv",
+        publish: true,
+        layoutJson: {
+          hero: null,
+          sections: [
+            {
+              id: "sec-live-guide",
+              type: "live_tv_guide",
+              title: "News Channels",
+              collectionId,
+              titleIds: [liveTitle.id],
+              genres: ["News"],
+              maxItems: 3,
+              layoutVariant: "pinned",
+              displayMode: "grid",
+            },
+          ],
+        },
+      },
+    });
+    expect(putRes.statusCode).toBe(200);
+    expect(putRes.json().status).toBe("published");
+    const adminSection = putRes.json().sections[0];
+    expect(adminSection.type).toBe("live_tv_guide");
+    expect(adminSection.layoutVariant).toBe("pinned");
+    expect(adminSection.displayMode).toBe("grid");
+    expect(adminSection.maxItems).toBe(3);
+    expect(adminSection.genres).toEqual(["News"]);
+    expect(adminSection.collectionId).toBe(collectionId);
+    expect(adminSection.titleIds).toEqual([liveTitle.id]);
+    expect(adminSection.items.map((i: { id: string }) => i.id)).toEqual([
+      liveTitle.id,
+      draftLive.id,
+    ]);
+
+    const bootstrapRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/bootstrap?platform=web&pageSlug=live-tv",
+      headers: { "x-country-code": "US" },
+    });
+    expect(bootstrapRes.statusCode).toBe(200);
+    const bootSection = bootstrapRes.json().page.sections[0];
+    expect(bootSection.type).toBe("live_tv_guide");
+    expect(bootSection.layoutVariant).toBe("pinned");
+    expect(bootSection.displayMode).toBe("grid");
+    expect(bootSection.maxItems).toBe(3);
+    expect(bootSection.genres).toEqual(["News"]);
+    expect(bootSection.collectionId).toBe(collectionId);
+    expect(bootSection.items.map((i: { slug: string }) => i.slug)).toEqual(["tongdon-news"]);
+
+    const starterRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/experience/pages",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        pageName: "Live Hub",
+        pageSlug: "live-hub",
+        platform: "desktop",
+        starterWidgetType: "live_tv_guide",
+        publish: true,
+      },
+    });
+    expect(starterRes.statusCode).toBe(201);
+    const starterSection = starterRes.json().sections[0];
+    expect(starterSection.type).toBe("live_tv_guide");
+    expect(starterSection.layoutVariant).toBe("follow_live");
+    expect(starterSection.displayMode).toBe("tabs");
+    expect(starterSection.items).toEqual([]);
+
+    await app.close();
+  });
+
+  it("CR-040 stores and publishes Live TV schedules with DR-002 filtering, admin replace and audit", async () => {
+    const keys = generateEphemeralEd25519Keys();
+    const editorUserId = "11111111-1111-4111-8111-111111111111";
+    const viewerUserId = "22222222-2222-4222-8222-222222222222";
+    const repo = createInMemoryContentRepository({
+      rolesByUserId: new Map([
+        [editorUserId, ["content_editor", "reviewer_publisher"]],
+        [viewerUserId, ["viewer"]],
+      ]),
+    });
+    const app = await buildApp({
+      config: loadConfig({
+        NODE_ENV: "test",
+        PORT: "4000",
+        DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+        REDIS_URL: "redis://localhost:16379",
+        LOG_LEVEL: "silent",
+      }),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem })],
+    });
+    const editorToken = signAccessToken(
+      {
+        sub: editorUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["content_editor", "reviewer_publisher"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+    const viewerToken = signAccessToken(
+      {
+        sub: viewerUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["viewer"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+
+    const iso = (hour: number, minute = 0) =>
+      new Date(Date.UTC(2026, 11, 22, hour, minute)).toISOString();
+    const addRight = async (titleId: string, countryCode: string) => {
+      await repo.upsertTerritoryRight({
+        titleId,
+        countryCode,
+        accessType: "svod",
+        validFrom: new Date(Date.now() - 60_000),
+        validUntil: null,
+        isAllowed: true,
+      });
+    };
+    const channelBase = {
+      parentTitleId: null,
+      synopsis: null,
+      maturityRating: "pg",
+      castCrew: [],
+      relatedTitleIds: [],
+    };
+
+    const news = await repo.createTitle({
+      ...channelBase,
+      slug: "tongdon-news",
+      type: "live_tv",
+      title: "Tongdon News",
+      genres: ["News"],
+      channelNumber: "2",
+      streamUrl: "https://stream.example/news.m3u8",
+      backdropUrl: "https://img.example/news.jpg",
+    });
+    await addRight(news.id, "US");
+    await repo.updateTitleStatus({ id: news.id, targetStatus: "published", publishAt: null });
+
+    const cinema = await repo.createTitle({
+      ...channelBase,
+      slug: "tongdon-cinema",
+      type: "live_tv",
+      title: "Tongdon Cinema",
+      genres: ["Movies"],
+      channelNumber: "1",
+      thumbnailUrl: "https://img.example/cinema.jpg",
+    });
+    await addRight(cinema.id, "US");
+    await addRight(cinema.id, "GB");
+    await repo.updateTitleStatus({ id: cinema.id, targetStatus: "published", publishAt: null });
+
+    const emptyLive = await repo.createTitle({
+      ...channelBase,
+      slug: "tongdon-empty",
+      type: "live_tv",
+      title: "Tongdon Empty",
+      genres: ["News"],
+      channelNumber: "3",
+    });
+    await addRight(emptyLive.id, "US");
+    await repo.updateTitleStatus({ id: emptyLive.id, targetStatus: "published", publishAt: null });
+
+    const draftLive = await repo.createTitle({
+      ...channelBase,
+      slug: "draft-live",
+      type: "live_tv",
+      title: "Draft Live",
+      genres: ["News"],
+    });
+    await addRight(draftLive.id, "US");
+
+    const gbOnly = await repo.createTitle({
+      ...channelBase,
+      slug: "gb-live",
+      type: "live_tv",
+      title: "GB Live",
+      genres: ["News"],
+      channelNumber: "9",
+    });
+    await addRight(gbOnly.id, "GB");
+    await repo.updateTitleStatus({ id: gbOnly.id, targetStatus: "published", publishAt: null });
+
+    const futureLive = await repo.createTitle({
+      ...channelBase,
+      slug: "future-live",
+      type: "live_tv",
+      title: "Future Live",
+      genres: ["News"],
+    });
+    await addRight(futureLive.id, "US");
+    await repo.updateTitleStatus({
+      id: futureLive.id,
+      targetStatus: "published",
+      publishAt: new Date(Date.now() + 3_600_000),
+    });
+
+    const movie = await repo.createTitle({
+      ...channelBase,
+      slug: "not-a-channel",
+      type: "movie",
+      title: "Not A Channel",
+      genres: ["Drama"],
+    });
+    await addRight(movie.id, "US");
+    await repo.updateTitleStatus({ id: movie.id, targetStatus: "published", publishAt: null });
+
+    const putSchedule = (channelId: string, programmes: unknown[], token = editorToken) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/live-tv/schedule",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { channelId, programmes },
+      });
+
+    const initialGet = await app.inject({
+      method: "GET",
+      url: `/api/v1/admin/live-tv/schedule?channelId=${news.id}`,
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(initialGet.statusCode).toBe(200);
+    expect(initialGet.json().data).toMatchObject({
+      channelId: news.id,
+      slug: "tongdon-news",
+      name: "Tongdon News",
+      channelNumber: "2",
+      streamUrl: "https://stream.example/news.m3u8",
+      category: "News",
+      genres: ["News"],
+      artworkUrl: "https://img.example/news.jpg",
+    });
+    expect(initialGet.json().data.programmes).toEqual([]);
+
+    const putNews = await putSchedule(news.id, [
+      { title: "Lunch Films", start: iso(12), end: iso(13), isMovie: true, description: "Midday movie" },
+      { title: "World Desk", start: iso(10, 30), end: iso(11, 30), description: "Global stories", episode: "Bulletin 2" },
+      { title: "Morning Briefing", start: iso(9), end: iso(10, 30), description: "Morning news", episode: "Bulletin 1" },
+      { title: "Late Desk", start: iso(14), end: iso(15) },
+    ]);
+    expect(putNews.statusCode).toBe(200);
+    expect(putNews.json().data.programmes.map((p: { title: string }) => p.title)).toEqual([
+      "Morning Briefing",
+      "World Desk",
+      "Lunch Films",
+      "Late Desk",
+    ]);
+    expect(putNews.json().data.programmes[0]).toMatchObject({
+      title: "Morning Briefing",
+      description: "Morning news",
+      episode: "Bulletin 1",
+      start: iso(9),
+      end: iso(10, 30),
+      isMovie: false,
+    });
+    expect(putNews.json().data.programmes[3].description).toBe("");
+
+    const putCinema = await putSchedule(cinema.id, [
+      { title: "Midnight Relay", start: iso(12), end: iso(14, 30), isMovie: true },
+      { title: "Horizon Signal", start: iso(10), end: iso(12), isMovie: true },
+      { title: "Early Film", start: iso(9), end: iso(10), isMovie: true },
+    ]);
+    expect(putCinema.statusCode).toBe(200);
+    expect(putCinema.json().data.programmes.map((p: { title: string }) => p.title)).toEqual([
+      "Early Film",
+      "Horizon Signal",
+      "Midnight Relay",
+    ]);
+    expect((await putSchedule(gbOnly.id, [{ title: "GB Only Show", start: iso(10, 30), end: iso(11) }])).statusCode).toBe(200);
+    expect((await putSchedule(draftLive.id, [{ title: "Draft Show", start: iso(10, 30), end: iso(11) }])).statusCode).toBe(200);
+    expect((await putSchedule(futureLive.id, [{ title: "Future Show", start: iso(10, 30), end: iso(11) }])).statusCode).toBe(200);
+
+    const windowUrl = "/api/v1/live-tv/schedule?from=2026-12-22T10:00:00.000Z&to=2026-12-22T14:00:00.000Z";
+    const publicRes = await app.inject({
+      method: "GET",
+      url: windowUrl,
+      headers: { "x-country-code": "US" },
+    });
+    expect(publicRes.statusCode).toBe(200);
+    const publicBody = publicRes.json();
+    expect(publicBody.window).toEqual({ from: iso(10), to: iso(14) });
+    expect(publicBody.data.map((c: { id: string }) => c.id)).toEqual([cinema.id, news.id]);
+    expect(publicBody.data[0]).toMatchObject({
+      slug: "tongdon-cinema",
+      name: "Tongdon Cinema",
+      channelNumber: "1",
+      category: "Movies",
+      genres: ["Movies"],
+      artworkUrl: "https://img.example/cinema.jpg",
+    });
+    expect(publicBody.data[0].streamUrl).toBeNull();
+    expect(publicBody.data[0].programmes.map((p: { title: string }) => p.title)).toEqual([
+      "Horizon Signal",
+      "Midnight Relay",
+    ]);
+    expect(publicBody.data[1].artworkUrl).toBe("https://img.example/news.jpg");
+    expect(publicBody.data[1].programmes.map((p: { title: string }) => p.title)).toEqual([
+      "Morning Briefing",
+      "World Desk",
+      "Lunch Films",
+    ]);
+    expect(publicBody.data[1].programmes[2]).toMatchObject({ isMovie: true, start: iso(12), end: iso(13) });
+
+    const gbRes = await app.inject({
+      method: "GET",
+      url: windowUrl,
+      headers: { "x-country-code": "GB" },
+    });
+    expect(gbRes.statusCode).toBe(200);
+    expect(gbRes.json().data.map((c: { id: string }) => c.id)).toEqual([cinema.id, gbOnly.id]);
+
+    const channelFiltered = await app.inject({
+      method: "GET",
+      url: `${windowUrl}&channel=tongdon-news`,
+      headers: { "x-country-code": "US" },
+    });
+    expect(channelFiltered.statusCode).toBe(200);
+    expect(channelFiltered.json().data.map((c: { id: string }) => c.id)).toEqual([news.id]);
+
+    const defaultWindow = await app.inject({
+      method: "GET",
+      url: "/api/v1/live-tv/schedule",
+      headers: { "x-country-code": "US" },
+    });
+    expect(defaultWindow.statusCode).toBe(200);
+    expect(Array.isArray(defaultWindow.json().data)).toBe(true);
+    expect(typeof defaultWindow.json().window.from).toBe("string");
+    expect(typeof defaultWindow.json().window.to).toBe("string");
+
+    const badWindow = await app.inject({
+      method: "GET",
+      url: "/api/v1/live-tv/schedule?from=2026-12-22T14:00:00.000Z&to=2026-12-22T10:00:00.000Z",
+    });
+    expect(badWindow.statusCode).toBe(400);
+    expect(badWindow.json().error.code).toBe("ERR_VALIDATION");
+
+    const badProgramme = await putSchedule(news.id, [
+      { title: "Backwards", start: iso(12), end: iso(11) },
+    ]);
+    expect(badProgramme.statusCode).toBe(400);
+    expect(badProgramme.json().error.code).toBe("ERR_VALIDATION");
+
+    const moviePut = await putSchedule(movie.id, [{ title: "Film", start: iso(10), end: iso(11) }]);
+    expect(moviePut.statusCode).toBe(400);
+
+    const movieGet = await app.inject({
+      method: "GET",
+      url: `/api/v1/admin/live-tv/schedule?channelId=${movie.id}`,
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(movieGet.statusCode).toBe(400);
+
+    const missingGet = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/live-tv/schedule?channelId=99999999-9999-4999-8999-999999999999",
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(missingGet.statusCode).toBe(404);
+
+    const viewerPut = await putSchedule(news.id, [{ title: "Denied", start: iso(10), end: iso(11) }], viewerToken);
+    expect(viewerPut.statusCode).toBe(403);
+
+    const anonPut = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/live-tv/schedule",
+      payload: { channelId: news.id, programmes: [] },
+    });
+    expect(anonPut.statusCode).toBe(401);
+
+    const replaceRes = await putSchedule(news.id, [
+      { title: "Overnight", start: iso(15), end: iso(16) },
+    ]);
+    expect(replaceRes.statusCode).toBe(200);
+    expect(replaceRes.json().data.programmes.map((p: { title: string }) => p.title)).toEqual(["Overnight"]);
+
+    const afterRes = await app.inject({
+      method: "GET",
+      url: windowUrl,
+      headers: { "x-country-code": "US" },
+    });
+    expect(afterRes.statusCode).toBe(200);
+    expect(afterRes.json().data.map((c: { id: string }) => c.id)).toEqual([cinema.id]);
+
+    const successAudits = repo.auditEvents.filter(
+      (event) => event.action === "cms.live_tv.schedule.replace" && event.outcome === "success",
+    );
+    expect(successAudits.length).toBeGreaterThanOrEqual(5);
+    expect(
+      successAudits.some(
+        (event) => event.targetId === news.id && event.metadataRedacted.programmeCount === 4,
+      ),
+    ).toBe(true);
+
+    await app.close();
+  });
 });

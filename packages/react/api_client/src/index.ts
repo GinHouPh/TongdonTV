@@ -32,6 +32,8 @@ import type {
   ExperienceThemePresetDto,
   ExperienceVersionSummaryDto,
   HomeExperienceDto,
+  LiveTvChannelScheduleDto,
+  LiveTvScheduleReplaceRequestDto,
   LoginResponse,
   MediaAssetItemDto,
   MediaJobDto,
@@ -428,6 +430,20 @@ export class TongdonApiClient {
 
   adminGetTitle(id: string): Promise<{ data: TitleDetailDto }> {
     return this.request("GET", `/api/v1/admin/titles/${id}`);
+  }
+
+  /** CR-041: admin read of one Live TV channel's full programme schedule. */
+  adminGetLiveTvSchedule(channelId: string): Promise<{ data: LiveTvChannelScheduleDto }> {
+    return this.request("GET", "/api/v1/admin/live-tv/schedule", {
+      query: { channelId },
+    });
+  }
+
+  /** CR-041: admin atomic replace of one Live TV channel's programmes. */
+  adminReplaceLiveTvSchedule(
+    input: LiveTvScheduleReplaceRequestDto,
+  ): Promise<{ data: LiveTvChannelScheduleDto }> {
+    return this.request("PUT", "/api/v1/admin/live-tv/schedule", { body: input });
   }
 
   adminDeleteTitle(id: string): Promise<void> {

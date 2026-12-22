@@ -135,6 +135,15 @@ function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element
       </svg>
     );
   }
+  if (type === "live_tv_guide") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="18" height="11" rx="2" />
+        <path d="M7 19H17M7 19V15M12 19V15M17 19V15" />
+        <path d="M9 8.2L12.5 10L9 11.8Z" />
+      </svg>
+    );
+  }
   return (
     <svg {...common}>
       <circle cx="12" cy="12" r="8.5" />
@@ -205,6 +214,11 @@ export default function ExperienceStudioPage(): JSX.Element {
 
   const seriesTitles = useMemo(
     () => catalogTitles.filter((t) => t.type === "series"),
+    [catalogTitles],
+  );
+
+  const liveChannelTitles = useMemo(
+    () => catalogTitles.filter((t) => t.type === "live_tv"),
     [catalogTitles],
   );
 
@@ -333,9 +347,23 @@ export default function ExperienceStudioPage(): JSX.Element {
     setSelectedSectionId(next.id);
   }
 
-  function updateSection(id: string, patch: Partial<ExperienceSectionDto>) {
+  function updateSection(
+    id: string,
+    patch: { [K in keyof ExperienceSectionDto]?: ExperienceSectionDto[K] | undefined },
+  ) {
     setSections((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+      prev.map((s) => {
+        if (s.id !== id) return s;
+        const next = { ...s } as Record<string, unknown>;
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) {
+            delete next[key];
+          } else {
+            next[key] = value;
+          }
+        }
+        return next as unknown as ExperienceSectionDto;
+      }),
     );
   }
 
@@ -533,7 +561,7 @@ export default function ExperienceStudioPage(): JSX.Element {
 
   return (
     <AdminShell title="3-Pane Widget Studio" requiredRoles={["content_editor", "super_admin"]}>
-      <div style={{ display: "grid", gap: "14px" }}>
+      <div className="exp-studio-page">
         <Toast
           tone="info"
           message="DR-002: Placement does not publish. Unpublished or geo-blocked titles placed into rails are filtered automatically from public APIs."
@@ -694,9 +722,13 @@ export default function ExperienceStudioPage(): JSX.Element {
         {/* 3-Pane Elementor-Style Studio: Left Widget Toolbox | Middle Section Stack | Right Properties Inspector */}
         <div className="exp-3pane-builder">
           {/* LEFT PANE: Widget Toolbox */}
-          <div className="exp-pane-sticky">
-            <Card title="Widget Toolbox">
-              <div data-testid="exp-widget-toolbox" style={{ display: "grid", gap: "12px" }}>
+          <div className="exp-pane-sticky exp-toolbox-pane">
+            <Card title="Widget Toolbox" className="exp-toolbox-pane-card">
+              <div
+                data-testid="exp-widget-toolbox"
+                className="exp-toolbox-panel"
+                style={{ display: "grid", gap: "12px" }}
+              >
                 <Input
                   label="Filter widgets"
                   name="widgetSearch"
@@ -789,7 +821,7 @@ export default function ExperienceStudioPage(): JSX.Element {
             style={{ display: "grid", gap: "14px", alignContent: "start" }}
           >
             <Card title={`Widget Stack (/${pageSlug})`}>
-              <form onSubmit={(e) => void handleSaveSubmit(e)} style={{ display: "grid", gap: "12px" }}>
+              <form onSubmit={(e) => void handleSaveSubmit(e)} className="exp-stack-form">
                 {requiresLeadingHero && !hasHeroAtTop ? (
                   <div className="exp-hero-rule-banner">
                     <span>
@@ -938,8 +970,25 @@ export default function ExperienceStudioPage(): JSX.Element {
                             {section.genres && section.genres.length > 0 ? (
                               <span>Genres: {section.genres.join(", ")}</span>
                             ) : null}
-                            {section.showRankNumbers ? <span>Ranked #1–10</span> : null}
+                            {section.showRankNumbers ? <span>Ranked #1-10</span> : null}
                             {section.autoForSignedIn ? <span>Auto when signed in</span> : null}
+                            {section.type === "live_tv_guide" ? (
+                              <>
+                                <span>
+                                  Hero:{" "}
+                                  {section.layoutVariant === "pinned"
+                                    ? "Pinned to first channel"
+                                    : "Follow live"}
+                                </span>
+                                <span>
+                                  Movies tab:{" "}
+                                  {(section.displayMode ?? "tabs") !== "grid" ? "On" : "Off"}
+                                </span>
+                                {typeof section.maxItems === "number" ? (
+                                  <span>Max channels: {section.maxItems}</span>
+                                ) : null}
+                              </>
+                            ) : null}
                           </div>
 
                           {previewItems.length > 0 ? (
@@ -1013,7 +1062,10 @@ export default function ExperienceStudioPage(): JSX.Element {
           </div>
 
           {/* RIGHT PANE: Contextual Widget Properties + Media Picker + Rollback */}
-          <div className="exp-pane-sticky" style={{ display: "grid", gap: "14px", alignContent: "start" }}>
+          <div
+            className="exp-pane-sticky exp-props-pane"
+            style={{ display: "grid", gap: "14px", alignContent: "start" }}
+          >
             <Card title="Widget Properties">
               <div data-testid="exp-properties-inspector" style={{ display: "grid", gap: "12px" }}>
                 {!selectedSection ? (
@@ -1061,6 +1113,66 @@ export default function ExperienceStudioPage(): JSX.Element {
                     </div>
 
                     <div className="exp-props-panel" hidden={propsTab !== "layout"}>
+                    {selectedSection.type === "live_tv_guide" ? (
+                      <div className="exp-section-fields" data-testid="exp-live-tv-guide-props">
+                        <label style={{ display: "grid", gap: "4px" }}>
+                          <span>Hero mode</span>
+                          <select
+                            aria-label="Live TV hero mode"
+                            value={selectedSection.layoutVariant ?? "follow_live"}
+                            onChange={(e) =>
+                              updateSection(selectedSection.id, {
+                                layoutVariant: e.target.value,
+                              })
+                            }
+                          >
+                            <option value="follow_live">Follow live / selected channel</option>
+                            <option value="pinned">Pin hero to first channel</option>
+                          </select>
+                        </label>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <input
+                            type="checkbox"
+                            aria-label="Show Movies tab"
+                            checked={(selectedSection.displayMode ?? "tabs") !== "grid"}
+                            onChange={(e) =>
+                              updateSection(selectedSection.id, {
+                                displayMode: e.target.checked ? "tabs" : "grid",
+                              })
+                            }
+                          />
+                          <span>Show Movies tab</span>
+                        </label>
+                        <label style={{ display: "grid", gap: "4px" }}>
+                          <span>Max channels</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            aria-label="Max channels"
+                            placeholder="All channels"
+                            value={selectedSection.maxItems ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+                              updateSection(selectedSection.id, {
+                                maxItems: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+                              });
+                            }}
+                          />
+                        </label>
+                        <Input
+                          label="Category filter (comma-separated)"
+                          name="inspectorLiveCategories"
+                          value={(selectedSection.genres ?? []).join(", ")}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, {
+                              genres: e.target.value.split(",").map((v) => v.trim()).filter(Boolean),
+                            })
+                          }
+                        />
+                      </div>
+                    ) : (
                     <div className="exp-section-fields">
                       <label style={{ display: "grid", gap: "4px" }}>
                         <span>Card style</span>
@@ -1099,6 +1211,7 @@ export default function ExperienceStudioPage(): JSX.Element {
                         </select>
                       </label>
                     </div>
+                    )}
 
                     {HERO_WIDGET_TYPES.has(selectedSection.type) || selectedSection.type === "promo_banner" ? (
                       <div style={{ display: "grid", gap: "8px" }}>
@@ -1264,7 +1377,11 @@ export default function ExperienceStudioPage(): JSX.Element {
 
                     <div className="exp-props-panel" hidden={propsTab !== "data"}>
                     <label style={{ display: "grid", gap: "4px" }}>
-                      <span>Bind Catalog Collection (optional)</span>
+                      <span>
+                        {selectedSection.type === "live_tv_guide"
+                          ? "Channel source collection (optional; empty = all channels)"
+                          : "Bind Catalog Collection (optional)"}
+                      </span>
                       <select
                         value={selectedSection.collectionId ?? ""}
                         onChange={(e) =>
@@ -1273,7 +1390,11 @@ export default function ExperienceStudioPage(): JSX.Element {
                           })
                         }
                       >
-                        <option value="">Manual Title Placement</option>
+                        <option value="">
+                          {selectedSection.type === "live_tv_guide"
+                            ? "All Live TV channels"
+                            : "Manual Title Placement"}
+                        </option>
                         {collections.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.title} ({c.titleIds.length} titles)
@@ -1281,6 +1402,44 @@ export default function ExperienceStudioPage(): JSX.Element {
                         ))}
                       </select>
                     </label>
+                    {selectedSection.type === "live_tv_guide" ? (
+                      <div style={{ display: "grid", gap: "8px", marginTop: "10px" }}>
+                        <strong>Channel selection (optional)</strong>
+                        {liveChannelTitles.length === 0 ? (
+                          <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                            No live_tv titles loaded. Leave empty to use all channels, or bind a
+                            collection above.
+                          </p>
+                        ) : (
+                          <div className="exp-picker-list">
+                            {liveChannelTitles.map((t) => {
+                              const pinned = (selectedSection.titleIds ?? []).includes(t.id);
+                              return (
+                                <label key={t.id} className="exp-picker-row">
+                                  <span>
+                                    {t.title}
+                                    {t.channelNumber ? ` (${t.channelNumber})` : ""}
+                                  </span>
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Include channel ${t.title}`}
+                                    checked={pinned}
+                                    onChange={(e) => {
+                                      const current = selectedSection.titleIds ?? [];
+                                      updateSection(selectedSection.id, {
+                                        titleIds: e.target.checked
+                                          ? [...current, t.id]
+                                          : current.filter((id) => id !== t.id),
+                                      });
+                                    }}
+                                  />
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
                     </div>
                   </>
                 )}
@@ -1308,6 +1467,7 @@ export default function ExperienceStudioPage(): JSX.Element {
                         <option value="series">TV Series</option>
                         <option value="episode">Episode</option>
                         <option value="short">Short / Video</option>
+                        <option value="live_tv">Live TV</option>
                       </select>
                     </label>
                   </div>

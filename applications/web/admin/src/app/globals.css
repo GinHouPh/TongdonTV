@@ -375,7 +375,6 @@ body {
 .admin-logo-text {
   display: grid;
   line-height: 1.15;
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-logo-name {
@@ -404,7 +403,6 @@ body {
   border-radius: var(--radius-sharp, 0px);
   background: var(--surface);
   border: 1px solid var(--border);
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-sidebar-module-label {
@@ -480,7 +478,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: adminFadeSlideIn 200ms var(--ease-cockpit);
 }
 
 .admin-mini-badge {
@@ -910,7 +907,6 @@ body {
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
-  animation: adminSubSidebarIn var(--duration-smooth) var(--ease-cockpit);
   transition:
     border-radius var(--duration-smooth) var(--ease-cockpit),
     border-color var(--duration-smooth) var(--ease-cockpit);
@@ -1041,10 +1037,6 @@ main,
   min-width: 0;
   width: 100%;
   padding: 10px 12px 28px;
-}
-
-.admin-main > * {
-  animation: adminContentEnter 220ms var(--ease-cockpit);
 }
 
 .admin-page-eyebrow {
@@ -3214,4 +3206,71 @@ html[data-studio-mode="light"] .exp-dr002-badge {
   .exp-pane-sticky,
   .exp-stack-pane { position: static; max-height: none; overflow: visible; }
   .exp-stack-pane .exp-section-canvas { max-height: none; overflow-y: visible; }
+}
+
+/* CR-038 follow-up 2: viewport-locked Widget Studio workspace (desktop).
+   The 3-pane builder fills the remaining viewport height so the Widget Toolbox,
+   Widget Stack and Widget Properties panes stay on screen and each scrolls
+   inside its own pane instead of relying on page-scroll sticky behaviour. */
+.exp-studio-page { display: grid; gap: 14px; }
+.exp-stack-form { display: grid; gap: 12px; }
+
+@media (min-width: 1201px) {
+  .admin-main > .exp-studio-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: calc(100vh - 58px);
+    height: calc(100dvh - 58px);
+    min-height: 0;
+  }
+  .exp-studio-page > * { flex: 0 0 auto; min-height: 0; }
+  .exp-studio-page > .exp-3pane-builder {
+    flex: 1 1 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .exp-studio-page .exp-3pane-builder > .exp-pane-sticky {
+    position: static;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overscroll-behavior: contain;
+  }
+  .exp-studio-page .exp-toolbox-pane { overflow: hidden; }
+  .exp-studio-page .exp-props-pane { overflow-y: auto; }
+  .exp-studio-page .exp-stack-pane { overflow: hidden; }
+  .exp-studio-page .exp-toolbox-pane-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-toolbox-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .exp-studio-page .exp-stack-pane > .td-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-stack-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .exp-studio-page .exp-stack-form .exp-section-canvas {
+    flex: 1 1 auto;
+    min-height: 80px;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }

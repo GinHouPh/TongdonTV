@@ -38,6 +38,7 @@ import {
   SendDraftIcon,
   SendReviewIcon,
   TrashDeleteIcon,
+  TvDeviceIcon,
 } from "@/components/admin-icons";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
@@ -125,7 +126,9 @@ function ContentStudioPageInner(): JSX.Element {
         sourceParam === "omdb" || sourceParam === "csv" ? `&source=${sourceParam}` : "";
       router.replace(`/content/import-wizard?library=${library.id}${source}`);
     } else if (shouldRedirectToCreate) {
-      router.replace(`/content/new?library=${library.id}`);
+      router.replace(
+        library.id === "live" ? "/content/live/create" : `/content/new?library=${library.id}`,
+      );
     } else if (shouldRedirectToCollections) {
       router.replace(`/content/collections?from=${library.id}`);
     }
@@ -632,6 +635,19 @@ function ContentStudioPageInner(): JSX.Element {
               <FilterSlidersIcon />
             </button>
 
+            {library.id === "live" ? (
+              <Link
+                href="/content/live/schedule"
+                className="admin-icon-action"
+                aria-label="Live TV schedule"
+                title="Open Live TV schedule & EPG editor"
+                data-hint="Schedule & EPG"
+                data-hint-pos="bottom"
+              >
+                <TvDeviceIcon />
+              </Link>
+            ) : null}
+
             <Link
               href={`/content/import-wizard?library=${library.id}`}
               className="admin-icon-action"
@@ -644,7 +660,11 @@ function ContentStudioPageInner(): JSX.Element {
             </Link>
 
             <Link
-              href={`/content/new?library=${library.id}`}
+              href={
+                library.id === "live"
+                  ? "/content/live/create"
+                  : `/content/new?library=${library.id}`
+              }
               className="admin-icon-action admin-icon-action--cta"
               aria-label="New draft"
               title="Create new editorial draft"

@@ -76,6 +76,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.get("/catalog/titles", controller.listCatalogTitles);
     app.get("/catalog/search", controller.searchCatalog);
     app.get("/catalog/titles/:slug", controller.getCatalogTitle);
+    app.get("/live-tv/schedule", controller.getLiveTvSchedule);
 
     app.post("/admin/titles/import/search", controller.adminSearchMetadataImport);
     app.post("/admin/titles/import", controller.adminImportMetadataTitle);
@@ -107,6 +108,8 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.post("/admin/collections", controller.adminCreateCollection);
     app.patch("/admin/collections/:id", controller.adminUpdateCollection);
     app.delete("/admin/collections/:id", controller.adminDeleteCollection);
+    app.get("/admin/live-tv/schedule", controller.adminGetLiveTvSchedule);
+    app.put("/admin/live-tv/schedule", controller.adminReplaceLiveTvSchedule);
   };
 }
 

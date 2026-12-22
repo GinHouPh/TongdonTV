@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
+import 'package:tongdon_networking/tongdon_networking.dart';
 
 /// Built-in Desktop Live TV template backed by bundled mock schedule data.
 ///
@@ -95,10 +96,15 @@ class DesktopLiveChannel {
     required this.category,
     required this.heroArtwork,
     required this.programmes,
+    this.slug = '',
+    this.genres = const [],
   });
 
   final String id;
   final String name;
+
+  /// Backend channel slug when loaded from the published schedule.
+  final String slug;
 
   /// Wordmark shown in the channel tile column.
   final String logoLabel;
@@ -108,6 +114,9 @@ class DesktopLiveChannel {
   final String category;
   final String heroArtwork;
   final List<DesktopLiveProgramme> programmes;
+
+  /// Additional channel genres from Admin bindings (category is always matched).
+  final List<String> genres;
 
   DesktopLiveProgramme? programmeAt(DateTime moment) {
     for (final programme in programmes) {
@@ -308,62 +317,366 @@ const List<_LiveChannelSeed> _liveChannelSeeds = [
   ),
 ];
 
+/// One catalog Live TV channel binding resolved from an Admin widget.
+class DesktopLiveChannelRef {
+  const DesktopLiveChannelRef({
+    required this.id,
+    required this.name,
+    this.slug = '',
+  });
+
+  final String id;
+  final String name;
+  final String slug;
+}
+
+/// Admin bindings for a `live_tv_guide` experience section.
+class DesktopLiveTvGuideConfig {
+  const DesktopLiveTvGuideConfig({
+    this.channels = const [],
+    this.hasChannelSource = false,
+    this.genres = const [],
+    this.maxChannels,
+    this.showMoviesTab = true,
+    this.pinHeroToFirstChannel = false,
+  });
+
+  /// Bound channels in display order; ignored when [hasChannelSource] is false.
+  final List<DesktopLiveChannelRef> channels;
+
+  /// True when the widget explicitly binds a collection or channel IDs, so an
+  /// empty resolved list means "no channels" rather than "all channels".
+  final bool hasChannelSource;
+
+  /// Category / genre names the channels must match (case-insensitive).
+  final List<String> genres;
+  final int? maxChannels;
+  final bool showMoviesTab;
+
+  /// When true the hero stays on the first visible channel instead of
+  /// following the selected programme.
+  final bool pinHeroToFirstChannel;
+}
+
+bool _sameDesktopLiveTvGuide(
+  DesktopLiveTvGuideConfig a,
+  DesktopLiveTvGuideConfig b,
+) {
+  if (a.hasChannelSource != b.hasChannelSource ||
+      a.maxChannels != b.maxChannels ||
+      a.showMoviesTab != b.showMoviesTab ||
+      a.pinHeroToFirstChannel != b.pinHeroToFirstChannel) {
+    return false;
+  }
+  if (a.genres.length != b.genres.length) return false;
+  for (var i = 0; i < a.genres.length; i++) {
+    if (a.genres[i] != b.genres[i]) return false;
+  }
+  if (a.channels.length != b.channels.length) return false;
+  for (var i = 0; i < a.channels.length; i++) {
+    final x = a.channels[i];
+    final y = b.channels[i];
+    if (x.id != y.id || x.name != y.name || x.slug != y.slug) return false;
+  }
+  return true;
+}
+
+DesktopLiveChannel _buildLiveChannelForSeed(
+  _LiveChannelSeed seed,
+  int seedIndex,
+  DateTime now, {
+  String? channelId,
+  String? displayName,
+  String? category,
+  List<String> extraGenres = const [],
+}) {
+  final id = channelId ?? seed.id;
+  final dayStart = DateTime(now.year, now.month, now.day);
+  final horizonEnd = dayStart.add(const Duration(hours: 27));
+  var cursor = dayStart
+      .subtract(const Duration(hours: 2))
+      .add(Duration(minutes: seed.offsetMinutes));
+  final programmes = <DesktopLiveProgramme>[];
+  var index = 0;
+  while (cursor.isBefore(horizonEnd)) {
+    final minutes = seed.durations[index % seed.durations.length];
+    final end = cursor.add(Duration(minutes: minutes));
+    final title = seed.titles[index % seed.titles.length];
+    final isMovie = seed.isMovie || seed.movieTitles.contains(title);
+    final isLive = !now.isBefore(cursor) && now.isBefore(end);
+    final artwork = (isLive || index % 5 == 2)
+        ? _liveStills[(seedIndex + index) % _liveStills.length]
+        : null;
+    programmes.add(
+      DesktopLiveProgramme(
+        id: '$id-$index',
+        channelId: id,
+        title: title,
+        description: seed.descriptions[index % seed.descriptions.length],
+        episode: (seed.episodePrefix == null || isMovie)
+            ? null
+            : '${seed.episodePrefix} ${(index % 12) + 1}',
+        start: cursor,
+        end: end,
+        isMovie: isMovie,
+        artworkAsset: artwork,
+      ),
+    );
+    cursor = end;
+    index++;
+  }
+  final resolvedCategory = category ?? seed.category;
+  final genres = <String>[
+    resolvedCategory,
+    ...extraGenres.where(
+        (genre) => genre.toLowerCase() != resolvedCategory.toLowerCase()),
+  ];
+  final name = displayName ?? seed.name;
+  return DesktopLiveChannel(
+    id: id,
+    name: name,
+    logoLabel: displayName == null ? seed.logoLabel : name,
+    monogram: displayName == null ? seed.monogram : _channelMonogram(name),
+    category: resolvedCategory,
+    heroArtwork: seed.heroArtwork,
+    programmes: programmes,
+    genres: genres,
+  );
+}
+
+String _channelMonogram(String name) {
+  final words = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty)
+      .toList(growable: false);
+  if (words.isEmpty) return 'TV';
+  if (words.length == 1) {
+    final word = words.first;
+    return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return '${words[0][0]}${words[1][0]}'.toUpperCase();
+}
+
+String _normalizeChannelKey(String value) =>
+    value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
+
+int _stableHash(String value) {
+  var hash = 0;
+  for (final code in value.codeUnits) {
+    hash = (hash * 31 + code) & 0x7fffffff;
+  }
+  return hash;
+}
+
+/// Maps a channel category onto a bundled clean-room hero artwork asset.
+String desktopLiveHeroArtworkForCategory(String category) {
+  final value = category.trim().toLowerCase();
+  if (value.contains('movie')) return 'assets/mock/banner_movies.webp';
+  if (value.contains('drama') || value.contains('stor')) {
+    return 'assets/mock/banner_dramas.webp';
+  }
+  if (value.contains('news') || value.contains('show')) {
+    return 'assets/mock/banner_tv_shows.webp';
+  }
+  if (value.contains('kid') || value.contains('family') || value.contains('mix')) {
+    return 'assets/mock/banner_mix.webp';
+  }
+  return 'assets/mock/banner_live_tv.webp';
+}
+
+/// Maps backend Live TV schedule channels (CR-040) onto the fixed desktop
+/// Live TV model. Artwork stays bundled: the hero is chosen by category and
+/// programmes use deterministic bundled stills.
+List<DesktopLiveChannel> desktopLiveChannelsFromSchedule(
+    List<LiveTvChannelDto> channels) {
+  final result = <DesktopLiveChannel>[];
+  for (var c = 0; c < channels.length; c++) {
+    final dto = channels[c];
+    final id = dto.id.isNotEmpty ? dto.id : dto.slug;
+    final programmes = <DesktopLiveProgramme>[];
+    for (var i = 0; i < dto.programmes.length; i++) {
+      final p = dto.programmes[i];
+      final start = DateTime.tryParse(p.start)?.toLocal();
+      final end = DateTime.tryParse(p.end)?.toLocal();
+      if (start == null || end == null || !end.isAfter(start)) continue;
+      programmes.add(
+        DesktopLiveProgramme(
+          id: p.id.isNotEmpty ? p.id : '$id-$i',
+          channelId: id,
+          title: p.title,
+          description: p.description,
+          episode: p.isMovie ? null : p.episode,
+          start: start,
+          end: end,
+          isMovie: p.isMovie,
+          artworkAsset: _liveStills[(c + i) % _liveStills.length],
+        ),
+      );
+    }
+    if (programmes.isEmpty) continue;
+    programmes.sort((a, b) => a.start.compareTo(b.start));
+    final category = dto.category.trim().isEmpty ? 'Live' : dto.category.trim();
+    final genres = <String>[
+      category,
+      ...dto.genres.where((genre) => genre.toLowerCase() != category.toLowerCase()),
+    ];
+    result.add(
+      DesktopLiveChannel(
+        id: id,
+        slug: dto.slug,
+        name: dto.name,
+        logoLabel: dto.name,
+        monogram: _channelMonogram(dto.name),
+        category: category,
+        heroArtwork: desktopLiveHeroArtworkForCategory(category),
+        programmes: programmes,
+        genres: genres,
+      ),
+    );
+  }
+  return result;
+}
+
 /// Builds the deterministic mock Live TV schedule around [now].
 ///
 /// Each channel starts two hours before [now]'s local midnight so every
 /// channel always has one live programme and the timeline can page backwards
 /// and forwards. The same [now] always produces the same schedule.
 List<DesktopLiveChannel> buildDesktopLiveTvSchedule({required DateTime now}) {
-  final dayStart = DateTime(now.year, now.month, now.day);
-  final horizonEnd = dayStart.add(const Duration(hours: 27));
-  final channels = <DesktopLiveChannel>[];
-  for (var c = 0; c < _liveChannelSeeds.length; c++) {
-    final seed = _liveChannelSeeds[c];
-    var cursor = dayStart
-        .subtract(const Duration(hours: 2))
-        .add(Duration(minutes: seed.offsetMinutes));
-    final programmes = <DesktopLiveProgramme>[];
-    var index = 0;
-    while (cursor.isBefore(horizonEnd)) {
-      final minutes = seed.durations[index % seed.durations.length];
-      final end = cursor.add(Duration(minutes: minutes));
-      final title = seed.titles[index % seed.titles.length];
-      final isMovie = seed.isMovie || seed.movieTitles.contains(title);
-      final isLive = !now.isBefore(cursor) && now.isBefore(end);
-      final artwork = (isLive || index % 5 == 2)
-          ? _liveStills[(c + index) % _liveStills.length]
-          : null;
-      programmes.add(
-        DesktopLiveProgramme(
-          id: '${seed.id}-$index',
-          channelId: seed.id,
-          title: title,
-          description: seed.descriptions[index % seed.descriptions.length],
-          episode: (seed.episodePrefix == null || isMovie)
-              ? null
-              : '${seed.episodePrefix} ${(index % 12) + 1}',
-          start: cursor,
-          end: end,
-          isMovie: isMovie,
-          artworkAsset: artwork,
-        ),
-      );
-      cursor = end;
-      index++;
+  return [
+    for (var c = 0; c < _liveChannelSeeds.length; c++)
+      _buildLiveChannelForSeed(_liveChannelSeeds[c], c, now),
+  ];
+}
+
+/// Builds the channel list for an Admin-authored `live_tv_guide` widget.
+///
+/// Explicit bindings override the bundled channel list and resolve against the
+/// mock schedule by channel id, slug or name; unmatched bindings get a
+/// deterministic mock schedule so every bound channel remains visible. A
+/// category filter and maximum channel count are then applied.
+List<DesktopLiveChannel> buildDesktopLiveTvGuideChannels({
+  required DateTime now,
+  required DesktopLiveTvGuideConfig config,
+  List<DesktopLiveChannel>? available,
+}) {
+  final usingFetched = available != null;
+  final all = available ?? buildDesktopLiveTvSchedule(now: now);
+  var selected = all;
+  if (config.hasChannelSource) {
+    final bound = <DesktopLiveChannel>[];
+    for (final ref in config.channels) {
+      final refKeys = <String>{
+        if (ref.id.isNotEmpty) _normalizeChannelKey(ref.id),
+        if (ref.name.isNotEmpty) _normalizeChannelKey(ref.name),
+        if (ref.slug.isNotEmpty) _normalizeChannelKey(ref.slug),
+      };
+      if (usingFetched) {
+        DesktopLiveChannel? matched;
+        for (final channel in all) {
+          final keys = <String>{
+            _normalizeChannelKey(channel.id),
+            _normalizeChannelKey(channel.name),
+            if (channel.slug.isNotEmpty) _normalizeChannelKey(channel.slug),
+          };
+          if (refKeys.any(keys.contains)) {
+            matched = channel;
+            break;
+          }
+        }
+        // Explicit bindings that do not match a published channel are
+        // skipped for fetched schedule data instead of synthesizing a fake
+        // mock channel over live data.
+        if (matched == null) continue;
+        final displayName =
+            ref.name.trim().isEmpty ? matched.name : ref.name.trim();
+        final renamed = displayName != matched.name;
+        bound.add(
+          DesktopLiveChannel(
+            id: matched.id,
+            slug: matched.slug,
+            name: displayName,
+            logoLabel: renamed ? displayName : matched.logoLabel,
+            monogram: renamed ? _channelMonogram(displayName) : matched.monogram,
+            category: matched.category,
+            heroArtwork: matched.heroArtwork,
+            programmes: matched.programmes,
+            genres: matched.genres,
+          ),
+        );
+        continue;
+      }
+      var matchedIndex = -1;
+      for (var i = 0; i < _liveChannelSeeds.length; i++) {
+        final seed = _liveChannelSeeds[i];
+        final keys = <String>{
+          _normalizeChannelKey(seed.id),
+          _normalizeChannelKey(seed.name),
+        };
+        if (refKeys.any(keys.contains)) {
+          matchedIndex = i;
+          break;
+        }
+      }
+      if (matchedIndex >= 0) {
+        final seed = _liveChannelSeeds[matchedIndex];
+        final base = _buildLiveChannelForSeed(seed, matchedIndex, now);
+        bound.add(
+          DesktopLiveChannel(
+            id: base.id,
+            name: ref.name.trim().isEmpty ? base.name : ref.name.trim(),
+            logoLabel: base.logoLabel,
+            monogram: base.monogram,
+            category: base.category,
+            heroArtwork: base.heroArtwork,
+            programmes: base.programmes,
+            genres: base.genres,
+          ),
+        );
+      } else {
+        final key = ref.id.isNotEmpty ? ref.id : ref.name;
+        final seedIndex = _liveChannelSeeds.isEmpty
+            ? 0
+            : _stableHash(key) % _liveChannelSeeds.length;
+        final seed = _liveChannelSeeds[seedIndex];
+        final name = ref.name.trim().isEmpty ? 'Live Channel' : ref.name.trim();
+        bound.add(
+          _buildLiveChannelForSeed(
+            seed,
+            seedIndex,
+            now,
+            channelId:
+                ref.id.isNotEmpty ? ref.id : 'channel-${_stableHash(key)}',
+            displayName: name,
+            category: 'Live',
+          ),
+        );
+      }
     }
-    channels.add(
-      DesktopLiveChannel(
-        id: seed.id,
-        name: seed.name,
-        logoLabel: seed.logoLabel,
-        monogram: seed.monogram,
-        category: seed.category,
-        heroArtwork: seed.heroArtwork,
-        programmes: programmes,
-      ),
-    );
+    selected = bound;
   }
-  return channels;
+
+  final filters = config.genres
+      .map((genre) => genre.trim().toLowerCase())
+      .where((genre) => genre.isNotEmpty)
+      .toList(growable: false);
+  if (filters.isNotEmpty) {
+    selected = selected.where((channel) {
+      final pool = <String>[
+        channel.category.toLowerCase(),
+        ...channel.genres.map((genre) => genre.toLowerCase()),
+      ];
+      return filters.any((filter) =>
+          pool.any((value) => value == filter || value.contains(filter)));
+    }).toList(growable: false);
+  }
+
+  final limit = config.maxChannels;
+  if (limit != null && limit > 0 && selected.length > limit) {
+    selected = selected.sublist(0, limit);
+  }
+  return selected;
 }
 
 /// Formats a clock time as "HH:mm".
@@ -395,6 +708,7 @@ class DesktopLiveTvPage extends StatefulWidget {
     this.accentColor = TongdonDesignTokens.accent,
     this.now,
     this.channels,
+    this.guide = const DesktopLiveTvGuideConfig(),
     this.headerClearance = 64,
     this.onPlayProgramme,
     this.pageBackground = const Color(0xFF101116),
@@ -405,8 +719,12 @@ class DesktopLiveTvPage extends StatefulWidget {
   /// Fixed clock used by tests; when omitted the page follows real time.
   final DateTime? now;
 
-  /// Optional schedule override; defaults to [buildDesktopLiveTvSchedule].
+  /// Optional schedule override; defaults to the guide bindings over the mock
+  /// schedule ([buildDesktopLiveTvGuideChannels]).
   final List<DesktopLiveChannel>? channels;
+
+  /// Admin-authored `live_tv_guide` bindings; defaults show all mock channels.
+  final DesktopLiveTvGuideConfig guide;
 
   /// Top inset kept clear for the floating header over the hero.
   final double headerClearance;
@@ -436,7 +754,8 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
   void initState() {
     super.initState();
     _now = widget.now ?? DateTime.now();
-    _channels = widget.channels ?? buildDesktopLiveTvSchedule(now: _now);
+    _channels = widget.channels ??
+        buildDesktopLiveTvGuideChannels(now: _now, config: widget.guide);
     if (_channels.isNotEmpty) {
       _windowStart = _clampWindowStart(_floorHour(_now));
       _syncSelection();
@@ -448,6 +767,26 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
         if (!mounted) return;
         setState(() => _now = DateTime.now());
       });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopLiveTvPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final guideChanged = !_sameDesktopLiveTvGuide(oldWidget.guide, widget.guide);
+    final channelsChanged = !identical(oldWidget.channels, widget.channels);
+    if (!guideChanged && !channelsChanged) return;
+    _now = widget.now ?? _now;
+    _channels = widget.channels ??
+        buildDesktopLiveTvGuideChannels(now: _now, config: widget.guide);
+    if (_channels.isNotEmpty) {
+      _windowStart = _clampWindowStart(_floorHour(_now));
+      _syncSelection();
+    } else {
+      _windowStart = _floorHour(_now);
+      _selectedChannelId = null;
+      _selectedProgrammeId = null;
+      _filterChannelId = null;
     }
   }
 
@@ -616,6 +955,28 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
     return (channel, programme, hasNext ? channel.programmes[index + 1] : null);
   }
 
+  /// Hero selection: pinned mode keeps the first configured channel's current
+  /// (or next) programme; otherwise the hero follows the selected cell.
+  (DesktopLiveChannel, DesktopLiveProgramme, DesktopLiveProgramme?)?
+      _heroSelection() {
+    if (!widget.guide.pinHeroToFirstChannel || _channels.isEmpty) {
+      return _currentSelection();
+    }
+    final channel = _channels.first;
+    DesktopLiveProgramme? pick;
+    for (final programme in channel.programmes) {
+      if (programme.isLiveAt(_now)) {
+        pick = programme;
+        break;
+      }
+    }
+    pick ??= _pickProgramme(channel.programmes, _now);
+    if (pick == null) return _currentSelection();
+    final index = channel.programmes.indexOf(pick);
+    final hasNext = index >= 0 && index + 1 < channel.programmes.length;
+    return (channel, pick, hasNext ? channel.programmes[index + 1] : null);
+  }
+
   void _select(DesktopLiveChannel channel, DesktopLiveProgramme programme) {
     setState(() {
       _selectedChannelId = channel.id;
@@ -656,7 +1017,7 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
 
   @override
   Widget build(BuildContext context) {
-    final selection = _currentSelection();
+    final selection = _heroSelection();
     if (_channels.isEmpty || selection == null) {
       return Container(
         key: const Key('desktop-live-tv-page'),
@@ -665,6 +1026,7 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
         padding: const EdgeInsets.symmetric(vertical: 160, horizontal: 24),
         child: const Text(
           'No Live TV schedule available.',
+          key: Key('desktop-live-empty'),
           style: TextStyle(color: TongdonDesignTokens.mutedAa, fontSize: 15),
         ),
       );
@@ -917,14 +1279,16 @@ class _DesktopLiveTvPageState extends State<DesktopLiveTvPage> {
             active: _tab == DesktopLiveTvTab.now,
             onTap: () => _setTab(DesktopLiveTvTab.now),
           ),
-          const SizedBox(width: 4),
-          _DesktopLiveTabButton(
-            key: const ValueKey('desktop-live-tab-movies'),
-            icon: Icons.movie_rounded,
-            label: 'Movies',
-            active: _tab == DesktopLiveTvTab.movies,
-            onTap: () => _setTab(DesktopLiveTvTab.movies),
-          ),
+          if (widget.guide.showMoviesTab) ...[
+            const SizedBox(width: 4),
+            _DesktopLiveTabButton(
+              key: const ValueKey('desktop-live-tab-movies'),
+              icon: Icons.movie_rounded,
+              label: 'Movies',
+              active: _tab == DesktopLiveTvTab.movies,
+              onTap: () => _setTab(DesktopLiveTvTab.movies),
+            ),
+          ],
         ],
       ),
     );

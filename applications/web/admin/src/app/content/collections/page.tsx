@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type JSX,
+} from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { ContentCollectionDto } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
@@ -11,7 +20,7 @@ import { MEDIA_LIBRARIES, parseCsvList, type MediaLibraryConfig } from "@/lib/co
 import {
   TaxonomyLibraryChips,
   libraryLabel,
-  readFromParam,
+  parseFromParam,
 } from "@/app/content/taxonomy-library-chips";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -22,6 +31,25 @@ import { useAdminSessionStore } from "@/stores/admin-session-store";
  * with per-library usage counts and `?from=<libraryId>` scoping.
  */
 export default function CollectionsPage(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <CollectionsPageInner />
+    </Suspense>
+  );
+}
+
+function CollectionsPageInner(): JSX.Element {
+  const pathname = usePathname() ?? "/content/collections";
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawFrom = parseFromParam(searchParams?.get("from") ?? null);
+  // CR-043: Collections are shared library taxonomy; `?from=persons` (legacy)
+  // is treated as unscoped — Person has no Collections scope.
+  const activeFrom = rawFrom === "persons" ? null : rawFrom;
+  const mediaLibrary = activeFrom
+    ? MEDIA_LIBRARIES.find((lib) => lib.id === activeFrom) ?? null
+    : null;
+  const fromSuffix = activeFrom ? `?from=${activeFrom}` : "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -35,12 +63,15 @@ export default function CollectionsPage(): JSX.Element {
   const [collectionTitleIdsCsv, setCollectionTitleIdsCsv] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeFrom, setActiveFrom] = useState<string | null>(null);
   const [usageIds, setUsageIds] = useState<Map<string, string[]> | null>(null);
 
-  useEffect(() => {
-    setActiveFrom(readFromParam());
-  }, []);
+  function selectLibraryScope(id: MediaLibraryConfig["id"] | null) {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (id) params.set("from", id);
+    else params.delete("from");
+    const qs = params.toString();
+    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+  }
 
   const loadCollections = useCallback(async () => {
     setErrorMessage(null);
@@ -184,13 +215,19 @@ export default function CollectionsPage(): JSX.Element {
     >
       <div className="admin-stack-lg" data-testid="collections-page">
         <div className="admin-toolbar-group">
-          <Link href="/content" className="admin-header-chip-btn">
-            &laquo; Content Studio
-          </Link>
-          <Link href="/content/genres" className="admin-header-chip-btn">
+          {mediaLibrary ? (
+            <Link href={mediaLibrary.route} className="admin-header-chip-btn">
+              &laquo; {mediaLibrary.label}
+            </Link>
+          ) : (
+            <Link href="/content" className="admin-header-chip-btn">
+              &laquo; Content Studio
+            </Link>
+          )}
+          <Link href={`/content/genres${fromSuffix}`} className="admin-header-chip-btn">
             Genres
           </Link>
-          <Link href="/content/tags" className="admin-header-chip-btn">
+          <Link href={`/content/tags${fromSuffix}`} className="admin-header-chip-btn">
             Tags
           </Link>
         </div>
@@ -198,7 +235,7 @@ export default function CollectionsPage(): JSX.Element {
         <TaxonomyLibraryChips
           counts={libraryCounts}
           activeFrom={activeFrom}
-          onSelect={(id) => setActiveFrom(id)}
+          onSelect={selectLibraryScope}
           noun="collections"
         />
         <p className="admin-muted-small" style={{ margin: 0 }}>

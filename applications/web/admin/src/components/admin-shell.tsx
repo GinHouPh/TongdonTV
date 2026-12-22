@@ -16,7 +16,9 @@ import {
 import {
   ADMIN_NAVIGATION_TREE,
   hasRoleAccess,
+  parseNavQuery,
   resolveActiveLevel2,
+  resolveActiveLevel3,
   resolveDockModuleByRoute,
   type Level1DockModule,
   type Level2NavItem,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/admin-navigation";
 import { createAdminApiClient } from "@/lib/api";
 import { ADMIN_MFA_REQUIRED } from "@/lib/auth-policy";
+import { useLocationSearch } from "@/lib/use-location-search";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 export interface AdminShellProps {
@@ -103,6 +106,9 @@ export function AdminShell({
   children,
 }: AdminShellProps): JSX.Element {
   const pathname = usePathname() ?? "";
+  const search = useLocationSearch();
+  const navQuery = useMemo(() => parseNavQuery(search), [search]);
+  const locationKey = `${pathname}${search}`;
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const roles = useAdminSessionStore((s) => s.roles);
   const mfaVerified = useAdminSessionStore((s) => s.mfaVerified);
@@ -132,21 +138,14 @@ export function AdminShell({
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickJumpQuery, setQuickJumpQuery] = useState("");
-  const [queryParamsSnapshot, setQueryParamsSnapshot] = useState<{
-    module: string | null;
-    section: string | null;
-  }>({ module: null, section: null });
 
+  // CR-043: reset transient dock/L3 overrides on any location change, including
+  // query-only navigation (`?from=`, `?library=`), so active nav derives from
+  // the live URL instead of stale snapshots.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    setQueryParamsSnapshot({
-      module: params.get("module"),
-      section: params.get("section"),
-    });
     setDockOverrideId(null);
     setSelectedLevel3Id(null);
-  }, [pathname]);
+  }, [locationKey]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -171,8 +170,8 @@ export function AdminShell({
   }, [roles]);
 
   const routeResolvedDock = useMemo(
-    () => resolveDockModuleByRoute(pathname, queryParamsSnapshot.module),
-    [pathname, queryParamsSnapshot.module],
+    () => resolveDockModuleByRoute(pathname, navQuery.module),
+    [pathname, navQuery.module],
   );
 
   const activeDock: Level1DockModule = useMemo(() => {
@@ -189,28 +188,17 @@ export function AdminShell({
   }, [activeDock, roles]);
 
   const activeLevel2: Level2NavItem = useMemo(() => {
-    const matched = resolveActiveLevel2(activeDock, pathname, queryParamsSnapshot.section);
+    const matched = resolveActiveLevel2(activeDock, pathname, navQuery);
     if (visibleLevel2Items.some((item) => item.id === matched.id)) {
       return matched;
     }
     return visibleLevel2Items[0] ?? activeDock.level2[0]!;
-  }, [activeDock, pathname, queryParamsSnapshot.section, visibleLevel2Items]);
+  }, [activeDock, pathname, navQuery, visibleLevel2Items]);
 
-  const activeLevel3: Level3NavItem | null = useMemo(() => {
-    if (activeLevel2.level3.length === 0) return null;
-    if (selectedLevel3Id) {
-      const byId = activeLevel2.level3.find((item) => item.id === selectedLevel3Id);
-      if (byId) return byId;
-    }
-    if (queryParamsSnapshot.section) {
-      const byQuery = activeLevel2.level3.find((item) =>
-        item.href.includes(`section=${queryParamsSnapshot.section}`),
-      );
-      if (byQuery) return byQuery;
-    }
-    const byRoute = activeLevel2.level3.find((item) => item.href.split("?")[0] === pathname);
-    return byRoute ?? activeLevel2.level3[0] ?? null;
-  }, [activeLevel2, selectedLevel3Id, queryParamsSnapshot.section, pathname]);
+  const activeLevel3: Level3NavItem | null = useMemo(
+    () => resolveActiveLevel3(activeLevel2.level3, pathname, search, selectedLevel3Id),
+    [activeLevel2, selectedLevel3Id, pathname, search],
+  );
 
   const hasPermission =
     !requiredRoles ||

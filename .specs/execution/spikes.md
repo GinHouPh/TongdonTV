@@ -57,3 +57,17 @@ Pass criteria: Recorded trade-off matrix and schema boundary convention before `
 Result: Adding `tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001'` with composite leading indexes `(tenant_id, ...)` on top-level aggregate tables (`users`, `titles`, `collections`, `experience_configs`, `streaming_providers`, `plans`, `audit_events`) preserves single-tenant v1 simplicity and `pg_dump`/PITR backups while allowing future PostgreSQL RLS or per-tenant extraction with zero breaking DDL rewrites.
 Outcome: Confirmed `A-001`, `A-002`, and `ADR-006` convention; codified in `architecture/data_model.md` and `contracts/database_schema.md`.
 Follow-up: Apply convention in `TASK-006` baseline Drizzle migrations.
+
+### SPK-002B: Can Flutter Desktop (Windows) host Shaka Player in WebView2 with Widevine and PlayReady EME?
+Status: completed (`2026-12-22`, Windows host verified; macOS `WKWebView` FairPlay remains to be verified on macOS runner)
+Why: Multi-DRM requirement (`Widevine` / `FairPlay` / `PlayReady`, `CR-044`) cannot be satisfied by `media_kit` (`libmpv`) from `SPK-002`.
+Method: Built and executed a throwaway Flutter `3.50.3` / Dart `3.14.3` Windows app (`scratch/spk002b_desktop_drm`, `webview_windows 0.4.0`, Edge WebView2 Runtime `159.0.4402.72`) loading `shaka-player@4.12.6` and probing `navigator.requestMediaKeySystemAccess` and `shaka.Player.probeSupport()`.
+Box: 2 hours, $0
+Pass criteria: Compiles on Windows toolchain, loads Shaka Player in WebView2, and reports EME support for Widevine and PlayReady.
+Owner: Antigravity (`ag-20261222`)
+Result: Verified (`2026-12-22`) with three key findings:
+  1. `webview_windows 0.4.0` requires `add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)` in `windows/CMakeLists.txt` on MSVC `14.51.36231`.
+  2. `loadStringContent` (`about:blank`) disables EME (`no-eme`); serving the player from a secure context (`http://127.0.0.1:<port>` or `https://`) is mandatory (`isSecureContext: true`).
+  3. Under `http://127.0.0.1`, Shaka Player `4.12.6` (`browserSupported: true`, DASH + HLS `true`) reported **Widevine** (`com.widevine.alpha`: `cenc`, `cbcs`, `cbcs-1-9`, `SW_SECURE_CRYPTO`/`SW_SECURE_DECODE`) and **PlayReady** (`com.microsoft.playready.recommendation`: `cenc` only, robustness `150`/`2000`/`3000`, `persistentState: true`). PlayReady `cbcs` returned `NotSupportedError`.
+Outcome: Confirms WebView2 + Shaka Player is viable for Windows Multi-DRM (`CR-044` Option A) and mandates `cenc` encryption for PlayReady targets alongside `cbcs` HLS for Apple FairPlay.
+Follow-up: Approve `CR-044`, verify macOS `WKWebView` FairPlay on macOS runner, and implement `WebViewShakaPlaybackEngine` behind `PlaybackEngineAdapter`.

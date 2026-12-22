@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, type JSX } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { CreateTitleForm } from "@/components/import/create-title-form";
+import { LiveTvCreateScreen } from "@/components/live-tv/live-tv-create-screen";
 import { MEDIA_LIBRARIES, type MediaLibraryConfig } from "@/lib/content-helpers";
 
 /**
@@ -21,6 +22,12 @@ function resolveLibrary(param: string | null | undefined): MediaLibraryConfig {
 function NewTitlePageInner(): JSX.Element {
   const searchParams = useSearchParams();
   const library = resolveLibrary(searchParams?.get("library"));
+
+  // CR-042: Live TV uses the dedicated Create Channel & Stream screen (the
+  // generic form lacks channel/stream fields and managed-genre pickers).
+  if (library.id === "live") {
+    return <LiveTvCreateScreen />;
+  }
 
   return (
     <AdminShell

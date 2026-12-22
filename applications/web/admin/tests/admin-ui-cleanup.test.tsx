@@ -162,7 +162,8 @@ describe("CR-038 Admin UI cleanup", () => {
     }
     const content = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
     const person = content.level2.find((i) => i.id === "cnt-person");
-    expect(person?.level3.some((l) => l.href === "/content/collections?from=persons")).toBe(true);
+    expect(person?.level3.some((l) => l.href === "/content/collections?from=persons")).toBe(false);
+    expect(person?.level3.some((l) => l.href === "/content/tags?from=persons")).toBe(true);
     const allHrefs = content.level2.flatMap((l2) => [l2.href, ...(l2.level3 ?? []).map((l3) => l3.href)]);
     expect(allHrefs).toContain("/content/assets");
     expect(allHrefs.some((h) => h.includes("section=assets"))).toBe(false);
@@ -309,9 +310,14 @@ describe("CR-038 Admin UI cleanup", () => {
     expect(screen.queryByText("Section Toolbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Section Properties Inspector")).not.toBeInTheDocument();
 
-    // Toolbox + stack + properties panes are all sticky; the stack pane scrolls internally.
+    // Toolbox + stack + properties panes all stay on screen; each scrolls inside its pane.
     expect(container.querySelectorAll(".exp-pane-sticky").length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelector(".exp-studio-page")).not.toBeNull();
+    expect(container.querySelector(".exp-toolbox-pane")).not.toBeNull();
+    expect(container.querySelector(".exp-toolbox-pane-card")).not.toBeNull();
+    expect(container.querySelector(".exp-toolbox-panel")).not.toBeNull();
     expect(container.querySelector(".exp-stack-pane")).not.toBeNull();
+    expect(container.querySelector(".exp-stack-form")).not.toBeNull();
     expect(
       container.querySelector(".exp-stack-pane .exp-section-canvas"),
     ).not.toBeNull();
@@ -372,6 +378,21 @@ describe("CR-038 Admin UI cleanup", () => {
     expect(css).toMatch(/\.exp-widget-thumb-icon svg\s*\{\s*width:\s*16px;\s*height:\s*16px;\s*\}/);
     expect(css).toMatch(/\.exp-widget-thumb-name\s*\{\s*font-size:\s*0\.68rem/);
     expect(css).toMatch(/\.exp-widget-thumb \.exp-widget-thumb-add\s*\{[^}]*width:\s*20px/s);
+
+    // Desktop studio is viewport-locked; the Widget Toolbox scrolls inside its own panel.
+    const studioBlock = css.slice(css.lastIndexOf("/* CR-038 follow-up 2"));
+    expect(studioBlock).toMatch(
+      /\.admin-main > \.exp-studio-page\s*\{[^}]*height:\s*calc\(100dvh - 58px\)/s,
+    );
+    expect(studioBlock).toMatch(
+      /\.exp-studio-page \.exp-toolbox-panel\s*\{[^}]*overflow-y:\s*auto/s,
+    );
+    expect(studioBlock).toMatch(
+      /\.exp-studio-page \.exp-stack-form \.exp-section-canvas\s*\{[^}]*overflow-y:\s*auto/s,
+    );
+    expect(studioBlock).toMatch(
+      /\.exp-studio-page \.exp-3pane-builder > \.exp-pane-sticky\s*\{[^}]*height:\s*100%/s,
+    );
   });
 
   it("Widget Studio drag-and-drop: adds widgets from toolbox, inserts before/after cards, reorders stack", async () => {

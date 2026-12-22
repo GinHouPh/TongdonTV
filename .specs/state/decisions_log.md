@@ -226,3 +226,25 @@ owner: AI appends · human reviews
 **Reversibility:** reversible (additive JSON schema inside `experience_configs.layout_json` and OpenAPI)  
 **Consequences:** Admin `/experience` becomes a structured visual Section & Navigation Builder with multi-device preview; Consumer Web (`/` and `/p/[slug]`), Flutter Desktop, and Flutter Mobile will later consume the unified typed schema.  
 **Affects:** `architecture/system_design.md` · `contracts/ui_contracts.md` · `contracts/design_system.md` · `state/current_state.md`
+
+---
+
+## ADR-011: Multi-DRM Playback Stack (Widevine, FairPlay, PlayReady) (`CR-044`)
+**Date:** 2026-12-23  
+**Status:** accepted  
+**Decided by:** Human Project Owner (`Approved`, `CR-044`)  
+**Proposed in:** `CR-044` / `SPK-002B`  
+**Reviewers:** Human Project Owner  
+
+**Context:** Production OTT playback requires commercial Multi-DRM (`Widevine`, `FairPlay`, `PlayReady`) across Consumer Web, Admin preview, Flutter Mobile, Flutter Desktop, and Smart TVs (`ADR-009`: Android TV + LG webOS). Open-source desktop engines (`media_kit`/`libmpv` from `SPK-002`) do not ship proprietary CDMs, and plain `<video>` lacks MSE/EME ABR across browsers.
+
+**Options considered:**
+- A. **Shaka Player + Native Mobile/TV Engines (`CR-044` Option A):** **Shaka Player** (`shaka-player`, Apache 2.0) headless MSE/EME engine for Consumer Web, Admin preview, LG webOS (with native HLS fallback), and Flutter Desktop (hosted in WebView2 / `WKWebView` over a secure `http://127.0.0.1` / `https://` origin behind `PlaybackEngineAdapter`, verified in `SPK-002B`); **`better_player_plus`** (Apache 2.0) or `video_player` + native DRM channel for Flutter Mobile (`Widevine` Android / `FairPlay` iOS); **`androidx.media3:media3-exoplayer`** (`1.5.1`, Apache 2.0) for Android TV.
+- B. Custom C++/WinRT PlayReady + Swift FairPlay native desktop plugins (`Texture` bridge).
+- C. Clear-stream-only `media_kit` without DRM.
+
+**Decision:** Option A. Satisfies Widevine, FairPlay, and PlayReady across all targets with MIT/Apache-2.0-compatible licensing, maximizes shared Shaka Player logic across Web, LG webOS, and Desktop, and preserves `PlaybackEngineAdapter` + `DR-005` redaction. CMAF packaging must emit `cenc` (AES-CTR) for PlayReady/Widevine (`SPK-002B` confirmed Windows PlayReady rejects `cbcs`) alongside `cbcs` HLS for Apple FairPlay.
+
+**Reversibility:** reversible (all clients sit behind `PlaybackEngineAdapter` / `StreamingProviderAdapter`; native desktop plugins can later replace the WebView bridge without changing domain/API contracts)  
+**Consequences:** `PlaybackAuthorization` adds optional `drm` metadata (`widevineLicenseUrl`, `playreadyLicenseUrl`, `fairplayLicenseUrl`, `fairplayCertificateUrl`, `headers`); Windows Desktop builds using `webview_windows` must set `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` on MSVC 14.51+ and serve the player from a secure context (`http://127.0.0.1` / `https://`).  
+**Affects:** `contracts/api_contracts.md` · `packages/shared/api_contracts/openapi.json` · `execution/tasks.md` (`TASK-110`–`TASK-113`) · `execution/spikes.md` (`SPK-002B`)

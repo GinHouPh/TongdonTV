@@ -66,7 +66,7 @@ export const DEFAULT_STARTER_PAGES: readonly CreateExperiencePageRequest[] = [
     pageSlug: "live-tv",
     description: "Live channels, scheduled premieres, and broadcast cards.",
     platform: "all",
-    starterWidgetType: "main_banner",
+    starterWidgetType: "live_tv_guide",
     publish: true,
   },
 ];
@@ -150,6 +150,14 @@ export const WIDGET_TOOLBOX: readonly WidgetToolboxItem[] = [
     description: "Filterable genre/tag row (e.g. Top War Movies, Bollywood Hits 1995).",
   },
   {
+    type: "live_tv_guide",
+    category: "Media Rows & Filters",
+    label: "Live TV Guide",
+    badge: "Live TV",
+    defaultTitle: "Live TV Guide",
+    description: "Dedicated Live TV hero, tabs and EPG guide with channel bindings.",
+  },
+  {
     type: "persons_card_rail",
     category: "Media Rows & Filters",
     label: "Persons / Cast & Crew Rail",
@@ -212,6 +220,7 @@ export const SECTION_TYPE_META: Record<
   hero_carousel: { label: "Main Card Slider", badge: "Carousel", defaultTitle: "Featured Carousel" },
   promo_banner: { label: "Simple Banner", badge: "Promo", defaultTitle: "Promotional Strip" },
   category_filter_bar: { label: "Genre & Tag Filter Widget", badge: "Filter", defaultTitle: "Browse Categories" },
+  live_tv_guide: { label: "Live TV Guide", badge: "Live TV", defaultTitle: "Live TV Guide" },
 };
 
 export const CARD_STYLE_LABELS: Record<ExperienceCardStyle, string> = {
@@ -313,6 +322,9 @@ export function createSectionDraft(type: ExperienceSectionType): ExperienceSecti
     titleIds: [],
     ...(type === "top_ten_slider" ? { showRankNumbers: true, maxItems: 10 } : {}),
     ...(type === "continue_watching" ? { autoForSignedIn: true, maxItems: 12 } : {}),
+    ...(type === "live_tv_guide"
+      ? { layoutVariant: "follow_live", displayMode: "tabs" as const }
+      : {}),
     ...(type === "genre_tag_widget" ? { genres: ["Action", "Drama"], tags: ["Trending"] } : {}),
     ...(type === "persons_card_rail" ? { persons: [{ name: "Maya Lin", role: "Director" }] } : {}),
     ...(HERO_WIDGET_TYPES.has(type) || type === "promo_banner"

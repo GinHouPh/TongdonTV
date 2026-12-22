@@ -101,6 +101,20 @@
   test covering toolbox → canvas append, before/after insertion by pointer Y, and in-stack reorder;
   hero banner visibility per page slug.
 
+### Follow-up 2 — Widget Browser sticky fix (2026-12-22)
+Root cause: all three panes were capped to viewport height, so the 3-pane grid itself was only
+~one viewport tall and `position: sticky` had almost no scroll range to engage.
+Fix: on desktop (>1200px) the studio page root (`exp-studio-page`) is a viewport-locked flex
+column (`height: calc(100dvh - 58px)`); the 3-pane builder fills the remaining height and each pane
+fills its column height and scrolls internally:
+- Widget Toolbox (`exp-toolbox-pane`): card fills height; the widget list (`exp-toolbox-panel`) is
+  the scroll container, so the scrollbar lives inside the Widget Browser with its heading fixed.
+- Widget Stack (`exp-stack-pane`): the stack form (`exp-stack-form`) fills height and the section
+  canvas is the scroll container (save controls stay visible below it).
+- Widget Properties (`exp-props-pane`): fills height and scrolls inside the pane.
+At ≤1200px the panes fall back to normal stacked flow. Tests updated for the new layout hooks and
+CSS contract.
+
 ### Follow-up verification
 - `pnpm --filter @tongdontv/admin test`: 28 files, 124 tests passed.
 - `typecheck`: clean; `lint`: 0 errors, 3 pre-existing warnings; `build`: succeeds.

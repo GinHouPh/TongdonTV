@@ -385,7 +385,7 @@ export const ExperiencePageCreateSchema = z
     seoTitle: z.string().max(160).optional(),
     platform: ExperiencePlatformSchema.default("all"),
     starterWidgetType: z
-      .enum(["main_banner", "main_card_slider", "vertical_thumbnail_banner", "simple_banner", "blank"])
+      .enum(["main_banner", "main_card_slider", "vertical_thumbnail_banner", "simple_banner", "live_tv_guide", "blank"])
       .optional(),
     publish: z.boolean().default(false),
   })
@@ -457,5 +457,42 @@ export const MetadataBulkImportSchema = z
   .object({
     source: MetadataImportSourceSchema,
     items: z.array(MetadataBulkImportItemSchema).min(1).max(100),
+  })
+  .strict();
+
+// CR-040: Live TV schedule queries and per-channel programme replacement.
+export const LiveTvScheduleQuerySchema = z
+  .object({
+    from: z.string().datetime({ offset: true }).optional(),
+    to: z.string().datetime({ offset: true }).optional(),
+    channel: z.string().trim().min(1).max(160).optional(),
+  })
+  .strict();
+
+export const AdminLiveTvScheduleQuerySchema = z
+  .object({
+    channelId: z.string().uuid(),
+  })
+  .strict();
+
+export const LiveTvProgrammeInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(255),
+    description: z.string().max(4000).optional(),
+    episode: z.string().trim().max(80).nullable().optional(),
+    start: z.string().datetime({ offset: true }),
+    end: z.string().datetime({ offset: true }),
+    isMovie: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (programme) => new Date(programme.start).getTime() < new Date(programme.end).getTime(),
+    { message: "Programme end must be after start", path: ["end"] },
+  );
+
+export const LiveTvScheduleReplaceSchema = z
+  .object({
+    channelId: z.string().uuid(),
+    programmes: z.array(LiveTvProgrammeInputSchema).max(500),
   })
   .strict();

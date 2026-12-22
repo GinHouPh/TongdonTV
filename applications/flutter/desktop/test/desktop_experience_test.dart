@@ -67,12 +67,17 @@ class _ExperienceStubAdapter implements HttpClientAdapter {
   _ExperienceStubAdapter({
     required this.bootstrapBuilder,
     this.continueWatching = const [],
+    this.liveTvSchedule,
+    this.failLiveTvSchedule = false,
   });
 
   final Map<String, dynamic> Function(String pageSlug) bootstrapBuilder;
   final List<Map<String, dynamic>> continueWatching;
+  final Map<String, dynamic>? liveTvSchedule;
+  final bool failLiveTvSchedule;
   final List<String> bootstrapPlatforms = [];
   final List<String> bootstrapPageSlugs = [];
+  int liveTvScheduleRequests = 0;
 
   ResponseBody _json(Object body, [int status = 200]) {
     return ResponseBody.fromString(
@@ -130,6 +135,18 @@ class _ExperienceStubAdapter implements HttpClientAdapter {
         return _json(bootstrapBuilder(pageSlug));
       case '/api/v1/me/continue-watching':
         return _json({'data': continueWatching});
+      case '/api/v1/live-tv/schedule':
+        liveTvScheduleRequests++;
+        if (failLiveTvSchedule) {
+          return _json({
+            'error': {
+              'code': 'ERR_INTERNAL',
+              'message': 'Schedule unavailable',
+              'correlationId': '00000000-0000-4000-8000-000000000001',
+            },
+          }, 500);
+        }
+        return _json(liveTvSchedule ?? {'data': <dynamic>[]});
       default:
         return _json({'data': []});
     }
@@ -169,6 +186,59 @@ Future<void> _pumpAndSignIn(
   );
   await tester.tap(find.byKey(const Key('desktop-login-submit')));
   await tester.pumpAndSettle();
+}
+
+Map<String, dynamic> _liveTvScheduleJson(DateTime now) {
+  String iso(DateTime value) => value.toUtc().toIso8601String();
+  final start = iso(now.subtract(const Duration(minutes: 20)));
+  final end = iso(now.add(const Duration(hours: 1)));
+  return {
+    'data': [
+      {
+        'id': 'ch-news',
+        'slug': 'tongdon-news',
+        'name': 'Tongdon News',
+        'channelNumber': '2',
+        'streamUrl': 'https://stream.example/news.m3u8',
+        'category': 'News',
+        'genres': ['News'],
+        'artworkUrl': null,
+        'programmes': [
+          {
+            'id': 'np-1',
+            'title': 'Live Bulletin',
+            'description': 'Breaking news',
+            'episode': 'Bulletin 9',
+            'start': start,
+            'end': end,
+            'isMovie': false,
+          },
+        ],
+      },
+      {
+        'id': 'ch-cinema',
+        'slug': 'tongdon-cinema',
+        'name': 'Tongdon Cinema',
+        'channelNumber': '3',
+        'streamUrl': 'https://stream.example/cinema.m3u8',
+        'category': 'Movies',
+        'genres': ['Movies'],
+        'artworkUrl': null,
+        'programmes': [
+          {
+            'id': 'cp-1',
+            'title': 'Harbour Film',
+            'description': 'Feature film',
+            'episode': null,
+            'start': start,
+            'end': end,
+            'isMovie': true,
+          },
+        ],
+      },
+    ],
+    'window': {'from': start, 'to': end},
+  };
 }
 
 void main() {
@@ -1696,5 +1766,195 @@ void main() {
         findsOneWidget);
     expect(find.text('Admin Live TV'), findsOneWidget);
     expect(find.byKey(const Key('desktop-live-tv-page')), findsNothing);
+  });
+
+  testWidgets(
+      'live_tv_guide widget applies channel bindings, max channels and grid mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'live-tv') {
+          return bootstrapJson(
+            pageSlug: 'live-tv',
+            sections: [
+              {
+                'id': 'sec-live-guide',
+                'type': 'live_tv_guide',
+                'title': 'Live TV Guide',
+                'collectionId': 'col-live',
+                'titleIds': ['live-cinema', 'live-custom'],
+                'layoutVariant': 'pinned',
+                'displayMode': 'grid',
+                'maxItems': 1,
+                'genres': [],
+                'items': [
+                  titleJson(
+                    id: 'live-cinema',
+                    slug: 'tongdon-cinema',
+                    title: 'Tongdon Cinema',
+                    type: 'live_tv',
+                  ),
+                  titleJson(
+                    id: 'live-custom',
+                    slug: 'custom-sports',
+                    title: 'Custom Sports',
+                    type: 'live_tv',
+                  ),
+                ],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    // maxItems: 1 keeps only the first bound channel (matched to "cinema").
+    expect(
+        find.byKey(const ValueKey('desktop-live-row-cinema')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-live-row-custom-sports')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('desktop-live-row-one')), findsNothing);
+    // displayMode: grid hides the Movies tab.
+    expect(find.byKey(const ValueKey('desktop-live-tab-movies')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'built-in Live TV template renders the published schedule when available',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      liveTvSchedule: _liveTvScheduleJson(DateTime.now()),
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    expect(adapter.liveTvScheduleRequests, 1);
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-live-row-ch-news')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-live-row-ch-cinema')),
+        findsOneWidget);
+    // Published schedule data replaces the bundled mock channels.
+    expect(find.byKey(const ValueKey('desktop-live-row-one')), findsNothing);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('desktop-live-hero-title')))
+          .data,
+      'Live Bulletin',
+    );
+
+    // Dispose the real-time ticker before the test ends.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'live_tv_guide bindings resolve against the published schedule',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'live-tv') {
+          return bootstrapJson(
+            pageSlug: 'live-tv',
+            sections: [
+              {
+                'id': 'sec-live-guide',
+                'type': 'live_tv_guide',
+                'title': 'Live TV Guide',
+                'collectionId': 'col-live',
+                'titleIds': ['live-news'],
+                'layoutVariant': 'standard',
+                'displayMode': 'grid',
+                'maxItems': 4,
+                'genres': [],
+                'items': [
+                  titleJson(
+                    id: 'live-news',
+                    slug: 'tongdon-news',
+                    title: 'Tongdon News',
+                    type: 'live_tv',
+                  ),
+                ],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+      liveTvSchedule: _liveTvScheduleJson(DateTime.now()),
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    // The explicit binding matches the published channel by id, slug or name.
+    expect(find.byKey(const ValueKey('desktop-live-row-ch-news')),
+        findsOneWidget);
+    // Unbound published channels and mock channels stay hidden.
+    expect(find.byKey(const ValueKey('desktop-live-row-ch-cinema')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('desktop-live-row-one')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-live-tab-movies')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'Live TV falls back to the bundled mock schedule when the schedule fails',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      failLiveTvSchedule: true,
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-live-tv')));
+    await tester.pumpAndSettle();
+
+    expect(adapter.liveTvScheduleRequests, 1);
+    expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-live-row-one')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 }

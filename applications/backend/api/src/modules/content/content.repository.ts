@@ -80,6 +80,33 @@ export interface ContentTitleRecord {
   createdAt: Date;
 }
 
+/** One entry in a Live TV channel's programme schedule (CR-040). */
+export interface LiveTvProgrammeRecord {
+  id: string;
+  channelTitleId: string;
+  title: string;
+  description: string;
+  episode: string | null;
+  startsAt: Date;
+  endsAt: Date;
+  isMovie: boolean;
+}
+
+/** A Live TV channel together with its (windowed or full) programme list. */
+export interface LiveTvScheduleChannelRecord {
+  channel: ContentTitleRecord;
+  programmes: LiveTvProgrammeRecord[];
+}
+
+export interface LiveTvProgrammeInput {
+  title: string;
+  description?: string | undefined;
+  episode?: string | null | undefined;
+  start: Date;
+  end: Date;
+  isMovie?: boolean | undefined;
+}
+
 /** Write-side fields for the TMDb-aligned metadata columns (all optional). */
 export interface TitleMetadataFields {
   year?: number | null | undefined;
@@ -324,6 +351,27 @@ export interface ContentRepository {
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }>;
 
+  /**
+   * CR-040: published, publish_at-due, territory-visible `live_tv` channels
+   * that have at least one programme overlapping `[from, to)`, ordered by
+   * channel number then name. Programmes are filtered to the same window.
+   */
+  listPublishedLiveTvSchedule(options: {
+    countryCode: string;
+    from: Date;
+    to: Date;
+    channelSlug?: string | undefined;
+  }): Promise<LiveTvScheduleChannelRecord[]>;
+
+  /** All programmes for one channel, ordered by start time. */
+  listLiveTvProgrammes(channelTitleId: string): Promise<LiveTvProgrammeRecord[]>;
+
+  /** Atomically replaces a channel's programmes; returns them ordered by start. */
+  replaceLiveTvProgrammes(
+    channelTitleId: string,
+    programmes: LiveTvProgrammeInput[],
+  ): Promise<LiveTvProgrammeRecord[]>;
+
   getTitleAssets(titleId: string): Promise<PublishBlockerAsset[]>;
   getTerritoryRights(titleId: string): Promise<PublishBlockerTerritoryRight[]>;
   upsertTerritoryRight(input: {
@@ -457,6 +505,7 @@ export class InMemoryContentRepository implements ContentRepository {
   private readonly titles = new Map<string, ContentTitleRecord>();
   private readonly assets = new Map<string, PublishBlockerAsset[]>();
   private readonly rights = new Map<string, TerritoryRightRecord[]>();
+  private readonly liveTvProgrammes = new Map<string, LiveTvProgrammeRecord[]>();
   private readonly experiences: ExperienceConfigRecord[] = [];
   private readonly experienceNavigations: ExperienceNavigationRecord[] = [];
   private readonly experienceAppearances: ExperienceAppearanceRecord[] = [];
@@ -716,6 +765,7 @@ export class InMemoryContentRepository implements ContentRepository {
     }
     const existed = this.titles.delete(id);
     if (existed) {
+      this.liveTvProgrammes.delete(id);
       for (const [collectionId, collection] of this.collections.entries()) {
         if (collection.titleIds.includes(id)) {
           this.collections.set(collectionId, {
@@ -779,6 +829,70 @@ export class InMemoryContentRepository implements ContentRepository {
     });
     const start = (options.page - 1) * options.limit;
     return { items: filtered.slice(start, start + options.limit), total: filtered.length };
+  }
+
+  async listPublishedLiveTvSchedule(options: {
+    countryCode: string;
+    from: Date;
+    to: Date;
+    channelSlug?: string | undefined;
+  }): Promise<LiveTvScheduleChannelRecord[]> {
+    const now = Date.now();
+    const country = options.countryCode.toUpperCase();
+    const fromMs = options.from.getTime();
+    const toMs = options.to.getTime();
+    const result: LiveTvScheduleChannelRecord[] = [];
+    for (const channel of this.titles.values()) {
+      if (channel.type !== "live_tv") continue;
+      if (channel.editorialStatus !== "published") continue;
+      if (channel.publishAt && channel.publishAt.getTime() > now) continue;
+      if (options.channelSlug && channel.slug !== options.channelSlug) continue;
+      const rights = this.rights.get(channel.id) ?? [];
+      const visible = rights.some(
+        (r) =>
+          r.isAllowed &&
+          r.countryCode.toUpperCase() === country &&
+          r.validFrom.getTime() <= now &&
+          (r.validUntil === null || r.validUntil.getTime() > now),
+      );
+      if (!visible) continue;
+      const programmes = (this.liveTvProgrammes.get(channel.id) ?? [])
+        .filter((p) => p.startsAt.getTime() < toMs && p.endsAt.getTime() > fromMs)
+        .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+      if (programmes.length === 0) continue;
+      result.push({ channel, programmes });
+    }
+    result.sort((a, b) => {
+      const cmp = compareChannelNumbers(a.channel.channelNumber, b.channel.channelNumber);
+      if (cmp !== 0) return cmp;
+      return a.channel.title.localeCompare(b.channel.title);
+    });
+    return result;
+  }
+
+  async listLiveTvProgrammes(channelTitleId: string): Promise<LiveTvProgrammeRecord[]> {
+    return [...(this.liveTvProgrammes.get(channelTitleId) ?? [])].sort(
+      (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+    );
+  }
+
+  async replaceLiveTvProgrammes(
+    channelTitleId: string,
+    programmes: LiveTvProgrammeInput[],
+  ): Promise<LiveTvProgrammeRecord[]> {
+    const records: LiveTvProgrammeRecord[] = programmes.map((p) => ({
+      id: crypto.randomUUID(),
+      channelTitleId,
+      title: p.title,
+      description: p.description ?? "",
+      episode: p.episode ?? null,
+      startsAt: p.start,
+      endsAt: p.end,
+      isMovie: p.isMovie ?? false,
+    }));
+    records.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    this.liveTvProgrammes.set(channelTitleId, records);
+    return [...records];
   }
 
   async getTitleAssets(titleId: string): Promise<PublishBlockerAsset[]> {
@@ -1354,6 +1468,48 @@ function asCastCrewArray(raw: unknown): CastCrewMember[] {
   );
 }
 
+/** Orders channel numbers numerically when numeric, then as text, nulls last. */
+function compareChannelNumbers(a: string | null, b: string | null): number {
+  const aEmpty = a === null || a.trim() === "";
+  const bEmpty = b === null || b.trim() === "";
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+  const aNum = /^\d+$/.test(a!) ? Number(a) : null;
+  const bNum = /^\d+$/.test(b!) ? Number(b) : null;
+  if (aNum !== null && bNum !== null) {
+    if (aNum !== bNum) return aNum - bNum;
+    return a!.localeCompare(b!);
+  }
+  if (aNum !== null) return -1;
+  if (bNum !== null) return 1;
+  return a!.localeCompare(b!);
+}
+
+interface LiveTvProgrammeRow {
+  id: string;
+  channel_title_id: string;
+  title: string;
+  description: string;
+  episode: string | null;
+  starts_at: Date;
+  ends_at: Date;
+  is_movie: boolean;
+}
+
+function mapLiveTvProgrammeRow(row: LiveTvProgrammeRow): LiveTvProgrammeRecord {
+  return {
+    id: row.id,
+    channelTitleId: row.channel_title_id,
+    title: row.title,
+    description: row.description ?? "",
+    episode: row.episode ?? null,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    isMovie: row.is_movie ?? false,
+  };
+}
+
 function mapTitleRow(row: TitleRow): ContentTitleRecord {
   return {
     id: row.id,
@@ -1675,6 +1831,108 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         [...values, options.limit, offset],
       );
       return { items: rowsRes.rows.map(mapTitleRow), total };
+    },
+
+    async listPublishedLiveTvSchedule(options) {
+      const values: unknown[] = [options.countryCode.toUpperCase(), options.from, options.to];
+      const conditions = [
+        "t.type = 'live_tv'",
+        "t.editorial_status = 'published'",
+        "(t.publish_at IS NULL OR t.publish_at <= now())",
+        "EXISTS (SELECT 1 FROM territory_rights tr WHERE tr.title_id = t.id AND tr.country_code = $1 AND tr.is_allowed = true AND tr.valid_from <= now() AND (tr.valid_until IS NULL OR tr.valid_until > now()))",
+        "EXISTS (SELECT 1 FROM live_tv_programmes p WHERE p.channel_title_id = t.id AND p.starts_at < $3 AND p.ends_at > $2)",
+      ];
+      if (options.channelSlug) {
+        values.push(options.channelSlug);
+        conditions.push(`t.slug = $${values.length}`);
+      }
+      const channelsRes = await pool.query<TitleRow>(
+        `
+        SELECT t.id, t.slug, t.type, t.parent_title_id, t.title, t.synopsis, t.maturity_rating, t.editorial_status, t.publish_at, t.version, t.genres, t.cast_crew, t.related_title_ids, t.stream_url, t.channel_number, t.year, t.release_date, t.last_air_date, t.runtime_minutes, t.rating, t.vote_count, t.tmdb_id, t.imdb_id, t.tagline, t.original_title, t.original_language, t.release_status, t.poster_url, t.backdrop_url, t.homepage, t.budget, t.revenue, t.popularity, t.origin_countries, t.languages, t.production_companies, t.production_countries, t.spoken_languages, t.collection_name, t.number_of_seasons, t.number_of_episodes, t.in_production, t.networks, t.author, t.excerpt, t.thumbnail_url, t.seo_description, t.trailer_url, t.view_count, t.notification_enabled, t.upcoming, t.ads_enabled, t.censor_rating, t.tag_ids, t.category_id, t.related_product_ids, t.asset_source_mode, t.video_sources, t.audio_sources, t.subtitle_sources, t.artwork_sources, t.created_at
+        FROM titles t
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY
+          CASE WHEN t.channel_number ~ '^[0-9]+$' THEN t.channel_number::int END NULLS LAST,
+          t.channel_number NULLS LAST,
+          t.title
+        `,
+        values,
+      );
+      if (channelsRes.rows.length === 0) return [];
+      const channels = channelsRes.rows.map(mapTitleRow);
+      const programmesRes = await pool.query<LiveTvProgrammeRow>(
+        `
+        SELECT id, channel_title_id, title, description, episode, starts_at, ends_at, is_movie
+        FROM live_tv_programmes
+        WHERE channel_title_id = ANY($1::uuid[]) AND starts_at < $3 AND ends_at > $2
+        ORDER BY starts_at ASC, id ASC
+        `,
+        [channels.map((c) => c.id), options.from, options.to],
+      );
+      const byChannel = new Map<string, LiveTvProgrammeRecord[]>();
+      for (const row of programmesRes.rows) {
+        const record = mapLiveTvProgrammeRow(row);
+        const list = byChannel.get(record.channelTitleId) ?? [];
+        list.push(record);
+        byChannel.set(record.channelTitleId, list);
+      }
+      const result: LiveTvScheduleChannelRecord[] = [];
+      for (const channel of channels) {
+        const programmes = byChannel.get(channel.id) ?? [];
+        if (programmes.length === 0) continue;
+        result.push({ channel, programmes });
+      }
+      return result;
+    },
+
+    async listLiveTvProgrammes(channelTitleId) {
+      const res = await pool.query<LiveTvProgrammeRow>(
+        `
+        SELECT id, channel_title_id, title, description, episode, starts_at, ends_at, is_movie
+        FROM live_tv_programmes
+        WHERE channel_title_id = $1
+        ORDER BY starts_at ASC, id ASC
+        `,
+        [channelTitleId],
+      );
+      return res.rows.map(mapLiveTvProgrammeRow);
+    },
+
+    async replaceLiveTvProgrammes(channelTitleId, programmes) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`DELETE FROM live_tv_programmes WHERE channel_title_id = $1`, [
+          channelTitleId,
+        ]);
+        const inserted: LiveTvProgrammeRecord[] = [];
+        for (const p of programmes) {
+          const res = await client.query<LiveTvProgrammeRow>(
+            `
+            INSERT INTO live_tv_programmes (channel_title_id, title, description, episode, starts_at, ends_at, is_movie)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING id, channel_title_id, title, description, episode, starts_at, ends_at, is_movie
+            `,
+            [
+              channelTitleId,
+              p.title,
+              p.description ?? "",
+              p.episode ?? null,
+              p.start,
+              p.end,
+              p.isMovie ?? false,
+            ],
+          );
+          inserted.push(mapLiveTvProgrammeRow(res.rows[0]!));
+        }
+        await client.query("COMMIT");
+        return inserted.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+      } catch (err) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
     },
 
     async getTitleAssets(titleId) {
@@ -2258,6 +2516,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         // (migration 20261219200000 fixes the constraint, but this keeps
         // delete working on databases that have not applied it yet).
         await client.query(`DELETE FROM playback_sessions WHERE title_id = $1`, [id]);
+        await client.query(`DELETE FROM live_tv_programmes WHERE channel_title_id = $1`, [id]);
         const res = await client.query(`DELETE FROM titles WHERE id = $1`, [id]);
         await client.query("COMMIT");
         return (res.rowCount ?? 0) > 0;

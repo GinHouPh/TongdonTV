@@ -6,6 +6,7 @@ import {
   AdminExperiencePagesQuerySchema,
   AdminExperiencePlatformQuerySchema,
   AdminExperienceQuerySchema,
+  AdminLiveTvScheduleQuerySchema,
   AdminTitlesQuerySchema,
   BulkDeleteTitlesSchema,
   BulkTerritoryRightsSchema,
@@ -21,6 +22,8 @@ import {
   ExperienceRollbackSchema,
   ExperienceUpdateSchema,
   HomeQuerySchema,
+  LiveTvScheduleQuerySchema,
+  LiveTvScheduleReplaceSchema,
   MetadataBulkImportSchema,
   MetadataImportSchema,
   MetadataImportSearchSchema,
@@ -599,6 +602,40 @@ export class ContentController {
       countryCode: resolveCountryCode(request),
       profileId: query.profileId,
       claims,
+    });
+    return reply.status(200).send(res);
+  };
+
+  getLiveTvSchedule = async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = parseWithSchema(LiveTvScheduleQuerySchema, request.query ?? {});
+    const res = await this.getService().getLiveTvSchedule({
+      countryCode: resolveCountryCode(request),
+      from: query.from,
+      to: query.to,
+      channelSlug: query.channel,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminGetLiveTvSchedule = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(AdminLiveTvScheduleQuerySchema, request.query ?? {});
+    const res = await this.getService().adminGetLiveTvSchedule({
+      claims,
+      channelId: query.channelId,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminReplaceLiveTvSchedule = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(LiveTvScheduleReplaceSchema, request.body);
+    const res = await this.getService().adminReplaceLiveTvSchedule({
+      claims,
+      channelId: body.channelId,
+      programmes: body.programmes,
+      correlationId: request.id,
     });
     return reply.status(200).send(res);
   };

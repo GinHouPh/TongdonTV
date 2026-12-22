@@ -163,6 +163,45 @@ function describeSectionComponents(section: ExperienceSectionDto): SectionCompon
     return components;
   }
 
+  if (section.type === "live_tv_guide") {
+    const pinnedIds = section.titleIds ?? [];
+    const meta: MetaRow[] = [
+      { label: "Widget", value: "Dedicated Live TV hero + tabs + EPG guide" },
+      {
+        label: "Hero mode",
+        value: section.layoutVariant === "pinned" ? "Pinned to first channel" : "Follow live",
+      },
+      {
+        label: "Movies tab",
+        value: (section.displayMode ?? "tabs") !== "grid" ? "On" : "Off",
+      },
+      {
+        label: "Channel source",
+        value: section.collectionId
+          ? `Collection ${section.collectionId}`
+          : pinnedIds.length > 0
+            ? `${pinnedIds.length} selected channel(s)`
+            : "All Live TV channels",
+      },
+    ];
+    if (section.genres && section.genres.length > 0) {
+      meta.push({ label: "Category filter", value: section.genres.join(", ") });
+    }
+    if (typeof section.maxItems === "number") {
+      meta.push({ label: "Max channels", value: String(section.maxItems) });
+    }
+    for (const item of items) {
+      meta.push({ label: "Channel", value: item.title });
+    }
+    components.push({
+      key: `${section.id}-live-tv-guide`,
+      badge: "Live TV Guide",
+      label: section.title || "Live TV Guide",
+      meta,
+    });
+    return components;
+  }
+
   if (section.type === "persons_card_rail") {
     for (const person of section.persons ?? []) {
       components.push({
@@ -232,7 +271,8 @@ function SectionHierarchyNode({
     section.type !== "continue_watching" &&
     section.type !== "genre_tag_widget" &&
     section.type !== "category_filter_bar" &&
-    section.type !== "persons_card_rail"
+    section.type !== "persons_card_rail" &&
+    section.type !== "live_tv_guide"
   ) {
     props.push({ label: "Bound content", value: "None bound (uses page defaults)" });
   }
@@ -1067,6 +1107,7 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
                     <option value="main_card_slider">Hero Card Slider</option>
                     <option value="vertical_thumbnail_banner">Vertical Thumbnail Banner</option>
                     <option value="simple_banner">Simple Promo Banner</option>
+                    <option value="live_tv_guide">Live TV Guide</option>
                     <option value="blank">Blank Canvas (Add manually)</option>
                   </select>
                 </label>

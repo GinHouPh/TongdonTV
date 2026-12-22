@@ -254,7 +254,8 @@ export type ExperienceSectionType =
   | "hero_banner"
   | "hero_carousel"
   | "promo_banner"
-  | "category_filter_bar";
+  | "category_filter_bar"
+  | "live_tv_guide";
 
 export type ExperienceCardStyle = "portrait" | "landscape_16_9" | "top_10_ranked";
 
@@ -306,6 +307,7 @@ export type ExperienceStarterWidgetType =
   | "main_card_slider"
   | "vertical_thumbnail_banner"
   | "simple_banner"
+  | "live_tv_guide"
   | "blank";
 
 export interface CreateExperiencePageRequest {
@@ -848,4 +850,44 @@ export interface ContentCollectionDto {
   sortOrder: number;
   isActive: boolean;
   titleIds: string[];
+}
+
+/** CR-041: one programme in a Live TV channel schedule (CR-040 endpoints). */
+export interface LiveTvProgrammeDto {
+  id: string;
+  title: string;
+  description: string;
+  episode: string | null;
+  start: string;
+  end: string;
+  isMovie: boolean;
+}
+
+/** CR-041: programme input accepted by the admin schedule replace endpoint. */
+export interface LiveTvProgrammeInputDto {
+  title: string;
+  description?: string;
+  episode?: string | null;
+  start: string;
+  end: string;
+  isMovie?: boolean;
+}
+
+/** CR-041: admin payload for one Live TV channel's full schedule. */
+export interface LiveTvChannelScheduleDto {
+  channelId: string;
+  slug: string;
+  name: string;
+  channelNumber: string | null;
+  streamUrl: string | null;
+  category: string;
+  genres: string[];
+  artworkUrl: string | null;
+  programmes: LiveTvProgrammeDto[];
+}
+
+/** CR-041: replace request body for `PUT /api/v1/admin/live-tv/schedule`. */
+export interface LiveTvScheduleReplaceRequestDto {
+  channelId: string;
+  programmes: LiveTvProgrammeInputDto[];
 }

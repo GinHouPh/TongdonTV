@@ -938,6 +938,11 @@ function ContentEditPageInner(): JSX.Element {
   const assetsByKind = (kinds: string[]) =>
     titleAssets.filter((a) => kinds.includes(a.kind));
 
+  // CR-043: shared taxonomy links stay scoped to this title's media library.
+  const taxonomyFromQuery = titleRecord
+    ? `?from=${mediaLibraryForType(titleRecord.type).id}`
+    : "";
+
   return (
     <AdminShell
       title={titleRecord ? `Edit Media: ${titleRecord.title}` : "Edit Media"}
@@ -967,6 +972,14 @@ function ContentEditPageInner(): JSX.Element {
 
           {titleRecord ? (
             <div className="admin-toolbar-group">
+              {titleRecord.type === "live_tv" ? (
+                <Link
+                  href={`/content/live/schedule?channel=${titleRecord.id}`}
+                  className="admin-header-chip-btn"
+                >
+                  Open schedule
+                </Link>
+              ) : null}
               <Button
                 variant="secondary"
                 hint="Reload latest title metadata and assets"
@@ -1520,7 +1533,7 @@ function ContentEditPageInner(): JSX.Element {
                                 <span className="admin-muted-small">
                                   No collections found.{" "}
                                   <Link
-                                    href="/content/collections"
+                                    href={`/content/collections${taxonomyFromQuery}`}
                                     style={{ textDecoration: "underline" }}
                                   >
                                     Manage collections
@@ -1603,14 +1616,20 @@ function ContentEditPageInner(): JSX.Element {
                             ) : (
                               <span className="admin-muted-small">
                                 No managed genres available.{" "}
-                                <Link href="/content/genres" style={{ textDecoration: "underline" }}>
+                                <Link
+                                  href={`/content/genres${taxonomyFromQuery}`}
+                                  style={{ textDecoration: "underline" }}
+                                >
                                   Manage genres
                                 </Link>
                               </span>
                             )}
                             <span className="admin-muted-small">
                               Genres are created on the{" "}
-                              <Link href="/content/genres" style={{ textDecoration: "underline" }}>
+                              <Link
+                                href={`/content/genres${taxonomyFromQuery}`}
+                                style={{ textDecoration: "underline" }}
+                              >
                                 Genres
                               </Link>{" "}
                               page; here you only assign existing genres.
@@ -1666,7 +1685,10 @@ function ContentEditPageInner(): JSX.Element {
                               {filteredTags.length === 0 ? (
                                 <span className="admin-muted-small">
                                   No tags found.{" "}
-                                  <Link href="/content/tags" style={{ textDecoration: "underline" }}>
+                                  <Link
+                                    href={`/content/tags${taxonomyFromQuery}`}
+                                    style={{ textDecoration: "underline" }}
+                                  >
                                     Manage tags
                                   </Link>
                                 </span>

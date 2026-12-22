@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type JSX,
+} from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { TagDto, TagWriteDto } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
@@ -11,7 +20,7 @@ import { MEDIA_LIBRARIES, type MediaLibraryConfig } from "@/lib/content-helpers"
 import {
   TaxonomyLibraryChips,
   libraryLabel,
-  readFromParam,
+  parseFromParam,
 } from "@/app/content/taxonomy-library-chips";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -39,6 +48,27 @@ function describeApiError(err: unknown, fallback: string): string {
 }
 
 export default function TagsPage(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <TagsPageInner />
+    </Suspense>
+  );
+}
+
+function TagsPageInner(): JSX.Element {
+  const pathname = usePathname() ?? "/content/tags";
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeFrom = parseFromParam(searchParams?.get("from") ?? null);
+  // CR-043: Person owns its Tag view (`?from=persons`, shows the full shared
+  // tag list without a library-usage filter); the five media libraries use
+  // their own usage filter.
+  const isPersonScope = activeFrom === "persons";
+  const mediaLibrary =
+    activeFrom && !isPersonScope
+      ? MEDIA_LIBRARIES.find((lib) => lib.id === activeFrom) ?? null
+      : null;
+  const fromSuffix = activeFrom ? `?from=${activeFrom}` : "";
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -54,15 +84,18 @@ export default function TagsPage(): JSX.Element {
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   // CR-037: per-library usage chips (?from=<libraryId> scoping).
-  const [activeFrom, setActiveFrom] = useState<string | null>(null);
   const [usageByTagId, setUsageByTagId] = useState<Map<
     string,
     Partial<Record<MediaLibraryConfig["id"], number>>
   > | null>(null);
 
-  useEffect(() => {
-    setActiveFrom(readFromParam());
-  }, []);
+  function selectLibraryScope(id: MediaLibraryConfig["id"] | null) {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (id) params.set("from", id);
+    else params.delete("from");
+    const qs = params.toString();
+    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+  }
 
   const loadTags = useCallback(async () => {
     setLoading(true);
@@ -126,7 +159,7 @@ export default function TagsPage(): JSX.Element {
   const filteredTags = useMemo(() => {
     const query = q.trim().toLowerCase();
     let items = tags;
-    if (activeFrom) {
+    if (activeFrom && !isPersonScope) {
       items = items.filter(
         (t) => (usageByTagId?.get(t.id)?.[activeFrom as MediaLibraryConfig["id"]] ?? 0) > 0,
       );
@@ -135,7 +168,7 @@ export default function TagsPage(): JSX.Element {
     return items.filter(
       (t) => t.name.toLowerCase().includes(query) || t.slug.toLowerCase().includes(query),
     );
-  }, [tags, q, activeFrom, usageByTagId]);
+  }, [tags, q, activeFrom, isPersonScope, usageByTagId]);
 
   function resetForm() {
     setEditingId(null);
@@ -246,24 +279,40 @@ export default function TagsPage(): JSX.Element {
     >
       <div className="admin-stack-lg" data-testid="tags-page">
         <div className="admin-toolbar-group">
-          <Link href="/content/persons" className="admin-header-chip-btn">
-            &laquo; Persons
-          </Link>
-          <Link href="/content/categories" className="admin-header-chip-btn">
-            Categories
-          </Link>
-          <Link href="/content/collections" className="admin-header-chip-btn">
-            Collections
-          </Link>
-          <Link href="/content/genres" className="admin-header-chip-btn">
-            Genres
-          </Link>
+          {isPersonScope ? (
+            <>
+              <Link href="/content/persons" className="admin-header-chip-btn">
+                &laquo; Persons
+              </Link>
+              <Link href="/content/categories" className="admin-header-chip-btn">
+                Categories
+              </Link>
+            </>
+          ) : (
+            <>
+              {mediaLibrary ? (
+                <Link href={mediaLibrary.route} className="admin-header-chip-btn">
+                  &laquo; {mediaLibrary.label}
+                </Link>
+              ) : (
+                <Link href="/content" className="admin-header-chip-btn">
+                  &laquo; Content Studio
+                </Link>
+              )}
+              <Link href={`/content/collections${fromSuffix}`} className="admin-header-chip-btn">
+                Collections
+              </Link>
+              <Link href={`/content/genres${fromSuffix}`} className="admin-header-chip-btn">
+                Genres
+              </Link>
+            </>
+          )}
         </div>
 
         <TaxonomyLibraryChips
           counts={libraryCounts}
           activeFrom={activeFrom}
-          onSelect={(id) => setActiveFrom(id)}
+          onSelect={selectLibraryScope}
           noun="tags"
         />
         <p className="admin-muted-small" style={{ margin: 0 }}>

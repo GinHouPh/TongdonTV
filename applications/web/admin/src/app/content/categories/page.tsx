@@ -270,7 +270,7 @@ export default function CategoriesPage(): JSX.Element {
           <Link href="/content/persons" className="admin-header-chip-btn">
             &laquo; Persons
           </Link>
-          <Link href="/content/tags" className="admin-header-chip-btn">
+          <Link href="/content/tags?from=persons" className="admin-header-chip-btn">
             Tags
           </Link>
         </div>

@@ -761,4 +761,83 @@ describe("TongdonApiClient (OpenAPI typed client)", () => {
       }),
     );
   });
+
+  it("calls CR-041 Live TV admin schedule read and replace methods", async () => {
+    const channelId = "11111111-1111-4111-8111-111111111111";
+    const schedule = {
+      data: {
+        channelId,
+        slug: "tongdon-news",
+        name: "Tongdon News",
+        channelNumber: "2",
+        streamUrl: "https://stream.tongdontv.local/live/tongdon-news.m3u8",
+        category: "News",
+        genres: ["News"],
+        artworkUrl: null,
+        programmes: [
+          {
+            id: "p-1",
+            title: "Morning Bulletin",
+            description: "Headlines",
+            episode: null,
+            start: "2026-12-22T08:00:00.000Z",
+            end: "2026-12-22T09:00:00.000Z",
+            isMovie: false,
+          },
+        ],
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(schedule), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(schedule), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    const client = new TongdonApiClient({
+      baseUrl: "http://127.0.0.1:4000",
+      fetchImpl: fetchMock,
+    });
+    client.setAccessToken("admin-at");
+
+    const loaded = await client.adminGetLiveTvSchedule(channelId);
+    expect(loaded.data.slug).toBe("tongdon-news");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `http://127.0.0.1:4000/api/v1/admin/live-tv/schedule?channelId=${channelId}`,
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    const replaceInput = {
+      channelId,
+      programmes: [
+        {
+          title: "Morning Bulletin",
+          description: "Headlines",
+          episode: null,
+          start: "2026-12-22T08:00:00.000Z",
+          end: "2026-12-22T09:00:00.000Z",
+          isMovie: false,
+        },
+      ],
+    };
+    const saved = await client.adminReplaceLiveTvSchedule(replaceInput);
+    expect(saved.data.programmes[0]?.title).toBe("Morning Bulletin");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "http://127.0.0.1:4000/api/v1/admin/live-tv/schedule",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify(replaceInput),
+      }),
+    );
+  });
 });

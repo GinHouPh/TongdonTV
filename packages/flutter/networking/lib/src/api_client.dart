@@ -147,6 +147,24 @@ class TongdonDioClient {
     );
   }
 
+  Future<LiveTvScheduleDto> getLiveTvSchedule({
+    DateTime? from,
+    DateTime? to,
+    String? channel,
+  }) {
+    return _run(
+      () => _dio.get<dynamic>(
+        '/api/v1/live-tv/schedule',
+        queryParameters: {
+          if (from != null) 'from': from.toUtc().toIso8601String(),
+          if (to != null) 'to': to.toUtc().toIso8601String(),
+          if (channel != null) 'channel': channel,
+        },
+      ),
+      (data) => LiveTvScheduleDto.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
   Future<List<ContinueWatchingItemDto>> listContinueWatching({
     required String profileId,
     int limit = 20,

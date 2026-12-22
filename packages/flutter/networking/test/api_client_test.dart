@@ -237,6 +237,88 @@ void main() {
       ),
     );
   });
+
+  test('live TV schedule sends window/channel query and parses channels', () async {
+    RequestOptions? request;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = _StubAdapter((options) async {
+        request = options;
+        return _jsonResponse({
+          'data': [
+            {
+              'id': '00000000-0000-4000-8000-000000000101',
+              'slug': 'tongdon-news',
+              'name': 'Tongdon News',
+              'channelNumber': '2',
+              'streamUrl': 'https://stream.example/news.m3u8',
+              'category': 'News',
+              'genres': ['News'],
+              'artworkUrl': 'https://img.example/news.jpg',
+              'programmes': [
+                {
+                  'id': 'p-1',
+                  'title': 'Morning Briefing',
+                  'description': 'Morning news',
+                  'episode': 'Bulletin 1',
+                  'start': '2026-12-22T09:00:00.000Z',
+                  'end': '2026-12-22T10:30:00.000Z',
+                  'isMovie': false,
+                },
+                {
+                  'id': 'p-2',
+                  'title': 'Lunch Films',
+                  'description': '',
+                  'episode': null,
+                  'start': '2026-12-22T12:00:00.000Z',
+                  'end': '2026-12-22T13:00:00.000Z',
+                  'isMovie': true,
+                },
+              ],
+            },
+          ],
+          'window': {
+            'from': '2026-12-22T10:00:00.000Z',
+            'to': '2026-12-22T14:00:00.000Z',
+          },
+        });
+      });
+
+    final schedule = await TongdonDioClient(dio: dio).getLiveTvSchedule(
+      from: DateTime.utc(2026, 12, 22, 10),
+      to: DateTime.utc(2026, 12, 22, 14),
+      channel: 'tongdon-news',
+    );
+
+    expect(request!.uri.queryParameters, {
+      'from': '2026-12-22T10:00:00.000Z',
+      'to': '2026-12-22T14:00:00.000Z',
+      'channel': 'tongdon-news',
+    });
+    expect(schedule.windowFrom, '2026-12-22T10:00:00.000Z');
+    expect(schedule.windowTo, '2026-12-22T14:00:00.000Z');
+    expect(schedule.channels, hasLength(1));
+    final channel = schedule.channels.single;
+    expect(channel.slug, 'tongdon-news');
+    expect(channel.name, 'Tongdon News');
+    expect(channel.channelNumber, '2');
+    expect(channel.streamUrl, 'https://stream.example/news.m3u8');
+    expect(channel.category, 'News');
+    expect(channel.genres, ['News']);
+    expect(channel.artworkUrl, 'https://img.example/news.jpg');
+    expect(channel.programmes, hasLength(2));
+    expect(channel.programmes.first.title, 'Morning Briefing');
+    expect(channel.programmes.first.episode, 'Bulletin 1');
+    expect(channel.programmes.first.isMovie, isFalse);
+    expect(channel.programmes.last.episode, isNull);
+    expect(channel.programmes.last.description, '');
+    expect(channel.programmes.last.isMovie, isTrue);
+
+    final emptyDio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+      ..httpClientAdapter = _StubAdapter((options) async => _jsonResponse({'data': <dynamic>[]}));
+    final empty = await TongdonDioClient(dio: emptyDio).getLiveTvSchedule();
+    expect(empty.channels, isEmpty);
+    expect(empty.windowFrom, '');
+  });
 }
 
 ResponseBody _jsonResponse(Map<String, dynamic> body) =>

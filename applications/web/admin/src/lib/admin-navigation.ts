@@ -203,9 +203,14 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             href: "/content/live",
           },
           {
+            id: "cnt-live-schedule",
+            label: "Schedule & EPG",
+            href: "/content/live/schedule",
+          },
+          {
             id: "cnt-live-channels",
             label: "Create Channel & Stream",
-            href: "/content/new?library=live",
+            href: "/content/live/create",
           },
           {
             id: "cnt-live-collections",
@@ -344,17 +349,13 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             label: "Tag",
             href: "/content/tags?from=persons",
           },
-          {
-            id: "cnt-person-collections",
-            label: "Collections",
-            href: "/content/collections?from=persons",
-          },
         ],
       },
-      // CR-036/CR-037: Categories management stays under Person; Collections,
-      // Genres & Tags are managed from each library menu above (shared sets,
-      // scoped by ?from=<libraryId>) and assigned per item on the shared
-      // /content/[id] editor (assign-only pickers, copied from Person).
+      // CR-036/CR-037/CR-043: Categories management stays under Person; Person
+      // has no Collections entry. Collections, Genres & Tags are managed from
+      // each library menu above (shared sets, scoped by ?from=<libraryId>)
+      // and assigned per item on the shared /content/[id] editor (assign-only
+      // pickers, copied from Person).
       {
         id: "cnt-assets",
         label: "Media Assets Manager",
@@ -1161,26 +1162,118 @@ export function resolveDockModuleByRoute(
   return ADMIN_NAVIGATION_TREE[0]!;
 }
 
+/** CR-043: navigation-relevant query params used to resolve active nav items. */
+export interface NavQueryContext {
+  module: string | null;
+  section: string | null;
+  library: string | null;
+  from: string | null;
+}
+
+export function parseNavQuery(
+  search: string | URLSearchParams | null | undefined,
+): NavQueryContext {
+  const params =
+    typeof search === "string"
+      ? new URLSearchParams(search)
+      : (search ?? new URLSearchParams());
+  return {
+    module: params.get("module"),
+    section: params.get("section"),
+    library: params.get("library"),
+    from: params.get("from"),
+  };
+}
+
+function contentLibraryLevel2Id(
+  libraryId: string | null | undefined,
+): string | null {
+  switch (libraryId) {
+    case "movies":
+      return "cnt-movies";
+    case "tv":
+      return "cnt-tv";
+    case "live":
+      return "cnt-live";
+    case "videos":
+      return "cnt-videos";
+    case "shorts":
+      return "cnt-shorts";
+    default:
+      return null;
+  }
+}
+
+function normalizeNavQuery(
+  query?: string | Partial<NavQueryContext> | null,
+): NavQueryContext {
+  if (typeof query === "string") {
+    // Back-compat: the legacy third argument was the `?section=` string.
+    return { module: null, section: query, library: null, from: null };
+  }
+  return {
+    module: query?.module ?? null,
+    section: query?.section ?? null,
+    library: query?.library ?? null,
+    from: query?.from ?? null,
+  };
+}
+
 export function resolveActiveLevel2(
   dockModule: Level1DockModule,
   pathname: string,
-  querySection?: string | null,
+  query?: string | Partial<NavQueryContext> | null,
 ): Level2NavItem {
-  // CR-038: Person (and its Categories/Tags/Collections management) is
-  // independent of the Movies library — never resolve person routes to Movies.
+  const navQuery = normalizeNavQuery(query);
+  const findById = (id: string | null | undefined) =>
+    id ? dockModule.level2.find((item) => item.id === id) : undefined;
+
+  // CR-043: Person owns its directory, Categories, and its own Tag scope only.
+  // Collections & Genres are shared library taxonomy and never resolve to
+  // Person; library taxonomy routes resolve to the library in `?from=`, and
+  // bare taxonomy routes default to Movies.
   if (
     pathname.startsWith("/content/person") ||
     pathname === "/content/categories" ||
-    pathname === "/content/tags" ||
-    pathname === "/content/collections" ||
-    pathname === "/content/genres"
+    (pathname === "/content/tags" && navQuery.from === "persons")
   ) {
-    const person = dockModule.level2.find((item) => item.id === "cnt-person");
+    const person = findById("cnt-person");
     if (person) return person;
   }
-  if (querySection) {
+
+  if (pathname === "/content" || pathname.startsWith("/content/")) {
+    // Import stays a root Content Studio entry; its library choice is a
+    // level-3 state (`?library=...`), never a library level-2 override.
+    if (!pathname.startsWith("/content/import-wizard")) {
+      const isTaxonomyRoute =
+        pathname === "/content/collections" ||
+        pathname === "/content/genres" ||
+        pathname === "/content/tags" ||
+        pathname.startsWith("/content/collections/") ||
+        pathname.startsWith("/content/genres/") ||
+        pathname.startsWith("/content/tags/");
+      if (isTaxonomyRoute) {
+        const byFrom = findById(contentLibraryLevel2Id(navQuery.from));
+        if (byFrom) return byFrom;
+        // `?from=persons` (or no/invalid from) on Collections/Genres/Tags is
+        // unscoped shared taxonomy; bare routes belong to Movies.
+        const movies = findById("cnt-movies");
+        if (movies) return movies;
+      }
+      const isNewRoute =
+        pathname === "/content/new" || pathname.startsWith("/content/new/");
+      if (isNewRoute) {
+        const byLibrary = findById(contentLibraryLevel2Id(navQuery.library));
+        if (byLibrary) return byLibrary;
+        const movies = findById("cnt-movies");
+        if (movies) return movies;
+      }
+    }
+  }
+
+  if (navQuery.section) {
     const bySection = dockModule.level2.find((item) =>
-      item.href.includes(`section=${querySection}`),
+      item.href.includes(`section=${navQuery.section}`),
     );
     if (bySection) return bySection;
   }
@@ -1196,4 +1289,62 @@ export function resolveActiveLevel2(
         b.href.split("?")[0]!.length - a.href.split("?")[0]!.length,
     )[0];
   return byPath ?? dockModule.level2[0]!;
+}
+
+function hrefQueryParamCount(href: string): number {
+  const query = href.split("?")[1];
+  if (!query) return 0;
+  return query.split("&").filter(Boolean).length;
+}
+
+/** CR-043: an L3 href matches only when its path and all of its query params match. */
+export function hrefMatchesLocation(
+  href: string,
+  pathname: string,
+  search: string | URLSearchParams | null | undefined,
+): boolean {
+  const [hrefPath, hrefSearch = ""] = href.split("?");
+  if (hrefPath !== pathname) return false;
+  const currentParams =
+    typeof search === "string"
+      ? new URLSearchParams(search)
+      : (search ?? new URLSearchParams());
+  const expected = new URLSearchParams(hrefSearch);
+  for (const [key, value] of expected.entries()) {
+    if (currentParams.get(key) !== value) return false;
+  }
+  return true;
+}
+
+/**
+ * CR-043: resolve the active level-3 item using path + query params so
+ * library taxonomy entries sharing `/content/collections|genres|tags` pick
+ * the item for the current `?from=`, and `?library=` selects the right Create
+ * / Import sub-entry. The selected id is honored only while its href still
+ * matches the current location.
+ */
+export function resolveActiveLevel3(
+  level3: readonly Level3NavItem[],
+  pathname: string,
+  search: string | URLSearchParams | null | undefined,
+  selectedLevel3Id?: string | null,
+): Level3NavItem | null {
+  if (level3.length === 0) return null;
+  if (selectedLevel3Id) {
+    const selected = level3.find((item) => item.id === selectedLevel3Id);
+    if (selected && hrefMatchesLocation(selected.href, pathname, search)) {
+      return selected;
+    }
+  }
+  const matches = level3.filter((item) =>
+    hrefMatchesLocation(item.href, pathname, search),
+  );
+  if (matches.length > 0) {
+    return (
+      [...matches].sort(
+        (a, b) => hrefQueryParamCount(b.href) - hrefQueryParamCount(a.href),
+      )[0] ?? null
+    );
+  }
+  return level3[0] ?? null;
 }

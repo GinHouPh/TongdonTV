@@ -61,14 +61,19 @@ export function TaxonomyLibraryChips({
   );
 }
 
+/** Normalizes a raw `?from=` value to a library id or the special `persons` scope. */
+export function parseFromParam(value: string | null | undefined): string | null {
+  if (!value) return null;
+  // CR-038/CR-043: Person is independent of the five media libraries and only
+  // owns its Categories page plus the `?from=persons` Tag view.
+  if (value === "persons") return value;
+  return MEDIA_LIBRARIES.some((lib) => lib.id === value) ? value : null;
+}
+
 /** Reads ?from=<libraryId> from the URL (client-side; avoids Suspense needs). */
 export function readFromParam(): string | null {
   if (typeof window === "undefined") return null;
-  const from = new URLSearchParams(window.location.search).get("from");
-  if (!from) return null;
-  // CR-038: Person is independent of the five media libraries.
-  if (from === "persons") return from;
-  return MEDIA_LIBRARIES.some((lib) => lib.id === from) ? from : null;
+  return parseFromParam(new URLSearchParams(window.location.search).get("from"));
 }
 
 export function libraryLabel(id: string | null): string {

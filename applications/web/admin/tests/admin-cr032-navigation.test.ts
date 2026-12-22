@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_NAVIGATION_TREE,
+  parseNavQuery,
   resolveActiveLevel2,
+  resolveActiveLevel3,
   resolveDockModuleByRoute,
 } from "@/lib/admin-navigation";
 
@@ -39,10 +41,10 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     const importItems = level3Of("Import");
     for (const [label, libraryId, route] of cases) {
       const items = level3Of(label);
+      const expectedCreateHref =
+        libraryId === "live" ? "/content/live/create" : `/content/new?library=${libraryId}`;
       expect(
-        items.some(
-          (i) => /Create/i.test(i.label) && i.href === `/content/new?library=${libraryId}`,
-        ),
+        items.some((i) => /Create/i.test(i.label) && i.href === expectedCreateHref),
         `${label} Create entry`,
       ).toBe(true);
       // Every library has a list entry pointing at its own route.
@@ -130,18 +132,111 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     expect(resolveActiveLevel2(content, "/content/shorts").label).toBe("Shorts");
     // The import page resolves to the root Import level-2 (longest prefix).
     expect(resolveActiveLevel2(content, "/content/import-wizard").label).toBe("Import");
-    // CR-038: Person is independent of the Movies library — Person routes and
-    // the shared Categories/Genres/Tags/Collections managers resolve to Person.
-    expect(resolveActiveLevel2(content, "/content/collections").label).toBe("Person");
-    expect(resolveActiveLevel2(content, "/content/genres").label).toBe("Person");
-    expect(resolveActiveLevel2(content, "/content/tags").label).toBe("Person");
+    // CR-043: shared taxonomy resolves to the library in ?from= (bare defaults
+    // to Movies); Person owns only its directory, Categories and Tag scope.
+    expect(resolveActiveLevel2(content, "/content/collections").label).toBe("Movies");
+    expect(resolveActiveLevel2(content, "/content/genres").label).toBe("Movies");
+    expect(resolveActiveLevel2(content, "/content/tags").label).toBe("Movies");
     expect(resolveActiveLevel2(content, "/content/persons").label).toBe("Person");
-    expect(resolveActiveLevel2(content, "/content/publishing").label).toBe(
-      "Publishing Workflow",
+    expect(resolveActiveLevel2(content, "/content/categories").label).toBe("Person");
+    expect(resolveActiveLevel2(content, "/content/tags", { from: "persons" }).label).toBe(
+      "Person",
     );
+    expect(resolveActiveLevel2(content, "/content/collections", { from: "persons" }).label).toBe(
+      "Movies",
+    );
+    expect(resolveActiveLevel2(content, "/content/collections", { from: "live" }).label).toBe(
+      "Live TV",
+    );
+    expect(resolveActiveLevel2(content, "/content/genres", { from: "videos" }).label).toBe(
+      "Videos",
+    );
+    expect(resolveActiveLevel2(content, "/content/tags", { from: "shorts" }).label).toBe(
+      "Shorts",
+    );
+    expect(resolveActiveLevel2(content, "/content/collections", { from: "tv" }).label).toBe(
+      "TV Shows",
+    );
+    // Create + Import resolve from ?library= without hijacking the library root.
+    expect(resolveActiveLevel2(content, "/content/new", { library: "tv" }).label).toBe("TV Shows");
+    expect(resolveActiveLevel2(content, "/content/new", { library: "live" }).label).toBe("Live TV");
+    expect(resolveActiveLevel2(content, "/content/new", { library: "shorts" }).label).toBe(
+      "Shorts",
+    );
+    expect(resolveActiveLevel2(content, "/content/new").label).toBe("Movies");
+    expect(
+      resolveActiveLevel2(content, "/content/import-wizard", { library: "live" }).label,
+    ).toBe("Import");
     expect(resolveActiveLevel2(content, "/content/publishing").label).toBe(
       "Publishing Workflow",
     );
     expect(resolveActiveLevel2(content, "/content").label).toBe("Movies");
+  });
+
+  it("CR-043: Person has no Collections entry and Person Tags uses ?from=persons", () => {
+    const person = content.level2.find((i) => i.id === "cnt-person")!;
+    expect(person.level3.map((l) => l.href)).not.toContain("/content/collections?from=persons");
+    expect(person.level3.some((l) => l.href === "/content/tags?from=persons")).toBe(true);
+  });
+
+  it("CR-043: parseNavQuery + resolveActiveLevel3 match path and query params", () => {
+    expect(parseNavQuery("?from=live&library=tv&section=assets&module=content")).toEqual({
+      module: "content",
+      section: "assets",
+      library: "tv",
+      from: "live",
+    });
+    expect(parseNavQuery("")).toEqual({ module: null, section: null, library: null, from: null });
+
+    const movies = content.level2.find((i) => i.id === "cnt-movies")!;
+    const shorts = content.level2.find((i) => i.id === "cnt-shorts")!;
+    const live = content.level2.find((i) => i.id === "cnt-live")!;
+    expect(resolveActiveLevel3(movies.level3, "/content/new", "?library=movies")?.id).toBe(
+      "cnt-mov-create",
+    );
+    expect(resolveActiveLevel3(shorts.level3, "/content/new", "?library=shorts")?.id).toBe(
+      "cnt-short-create",
+    );
+    expect(resolveActiveLevel3(shorts.level3, "/content/collections", "?from=shorts")?.id).toBe(
+      "cnt-short-collections",
+    );
+    expect(resolveActiveLevel3(live.level3, "/content/collections", "?from=live")?.id).toBe(
+      "cnt-live-collections",
+    );
+    // Query params must match; unrelated ?from= falls back to the first L3.
+    expect(resolveActiveLevel3(shorts.level3, "/content/collections", "?from=live")?.id).toBe(
+      "cnt-short-list",
+    );
+  });
+
+  it("CR-041: exposes the Live TV Schedule & EPG level-3 entry and resolves it under Live TV", () => {
+    const live = content.level2.find((item) => item.id === "cnt-live");
+    expect(
+      live?.level3.some(
+        (item) =>
+          item.id === "cnt-live-schedule" &&
+          item.label === "Schedule & EPG" &&
+          item.href === "/content/live/schedule",
+      ),
+    ).toBe(true);
+    expect(resolveActiveLevel2(content, "/content/live/schedule").id).toBe("cnt-live");
+  });
+
+  it("CR-042: points Create Channel & Stream at /content/live/create and keeps Live TV taxonomy entries", () => {
+    const live = content.level2.find((item) => item.id === "cnt-live");
+    const create = live?.level3.find((item) => item.id === "cnt-live-channels");
+    expect(create).toMatchObject({
+      label: "Create Channel & Stream",
+      href: "/content/live/create",
+    });
+    expect(resolveActiveLevel2(content, "/content/live/create").id).toBe("cnt-live");
+    // Decision: Collections, Genres and Tags stay under Live TV (shared taxonomy).
+    for (const [id, href] of [
+      ["cnt-live-collections", "/content/collections?from=live"],
+      ["cnt-live-genres", "/content/genres?from=live"],
+      ["cnt-live-tags", "/content/tags?from=live"],
+    ] as const) {
+      expect(live?.level3.some((item) => item.id === id && item.href === href)).toBe(true);
+    }
   });
 });

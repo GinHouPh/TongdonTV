@@ -65,6 +65,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   ExperienceBootstrapDto? _bootstrap;
   ExperienceBootstrapDto? _pageBootstrap;
   final Map<String, ExperienceBootstrapDto> _bootstrapCache = {};
+  List<DesktopLiveChannel>? _liveTvChannels;
   final Set<String> _shownPopupIds = {};
   List<ContinueWatchingItemDto> _continueWatching = const [];
   List<TitleSummaryDto> _catalog = const [];
@@ -265,6 +266,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _flowError = null;
       _target = target;
       _pageBootstrap = cached;
+      _liveTvChannels = null;
     });
     unawaited(_loadPage(target));
   }
@@ -481,12 +483,35 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           cw = const [];
         }
       }
+      List<DesktopLiveChannel>? liveTvChannels;
+      final authoredSections = _authoredSections(bootstrap);
+      final needsLiveSchedule =
+          desktopPageKindFor(target.pageSlug) == DesktopPageKind.liveTv ||
+              authoredSections.any((section) => section.type == 'live_tv_guide');
+      if (needsLiveSchedule) {
+        try {
+          final schedule = await client.getLiveTvSchedule();
+          final mapped = desktopLiveChannelsFromSchedule(schedule.channels);
+          if (mapped.isNotEmpty) {
+            final guide = _liveTvGuideConfig(authoredSections) ??
+                const DesktopLiveTvGuideConfig();
+            liveTvChannels = buildDesktopLiveTvGuideChannels(
+              now: DateTime.now(),
+              config: guide,
+              available: mapped,
+            );
+          }
+        } catch (_) {
+          // Schedule is best-effort; the bundled mock remains the fallback.
+        }
+      }
       if (!mounted || seq != _pageRequestSeq) return;
       setState(() {
         _bootstrapCache[target.pageSlug] = bootstrap;
         _bootstrap = bootstrap;
         _pageBootstrap = bootstrap;
         _continueWatching = cw;
+        _liveTvChannels = liveTvChannels;
         _loadingFlow = false;
       });
       unawaited(_ensureArtworkFor(_bootstrapItemSlugs(bootstrap)));
@@ -853,6 +878,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _bootstrap = null;
       _pageBootstrap = null;
       _bootstrapCache.clear();
+      _liveTvChannels = null;
       _shownPopupIds.clear();
       _continueWatching = const [];
       _catalog = const [];
@@ -895,6 +921,32 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     return bootstrap.page.sections.isNotEmpty
         ? bootstrap.page.sections
         : desktopSectionsFromRails(bootstrap.page.rails);
+  }
+
+  /// Resolves the first Admin-authored `live_tv_guide` widget bindings.
+  DesktopLiveTvGuideConfig? _liveTvGuideConfig(
+      List<ExperienceSectionDto> sections) {
+    for (final section in sections) {
+      if (section.type != 'live_tv_guide') continue;
+      final hasSource =
+          section.collectionId != null || section.titleIds.isNotEmpty;
+      return DesktopLiveTvGuideConfig(
+        hasChannelSource: hasSource,
+        channels: [
+          for (final item in section.items)
+            DesktopLiveChannelRef(
+              id: item.id,
+              name: item.title,
+              slug: item.slug,
+            ),
+        ],
+        genres: section.genres,
+        maxChannels: section.maxItems,
+        showMoviesTab: section.displayMode != 'grid',
+        pinHeroToFirstChannel: section.layoutVariant == 'pinned',
+      );
+    }
+    return null;
   }
 
   List<ExperienceSectionDto> _resolveSections(
@@ -1116,6 +1168,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   Widget _buildPageView(Color accent, double topClearance) {
     final bootstrap = _pageBootstrap;
     final authored = _authoredSections(bootstrap);
+    final liveGuide = _liveTvGuideConfig(authored);
     final sections = _resolveSections(bootstrap);
     final footer = _bootstrap?.appearance.footer;
     final leadsWithBanner = sections.isNotEmpty &&
@@ -1126,15 +1179,16 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     // A published Admin layout is authoritative when it binds content. The
     // default starter Live TV page is only a placeholder hero with no bound
     // titles/genres/tags/people, so the built-in Live TV screen takes over
-    // instead of showing an empty banner.
+    // instead of showing an empty banner. A `live_tv_guide` widget explicitly
+    // opts the page into the fixed Live TV screen with its bindings applied.
     final authoredHasContent = authored.any((section) =>
         section.items.isNotEmpty ||
         section.genres.isNotEmpty ||
         section.tags.isNotEmpty ||
         section.persons.isNotEmpty);
-    final builtInLiveTv =
-        desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
-            !authoredHasContent;
+    final builtInLiveTv = liveGuide != null ||
+        (desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
+            !authoredHasContent);
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,
@@ -1164,6 +1218,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
               DesktopLiveTvPage(
                 accentColor: accent,
                 headerClearance: _floatingHeaderClearance,
+                guide: liveGuide ?? const DesktopLiveTvGuideConfig(),
+                channels: _liveTvChannels,
               )
             else if (leadsWithBanner)
               // Banner pages run full-bleed behind the floating header.

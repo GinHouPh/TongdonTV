@@ -445,16 +445,34 @@ describe("CR-016 StreamIt Content Library Toolbar, DataTable & Dedicated /conten
     fireEvent.click(within(categories).getByRole("button", { name: /^Categories(\s|$)/i }));
     fireEvent.change(await screen.findByLabelText(/^Category/), { target: { value: CATEGORY_ID } });
     expect(screen.getByLabelText(/^Category/)).toHaveValue(CATEGORY_ID);
+    expect(
+      within(screen.getByTestId("metadata-category-categories")).getByRole("link", {
+        name: "Category",
+      }),
+    ).toHaveAttribute("href", "/content/categories");
 
     // CR-036 Collections: searchable checkbox list (Person > Tag pattern).
     fireEvent.click(within(categories).getByRole("button", { name: /^Collections(\s|$)/i }));
     expect(screen.getByLabelText(/Sci-Fi Essentials/)).not.toBeChecked();
     fireEvent.click(screen.getByLabelText(/Sci-Fi Essentials/));
     expect(screen.getByRole("button", { name: "Remove collection Sci-Fi Essentials" })).toBeInTheDocument();
+    // CR-043: taxonomy links stay scoped to the title's library (series  tv).
+    fireEvent.change(screen.getByLabelText("Search collections"), { target: { value: "zzzz" } });
+    expect(
+      within(screen.getByTestId("metadata-category-collections")).getByRole("link", {
+        name: "Manage collections",
+      }),
+    ).toHaveAttribute("href", "/content/collections?from=tv");
+    fireEvent.change(screen.getByLabelText("Search collections"), { target: { value: "" } });
 
     // CR-037 Genres: assign-only picker — managed genres are chips to add;
     // typing free text + Enter must NOT create a genre in the editor.
     fireEvent.click(within(categories).getByRole("button", { name: /Genres/i }));
+    expect(
+      within(screen.getByTestId("metadata-category-genres")).getByRole("link", {
+        name: "Genres",
+      }),
+    ).toHaveAttribute("href", "/content/genres?from=tv");
     const genreInput = screen.getByLabelText("Search genres");
     fireEvent.change(genreInput, { target: { value: "Drama" } });
     fireEvent.keyDown(genreInput, { key: "Enter" });
@@ -467,6 +485,13 @@ describe("CR-016 StreamIt Content Library Toolbar, DataTable & Dedicated /conten
     fireEvent.click(screen.getByRole("button", { name: "+ Action" }));
     expect(screen.getByRole("button", { name: "✓ Action" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Remove tag Action" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search tags"), { target: { value: "zzzz" } });
+    expect(
+      within(screen.getByTestId("metadata-category-tags")).getByRole("link", {
+        name: "Manage tags",
+      }),
+    ).toHaveAttribute("href", "/content/tags?from=tv");
+    fireEvent.change(screen.getByLabelText("Search tags"), { target: { value: "" } });
 
     // Additional Data pane: SEO, trailer, view count, IMDb, release date, toggles, related products.
     fireEvent.click(within(categories).getByRole("button", { name: /Additional Data/i }));

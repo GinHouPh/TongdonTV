@@ -888,6 +888,99 @@ class CheckoutResponseDto {
       );
 }
 
+class LiveTvProgrammeDto {
+  const LiveTvProgrammeDto({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.start,
+    required this.end,
+    required this.isMovie,
+    this.episode,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String? episode;
+  final String start;
+  final String end;
+  final bool isMovie;
+
+  factory LiveTvProgrammeDto.fromJson(Map<String, dynamic> json) => LiveTvProgrammeDto(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        description: (json['description'] as String?) ?? '',
+        episode: json['episode'] as String?,
+        start: json['start'] as String,
+        end: json['end'] as String,
+        isMovie: (json['isMovie'] as bool?) ?? false,
+      );
+}
+
+class LiveTvChannelDto {
+  const LiveTvChannelDto({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.category,
+    required this.genres,
+    required this.programmes,
+    this.channelNumber,
+    this.streamUrl,
+    this.artworkUrl,
+  });
+
+  final String id;
+  final String slug;
+  final String name;
+  final String? channelNumber;
+  final String? streamUrl;
+  final String category;
+  final List<String> genres;
+  final String? artworkUrl;
+  final List<LiveTvProgrammeDto> programmes;
+
+  factory LiveTvChannelDto.fromJson(Map<String, dynamic> json) => LiveTvChannelDto(
+        id: json['id'] as String,
+        slug: json['slug'] as String,
+        name: json['name'] as String,
+        channelNumber: json['channelNumber'] as String?,
+        streamUrl: json['streamUrl'] as String?,
+        category: (json['category'] as String?) ?? 'Live',
+        genres: ((json['genres'] as List<dynamic>?) ?? const [])
+            .map((e) => e as String)
+            .toList(),
+        artworkUrl: json['artworkUrl'] as String?,
+        programmes: ((json['programmes'] as List<dynamic>?) ?? const [])
+            .map((e) => LiveTvProgrammeDto.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class LiveTvScheduleDto {
+  const LiveTvScheduleDto({
+    required this.channels,
+    required this.windowFrom,
+    required this.windowTo,
+  });
+
+  final List<LiveTvChannelDto> channels;
+  final String windowFrom;
+  final String windowTo;
+
+  factory LiveTvScheduleDto.fromJson(Map<String, dynamic> json) {
+    final window = (json['window'] as Map<String, dynamic>?) ?? const {};
+    return LiveTvScheduleDto(
+      channels: ((json['data'] as List<dynamic>?) ?? const [])
+          .map((e) => LiveTvChannelDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      windowFrom: (window['from'] as String?) ?? '',
+      windowTo: (window['to'] as String?) ?? '',
+    );
+  }
+}
+
 class EntitlementDto {
   const EntitlementDto({
     required this.id,

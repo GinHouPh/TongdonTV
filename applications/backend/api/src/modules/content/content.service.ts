@@ -31,6 +31,8 @@ import type {
   ExperienceNavItemRecord,
   ExperiencePopupRecord,
   ExperienceThemePresetRecord,
+  LiveTvProgrammeInput,
+  LiveTvProgrammeRecord,
   TitleMetadataFields,
 } from "./content.repository.js";
 
@@ -57,6 +59,7 @@ const SECTION_TYPES = new Set([
   "hero_carousel",
   "promo_banner",
   "category_filter_bar",
+  "live_tv_guide",
 ] as const);
 
 const CARD_STYLES = new Set(["portrait", "landscape_16_9", "top_10_ranked"] as const);
@@ -80,7 +83,8 @@ interface ParsedSectionConfig {
     | "hero_banner"
     | "hero_carousel"
     | "promo_banner"
-    | "category_filter_bar";
+    | "category_filter_bar"
+    | "live_tv_guide";
   title: string;
   layoutVariant?: string | undefined;
   cardStyle?: "portrait" | "landscape_16_9" | "top_10_ranked" | undefined;
@@ -287,6 +291,53 @@ function serializeTitleSummary(t: ContentTitleRecord) {
     },
   };
 }
+
+/** CR-040: serializes one programme in the public/admin schedule shapes. */
+function serializeLiveTvProgramme(p: LiveTvProgrammeRecord) {
+  return {
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    episode: p.episode,
+    start: p.startsAt.toISOString(),
+    end: p.endsAt.toISOString(),
+    isMovie: p.isMovie,
+  };
+}
+
+/** Channel metadata shared by the public and admin schedule endpoints. */
+function serializeLiveTvChannelFields(channel: ContentTitleRecord) {
+  return {
+    slug: channel.slug,
+    name: channel.title,
+    channelNumber: channel.channelNumber,
+    streamUrl: channel.streamUrl,
+    category: channel.genres[0] ?? "Live",
+    genres: channel.genres,
+    artworkUrl: channel.backdropUrl ?? channel.thumbnailUrl ?? channel.posterUrl ?? null,
+  };
+}
+
+function serializePublicLiveTvChannel(channel: ContentTitleRecord, programmes: LiveTvProgrammeRecord[]) {
+  return {
+    id: channel.id,
+    ...serializeLiveTvChannelFields(channel),
+    programmes: programmes.map(serializeLiveTvProgramme),
+  };
+}
+
+function serializeAdminLiveTvSchedule(channel: ContentTitleRecord, programmes: LiveTvProgrammeRecord[]) {
+  return {
+    data: {
+      channelId: channel.id,
+      ...serializeLiveTvChannelFields(channel),
+      programmes: programmes.map(serializeLiveTvProgramme),
+    },
+  };
+}
+
+const LIVE_TV_DEFAULT_WINDOW_BEFORE_MS = 2 * 60 * 60 * 1000;
+const LIVE_TV_DEFAULT_WINDOW_AFTER_MS = 26 * 60 * 60 * 1000;
 
 function serializeTitleDetail(t: ContentTitleRecord) {
   return {
@@ -1682,6 +1733,7 @@ export class ContentService {
       | "main_card_slider"
       | "vertical_thumbnail_banner"
       | "simple_banner"
+      | "live_tv_guide"
       | "blank"
       | undefined;
     publish: boolean;
@@ -1738,6 +1790,9 @@ export class ContentService {
             ctaHref: `/p/${sanitizedSlug}`,
             artworkUrl: input.thumbnailUrl?.trim() || undefined,
             titleIds: [],
+            ...(starterType === "live_tv_guide"
+              ? { layoutVariant: "follow_live", displayMode: "tabs" }
+              : {}),
           },
         ]
       : [];
@@ -2347,6 +2402,119 @@ export class ContentService {
       metadataRedacted: redactAuditMetadata({ slug: col.slug, titleCount: col.titleIds.length }),
     });
     return col;
+  }
+
+  /** CR-040: public DR-002 Live TV schedule for the requested window. */
+  async getLiveTvSchedule(input: {
+    countryCode: string;
+    from?: string | undefined;
+    to?: string | undefined;
+    channelSlug?: string | undefined;
+  }) {
+    const now = Date.now();
+    const fromDate = input.from
+      ? new Date(input.from)
+      : new Date(now - LIVE_TV_DEFAULT_WINDOW_BEFORE_MS);
+    const toDate = input.to
+      ? new Date(input.to)
+      : new Date(now + LIVE_TV_DEFAULT_WINDOW_AFTER_MS);
+    if (
+      Number.isNaN(fromDate.getTime()) ||
+      Number.isNaN(toDate.getTime()) ||
+      fromDate.getTime() >= toDate.getTime()
+    ) {
+      throw new AppError(400, "ERR_VALIDATION", "Schedule window requires from before to");
+    }
+    const rows = await this.repository.listPublishedLiveTvSchedule({
+      countryCode: input.countryCode,
+      from: fromDate,
+      to: toDate,
+      channelSlug: input.channelSlug,
+    });
+    return {
+      data: rows.map((row) => serializePublicLiveTvChannel(row.channel, row.programmes)),
+      window: { from: fromDate.toISOString(), to: toDate.toISOString() },
+    };
+  }
+
+  /** CR-037/CR-040: admin read of one channel's full schedule. */
+  async adminGetLiveTvSchedule(input: {
+    claims: AccessTokenClaims;
+    channelId: string;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.live_tv.schedule.read",
+      targetType: "live_tv_channel",
+      targetId: input.channelId,
+      correlationId: input.correlationId,
+    });
+    const channel = await this.requireLiveTvChannel(input.channelId);
+    const programmes = await this.repository.listLiveTvProgrammes(channel.id);
+    return serializeAdminLiveTvSchedule(channel, programmes);
+  }
+
+  /** CR-040: admin replace of one channel's programmes (audited, DR-004). */
+  async adminReplaceLiveTvSchedule(input: {
+    claims: AccessTokenClaims;
+    channelId: string;
+    programmes: {
+      title: string;
+      description?: string | undefined;
+      episode?: string | null | undefined;
+      start: string;
+      end: string;
+      isMovie?: boolean | undefined;
+    }[];
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.live_tv.schedule.replace",
+      targetType: "live_tv_channel",
+      targetId: input.channelId,
+      correlationId: input.correlationId,
+    });
+    const channel = await this.requireLiveTvChannel(input.channelId);
+    const mapped: LiveTvProgrammeInput[] = input.programmes.map((p) => ({
+      title: p.title,
+      description: p.description ?? "",
+      episode: p.episode ?? null,
+      start: new Date(p.start),
+      end: new Date(p.end),
+      isMovie: p.isMovie ?? false,
+    }));
+    for (const p of mapped) {
+      if (
+        Number.isNaN(p.start.getTime()) ||
+        Number.isNaN(p.end.getTime()) ||
+        p.start.getTime() >= p.end.getTime()
+      ) {
+        throw new AppError(400, "ERR_VALIDATION", "Programme end must be after start");
+      }
+    }
+    const saved = await this.repository.replaceLiveTvProgrammes(channel.id, mapped);
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.live_tv.schedule.replace",
+      targetType: "live_tv_channel",
+      targetId: channel.id,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({ programmeCount: saved.length }),
+    });
+    return serializeAdminLiveTvSchedule(channel, saved);
+  }
+
+  private async requireLiveTvChannel(channelId: string): Promise<ContentTitleRecord> {
+    const channel = await this.repository.getTitleById(channelId);
+    if (!channel) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Live TV channel not found");
+    }
+    if (channel.type !== "live_tv") {
+      throw new AppError(400, "ERR_VALIDATION", "Title is not a live_tv channel");
+    }
+    return channel;
   }
 
   async adminDeleteCollection(input: {

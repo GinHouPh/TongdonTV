@@ -480,7 +480,7 @@ export default function PersonEditPage(): JSX.Element {
                   </div>
                   <span className="admin-muted-small">
                     Tags come from the{" "}
-                    <Link href="/content/tags" style={{ textDecoration: "underline" }}>
+                    <Link href="/content/tags?from=persons" style={{ textDecoration: "underline" }}>
                       Tag
                     </Link>{" "}
                     page.

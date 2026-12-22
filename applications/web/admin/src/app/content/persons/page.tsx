@@ -133,7 +133,7 @@ export default function PersonsListPage(): JSX.Element {
               <Link href="/content/categories" className="admin-header-chip-btn">
                 Categories
               </Link>
-              <Link href="/content/tags" className="admin-header-chip-btn">
+              <Link href="/content/tags?from=persons" className="admin-header-chip-btn">
                 Tags
               </Link>
               <Link href="/content/persons/new" className="admin-header-chip-btn">
