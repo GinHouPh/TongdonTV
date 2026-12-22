@@ -620,6 +620,7 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
   static const double _cardWidth = 168;
   static const double _cardHeight = 94;
   static const double _cardGap = 14;
+  static const double _cardPitch = _cardWidth + _cardGap;
   static const double _carouselHeight = _cardHeight + 6 + 18 + 4 + 3;
 
   final ScrollController _carouselController = ScrollController();
@@ -699,18 +700,31 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
     _scheduleCarouselReveal();
   }
 
+  /// Scrolls the carousel by whole cards only, so a card always starts flush
+  /// with the rail's start inset and the rail never rests mid-card.
   void _scheduleCarouselReveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_carouselController.hasClients) return;
       final position = _carouselController.position;
-      final target = _selectedIndex * (_cardWidth + _cardGap) -
-          (position.viewportDimension - _cardWidth) / 2;
-      final clamped = target
+      final viewport = position.viewportDimension;
+      if (!viewport.isFinite || viewport <= 0) return;
+      final visibleCount = (((viewport - _cardWidth) / _cardPitch).floor() + 1)
+          .clamp(1, _media.length);
+      final maxStart = (position.maxScrollExtent / _cardPitch).round();
+      final currentStart = (position.pixels / _cardPitch).round();
+      var targetStart = currentStart;
+      if (_selectedIndex < currentStart) {
+        targetStart = _selectedIndex;
+      } else if (_selectedIndex > currentStart + visibleCount - 1) {
+        targetStart = _selectedIndex - visibleCount + 1;
+      }
+      targetStart = targetStart.clamp(0, maxStart);
+      final target = (targetStart * _cardPitch)
           .clamp(position.minScrollExtent, position.maxScrollExtent)
           .toDouble();
-      if ((position.pixels - clamped).abs() < 0.5) return;
+      if ((position.pixels - target).abs() < 0.5) return;
       _carouselController.animateTo(
-        clamped,
+        target,
         duration: const Duration(milliseconds: 360),
         curve: Curves.easeOutCubic,
       );
@@ -818,28 +832,46 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
                 right: compact ? 16 : 32,
                 child: SizedBox(
                   height: _carouselHeight,
-                  child: SingleChildScrollView(
-                    key: const Key('desktop-login-carousel'),
-                    controller: _carouselController,
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (var i = 0; i < media.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(right: _cardGap),
-                            child: _LoginMovieCard(
-                              key: ValueKey(
-                                  'desktop-login-card-${media[i].title.slug}'),
-                              media: media[i],
-                              selected: i == selectedIndex,
-                              progress: i == selectedIndex ? progress : 0,
-                              onTap: () => _selectIndex(i),
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Pad the end by up to one card so the furthest scroll
+                      // offset lands on a card boundary too; the last card
+                      // then rests fully visible and aligned at the start inset
+                      // instead of leaving a clipped card at the left edge.
+                      final viewport = constraints.maxWidth;
+                      final contentWidth = media.length * _cardPitch;
+                      final overflow = contentWidth - viewport;
+                      final remainder =
+                          overflow > 0 ? overflow % _cardPitch : 0.0;
+                      final trailing = remainder == 0
+                          ? 0.0
+                          : _cardPitch - remainder;
+                      return SingleChildScrollView(
+                        key: const Key('desktop-login-carousel'),
+                        controller: _carouselController,
+                        scrollDirection: Axis.horizontal,
+                        physics: const _LoginCarouselSnapPhysics(
+                            pitch: _cardPitch),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < media.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(right: _cardGap),
+                                child: _LoginMovieCard(
+                                  key: ValueKey(
+                                      'desktop-login-card-${media[i].title.slug}'),
+                                  media: media[i],
+                                  selected: i == selectedIndex,
+                                  progress: i == selectedIndex ? progress : 0,
+                                  onTap: () => _selectIndex(i),
+                                ),
+                              ),
+                            if (trailing > 0) SizedBox(width: trailing),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -1454,6 +1486,53 @@ class _LoginScrims extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Snaps the login carousel to whole-card offsets so the rail never rests
+/// with a card sliced in half at either edge.
+class _LoginCarouselSnapPhysics extends ClampingScrollPhysics {
+  const _LoginCarouselSnapPhysics({super.parent, required this.pitch});
+
+  final double pitch;
+
+  @override
+  _LoginCarouselSnapPhysics applyTo(ScrollPhysics? ancestor) {
+    return _LoginCarouselSnapPhysics(
+      parent: buildParent(ancestor),
+      pitch: pitch,
+    );
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+      ScrollMetrics position, double velocity) {
+    final pixels = position.pixels;
+    if ((velocity <= 0 && pixels <= position.minScrollExtent) ||
+        (velocity >= 0 && pixels >= position.maxScrollExtent)) {
+      return null;
+    }
+    final tolerance = toleranceFor(position);
+    final page = pixels / pitch;
+    final double targetPage;
+    if (velocity > 0) {
+      targetPage = page.ceilToDouble();
+    } else if (velocity < 0) {
+      targetPage = page.floorToDouble();
+    } else {
+      targetPage = page.roundToDouble();
+    }
+    final target = (targetPage * pitch)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if ((target - pixels).abs() <= tolerance.distance) return null;
+    return ScrollSpringSimulation(
+      spring,
+      pixels,
+      target,
+      velocity,
+      tolerance: tolerance,
     );
   }
 }

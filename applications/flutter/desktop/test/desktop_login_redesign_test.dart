@@ -711,6 +711,50 @@ void main() {
       expect(card4.left, greaterThanOrEqualTo(carousel2.left - 1));
       expect(card4.right, lessThanOrEqualTo(carousel2.right + 1));
 
+      // Advancing past the visible run scrolls by whole cards only, so the
+      // leading card stays flush with the rail's start inset (no mid-card
+      // slice at the left edge) while the selected card is fully revealed.
+      for (var i = 5; i <= 7; i++) {
+        await tester.pump(const Duration(seconds: 7));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(_isSelected(tester, 'title-$i'), isTrue);
+        final carousel3 =
+            tester.getRect(find.byKey(const Key('desktop-login-carousel')));
+        final selectedCard = tester.getRect(
+            find.byKey(ValueKey('desktop-login-card-title-$i')));
+        expect(selectedCard.left, greaterThanOrEqualTo(carousel3.left - 1));
+        expect(selectedCard.right, lessThanOrEqualTo(carousel3.right + 1));
+        final scrollController = tester
+            .widget<SingleChildScrollView>(
+                find.byKey(const Key('desktop-login-carousel')))
+            .controller!;
+        const pitch = 168 + 14;
+        final pages = scrollController.offset / pitch;
+        expect((pages - pages.round()).abs(), lessThan(0.01),
+            reason: 'carousel rests on a whole-card boundary');
+        final leadingIndex =
+            (scrollController.offset / pitch).round();
+        final leadingCard = tester.getRect(find.byKey(
+            ValueKey('desktop-login-card-title-$leadingIndex')));
+        expect(leadingCard.left, closeTo(carousel3.left, 1),
+            reason: 'leading card is flush with the start inset');
+      }
+
+      // Dragging the rail by a partial card snaps it back to a card boundary.
+      await tester.drag(
+        find.byKey(const Key('desktop-login-carousel')),
+        const Offset(70, 0),
+      );
+      await tester.pumpAndSettle();
+      final scrollController = tester
+          .widget<SingleChildScrollView>(
+              find.byKey(const Key('desktop-login-carousel')))
+          .controller!;
+      const pitch = 168 + 14;
+      final snappedPages = scrollController.offset / pitch;
+      expect((snappedPages - snappedPages.round()).abs(), lessThan(0.01));
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
