@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_artwork.dart';
 import 'desktop_mock_artwork.dart';
 import 'desktop_renderer.dart' show initialsFor;
 import 'desktop_smooth_scroll.dart';
@@ -2112,16 +2113,28 @@ class _ArtworkCell extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final item = entry;
-    if (item == null) return _fallback();
-    final asset = DesktopMockArtwork.stillFor(item.title);
+  Widget _sampleOrFallback(TitleSummaryDto title) {
+    final asset = DesktopMockArtwork.stillFor(title);
     if (asset == null) return _fallback();
     return Image.asset(
       asset,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => _fallback(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = entry;
+    if (item == null) return _fallback();
+    final realUrl = DesktopArtworkScope.stillFor(context, item.title);
+    if (realUrl == null) return _sampleOrFallback(item.title);
+    return Image.network(
+      realUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _sampleOrFallback(item.title),
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _fallback(),
     );
   }
 }

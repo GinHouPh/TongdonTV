@@ -1,12 +1,21 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'desktop_artwork.dart';
+
 /// One cast or crew credit parsed from the catalog title payload.
 class DesktopCastMember {
-  const DesktopCastMember({required this.name, required this.role});
+  const DesktopCastMember({
+    required this.name,
+    required this.role,
+    this.avatarUrl,
+  });
 
   final String name;
   final String role;
+
+  /// Real portrait URL when the catalog payload carries one.
+  final String? avatarUrl;
 }
 
 /// Rich presentation metadata for the Desktop title detail page.
@@ -28,7 +37,21 @@ class DesktopTitleExtras {
     this.cast = const [],
     this.relatedTitleIds = const [],
     this.parentTitleId,
+    this.posterUrl,
+    this.backdropUrl,
+    this.thumbnailUrl,
   });
+
+  /// Real artwork URLs from the catalog payload (Admin console / TMDb).
+  final String? posterUrl;
+  final String? backdropUrl;
+  final String? thumbnailUrl;
+
+  DesktopArtwork get artwork => DesktopArtwork(
+        posterUrl: posterUrl,
+        backdropUrl: backdropUrl,
+        thumbnailUrl: thumbnailUrl,
+      );
 
   final String? tagline;
   final List<String> genres;
@@ -79,7 +102,11 @@ class DesktopTitleExtras {
     final metadata = data['metadata'] is Map<String, dynamic>
         ? data['metadata'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final artwork = DesktopArtwork.fromApiData(data);
     return DesktopTitleExtras(
+      posterUrl: artwork.posterUrl,
+      backdropUrl: artwork.backdropUrl,
+      thumbnailUrl: artwork.thumbnailUrl,
       tagline:
           _optionalText(data['tagline']) ?? _optionalText(metadata['tagline']),
       genres: _stringList(data['genres']),
@@ -172,6 +199,10 @@ class DesktopTitleExtras {
         DesktopCastMember(
           name: name,
           role: _optionalText(entry['role']) ?? '',
+          avatarUrl: DesktopArtwork.cleanUrl(entry['avatarUrl']) ??
+              DesktopArtwork.cleanUrl(entry['profileUrl']) ??
+              DesktopArtwork.cleanUrl(entry['thumbnailUrl']) ??
+              DesktopArtwork.cleanUrl(entry['imageUrl']),
         ),
       );
     }

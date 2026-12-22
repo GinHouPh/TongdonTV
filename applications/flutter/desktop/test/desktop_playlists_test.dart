@@ -1727,5 +1727,27 @@ void main() {
       expect(find.text('My Playlists'), findsOneWidget);
       expect(find.text('Road Trip'), findsOneWidget);
     });
+
+    testWidgets('signed-in shell hydrates real title artwork into cards',
+        (tester) async {
+      const poster = 'https://image.tmdb.org/t/p/w500/orbit.jpg';
+      const backdrop = 'https://image.tmdb.org/t/p/w1280/orbit-wide.jpg';
+      await pumpSignedInShell(
+        tester,
+        adapter: _PlaylistShellAdapter(),
+        store: InMemoryDesktopPlaylistStore(),
+        catalog: shellCatalog(),
+        extras: _MapExtrasSource({
+          'orbit-zero': const DesktopTitleExtras(
+            posterUrl: poster,
+            backdropUrl: backdrop,
+          ),
+        }),
+      );
+      final artwork = tester.widget<Image>(
+        find.byKey(const ValueKey('desktop-artwork-movie-orbit-zero')),
+      );
+      expect((artwork.image as NetworkImage).url, poster);
+    });
   });
 }

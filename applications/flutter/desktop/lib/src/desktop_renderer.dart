@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_artwork.dart';
 import 'desktop_mock_artwork.dart';
 import 'desktop_playlist_scope.dart';
 
@@ -1025,21 +1026,43 @@ class _PosterPlaceholder extends StatelessWidget {
         ],
       ),
     );
+    final artworkKey = item == null
+        ? null
+        : ValueKey('desktop-artwork-${item!.type}-${item!.slug}');
+    final realUrl = item == null
+        ? null
+        : (landscape
+            ? DesktopArtworkScope.stillFor(context, item)
+            : DesktopArtworkScope.posterFor(context, item));
     final asset = landscape
         ? DesktopMockArtwork.stillFor(item)
         : DesktopMockArtwork.posterFor(item);
+    // Real Admin/TMDb artwork wins; the bundled sample and deterministic
+    // gradient placeholder stay visible when no URL exists or it fails.
+    if (realUrl != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          placeholder,
+          Image.network(
+            realUrl,
+            key: artworkKey,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            loadingBuilder: (context, child, progress) =>
+                progress == null ? child : const SizedBox.shrink(),
+          ),
+        ],
+      );
+    }
     if (asset == null) return placeholder;
-    // Sample mock artwork sits on top of the deterministic gradient
-    // placeholder, which stays visible if the asset fails to load.
     return Stack(
       fit: StackFit.expand,
       children: [
         placeholder,
         Image.asset(
           asset,
-          key: item == null
-              ? null
-              : ValueKey('desktop-artwork-${item!.type}-${item!.slug}'),
+          key: artworkKey,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         ),
@@ -1120,7 +1143,13 @@ class _DesktopHeroBanner extends StatelessWidget {
         ? section.headline!
         : firstItem?.title ?? section.title;
     final subheadline = section.subheadline ?? firstItem?.synopsis;
-    final artwork = section.artworkUrl;
+    final adminArtwork = section.artworkUrl?.trim();
+    final artwork = (adminArtwork != null && adminArtwork.isNotEmpty)
+        ? adminArtwork
+        : (firstItem == null
+                ? null
+                : DesktopArtworkScope.backdropFor(context, firstItem)) ??
+            DesktopArtworkScope.featuredBackdrop(context);
     // Canonical widget rules (CR-030): Admin overrides win; otherwise the
     // first bound title drives the CTA (`Watch {title}` → `/watch/{id}`).
     final ctaHref = (section.ctaHref?.trim().isNotEmpty ?? false)
@@ -1195,6 +1224,7 @@ class _DesktopHeroBanner extends StatelessWidget {
       if (artwork != null && artwork.isNotEmpty) {
         return Image.network(
           artwork,
+          key: ValueKey('desktop-hero-artwork-${section.id}'),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => placeholder,
           loadingBuilder: (context, child, progress) =>
@@ -1450,6 +1480,14 @@ class _DesktopPromoBanner extends StatelessWidget {
         : section.title;
     final subheadline = section.subheadline;
     final ctaLabel = section.ctaLabel;
+    final firstItem = section.items.isEmpty ? null : section.items.first;
+    final adminArtwork = section.artworkUrl?.trim();
+    final artwork = (adminArtwork != null && adminArtwork.isNotEmpty)
+        ? adminArtwork
+        : (firstItem == null
+                ? null
+                : DesktopArtworkScope.backdropFor(context, firstItem)) ??
+            DesktopArtworkScope.featuredBackdrop(context);
     if (fillViewport) {
       final viewport = MediaQuery.sizeOf(context);
       // A leading promo banner owns the whole screen, like the hero banner.
@@ -1494,7 +1532,24 @@ class _DesktopPromoBanner extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.08),
               ),
             ),
-            if (DesktopMockArtwork.bannerForSection(section)
+            if (artwork != null)
+              Image.network(
+                artwork,
+                key: ValueKey('desktop-promo-artwork-${section.id}'),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) {
+                  final mockAsset = DesktopMockArtwork.bannerForSection(section);
+                  if (mockAsset == null) return const SizedBox.shrink();
+                  return Image.asset(
+                    mockAsset,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  );
+                },
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : const SizedBox.shrink(),
+              )
+            else if (DesktopMockArtwork.bannerForSection(section)
                 case final mockAsset?)
               Image.asset(
                 mockAsset,
@@ -1723,7 +1778,11 @@ class _DesktopVerticalThumbnailBannerState
     final ctaLabel = section.ctaLabel?.isNotEmpty ?? false
         ? section.ctaLabel!
         : 'Watch ${active.title}';
-    final artwork = section.artworkUrl;
+    final adminArtwork = section.artworkUrl?.trim();
+    final artwork = adminArtwork;
+    final scopeBackdrop =
+        DesktopArtworkScope.backdropFor(context, active) ??
+            DesktopArtworkScope.featuredBackdrop(context);
     final mockAsset = DesktopMockArtwork.bannerFor(active);
 
     final placeholder = Stack(
@@ -1761,37 +1820,42 @@ class _DesktopVerticalThumbnailBannerState
       ],
     );
 
+    Widget mockBackdrop() {
+      if (mockAsset == null) return placeholder;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          placeholder,
+          Image.asset(
+            mockAsset,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        ],
+      );
+    }
+
     Widget backdropArt() {
-      if (artwork != null && artwork.isNotEmpty && index == 0) {
+      final realArt = (artwork != null && artwork.isNotEmpty && index == 0)
+          ? artwork
+          : scopeBackdrop;
+      if (realArt != null) {
         return Image.network(
-          artwork,
+          realArt,
+          key: ValueKey('desktop-vertical-artwork-${section.id}-${active.id}'),
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => placeholder,
+          errorBuilder: (_, __, ___) => mockBackdrop(),
           loadingBuilder: (context, child, progress) =>
               progress == null ? child : placeholder,
         );
       }
-      if (mockAsset != null) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            placeholder,
-            Image.asset(
-              mockAsset,
-              key: ValueKey(
-                  'desktop-vertical-artwork-${section.id}-${active.id}'),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ],
-        );
-      }
-      return placeholder;
+      return mockBackdrop();
     }
 
     Widget thumb(int i) {
       final item = items[i];
       final selected = i == index;
+      final realPoster = DesktopArtworkScope.posterFor(context, item);
       final poster = DesktopMockArtwork.posterFor(item);
       final thumbArt = Stack(
         fit: StackFit.expand,
@@ -1808,7 +1872,15 @@ class _DesktopVerticalThumbnailBannerState
               ),
             ),
           ),
-          if (poster != null)
+          if (realPoster != null)
+            Image.network(
+              realPoster,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : const SizedBox.shrink(),
+            )
+          else if (poster != null)
             Image.asset(
               poster,
               fit: BoxFit.cover,

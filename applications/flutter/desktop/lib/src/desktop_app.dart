@@ -7,6 +7,7 @@ import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
+import 'desktop_artwork.dart';
 import 'desktop_catalog.dart';
 import 'desktop_chrome.dart';
 import 'desktop_experience.dart';
@@ -84,6 +85,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   String? _openPlaylistId;
   int _playlistIdSeq = 0;
   final Map<String, DesktopTitleExtras> _playlistExtras = {};
+  Map<String, DesktopArtwork> _artworkBySlug = const {};
+  final Set<String> _artworkPending = {};
   CheckoutResponseDto? _pendingCheckout;
   int? _savedResumeSeconds;
   String? _flowError;
@@ -322,12 +325,135 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       if (!mounted) return;
       if (titles.isNotEmpty) {
         setState(() => _catalog = titles);
+        unawaited(_ensureArtworkFor(titles.map((title) => title.slug)));
       }
     } catch (_) {
       // Catalog is best-effort; authored sections still render on their own.
     } finally {
       _catalogLoading = false;
     }
+  }
+
+  String _artworkKey(String slug) => slug.trim().toLowerCase();
+
+  DesktopArtwork _artworkForSlug(String slug) {
+    final key = _artworkKey(slug);
+    if (key.isEmpty) return DesktopArtwork.empty;
+    return _artworkBySlug[key] ?? DesktopArtwork.empty;
+  }
+
+  /// Records real artwork discovered through extras loads without clobbering
+  /// artwork that was already resolved.
+  void _rememberArtwork(Map<String, DesktopTitleExtras> extrasBySlug) {
+    final additions = <String, DesktopArtwork>{};
+    for (final entry in extrasBySlug.entries) {
+      final key = _artworkKey(entry.key);
+      if (key.isEmpty) continue;
+      final artwork = entry.value.artwork;
+      if (artwork.isEmpty) continue;
+      additions[key] = artwork;
+    }
+    if (additions.isEmpty) return;
+    final next = Map<String, DesktopArtwork>.from(_artworkBySlug);
+    var changed = false;
+    for (final entry in additions.entries) {
+      final existing = next[entry.key];
+      if (existing == null || existing.isEmpty) {
+        next[entry.key] = entry.value;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    if (mounted) {
+      setState(() => _artworkBySlug = Map.unmodifiable(next));
+    } else {
+      _artworkBySlug = Map.unmodifiable(next);
+    }
+  }
+
+  /// Hydrates real artwork for titles whose summary payload carries none (the
+  /// public catalog list omits metadata artwork) via the title detail endpoint.
+  Future<void> _ensureArtworkFor(Iterable<String> slugs) async {
+    final wanted = <String>[];
+    final seen = <String>{};
+    for (final slug in slugs) {
+      final key = _artworkKey(slug);
+      if (key.isEmpty) continue;
+      if (_artworkBySlug.containsKey(key) || _artworkPending.contains(key)) {
+        continue;
+      }
+      if (!seen.add(key)) continue;
+      wanted.add(key);
+    }
+    if (wanted.isEmpty) return;
+    _artworkPending.addAll(wanted);
+    final source = ref.read(desktopTitleExtrasSourceProvider);
+    try {
+      const batchSize = 6;
+      for (var i = 0; i < wanted.length; i += batchSize) {
+        final end =
+            i + batchSize > wanted.length ? wanted.length : i + batchSize;
+        final batch = wanted.sublist(i, end);
+        final fetched = await Future.wait(batch.map((slug) async {
+          try {
+            return MapEntry(slug, await source.fetchExtras(slug));
+          } catch (_) {
+            return MapEntry(slug, DesktopTitleExtras.empty);
+          }
+        }));
+        final next = Map<String, DesktopArtwork>.from(_artworkBySlug);
+        var changed = false;
+        for (final entry in fetched) {
+          final artwork = entry.value.artwork;
+          if (artwork.isNotEmpty) {
+            next[entry.key] = artwork;
+            changed = true;
+          } else if (!next.containsKey(entry.key)) {
+            next[entry.key] = DesktopArtwork.empty;
+            changed = true;
+          }
+        }
+        if (!mounted) return;
+        if (changed) {
+          setState(() => _artworkBySlug = Map.unmodifiable(next));
+        }
+      }
+    } finally {
+      _artworkPending.removeAll(wanted);
+    }
+  }
+
+  Iterable<String> _bootstrapItemSlugs(
+      ExperienceBootstrapDto? bootstrap) sync* {
+    if (bootstrap == null) return;
+    for (final section in bootstrap.page.sections) {
+      for (final item in section.items) {
+        yield item.slug;
+      }
+    }
+    for (final rail in bootstrap.page.rails) {
+      for (final item in rail.items) {
+        yield item.slug;
+      }
+    }
+  }
+
+  DesktopArtwork? _featuredArtwork() {
+    for (final title in _catalog) {
+      final artwork = _artworkForSlug(title.slug);
+      if (artwork.isNotEmpty) return artwork;
+    }
+    for (final slug in _bootstrapItemSlugs(_pageBootstrap ?? _bootstrap)) {
+      final artwork = _artworkForSlug(slug);
+      if (artwork.isNotEmpty) return artwork;
+    }
+    for (final playlist in _playlists) {
+      for (final item in playlist.items) {
+        final artwork = _artworkForSlug(item.slug);
+        if (artwork.isNotEmpty) return artwork;
+      }
+    }
+    return null;
   }
 
   Future<void> _loadPage(DesktopPageTarget target) async {
@@ -363,6 +489,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         _continueWatching = cw;
         _loadingFlow = false;
       });
+      unawaited(_ensureArtworkFor(_bootstrapItemSlugs(bootstrap)));
       _maybeShowPopup(bootstrap);
     } on ApiException catch (err) {
       if (!mounted || seq != _pageRequestSeq) return;
@@ -479,6 +606,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         _searchResults = res;
         _loadingFlow = false;
       });
+      unawaited(_ensureArtworkFor(res.map((title) => title.slug)));
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
@@ -530,6 +658,12 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       }
       setState(() {
         _selectedTitleExtras = extras;
+        if (extras.artwork.isNotEmpty) {
+          _artworkBySlug = Map.unmodifiable({
+            ..._artworkBySlug,
+            _artworkKey(slug): extras.artwork,
+          });
+        }
         if (parents != null && parents.isNotEmpty) {
           _titleParentIds = parents;
         }
@@ -730,6 +864,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _pendingCheckout = null;
       _savedResumeSeconds = null;
       _selectedTitleExtras = DesktopTitleExtras.empty;
+      _artworkBySlug = const {};
+      _artworkPending.clear();
       _titleParentIds = const {};
       _titleExtrasSeq++;
       _flowError = null;
@@ -834,11 +970,15 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                                 for (final item in playlist.items) item.slug,
                             },
                             add: _addTitleToPlaylist,
-                            child: _buildAuthenticatedBody(
-                              session,
-                              controller,
-                              codecMatrix,
-                              accent,
+                            child: DesktopArtworkScope(
+                              artworkBySlug: _artworkBySlug,
+                              featured: _featuredArtwork(),
+                              child: _buildAuthenticatedBody(
+                                session,
+                                controller,
+                                codecMatrix,
+                                accent,
+                              ),
                             ),
                           ),
                         ),
@@ -1432,6 +1572,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
             if (titles.isNotEmpty) {
               if (mounted) setState(() => _catalog = titles);
               catalog = titles;
+              unawaited(_ensureArtworkFor(titles.map((title) => title.slug)));
             }
           } catch (_) {
             // Catalog is best-effort; playlists stay available without seeds.
@@ -1448,6 +1589,11 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         _playlists = loaded;
         _playlistsLoaded = true;
       });
+      unawaited(
+        _ensureArtworkFor(
+          loaded.expand((playlist) => playlist.items).map((item) => item.slug),
+        ),
+      );
     } catch (_) {
       if (mounted) setState(() => _playlistsLoaded = true);
     } finally {
@@ -1477,6 +1623,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       for (final entry in fetched) {
         _playlistExtras[entry.key] = entry.value;
       }
+      _rememberArtwork({
+        for (final entry in fetched) entry.key: entry.value,
+      });
     }
     return _playlistExtras;
   }

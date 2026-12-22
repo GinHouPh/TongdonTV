@@ -7,6 +7,7 @@ import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
+import 'desktop_artwork.dart';
 import 'desktop_mock_artwork.dart';
 import 'desktop_playlist_scope.dart';
 import 'desktop_smooth_scroll.dart';
@@ -405,7 +406,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
           key: const Key('desktop-detail-artwork'),
           fit: StackFit.expand,
           children: [
-            _buildBannerBackground(),
+            _buildBannerBackground(context),
             body,
             Positioned(
               top: 76,
@@ -423,12 +424,16 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     );
   }
 
-  Widget _buildBannerBackground() {
+  Widget _buildBannerBackground(BuildContext context) {
     final title = widget.title;
     final seed = title.id.hashCode ^ title.title.hashCode;
     final palette = _palettes[seed.abs() % _palettes.length];
     final initials = _initialsFor(title.title);
     final bannerAsset = DesktopMockArtwork.bannerFor(title);
+    final realUrl = widget.extras.backdropUrl ??
+        DesktopArtworkScope.backdropFor(context, title) ??
+        widget.extras.posterUrl ??
+        DesktopArtworkScope.posterFor(context, title);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -467,7 +472,29 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
               ),
             ),
           ),
-          if (bannerAsset != null)
+          if (realUrl != null)
+            Image.network(
+              realUrl,
+              key: const Key('desktop-detail-banner-artwork'),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => bannerAsset == null
+                  ? const SizedBox.shrink()
+                  : Image.asset(
+                      bannerAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                if (bannerAsset == null) return const SizedBox.shrink();
+                return Image.asset(
+                  bannerAsset,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                );
+              },
+            )
+          else if (bannerAsset != null)
             Image.asset(
               bannerAsset,
               key: const Key('desktop-detail-banner-artwork'),
@@ -1032,7 +1059,21 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      if (DesktopMockArtwork.castPortraitFor(members[i].name)
+                      if (members[i].avatarUrl case final avatarUrl?)
+                        Positioned.fill(
+                          child: Image.network(
+                            avatarUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                            loadingBuilder: (context, child, progress) =>
+                                progress == null
+                                    ? child
+                                    : const SizedBox.shrink(),
+                          ),
+                        )
+                      else if (DesktopMockArtwork.castPortraitFor(
+                              members[i].name)
                           case final portrait?)
                         Positioned.fill(
                           child: Image.asset(
@@ -1079,6 +1120,13 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
           ),
       ],
     );
+  }
+
+  String? _realThumbUrl(BuildContext context, TitleSummaryDto item) {
+    final isEpisode = item.type.toLowerCase().contains('episode');
+    return isEpisode
+        ? DesktopArtworkScope.stillFor(context, item)
+        : DesktopArtworkScope.posterFor(context, item);
   }
 
   Widget _buildTitleList(
@@ -1138,7 +1186,19 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                             ),
                           ),
                         ),
-                        if (DesktopMockArtwork.listThumbFor(items[i])
+                        if (_realThumbUrl(context, items[i])
+                            case final realUrl?)
+                          Image.network(
+                            realUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                            loadingBuilder: (context, child, progress) =>
+                                progress == null
+                                    ? child
+                                    : const SizedBox.shrink(),
+                          )
+                        else if (DesktopMockArtwork.listThumbFor(items[i])
                             case final thumb?)
                           Image.asset(
                             thumb,

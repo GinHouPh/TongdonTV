@@ -131,13 +131,106 @@ class DesktopHttpLoginMediaSource implements DesktopLoginMediaSource {
       if (body is! Map<String, dynamic>) return const [];
       final list = body['data'];
       if (list is! List<dynamic>) return const [];
-      return [
+      final items = <Map<String, dynamic>>[
         for (final item in list)
           if (item is Map<String, dynamic>) item,
       ];
+      return await _hydrateCatalogArtwork(items);
     } catch (_) {
       return const [];
     }
+  }
+
+  /// The public catalog list omits metadata artwork fields; hydrate titles
+  /// without artwork from the public detail endpoint so the sign-in stage
+  /// shows the real Admin-console posters/backdrops. Best-effort: any title
+  /// that fails to hydrate keeps its summary payload.
+  Future<List<Map<String, dynamic>>> _hydrateCatalogArtwork(
+    List<Map<String, dynamic>> items,
+  ) async {
+    final missing = [
+      for (final item in items)
+        if (_parseArtwork(item, preferBackdrop: true) == null &&
+            _parseArtwork(item, preferBackdrop: false) == null)
+          item,
+    ];
+    if (missing.isEmpty) return items;
+
+    final hydrated = <String, Map<String, dynamic>>{};
+    const batchSize = 6;
+    for (var i = 0; i < missing.length; i += batchSize) {
+      final end =
+          i + batchSize > missing.length ? missing.length : i + batchSize;
+      final batch = missing.sublist(i, end);
+      final results = await Future.wait(batch.map((item) async {
+        final slug = _cleanString(item['slug']);
+        if (slug == null) {
+          return const MapEntry<String, Map<String, dynamic>>('', {});
+        }
+        try {
+          final res = await _dio.get<dynamic>(
+            '/api/v1/catalog/titles/${Uri.encodeComponent(slug)}',
+          );
+          final body = res.data;
+          if (body is! Map<String, dynamic>) {
+            return MapEntry<String, Map<String, dynamic>>(slug, const {});
+          }
+          final data = body['data'];
+          if (data is! Map<String, dynamic>) {
+            return MapEntry<String, Map<String, dynamic>>(slug, const {});
+          }
+          return MapEntry<String, Map<String, dynamic>>(slug, data);
+        } catch (_) {
+          return MapEntry<String, Map<String, dynamic>>(slug, const {});
+        }
+      }));
+      for (final entry in results) {
+        if (entry.key.isNotEmpty && entry.value.isNotEmpty) {
+          hydrated[entry.key] = entry.value;
+        }
+      }
+    }
+    if (hydrated.isEmpty) return items;
+    return [
+      for (final item in items)
+        _mergeCatalogArtwork(item, hydrated[_cleanString(item['slug'])]),
+    ];
+  }
+
+  static Map<String, dynamic> _mergeCatalogArtwork(
+    Map<String, dynamic> summary,
+    Map<String, dynamic>? detail,
+  ) {
+    if (detail == null) return summary;
+    final merged = Map<String, dynamic>.from(summary);
+    final summaryMeta = summary['metadata'];
+    final detailMeta = detail['metadata'];
+    final meta = <String, dynamic>{
+      if (summaryMeta is Map<String, dynamic>) ...summaryMeta,
+    };
+    if (detailMeta is Map<String, dynamic>) {
+      for (final entry in detailMeta.entries) {
+        if (entry.value != null) meta[entry.key] = entry.value;
+      }
+    }
+    if (meta.isNotEmpty) merged['metadata'] = meta;
+    for (final key in const [
+      'artworkUrl',
+      'posterUrl',
+      'backdropUrl',
+      'thumbnailUrl',
+      'genres',
+      'publishAt',
+      'parentTitleId',
+    ]) {
+      final current = merged[key];
+      final missingValue =
+          current == null || (current is String && current.trim().isEmpty);
+      if (missingValue && detail[key] != null) {
+        merged[key] = detail[key];
+      }
+    }
+    return merged;
   }
 
   Future<Map<String, dynamic>?> _fetchBootstrap() async {
