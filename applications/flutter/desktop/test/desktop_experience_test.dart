@@ -731,6 +731,17 @@ void main() {
         findsOneWidget);
     expect(find.text('30s / 120s'), findsOneWidget);
 
+    // Media sections keep a start/end bleed: the horizontal rail viewport is
+    // inset from both window edges so sliding cards never touch them.
+    final railScroll = tester
+        .getRect(find.byKey(const ValueKey('desktop-rail-scroll-s-rail')));
+    expect(railScroll.left, closeTo(32, 1));
+    expect(railScroll.right, closeTo(1400 - 32, 1));
+    final railTitle = tester.getRect(
+        find.byKey(const ValueKey('desktop-section-title-s-rail')));
+    expect(railTitle.left, closeTo(32, 1));
+    expect(railTitle.right, closeTo(1400 - 32, 1));
+
     // Footer from Admin appearance.
     expect(find.byKey(const Key('desktop-footer')), findsOneWidget);
     expect(find.text('Multi-screen OTT streaming platform.'), findsOneWidget);

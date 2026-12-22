@@ -14,6 +14,8 @@ import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_desktop/src/desktop_window.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
+import 'desktop_test_fixtures.dart';
+
 class _FakeWindowBridge implements DesktopWindowBridge {
   int minimizeCalls = 0;
   int toggleMaximizeCalls = 0;
@@ -68,6 +70,83 @@ class _IdleAdapter implements HttpClientAdapter {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },
     );
+  }
+}
+
+Map<String, dynamic> _authUser(String email) => {
+      'id': 'u-new',
+      'email': email,
+      'status': 'active',
+    };
+
+Map<String, dynamic> _authTokens() => {
+      'accessToken': 'at-new',
+      'refreshToken': 'rt-new',
+      'expiresIn': 900,
+    };
+
+class _RegisterAdapter implements HttpClientAdapter {
+  final List<String> paths = [];
+  Map<String, dynamic>? registerBody;
+
+  ResponseBody _json(Object body, [int status = 200]) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    paths.add(options.path);
+    final data = options.data;
+    if (options.path == '/api/v1/auth/register') {
+      registerBody = data is Map
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      final email = registerBody?['email']?.toString() ?? '';
+      return _json(
+        {'user': _authUser(email), 'tokens': _authTokens()},
+        201,
+      );
+    }
+    if (options.path == '/api/v1/auth/login') {
+      final email = data is Map ? data['email']?.toString() ?? '' : '';
+      return _json({
+        'user': _authUser(email),
+        'mfaRequired': false,
+        'tokens': _authTokens(),
+      });
+    }
+    if (options.path == '/api/v1/profiles') {
+      return _json({
+        'data': [
+          {
+            'id': 'p-1',
+            'displayName': 'New Viewer',
+            'maturityRating': 'adult',
+            'isKids': false,
+            'preferredLocale': 'en',
+          },
+        ],
+      });
+    }
+    if (options.path == '/api/v1/experience/bootstrap') {
+      final pageSlug =
+          options.queryParameters['pageSlug']?.toString() ?? 'home';
+      return _json(bootstrapJson(pageSlug: pageSlug));
+    }
+    return _json({'data': []});
   }
 }
 
@@ -145,6 +224,7 @@ Future<void> _pumpLogin(
   TextScaler textScaler = TextScaler.noScaling,
   DesktopWindowBridge? windowBridge,
   DesktopLoginMediaSource? loginSource,
+  HttpClientAdapter? adapter,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -152,7 +232,7 @@ Future<void> _pumpLogin(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
-    ..httpClientAdapter = _IdleAdapter();
+    ..httpClientAdapter = adapter ?? _IdleAdapter();
   final client = TongdonDioClient(dio: dio);
   await tester.pumpWidget(
     MediaQuery(
@@ -540,12 +620,14 @@ void main() {
       expect(emailRect.left, greaterThan(pane.left));
       expect(emailRect.right, lessThanOrEqualTo(pane.right));
 
-      // Carousel sits along the top of the background, left of the pane.
+      // Carousel runs across the full width of the stage, inset by a small
+      // start/end bleed so cards never touch the window edges.
       final carousel =
           tester.getRect(find.byKey(const Key('desktop-login-carousel')));
       expect(carousel.top, lessThan(120));
-      expect(carousel.left, lessThan(80));
-      expect(carousel.right, lessThanOrEqualTo(pane.left + 1));
+      expect(carousel.left, closeTo(32, 1));
+      expect(carousel.right, closeTo(1280 - 32, 1));
+      expect(carousel.right, greaterThan(pane.left));
 
       // First title is selected and playing its trailer.
       expect(_isSelected(tester, 'orbit-zero'), isTrue);
@@ -667,6 +749,59 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+
+    testWidgets(
+        'detail-style pane switches between sign in and create account and registers then signs in',
+        (tester) async {
+      final adapter = _RegisterAdapter();
+      await _pumpLogin(tester, media: const [], adapter: adapter);
+
+      // The transparent pane shows text-only section labels; sign in is the
+      // default active section and create account hides its fields.
+      expect(find.byKey(const Key('desktop-login-tab-signin')), findsOneWidget);
+      expect(
+          find.byKey(const Key('desktop-login-tab-register')), findsOneWidget);
+      expect(find.byKey(const Key('desktop-login-display-name')), findsNothing);
+      expect(find.byKey(const Key('desktop-login-email')), findsOneWidget);
+      expect(find.byKey(const Key('desktop-login-password')), findsOneWidget);
+      expect(find.byKey(const Key('desktop-login-brand')), findsOneWidget);
+
+      // Switch to the create-account section; the form expands beneath it.
+      await tester.tap(find.byKey(const Key('desktop-login-tab-register')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('desktop-login-display-name')),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('desktop-login-register-submit')), findsOneWidget);
+      expect(find.byKey(const Key('desktop-login-submit')), findsNothing);
+
+      // Missing fields surface an error without calling the network.
+      await tester
+          .tap(find.byKey(const Key('desktop-login-register-submit')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('desktop-login-register-error')),
+          findsOneWidget);
+      expect(adapter.registerBody, isNull);
+
+      await tester.enterText(
+          find.byKey(const Key('desktop-login-display-name')), 'New Viewer');
+      await tester.enterText(
+          find.byKey(const Key('desktop-login-email')), 'new@example.com');
+      await tester.enterText(find.byKey(const Key('desktop-login-password')),
+          'VeryStrongPassword!123');
+      await tester.tap(find.byKey(const Key('desktop-login-register-submit')));
+      await tester.pumpAndSettle();
+
+      expect(adapter.registerBody, {
+        'email': 'new@example.com',
+        'password': 'VeryStrongPassword!123',
+        'displayName': 'New Viewer',
+      });
+      expect(adapter.paths, contains('/api/v1/auth/register'));
+      expect(adapter.paths, contains('/api/v1/auth/login'));
+      // Registration signs the viewer in through the normal session flow.
+      expect(find.byKey(const Key('desktop-header')), findsOneWidget);
     });
 
     testWidgets('live remote artwork takes precedence over bundled sample art',

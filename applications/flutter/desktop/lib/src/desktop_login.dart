@@ -566,6 +566,8 @@ final desktopLoginMediaSourceProvider =
   return DesktopHttpLoginMediaSource();
 });
 
+enum _LoginPaneMode { signIn, register }
+
 /// Full-window sign-in screen: a cinematic trailer stage plays the selected
 /// title's backdrop, a carousel of movie cards runs along the top (the
 /// selected card restarts its trailer immediately; otherwise titles advance
@@ -579,6 +581,10 @@ class DesktopLoginView extends StatefulWidget {
     required this.passwordController,
     required this.busy,
     required this.errorMessage,
+    this.displayNameController,
+    this.registerBusy = false,
+    this.registerErrorMessage,
+    this.onRegister,
     required this.maximized,
     required this.onLogin,
     required this.onMinimize,
@@ -590,9 +596,13 @@ class DesktopLoginView extends StatefulWidget {
   final List<DesktopLoginMedia> media;
   final TextEditingController emailController;
   final TextEditingController passwordController;
+  final TextEditingController? displayNameController;
   final bool busy;
+  final bool registerBusy;
   final String? errorMessage;
+  final String? registerErrorMessage;
   final bool maximized;
+  final VoidCallback? onRegister;
   final VoidCallback onLogin;
   final VoidCallback onMinimize;
   final VoidCallback onToggleMaximize;
@@ -613,11 +623,17 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
   static const double _carouselHeight = _cardHeight + 6 + 18 + 4 + 3;
 
   final ScrollController _carouselController = ScrollController();
+  TextEditingController? _ownedDisplayNameController;
   Timer? _ticker;
   int _selectedIndex = 0;
+  _LoginPaneMode _mode = _LoginPaneMode.signIn;
   Duration _elapsed = Duration.zero;
 
   List<DesktopLoginMedia> get _media => widget.media;
+
+  TextEditingController get _displayNameController =>
+      widget.displayNameController ??
+      (_ownedDisplayNameController ??= TextEditingController());
 
   @override
   void initState() {
@@ -705,6 +721,7 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
   void dispose() {
     _ticker?.cancel();
     _carouselController.dispose();
+    _ownedDisplayNameController?.dispose();
     super.dispose();
   }
 
@@ -761,38 +778,6 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
             IgnorePointer(
               child: _LoginScrims(compact: compact),
             ),
-            if (showCarousel)
-              Positioned(
-                top: carouselTop,
-                left: compact ? 16 : 56,
-                right: compact ? 16 : panelWidth + 32,
-                child: SizedBox(
-                  height: _carouselHeight,
-                  child: SingleChildScrollView(
-                    key: const Key('desktop-login-carousel'),
-                    controller: _carouselController,
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (var i = 0; i < media.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(right: _cardGap),
-                            child: _LoginMovieCard(
-                              key: ValueKey(
-                                  'desktop-login-card-${media[i].title.slug}'),
-                              media: media[i],
-                              selected: i == selectedIndex,
-                              progress: i == selectedIndex ? progress : 0,
-                              onTap: () => _selectIndex(i),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             if (selected != null && !compact)
               _buildNowPlaying(selected, panelWidth),
             if (compact)
@@ -820,6 +805,42 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
                   paneTop: paneTop,
                   compact: false,
                   tight: tight,
+                ),
+              ),
+            // The trailer carousel runs the full width of the stage, with a
+            // start/end bleed matching the content sections so cards never
+            // touch the window edges. It sits above the transparent pane's
+            // top padding so every card stays clickable across the width.
+            if (showCarousel)
+              Positioned(
+                top: carouselTop,
+                left: compact ? 16 : 32,
+                right: compact ? 16 : 32,
+                child: SizedBox(
+                  height: _carouselHeight,
+                  child: SingleChildScrollView(
+                    key: const Key('desktop-login-carousel'),
+                    controller: _carouselController,
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < media.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(right: _cardGap),
+                            child: _LoginMovieCard(
+                              key: ValueKey(
+                                  'desktop-login-card-${media[i].title.slug}'),
+                              media: media[i],
+                              selected: i == selectedIndex,
+                              progress: i == selectedIndex ? progress : 0,
+                              onTap: () => _selectIndex(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             _buildWindowBar(context),
@@ -919,6 +940,10 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
     );
   }
 
+  /// Transparent right-hand pane matching the movie-detail panel: no
+  /// background, borders or boxes; only the brand mark and text-only section
+  /// labels ("Sign in" / "Create account") with the active form sliding open
+  /// beneath its label.
   Widget _buildPane({
     required double height,
     required double paneTop,
@@ -934,7 +959,7 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
         padding: EdgeInsets.fromLTRB(
           horizontal + (compact ? 0 : 8),
           paneTop,
-          horizontal + (compact ? 0 : 32),
+          horizontal + (compact ? 0 : 24),
           bottom,
         ),
         child: ConstrainedBox(
@@ -945,108 +970,256 @@ class _DesktopLoginViewState extends State<DesktopLoginView> {
             mainAxisAlignment:
                 compact ? MainAxisAlignment.start : MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _buildPaneChildren(tight: tight),
+            children: [
+              if (!tight) ...[
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: TongdonDesignTokens.accent,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: TongdonDesignTokens.onAccent,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'TongdonTV',
+                        key: const Key('desktop-login-brand'),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: TongdonDesignTokens.pureWhite,
+                              shadows: _textShadow,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+              _buildModeSection(_LoginPaneMode.signIn, tight: tight),
+              _buildModeSection(_LoginPaneMode.register, tight: tight),
+            ],
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildPaneChildren({required bool tight}) {
-    return [
-      if (!tight) ...[
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: TongdonDesignTokens.accent,
-                borderRadius: BorderRadius.circular(13),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66D90429),
-                    blurRadius: 18,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.play_arrow_rounded,
-                color: TongdonDesignTokens.onAccent,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'TongdonTV',
-                key: const Key('desktop-login-brand'),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: TongdonDesignTokens.pureWhite,
-                      shadows: _textShadow,
-                    ),
+  Widget _buildModeSection(_LoginPaneMode mode, {required bool tight}) {
+    final active = _mode == mode;
+    final isSignIn = mode == _LoginPaneMode.signIn;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          key: ValueKey(
+              'desktop-login-tab-${isSignIn ? 'signin' : 'register'}'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: () {
+            if (_mode != mode) setState(() => _mode = mode);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+            child: Text(
+              isSignIn ? 'Sign in' : 'Create account',
+              key: isSignIn
+                  ? const Key('desktop-login-heading')
+                  : const Key('desktop-login-register-heading'),
+              style: TextStyle(
+                color: active
+                    ? TongdonDesignTokens.pureWhite
+                    : TongdonDesignTokens.pureWhite.withValues(alpha: 0.62),
+                fontSize: tight ? 17 : 19,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                letterSpacing: 0.2,
+                shadows: _textShadow,
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 22),
-      ],
-      Text(
-        'Sign in',
-        key: const Key('desktop-login-heading'),
-        style: TextStyle(
-          fontSize: tight ? 22 : 30,
-          fontWeight: FontWeight.w900,
-          height: 1.05,
-          color: TongdonDesignTokens.pureWhite,
-          shadows: _textShadow,
-        ),
-      ),
-      if (!tight) ...[
-        const SizedBox(height: 8),
-        Text(
-          'Continue to your library, playlists and downloads.',
-          style: TextStyle(
-            color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.78),
-            fontSize: 13,
-            height: 1.35,
-            shadows: _textShadow,
           ),
         ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeInOutCubic,
+          alignment: Alignment.topCenter,
+          child: active
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 4, 0, 10),
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(
+                        'desktop-login-reveal-${isSignIn ? 'signin' : 'register'}'),
+                    tween: Tween<double>(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, t, child) => Opacity(
+                      opacity: t,
+                      child: Transform.translate(
+                        offset: Offset(0, -10 * (1 - t)),
+                        child: child,
+                      ),
+                    ),
+                    child: isSignIn
+                        ? _buildSignInForm(tight: tight)
+                        : _buildRegisterForm(tight: tight),
+                  ),
+                )
+              : const SizedBox(width: double.infinity, height: 0),
+        ),
       ],
-      SizedBox(height: tight ? 10 : 22),
-      TextField(
-        key: const Key('desktop-login-email'),
-        controller: widget.emailController,
-        decoration: const InputDecoration(
-          labelText: 'Email',
-          prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
+    );
+  }
+
+  Widget _buildSignInForm({required bool tight}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _panelField(
+          key: const Key('desktop-login-email'),
+          controller: widget.emailController,
+          label: 'Email',
+          enabled: !widget.busy,
+          tight: tight,
+        ),
+        SizedBox(height: tight ? 6 : 10),
+        _panelField(
+          key: const Key('desktop-login-password'),
+          controller: widget.passwordController,
+          label: 'Password',
+          obscure: true,
+          enabled: !widget.busy,
+          tight: tight,
+        ),
+        SizedBox(height: tight ? 10 : 16),
+        TongdonButton(
+          key: const Key('desktop-login-submit'),
+          label: 'Sign in',
+          loading: widget.busy,
+          onPressed: widget.onLogin,
+        ),
+        if (widget.errorMessage != null) ...[
+          SizedBox(height: tight ? 6 : 10),
+          TongdonStateBanner(
+            key: const Key('desktop-login-error'),
+            message: widget.errorMessage!,
+            isError: true,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRegisterForm({required bool tight}) {
+    final loading = widget.registerBusy || widget.busy;
+    final error = widget.registerErrorMessage;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _panelField(
+          key: const Key('desktop-login-display-name'),
+          controller: _displayNameController,
+          label: 'Display name',
+          enabled: !loading,
+          tight: tight,
+        ),
+        SizedBox(height: tight ? 6 : 10),
+        _panelField(
+          key: const Key('desktop-login-email'),
+          controller: widget.emailController,
+          label: 'Email',
+          enabled: !loading,
+          tight: tight,
+        ),
+        SizedBox(height: tight ? 6 : 10),
+        _panelField(
+          key: const Key('desktop-login-password'),
+          controller: widget.passwordController,
+          label: 'Password',
+          obscure: true,
+          enabled: !loading,
+          tight: tight,
+        ),
+        SizedBox(height: tight ? 10 : 16),
+        TongdonButton(
+          key: const Key('desktop-login-register-submit'),
+          label: 'Create account',
+          loading: loading,
+          onPressed: widget.onRegister,
+        ),
+        if (error != null) ...[
+          SizedBox(height: tight ? 6 : 10),
+          TongdonStateBanner(
+            key: const Key('desktop-login-register-error'),
+            message: error,
+            isError: true,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Borderless, label-only field matching the detail panel's meta rows.
+  Widget _panelField({
+    required Key key,
+    required TextEditingController controller,
+    required String label,
+    required bool tight,
+    bool obscure = false,
+    bool enabled = true,
+  }) {
+    const labelStyle = TextStyle(
+      color: TongdonDesignTokens.body,
+      fontSize: 11.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.4,
+      shadows: _textShadow,
+    );
+    return TextField(
+      key: key,
+      controller: controller,
+      obscureText: obscure,
+      enabled: enabled,
+      style: const TextStyle(
+        color: TongdonDesignTokens.pureWhite,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        shadows: _textShadow,
+      ),
+      cursorColor: TongdonDesignTokens.accent,
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: labelStyle,
+        floatingLabelStyle: const TextStyle(
+          color: TongdonDesignTokens.pureWhite,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(vertical: tight ? 6 : 8),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.22),
+          ),
+        ),
+        disabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.12),
+          ),
+        ),
+        focusedBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(
+            color: TongdonDesignTokens.accent,
+            width: 1.4,
+          ),
         ),
       ),
-      SizedBox(height: tight ? 6 : 12),
-      TextField(
-        key: const Key('desktop-login-password'),
-        controller: widget.passwordController,
-        obscureText: true,
-        decoration: const InputDecoration(
-          labelText: 'Password',
-          prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
-        ),
-      ),
-      SizedBox(height: tight ? 8 : 18),
-      TongdonButton(
-        key: const Key('desktop-login-submit'),
-        label: 'Sign in',
-        loading: widget.busy,
-        onPressed: widget.onLogin,
-      ),
-      if (widget.errorMessage != null) ...[
-        SizedBox(height: tight ? 6 : 12),
-        TongdonStateBanner(message: widget.errorMessage!, isError: true),
-      ],
-    ];
+    );
   }
 
   // The sign-in screen has no header, so the frameless window's controls and a

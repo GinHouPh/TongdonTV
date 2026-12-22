@@ -53,6 +53,7 @@ class _DesktopShell extends ConsumerStatefulWidget {
 class _DesktopShellState extends ConsumerState<_DesktopShell> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _displayNameController = TextEditingController();
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _browseReturnFocusNode = FocusNode();
@@ -93,6 +94,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   String? _flowError;
   bool _loadingFlow = false;
   bool _maximized = false;
+  bool _registerBusy = false;
+  String? _registerError;
   bool _bannerDismissed = false;
   String? _selectedGenre;
   int _pageRequestSeq = 0;
@@ -149,6 +152,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     _windowStateSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
+    _displayNameController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _browseReturnFocusNode.dispose();
@@ -316,6 +320,52 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     } finally {
       _loginMediaLoading = false;
     }
+  }
+
+  /// Creates an account with the public auth endpoint, then signs in through
+  /// the normal session flow so profiles and tokens load exactly like login.
+  Future<void> _register() async {
+    if (_registerBusy) return;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final displayName = _displayNameController.text.trim();
+    if (email.isEmpty || password.isEmpty || displayName.isEmpty) {
+      setState(() => _registerError =
+          'Enter your display name, email and password.');
+      return;
+    }
+    setState(() {
+      _registerBusy = true;
+      _registerError = null;
+    });
+    final client = ref.read(tongdonClientProvider);
+    try {
+      await client.register(
+        email: email,
+        password: password,
+        displayName: displayName,
+      );
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _registerBusy = false;
+        _registerError = err.message;
+      });
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _registerBusy = false;
+        _registerError = 'Could not create your account. Try again.';
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _registerBusy = false);
+    await ref.read(sessionControllerProvider.notifier).login(
+          email: email,
+          password: password,
+        );
   }
 
   Future<void> _ensureCatalogLoaded() async {
@@ -1095,13 +1145,17 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       media: _loginMedia,
       emailController: _emailController,
       passwordController: _passwordController,
+      displayNameController: _displayNameController,
       busy: session.busy,
+      registerBusy: _registerBusy,
       errorMessage: session.errorMessage,
+      registerErrorMessage: _registerError,
       maximized: _maximized,
       onLogin: () => controller.login(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       ),
+      onRegister: () => unawaited(_register()),
       onMinimize: _minimizeWindow,
       onToggleMaximize: () => unawaited(_toggleMaximizeWindow()),
       onClose: _closeWindow,

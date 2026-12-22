@@ -1858,13 +1858,18 @@ class _DesktopLiveCellState extends State<_DesktopLiveCell> {
                                   if (showTime)
                                     Row(
                                       children: [
-                                        Text(
-                                          desktopLiveFormatClock(
-                                              programme.start),
-                                          style: TextStyle(
-                                            color: metaColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
+                                        Flexible(
+                                          child: Text(
+                                            desktopLiveFormatClock(
+                                                programme.start),
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: metaColor,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
                                         if (showBadge) ...[
