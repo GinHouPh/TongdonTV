@@ -78,17 +78,19 @@ Map<String, dynamic> bootstrapJson({
   String bannerText = '',
   List<Map<String, dynamic>> popups = const [],
   bool includeFooter = true,
+  bool published = true,
+  String? pagePlatform,
 }) {
   return {
     'platform': 'desktop',
     'pageSlug': pageSlug,
     'page': {
-      'id': 'page-$pageSlug',
+      if (published) 'id': 'page-$pageSlug',
       'pageSlug': pageSlug,
-      'platform': 'desktop',
-      'status': 'published',
+      'platform': pagePlatform ?? 'desktop',
+      'status': published ? 'published' : 'draft',
       'version': 1,
-      'publishedAt': '2026-12-16T00:00:00Z',
+      'publishedAt': published ? '2026-12-16T00:00:00Z' : null,
       'pageMeta': {
         'pageName': pageSlug,
         'description': 'Test page $pageSlug',

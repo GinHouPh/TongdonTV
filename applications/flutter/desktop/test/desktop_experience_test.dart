@@ -737,8 +737,8 @@ void main() {
         .getRect(find.byKey(const ValueKey('desktop-rail-scroll-s-rail')));
     expect(railScroll.left, closeTo(32, 1));
     expect(railScroll.right, closeTo(1400 - 32, 1));
-    final railTitle = tester.getRect(
-        find.byKey(const ValueKey('desktop-section-title-s-rail')));
+    final railTitle = tester
+        .getRect(find.byKey(const ValueKey('desktop-section-title-s-rail')));
     expect(railTitle.left, closeTo(32, 1));
     expect(railTitle.right, closeTo(1400 - 32, 1));
 
@@ -893,6 +893,7 @@ void main() {
     final adapter = _ExperienceStubAdapter(
       bootstrapBuilder: (pageSlug) => bootstrapJson(
         pageSlug: pageSlug,
+        published: false,
         navItems: [
           navItemJson(
             id: 'nav-mobile',
@@ -1364,7 +1365,7 @@ void main() {
             ],
           );
         }
-        return bootstrapJson(pageSlug: pageSlug);
+        return bootstrapJson(pageSlug: pageSlug, published: false);
       },
     );
 
@@ -1710,7 +1711,8 @@ void main() {
     // No desktop layout is authored for any page: every page uses its
     // built-in template.
     final adapter = _ExperienceStubAdapter(
-      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      bootstrapBuilder: (pageSlug) =>
+          bootstrapJson(pageSlug: pageSlug, published: false),
     );
     await _pumpAndSignIn(tester, adapter);
 
@@ -1853,7 +1855,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final adapter = _ExperienceStubAdapter(
-      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      bootstrapBuilder: (pageSlug) =>
+          bootstrapJson(pageSlug: pageSlug, published: false),
       liveTvSchedule: _liveTvScheduleJson(DateTime.now()),
     );
     await _pumpAndSignIn(tester, adapter);
@@ -1864,8 +1867,8 @@ void main() {
 
     expect(adapter.liveTvScheduleRequests, 1);
     expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
-    expect(find.byKey(const ValueKey('desktop-live-row-ch-news')),
-        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-live-row-ch-news')), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-live-row-ch-cinema')),
         findsOneWidget);
     // Published schedule data replaces the bundled mock channels.
@@ -1882,8 +1885,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets(
-      'live_tv_guide bindings resolve against the published schedule',
+  testWidgets('live_tv_guide bindings resolve against the published schedule',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -1930,11 +1932,11 @@ void main() {
 
     expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
     // The explicit binding matches the published channel by id, slug or name.
-    expect(find.byKey(const ValueKey('desktop-live-row-ch-news')),
-        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-live-row-ch-news')), findsOneWidget);
     // Unbound published channels and mock channels stay hidden.
-    expect(find.byKey(const ValueKey('desktop-live-row-ch-cinema')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('desktop-live-row-ch-cinema')), findsNothing);
     expect(find.byKey(const ValueKey('desktop-live-row-one')), findsNothing);
     expect(find.byKey(const ValueKey('desktop-live-tab-movies')), findsNothing);
 
@@ -1951,7 +1953,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final adapter = _ExperienceStubAdapter(
-      bootstrapBuilder: (pageSlug) => bootstrapJson(pageSlug: pageSlug),
+      bootstrapBuilder: (pageSlug) =>
+          bootstrapJson(pageSlug: pageSlug, published: false),
       failLiveTvSchedule: true,
     );
     await _pumpAndSignIn(tester, adapter);
@@ -1962,8 +1965,78 @@ void main() {
 
     expect(adapter.liveTvScheduleRequests, 1);
     expect(find.byKey(const Key('desktop-live-tv-page')), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('desktop-live-row-one')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-live-row-one')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'CR-046: published-from-Widget-Studio pages link to Desktop even when blank',
+      (tester) async {
+    tester.view.physicalSize = const Size(1700, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final catalog = [
+      TitleSummaryDto.fromJson(titleJson(
+          id: 'cat-1',
+          slug: 'cat-movie',
+          title: 'Catalog Movie',
+          synopsis: 'A catalog movie synopsis.')),
+    ];
+    // home: published but blank (zero widgets). movies: published with one
+    // authored rail. tv-shows: draft (unpublished) -> native template.
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'home') {
+          return bootstrapJson(pageSlug: 'home', published: true);
+        }
+        if (pageSlug == 'movies') {
+          return bootstrapJson(
+            pageSlug: 'movies',
+            sections: [
+              {
+                'id': 'authored-movie-rail',
+                'type': 'collection_rail',
+                'title': 'Admin Movie Rail',
+                'items': [titleJson(id: 'cat-1', slug: 'cat-movie')],
+              },
+            ],
+          );
+        }
+        if (pageSlug == 'tv-shows') {
+          return bootstrapJson(pageSlug: 'tv-shows', published: false);
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+    await _pumpAndSignIn(tester, adapter, catalog: catalog);
+
+    // Blank-but-published home links: the empty linked state renders and no
+    // native template section (hero/top-ten/upcoming) leaks in.
+    expect(find.byKey(const Key('desktop-linked-blank-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-hero-fallback-mix-hero')),
+        findsNothing);
+    expect(find.text('Top 10 Movies'), findsNothing);
+
+    // Published authored rail renders exactly as authored.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-movies')));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Movie Rail'), findsOneWidget);
+    expect(find.text('All Movies'), findsNothing);
+    expect(find.byKey(const Key('desktop-linked-blank-page')), findsNothing);
+
+    // Draft page keeps the native template fallback.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-tv-shows')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-linked-blank-page')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-hero-fallback-tv-hero')),
+        findsOneWidget);
+    expect(find.text('Trending Series'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
