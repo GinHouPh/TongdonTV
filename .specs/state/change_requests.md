@@ -971,7 +971,7 @@ Impact analysis:
 Options: A (link on published identity, blank included; template only when unlinked) | B (link only when sections non-empty — status quo) | C (new `isLinked` bootstrap field)
 Recommended: A — uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
 Decision: Human project owner (2026-12-23, request above), Option A approved.
-Outcome: Implementing under `TASK-115`.
+<Outcome: Implemented under `TASK-115` — Desktop links on published identity (blank included, linked-blank empty state, template fallback only when unlinked); Admin Movies/TV Shows/Videos starters now publish at platform `all`. Live `platform=desktop&pageSlug=shorts` bootstrap returns published `sections: []`; see `.specs/state/completed/TASK-115.md`.
 
 ## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
 
@@ -999,4 +999,5 @@ Options: A (parameterized pages + server-side CSV + hard delete with guard) | B 
 Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
 Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
 Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
+
 
