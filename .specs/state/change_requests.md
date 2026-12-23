@@ -1046,4 +1046,4 @@ Impact analysis:
 Options: A (link on published identity, blank included; template only when unlinked) | B (link only when sections non-empty — status quo) | C (new `isLinked` bootstrap field)
 Recommended: A — uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
 Decision: Human project owner (2026-12-23, request above), Option A approved.
-Outcome: Implementing under `TASK-115`.
+Outcome: Implemented under `TASK-115` — Desktop links on published identity (blank included, linked-blank empty state, template fallback only when unlinked); Admin Movies/TV Shows/Videos starters now publish at platform `all`. Live `platform=desktop&pageSlug=shorts` bootstrap returns published `sections: []`; see `.specs/state/completed/TASK-115.md`.
