@@ -56,6 +56,71 @@ const TOOLBOX_CATEGORIES: readonly WidgetCategory[] = [
   "TV Shows & Resume",
 ];
 
+/** Page-chip icons: known slugs get a page-type glyph, custom pages fall back to a document glyph. */
+function PageTabIcon({ slug }: { slug: string }): JSX.Element {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.85,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (slug === "home") {
+    return (
+      <svg {...common}>
+        <path d="M3 10.5L12 3L21 10.5" />
+        <path d="M5 9.5V21H19V9.5" />
+        <path d="M9.5 21V14H14.5V21" />
+      </svg>
+    );
+  }
+  if (slug === "movies") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="18" height="16" rx="2.5" />
+        <path d="M3 9H21M3 15H21M8 4V20M16 4V20" />
+      </svg>
+    );
+  }
+  if (slug === "tv-shows" || slug === "series") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="7" width="18" height="13" rx="2" />
+        <path d="M8 3L12 7L16 3" />
+        <path d="M10.5 11L15 13.5L10.5 16V11Z" />
+      </svg>
+    );
+  }
+  if (slug === "videos") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M10 9.5L15.5 12L10 14.5V9.5Z" />
+      </svg>
+    );
+  }
+  if (slug === "live-tv") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="2.2" />
+        <path d="M7.8 16.2A6 6 0 0 1 7.8 7.8M16.2 7.8A6 6 0 0 1 16.2 16.2M4.9 19.1A10 10 0 0 1 4.9 4.9M19.1 4.9A10 10 0 0 1 19.1 19.1" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M6 2.5H15L19 6.5V21.5H6V2.5Z" />
+      <path d="M14.5 2.5V7H19" />
+      <circle cx="12.5" cy="14" r="2.6" />
+      <path d="M9.8 18.6c.7-1.4 1.6-2 2.7-2s2 .6 2.7 2" />
+    </svg>
+  );
+}
+
 /** CR-038: compact monochrome glyph per widget family for the 2-col square thumbnails. */
 function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element {
   const common = {
@@ -570,7 +635,27 @@ export default function ExperienceStudioPage(): JSX.Element {
         {/* Page tabs, preview controls, metadata & target bar (inline header row removed) */}
         <Card className="exp-studio-context-card">
           <div style={{ display: "grid", gap: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
+            <div className="exp-studio-context-row">
+              <div className="exp-core-page-tabs" role="navigation" aria-label="Created pages">
+                {studioPageTabs.map((tab) => {
+                  return (
+                    <button
+                      key={tab.slug}
+                      type="button"
+                      className="admin-tab exp-page-chip"
+                      data-active={pageSlug === tab.slug ? "true" : "false"}
+                      title={tab.label}
+                      data-hint={tab.label}
+                      data-hint-pos="bottom"
+                      aria-label={tab.label}
+                      aria-current={pageSlug === tab.slug ? "page" : undefined}
+                      onClick={() => setFilter("pageSlug", tab.slug)}
+                    >
+                      <PageTabIcon slug={tab.slug} />
+                    </button>
+                  );
+                })}
+              </div>
               <div className="exp-studio-quicklinks">
                 <div
                   className="exp-device-icon-group"
@@ -603,27 +688,7 @@ export default function ExperienceStudioPage(): JSX.Element {
                 <span className={`admin-status-pill admin-status-pill--${experience.status === "published" ? "live" : "partial"}`}>
                   {(experience.status ?? "draft").toUpperCase()} · v{experience.version ?? 0}
                 </span>
-                <Link href="/experience/pages" className="admin-header-chip-btn">
-                  Header &amp; Menus
-                </Link>
-                <Link href="/experience/appearance" className="admin-header-chip-btn">
-                  Footer &amp; Appearance
-                </Link>
               </div>
-            </div>
-
-            <div className="exp-core-page-tabs" role="navigation" aria-label="Created pages">
-              {studioPageTabs.map((tab) => (
-                <button
-                  key={tab.slug}
-                  type="button"
-                  className="admin-tab"
-                  data-active={pageSlug === tab.slug ? "true" : "false"}
-                  onClick={() => setFilter("pageSlug", tab.slug)}
-                >
-                  {tab.label}
-                </button>
-              ))}
             </div>
 
             <details className="exp-raw-rails-details">

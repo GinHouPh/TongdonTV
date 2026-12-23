@@ -308,6 +308,20 @@ describe("CR-038 Admin UI cleanup", () => {
     expect(screen.queryByText("3-Pane Widget Studio")).not.toBeInTheDocument();
     expect(screen.queryByText("Page Context & Target Bar")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Back to Pages/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Header & Menus" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Footer & Appearance" })).not.toBeInTheDocument();
+
+    // Page chips are icon-only with tooltip hints, sharing the row with device preview.
+    const pageTabs = screen.getByRole("navigation", { name: "Created pages" });
+    const mixChip = within(pageTabs).getByRole("button", { name: "Mix" });
+    expect(mixChip).toHaveAttribute("data-hint", "Mix");
+    expect(mixChip.querySelector("svg")).not.toBeNull();
+    expect(mixChip.textContent?.trim()).toBe("");
+    expect(pageTabs.closest(".exp-studio-context-row")).not.toBeNull();
+    expect(
+      pageTabs.closest(".exp-studio-context-row")?.querySelector(".exp-device-icon-group"),
+    ).not.toBeNull();
+
     expect(screen.getByText("Widget Toolbox")).toBeInTheDocument();
     expect(screen.getByText("Widget Properties")).toBeInTheDocument();
     expect(screen.getByText(/Widget Stack/)).toBeInTheDocument();
