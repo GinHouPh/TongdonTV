@@ -3312,6 +3312,18 @@ html[data-studio-mode="light"] .exp-dr002-badge {
 .exp-studio-page .exp-toolbox-panel > div:has(> .exp-category-head[aria-expanded="false"]) { gap: 0 !important; }
 .exp-studio-page .exp-toolbox-panel:has(> div > .exp-category-head[aria-expanded="false"]) { align-content: start; }
 
+/* Page chips as icons (tooltip via data-hint) sharing the preview row */
+.exp-studio-page .exp-studio-context-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; min-width: 0;
+}
+.exp-studio-page .exp-core-page-tabs { flex: 1 1 auto; min-width: 0; }
+.exp-studio-page .exp-page-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0; flex: 0 0 auto;
+}
+.exp-studio-page .exp-studio-quicklinks { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 /* CR-045: tablet/phone stacking and compressed page padding */
 @media (max-width: 640px) {
   main,
