@@ -2096,4 +2096,22 @@ updated: 2026-12-15
 **Verification target:** pnpm --filter @tongdontv/admin test && typecheck && lint && build exit 0.
 **Done when:** Verification passes and .specs/state/completed/TASK-114.md records evidence.
 **Budget:** Active effort 2h (confidence: high) - max_iterations: 3 - escalate_if: Existing tests assert old pixel values that encode the bad spacing
+
+### TASK-115: Desktop Page Layout Sync — Widget Studio pages linked to Desktop pages, blank included (`CR-046`)
+**Slice:** S-010   **Lane:** flutter-desktop + web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-008 · DR-002 · DR-006
+**Objective:** Make Admin `App Experience > Widget Studio` the source of truth for Desktop page layouts. (1) Desktop (`applications/flutter/desktop/**`): resolve a page as **linked** when its `platform=desktop` bootstrap returns a published config (`page.id != null` / `status == "published"`, exact-`desktop` preferred over `all` by the backend resolver); linked pages render exactly the authored sections in order — including a published page with zero widgets, which renders a calm empty state (`desktop-linked-blank-page`) instead of the native template. Draft or missing pages keep the native template fallback so unlinked pages never regress. The existing `live_tv_guide` opt-in and built-in Live TV takeover for placeholder starters stay intact. (2) Admin (`applications/web/admin/src/lib/experience-helpers.ts` only): `DEFAULT_STARTER_PAGES` Movies/TV Shows/Videos platform `web` → `all` so starter layouts published from App Experience match Desktop bootstrap; no Admin UI, endpoint, DTO, or schema changes.
+**Depends on:** TASK-077, TASK-091, TASK-092, TASK-104, TASK-105
+**Required capabilities:** flutter, frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-046`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_app.dart` (`_authoredSections`, `_resolveSections`, `_buildPageView` Live-TV takeover), `applications/flutter/desktop/lib/src/desktop_experience.dart` (fallback templates), `packages/flutter/networking/lib/src/models.dart` (`ExperiencePageDto.id/status`), `applications/web/admin/src/lib/experience-helpers.ts` (`DEFAULT_STARTER_PAGES`), backend resolver `getExperienceConfig` (exact platform beats `all`, published-only for bootstrap).
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`, `applications/web/admin/src/lib/experience-helpers.ts`, `applications/web/admin/tests/**`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-115.md`
+  - EXCLUDED: `applications/backend/**`, `applications/web/frontend/**`, `applications/flutter/mobile/**`, `applications/tv/**`, `packages/**`, `e2e/**`, `infrastructure/**`
+**Tests first:** Desktop widget tests — published-blank page (`id` set, `sections: []`) renders `desktop-linked-blank-page` and none of the template fallback section ids; published page with one authored rail renders exactly that rail; draft/missing bootstrap keeps the template fallback; Live TV starter placeholder behaviour unchanged. Admin test asserting every `DEFAULT_STARTER_PAGES` entry targets `all` or `desktop` (Desktop-visible). Keep the existing desktop suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` and `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exit 0 (pre-existing unrelated failures documented); `bash .specs/tools/specs.sh check` clean; `specs.sh scope TASK-115` OK.
+**Done when:** Verification passes, a live check shows a published blank Desktop page rendering the linked empty state and appearing sections after publish, and `.specs/state/completed/TASK-115.md` records evidence.
+**Budget:** Active effort 2h (confidence: high) · max_iterations: 3 · escalate_if: a linked-page signal needs a contract change, or the Live TV takeover regresses
+**Review required:** no   **Risk:** low
 **Review required:** yes   **Risk:** low

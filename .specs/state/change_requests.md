@@ -1028,3 +1028,22 @@ Options: A (token-driven CSS polish in Admin only) | B (redesign shell layout) |
 Recommended: A - fixes the cramped/overflow issues while preserving the approved 3-level shell and CR-038 density.
 Decision: Human project owner (2026-12-23, "Admin only"), Option A approved.
 Outcome: Implemented under `TASK-114`.
+
+## CR-046: Desktop Page Layout Sync — Widget Studio pages linked to Desktop pages, blank included (`TASK-115`)
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261223-210837   Date: 2026-12-23   Raised from: human ("Synchronization of Desktop Page Layouts from Admin Panel Page Builder — implement the Layout sync design from App Experience > Widget Studio to Respective Desktop Pages, even if blank start linking")
+Change:
+1. Desktop (`applications/flutter/desktop/**`): a page is **linked** when bootstrap returns a published config for `platform=desktop` (exact or `all`) — identified by `page.id`/`status == "published"` already present in the DTO, no contract change. Linked pages render **exactly** the Admin sections, including zero sections (blank linked page shows a calm empty state keyed `desktop-linked-blank-page`, never the native template). Draft/unpublished or missing pages keep the native template fallback. Publishing a blank Admin page therefore starts linking immediately; adding widgets in Widget Studio + Publish flows to Desktop on next load (no app restart; cache keyed by slug already revalidates on navigate).
+2. Admin (`applications/web/admin/src/lib/experience-helpers.ts`): the `DEFAULT_STARTER_PAGES` for Movies/TV Shows/Videos change platform `web` → `all` so the starter layouts published from App Experience are visible to Desktop (`all` matches `platform=desktop` in the backend resolver); the Studio page-platform picker already offers Desktop. No new endpoints, DTOs, or schema.
+Why: Today `_resolveSections` treats "published but blank" identically to "not published" (both have no sections), silently substituting the native template — so a blank Widget Studio page never links, and starter pages seeded as `web` are invisible to Desktop bootstrap. The owner direction is to start linking even when blank.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002, DR-006
+  Slices and tasks: adds `TASK-115` (S-010, depends on TASK-077, TASK-091, TASK-092, TASK-104, TASK-105); no existing callbacks/routes change
+  Contracts and ADRs: none — `page.id`/`status` already in `HomeExperienceDto`/`ExperiencePageDto`; no OpenAPI/schema change
+  Tests: Desktop widget tests (published-blank linked → empty state, no template heroes; published-with-widgets → exactly authored; draft/missing → template fallback retained; Live TV guide opt-in unchanged); Admin helper assertion that every starter page targets a platform matching desktop (`all`/`desktop`)
+  Effort / schedule / risk: ~2h, low risk (resolution predicate + empty state; template fallback preserved for unlinked pages)
+Options: A (link on published identity, blank included; template only when unlinked) | B (link only when sections non-empty — status quo) | C (new `isLinked` bootstrap field)
+Recommended: A — uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
+Decision: Human project owner (2026-12-23, request above), Option A approved.
+Outcome: Implementing under `TASK-115`.
