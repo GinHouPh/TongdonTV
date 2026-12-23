@@ -1703,6 +1703,24 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
 **Review required:** no   **Risk:** low
 
+### TASK-093: Astral-Style Desktop Main Hero Banner Redesign (`main_banner`/`hero_banner`) (`CR-031`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, restyle `_DesktopHeroBanner` to the owner's Astral reference: details area with a large outlined two-digit index number beside the bold headline, a meta line (maturity/type pills + `Genre: …` from the section `genres` when authored; star icons only from a real score — none exists in the frozen DTO, so none render), and exactly the Watch CTA + More Info actions (NO session schedule, NO book-session button). Make the hero a slider over the bound items (`maxItems` cap): numbered portrait poster cards (two-digit number above card, title label below) plus circular prev/next pagination buttons on the backdrop; selecting a card/button wraps prev/next and re-targets backdrop/number/copy/actions to that item (Admin headline/subheadline/ctaLabel/ctaHref/artworkUrl overrides still win when authored). Hidden slider when <2 items; no `Today`/`Tomorrow` or top section headers in the hero. Preserve leading full-viewport vs non-leading framed sizing, the artwork/mock/placeholder backdrop chain (per active item), every other Desktop renderer, fallback pages, auth/profile/playback flows, DTO and contracts. No backend/shared/Web changes (per-title `genres` hydration gap is a documented follow-up).
+**Depends on:** TASK-092
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-031`)
+**Context pack:** Desktop-only series; TASK-089/090 Web parked. Current `_DesktopHeroBanner` is stateless, first-item only, eyebrow + pills + synopsis + actions (CR-030 rules must be preserved: contextual `Watch {title}` → `/watch/{id}`). Reference image: `uploads/image-4.webp` (owner-supplied). Fallback page builders (`desktop_experience.dart`) emit heroes with 0–1 items, so the redesign must degrade gracefully; existing tests assert leading-hero rects (1400×900 @1400×900) and `desktop-hero-*`/`desktop-cta-*`/`desktop-hero-info-*` keys.
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `desktop_main_hero_test.dart`: number marker per active item, genre line from section genres, card selection switching copy/actions, prev/next wrap-around, no schedule/book strings, single/no-item heroes hide the slider; keep the existing suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the Astral-style hero rendering Admin content, and `.specs/state/completed/TASK-093.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 2 · escalate_if: fallback layout regression or missing artwork for active items
+**Review required:** no   **Risk:** low
+
 
 
 

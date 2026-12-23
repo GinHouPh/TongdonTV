@@ -571,6 +571,28 @@ Recommended: A
 Decision: Human project owner said `"Now Main Hero Banner for Desktop"` on 2026-12-19.
 Outcome: Approved; queued as `TASK-092` on `agent/xx-20261219-120000` (stacked after TASK-091).
 
+## CR-031: Desktop Main Hero Banner Astral-Style Redesign (`TASK-093`)
+
+Status: approved
+Class: technical
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-24   Raised from: human design reference (attached cinema-hero screenshot: big outlined index number + bold two-line title, star/genre meta line, Watch + More actions, numbered portrait poster slider with prev/next pagination)
+Change:
+1. Restyle `_DesktopHeroBanner` (`main_banner`/`hero_banner`) details area to the reference: large outlined two-digit index number beside a bold headline (two-digit = active item index + 1, e.g. `01`; falls back to `01` for the single-title hero), then a meta line with maturity pill(s) and — when the bound title carries real genres — `Genre: A, B, C` text. Star icons render only when a real score exists (the frozen DTO has no score field today, so the line shows pills + genres only; no invented ratings). Keep exactly two actions: the contextual/Admin Watch CTA (`desktop-cta-*`) and More Info (`desktop-hero-info-*`). Explicitly NO session schedule chips and NO book/session button.
+2. Turn the hero into a slider over the section's bound items (capped by `maxItems`): selecting a numbered portrait poster card (number above card + title label below, reference card layout) or the prev/next pagination buttons re-targets the backdrop, number, copy and actions to that item. Prev/next wrap around; arrow keys on a focused card also move. No `Today`/`Tomorrow` headers and no section-title top header inside the hero.
+3. Promote the section's `genres` list, when present, as the hero genre line when the active title carries none. Backend experience hydration currently drops per-title `genres` (`toTitleSummaryDto` in `content.service.ts`); adding them there is a separate backend change surfaced as a follow-up, out of scope here.
+4. Preserve: leading full-viewport sizing vs non-leading framed sizing, `artworkUrl` → mock banner → placeholder backdrop chain (now per active item), Admin override rules from CR-030 (Admin headline/subheadline/label/href/artwork win when authored; note the number/slider still follow the active bound item), all other Desktop renderers/flows, DTO and contracts. Slider is hidden when fewer than 2 items are bound.
+Why: Owner supplied the reference and asked for its design preferences on the Desktop Main Hero Banner: font/title layout with the number marker, ratings/genres line, Watch kept, More kept, no session schedule, no book-session; slider exactly as the numbered card layout with the pagination buttons, without the `Tomorrow` text or top headers.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-093` in `S-010` (Desktop widget series, stacked after TASK-092)
+  Contracts and ADRs: none; renderer-internal over the frozen DTO. Known data gap (follow-up, not this task): experience hydration + `TitleSummaryDto` carry no per-title `genres`/score.
+  Tests: Extend `desktop_main_hero_test.dart` (number marker, genre line from section genres, slider card selection + prev/next wrap, no schedule/book strings, single-item hides slider) + full Desktop suite regression (leading-hero rect assertions, fallback heroes)
+  Effort / schedule / risk: 1–2h in 1 task, low-medium risk (hero becomes stateful; fallback-page builders bind single/few items so layout must degrade gracefully)
+Options: A (stateful Astral-style hero + numbered card slider + pagination in `desktop_renderer.dart`) | B (static details-area restyle only, slider stays a separate rail)
+Recommended: A
+Decision: Human project owner supplied the reference with explicit preferences on 2026-12-24.
+Outcome: Approved; queued as `TASK-093` on `agent/xx-20261219-120000` (stacked after TASK-092).
+
 ## Closed change requests
 
 <!-- Keep for the audit trail. -->
