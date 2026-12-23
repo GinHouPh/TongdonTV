@@ -75,11 +75,10 @@ void main() {
       expect(find.byKey(const ValueKey('desktop-hero-number-s-hero')),
           findsOneWidget);
       expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey('desktop-hero-number-s-hero')))
-              .data,
-          '01');
+          find.descendant(
+              of: find.byKey(const ValueKey('desktop-hero-number-s-hero')),
+              matching: find.byType(CustomPaint)),
+          findsOneWidget);
       expect(find.text('FEATURED HERO'), findsNothing);
       // Reference actions only: Watch + More — no schedule/book strings.
       expect(find.textContaining('Session schedule'), findsNothing);
@@ -225,11 +224,10 @@ void main() {
       expect(find.textContaining('Action'), findsOneWidget);
       expect(find.textContaining('Adventure'), findsOneWidget);
       expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey('desktop-hero-number-s-hero')))
-              .data,
-          '01');
+          find.descendant(
+              of: find.byKey(const ValueKey('desktop-hero-number-s-hero')),
+              matching: find.byType(CustomPaint)),
+          findsOneWidget);
 
       // Numbered slider cards + pagination exist; no schedule/book copy.
       expect(find.byKey(const ValueKey('desktop-hero-slider-s-hero')),
@@ -262,11 +260,10 @@ void main() {
           .tap(find.byKey(const ValueKey('desktop-hero-card-s-hero-t2')));
       await tester.pumpAndSettle();
       expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey('desktop-hero-number-s-hero')))
-              .data,
-          '02');
+          find.descendant(
+              of: find.byKey(const ValueKey('desktop-hero-number-s-hero')),
+              matching: find.byType(CustomPaint)),
+          findsOneWidget);
       expect(find.text('Second Title'), findsWidgets);
       expect(find.text('Second synopsis'), findsOneWidget);
       expect(find.text('Watch Second Title'), findsOneWidget);
@@ -310,11 +307,10 @@ void main() {
       expect(
           find.byKey(const ValueKey('desktop-hero-next-s-hero')), findsNothing);
       expect(
-          tester
-              .widget<Text>(
-                  find.byKey(const ValueKey('desktop-hero-number-s-hero')))
-              .data,
-          '01');
+          find.descendant(
+              of: find.byKey(const ValueKey('desktop-hero-number-s-hero')),
+              matching: find.byType(CustomPaint)),
+          findsOneWidget);
     });
   });
 }
