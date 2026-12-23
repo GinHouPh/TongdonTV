@@ -330,6 +330,20 @@ List<DesktopNavEntry> buildDesktopNavigation(
   return fallback ?? defaultDesktopNavigation();
 }
 
+/// Whether an Admin Widget Studio page is **linked** to Desktop: bootstrap
+/// returned a published config for this slug/platform (exact `desktop`
+/// preferred over `all` by the backend resolver). A linked page is
+/// authoritative even when it has zero widgets — publishing blank in Admin
+/// starts the link immediately (CR-046). Draft/missing pages are unlinked and
+/// keep the native template fallback. Older payloads without an id fall back
+/// to the published status.
+bool desktopPageIsLinked(ExperienceBootstrapDto? bootstrap) {
+  if (bootstrap == null) return false;
+  final page = bootstrap.page;
+  if (page.id != null && page.id!.isNotEmpty) return true;
+  return page.status == 'published';
+}
+
 /// Whether the header shows Admin logo text beside the round logo mark.
 /// Admin's `rectangle` logoShape is the wide wordmark variant; `square` is the
 /// compact mark-only variant. Without Admin header data Desktop shows its
