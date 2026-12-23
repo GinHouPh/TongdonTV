@@ -592,53 +592,27 @@ Recommended: A
 Decision: Human project owner said `"Now Main Hero Banner for Desktop"` on 2026-12-19.
 Outcome: Approved; queued as `TASK-092` on `agent/xx-20261219-120000` (stacked after TASK-091).
 
-## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
+## CR-031: Desktop Main Hero Banner Astral-Style Redesign (`TASK-093`)
 
 Status: approved
 Class: technical
-Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (Content Studio Improvement: delete action + bulk delete, remove Archive, separate Movies/TV Shows/Live TV/Videos/Shorts libraries with per-media navigation, `Content Studio > Import` menu with TMDB/OMDb/CSV import wizards reworking the CR-031 import card)
-Decisions confirmed by human owner 2026-12-19:
-- Library mapping reuses existing `TitleType` values plus one new `live_tv` type: Movies=`movie`, TV Shows=`series|season|episode`, Live TV=`live_tv`, Videos=`trailer|audio` (+ any unmapped types), Shorts=`short`.
-- Delete = hard delete of the title row (assets/territory-right links removed), guarded: published titles must be unpublished first (`409 ERR_CONFLICT`); UI confirm dialog. Archive action/transition is removed from the Admin UI (backend `archived` enum value retained for one release to avoid breaking stored rows; no UI affordance).
-- One parameterized library/edit page implementation driven by a per-media config (columns/fields per media), not ten duplicated pages.
-- CSV import is server-side: wizard uploads CSV → server validates rows → creates drafts → per-row results.
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-24   Raised from: human design reference (attached cinema-hero screenshot: big outlined index number + bold two-line title, star/genre meta line, Watch + More actions, numbered portrait poster slider with prev/next pagination)
 Change:
-1. Backend (`TASK-094`, Content module + services + shared models/client + OpenAPI): add `live_tv` to `TitleType` (shared models, OpenAPI enum, DB check constraint via migration if one exists); `GET /admin/titles` gains a `type` query filter (repeatable/comma-separated, OR semantics) so libraries can be server-filtered; add `DELETE /admin/titles/:id` (hard delete, published-guard `409`, audited) and `POST /admin/titles/bulk-delete` (`{ ids: uuid[] }`, per-id results, audited as one action); add `POST /admin/titles/import/csv` accepting `{ rows: TitleWrite[] }` (max 500 rows) that reuses the create path and returns per-row `{ index, slug, status: "created" | "error", error? }` without aborting the batch. DTOs + client methods + OpenAPI operations (`adminDeleteTitle`, `adminBulkDeleteTitles`, `adminImportTitlesCsv`) covered in `openapi.test.ts`.
-2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each → its library route) and Import (→ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
-3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` — `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
-4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source → search → results → confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker → parse/preview (client-side parse of the file only; no keys involved) → column sanity check → submit rows to `adminImportTitlesCsv` → per-row results panel. The CR-031 card is removed from `/content`.
-Why: the single mixed Content Library forces tedious manual type filtering for every media workflow; operators think in Movies/TV/Live/Videos/Shorts. Archive is unused (unpublish + delete covers the lifecycle), and bulk CSV/metadata import is the standard catalog-seeding workflow.
+1. Restyle `_DesktopHeroBanner` (`main_banner`/`hero_banner`) details area to the reference: large outlined two-digit index number beside a bold headline (two-digit = active item index + 1, e.g. `01`; falls back to `01` for the single-title hero), then a meta line with maturity pill(s) and — when the bound title carries real genres — `Genre: A, B, C` text. Star icons render only when a real score exists (the frozen DTO has no score field today, so the line shows pills + genres only; no invented ratings). Keep exactly two actions: the contextual/Admin Watch CTA (`desktop-cta-*`) and More Info (`desktop-hero-info-*`). Explicitly NO session schedule chips and NO book/session button.
+2. Turn the hero into a slider over the section's bound items (capped by `maxItems`): selecting a numbered portrait poster card (number above card + title label below, reference card layout) or the prev/next pagination buttons re-targets the backdrop, number, copy and actions to that item. Prev/next wrap around; arrow keys on a focused card also move. No `Today`/`Tomorrow` headers and no section-title top header inside the hero.
+3. Promote the section's `genres` list, when present, as the hero genre line when the active title carries none. Backend experience hydration currently drops per-title `genres` (`toTitleSummaryDto` in `content.service.ts`); adding them there is a separate backend change surfaced as a follow-up, out of scope here.
+4. Preserve: leading full-viewport sizing vs non-leading framed sizing, `artworkUrl` → mock banner → placeholder backdrop chain (now per active item), Admin override rules from CR-030 (Admin headline/subheadline/label/href/artwork win when authored; note the number/slider still follow the active bound item), all other Desktop renderers/flows, DTO and contracts. Slider is hidden when fewer than 2 items are bound.
+Why: Owner supplied the reference and asked for its design preferences on the Desktop Main Hero Banner: font/title layout with the number marker, ratings/genres line, Watch kept, More kept, no session schedule, no book-session; slider exactly as the numbered card layout with the pagination buttons, without the `Tomorrow` text or top headers.
 Impact analysis:
-  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
-  Slices and tasks: Adds `TASK-094` (backend) → `TASK-095` (nav) → `TASK-096` (libraries) → `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
-  Contracts and ADRs: additive OpenAPI ops; `live_tv` added to `TitleType` enum (additive); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PRs
-  Tests: failing-first backend tests (type filter, delete guard/audit, bulk-delete partial results, CSV row results + cap), Admin nav tests, library tests (per-media filter/delete/bulk/axe), wizard tests (TMDb/OMDb/CSV flows, axe)
-  Effort / schedule / risk: ~6-8h across 4 tasks, medium risk (route restructure touches many existing Admin links/tests; mitigated by keeping `/content` and `/content/[id]` URLs stable)
-Options: A (parameterized pages + server-side CSV + hard delete with guard) | B (fully separate pages per media, client-side CSV, soft delete)
-Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
-Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
-Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
-
-## CR-034: Automated WF-001 Scheduled Publish & Rights-Expiry Worker (`TASK-099`)
-Status: proposed
-Class: technical
-Proposed by: builder/xx-20261220-065041   Date: 2026-12-20   Raised from: human review of WF-001 pending implementation (gaps: `scheduled → published` automation, rights-window expiry unpublish)
-Change:
-1. New worker module `applications/backend/workers/media/publish_scheduler.ts` (exported via `media/index.ts`): a periodic sweep (default every 60s, injectable clock + interval for tests) that (a) promotes `scheduled` titles whose `publish_at <= now` to `published` **only when the server-side publish blockers still pass at fire time** (ready `video_source` asset, primary artwork, at least one active allowed territory right — reuses `evaluatePublishBlockers` semantics), and (b) unpublishes `published` titles whose territory rights have all expired (no currently-active allowed right), moving them to `draft` (the code's existing unpublished-equivalent; no `unpublished` enum/migration in this task).
-2. Every automatic transition writes an append-only `audit_events` row (`actor_role = 'system'`, action `cms.title.transition`, metadata `{ fromStatus, toStatus, reason: 'scheduled_publish' | 'rights_expired', blockers? }`) per DR-004; skipped promotions (blockers reappeared) are logged, not silently dropped.
-3. Transitions are conditional/optimistic (`WHERE editorial_status = <expected>`), version-bumped, and idempotent: a re-run over already-transitioned titles is a no-op. Consumer visibility remains read-side (`isTitleVisibleToConsumer`) so a missed sweep never leaks content.
-4. Postgres + in-memory repositories mirroring `transcode_worker.ts` patterns (`PostgresClient` pool, `createRedactedLogger`, Zod-validated config); standalone entrypoint script pattern follows the existing workers package (no new dependencies).
-Why: WF-001/domain_rules require `scheduled → published` at `publish_at` and rights-expiry unpublish (`published → unpublished` on expiry), but no scheduler exists: scheduled titles never formally publish and expired-rights titles stay `published` indefinitely (hidden read-side only). `implementation/backend_guide.md` already anticipates a "scheduled publish/expiry" worker.
-Impact analysis:
-  Requirements/stories: CAP-003, US-005, DR-002, DR-004
-  Slices and tasks: Adds `TASK-099` (new lane `media-publishing`, depends on TASK-014); no existing task scope changes
-  Contracts and ADRs: none — no API, schema, status-enum, or DTO change; `unpublished` enum introduction and tightening `review → published` remain separate follow-ups (noted, not silently changed)
-  Tests: failing-first Vitest in `publish_scheduler.test.ts` (due promotion, blocker-recheck skip + audit, expiry unpublish, partial-rights still-active no-op, idempotent re-run, audit rows, in-memory repo parity); workers package test/typecheck/lint/build
-  Effort / schedule / risk: ~1.5-2h in 1 task, low risk (additive worker; read-side visibility unchanged; conditional updates prevent double-transition)
-Options: A (dedicated scheduler worker with blocker re-check + audit, `published → draft` on expiry) | B (lazy read-side only, status quo) | C (full `unpublished` enum + migration now)
-Recommended: A — closes the WF-001 automation gap without a contract migration; C can follow as its own CR
-Decision: Human project owner said "proceed" on 2026-12-20 after the WF-001 pending-implementation review identified this as the highest-value gap.
-Outcome: Proposed; queued as `TASK-099` under session `xx-20261220-065041`.
+  Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-093` in `S-010` (Desktop widget series, stacked after TASK-092)
+  Contracts and ADRs: none; renderer-internal over the frozen DTO. Known data gap (follow-up, not this task): experience hydration + `TitleSummaryDto` carry no per-title `genres`/score.
+  Tests: Extend `desktop_main_hero_test.dart` (number marker, genre line from section genres, slider card selection + prev/next wrap, no schedule/book strings, single-item hides slider) + full Desktop suite regression (leading-hero rect assertions, fallback heroes)
+  Effort / schedule / risk: 1–2h in 1 task, low-medium risk (hero becomes stateful; fallback-page builders bind single/few items so layout must degrade gracefully)
+Options: A (stateful Astral-style hero + numbered card slider + pagination in `desktop_renderer.dart`) | B (static details-area restyle only, slider stays a separate rail)
+Recommended: A
+Decision: Human project owner supplied the reference with explicit preferences on 2026-12-24.
+Outcome: Approved; queued as `TASK-093` on `agent/xx-20261219-120000` (stacked after TASK-092).
 
 ## Closed change requests
 
