@@ -23,6 +23,7 @@ coverage/
 .flutter-plugins
 .flutter-plugins-dependencies
 build/
+**/flutter/ephemeral/
 
 # Rust
 target/
@@ -42,6 +43,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+*.iml
 
 # Logs
 *.log
