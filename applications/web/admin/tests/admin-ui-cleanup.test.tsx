@@ -304,6 +304,10 @@ describe("CR-038 Admin UI cleanup", () => {
     );
 
     const toolbox = await screen.findByTestId("exp-widget-toolbox");
+    expect(screen.getByRole("heading", { name: "Widget Studio" })).toBeInTheDocument();
+    expect(screen.queryByText("3-Pane Widget Studio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Page Context & Target Bar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Back to Pages/i })).not.toBeInTheDocument();
     expect(screen.getByText("Widget Toolbox")).toBeInTheDocument();
     expect(screen.getByText("Widget Properties")).toBeInTheDocument();
     expect(screen.getByText(/Widget Stack/)).toBeInTheDocument();

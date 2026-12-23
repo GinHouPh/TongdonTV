@@ -1,20 +1,3 @@
----
-tier: 5
-role: canonical-task-definitions
-depends-on: execution/milestones.md · domain/user_stories.md · architecture/module_map.md · all Tier 4 guides
-feeds-into: execution/dependency_graph.md · coordination/task_board.md (derived) · state/traceability.md
-owner: AI-generated in P6 · human-approved at Gate G3
-updated: 2026-12-15
----
-
-# Task definitions
-
-> AI instruction: This file holds task **definitions only** (no live status). Build-mode agents claim tasks via `bash .specs/tools/specs.sh claim TASK-NNN SESSION` after Gate G3 (`baseline/v1`). Work strictly inside `Scope boundary` (`INCLUDED`). All specs under `.specs/**` are immutable during Build mode.
-
----
-
-## Slice S-000 — Walking skeleton
-
 ### TASK-001: Initialize monorepo skeleton, root configs, `.gitignore`, and local Docker dependencies
 **Slice:** S-000   **Lane:** platform (Antigravity)   **Complexity:** M
 **Governs:** CAP-001 · US-001 · DR-006
@@ -1410,7 +1393,6 @@ updated: 2026-12-15
 **Budget:** Active effort 4-6h (confidence: medium) · max_iterations: 3 · escalate_if: the live test environment cannot publish a deterministic Mobile page without modifying frozen contracts or using production credentials.
 **Review required:** yes   **Risk:** medium
 
-
 ### TASK-077: Redesign Flutter Desktop Shell and Render Admin-authored App Experience Pages (CR-022)
 **Slice:** S-009   **Lane:** flutter-desktop   **Complexity:** L
 **Governs:** CAP-006, US-008, DR-002, DR-005, DR-006
@@ -1721,24 +1703,6 @@ updated: 2026-12-15
 **Budget:** Active effort 2h (confidence: medium) · max_iterations: 3 · escalate_if: CSV shape needs columns beyond TitleWrite fields
 **Review required:** no   **Risk:** medium
 
-### TASK-093: TMDb & OMDb Metadata Import Into Content Studio (`CR-031`)
-**Slice:** S-010   **Lane:** content-import   **Complexity:** M
-**Governs:** CAP-003 · US-004 · US-005 · DR-001 · DR-004 · DR-005 · NFR-A11Y-001
-**Objective:** Add server-proxied TMDb/OMDb metadata import to Content Studio: `POST /api/v1/admin/titles/import/search` + `POST /api/v1/admin/titles/import` in the backend Content module (EDITOR_ROLES, audited; keys resolved from env `TMDB_API_KEY`/`OMDB_API_KEY` then encrypted provider config `metadata_tmdb`/`metadata_omdb`; draft creation reuses `adminCreateTitle`), import DTOs + client methods in `packages/react/shared_models/**` + `packages/react/api_client/**`, additive OpenAPI operations, and an "Import Metadata" card (source toggle, search, results, import-as-draft, IMDb-id lookup) on the Admin `/content` page. Keys never reach the browser, DTOs, logs, or error bodies (`DR-005`); missing/upstream-failing key ⇒ redacted `503 ERR_PROVIDER_UNAVAILABLE`.
-**Depends on:** TASK-040, TASK-055
-**Required capabilities:** backend, frontend, testing
-**Execution mode:** ai_executable
-**Spec refs:** `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-031`), `implementation/infrastructure.md`
-**Context pack:** Existing patterns to reuse: `ContentController/Service` + `parseWithSchema` + `AppError` (`content.controller.ts`), `requireRole`/audit (`content.service.ts`), encrypted provider configs via `@tongdontv/services/identity` (`decryptSecret`, `APP_ENCRYPTION_KEY`), admin client (`createAdminApiClient`), Content Studio page state/toasts (`applications/web/admin/src/app/content/page.tsx`). Import creates `draft` titles only; slug uniqueness is enforced by the existing create path (`409` surfaces as a toast).
-**Scope boundary:**
-  - INCLUDED: `applications/backend/api/src/modules/content/**`, `applications/backend/services/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `packages/shared/api_contracts/**`, `applications/web/admin/**`, `.env.example`
-  - EXCLUDED: `applications/web/frontend/**`, `applications/flutter/**`, `applications/tv/**`, `native/**`, `e2e/**`
-**Tests first:** Failing-first Vitest with stubbed upstream fetch: backend search/import mapping (TMDb movie+tv, OMDb title+IMDb id, missing-key `503`, upstream `503`, no-match `404`, RBAC `403`, create-draft payload), shared-models/api_client method coverage, Admin import card flow + `0` axe-core violations; `openapi.test.ts` extended for the two operations.
-**Verification target:** `pnpm --filter @tongdontv/api test && typecheck && lint && build && pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/react-shared-models test && pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
-**Done when:** Verification target passes, specs.sh scope reports zero out-of-scope files, and `.specs/state/completed/TASK-093.md` is merged.
-**Budget:** Active effort 3-4h (confidence: medium) · max_iterations: 3 · escalate_if: upstream API shape differs from stubbed fixtures or a test must be weakened
-**Review required:** no   **Risk:** medium
-
 ### TASK-090: Build Reusable Main Card Slider Component for Web (`main_card_slider`/`hero_carousel`) with Consumer Web SDUI Renderer & Admin Preview (`CR-028`)
 **Slice:** S-010   **Lane:** web-design-system   **Complexity:** M
 **Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
@@ -1793,23 +1757,23 @@ updated: 2026-12-15
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: fallback-page sizing regression or CTA routing change
 **Review required:** no   **Risk:** low
 
-### TASK-100: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup (`CR-033`)
-**Slice:** S-011   **Lane:** platform (devops)   **Complexity:** S
-**Governs:** CAP-001 · DR-005 · DR-006
-**Objective:** Return `main` to a green CI baseline by (a) adding the missing `Depends on` edges for every pair of tasks whose `INCLUDED` scopes are identical (`TASK-077` → `TASK-027`; `TASK-080` → `TASK-060`, `TASK-065`, `TASK-070`, `TASK-072`), (b) deleting the unused `TITLE_COLUMNS` constant in `content.repository.ts`, (c) pinning `pnpm.overrides.postcss` to `>=8.5.23` in the root manifest and regenerating the lockfile so all four open `postcss` advisories resolve, and (d) removing the 13 `.specs/coordination/claims/*.claim.md` artifacts that were wrongly merged into `main` (protocol §3.3). No application behaviour may change.
-**Depends on:** —
-**Required capabilities:** devops, backend, testing
+### TASK-093: Astral-Style Desktop Main Hero Banner Redesign (`main_banner`/`hero_banner`) (`CR-031`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-008 · DR-002 · DR-006 · NFR-A11Y-001
+**Objective:** In `applications/flutter/desktop/**` only, restyle `_DesktopHeroBanner` to the owner's Astral reference: details area with a large outlined two-digit index number beside the bold headline, a meta line (maturity/type pills + `Genre: …` from the section `genres` when authored; star icons only from a real score — none exists in the frozen DTO, so none render), and exactly the Watch CTA + More Info actions (NO session schedule, NO book-session button). Make the hero a slider over the bound items (`maxItems` cap): numbered portrait poster cards (two-digit number above card, title label below) plus circular prev/next pagination buttons on the backdrop; selecting a card/button wraps prev/next and re-targets backdrop/number/copy/actions to that item (Admin headline/subheadline/ctaLabel/ctaHref/artworkUrl overrides still win when authored). Hidden slider when <2 items; no `Today`/`Tomorrow` or top section headers in the hero. Preserve leading full-viewport vs non-leading framed sizing, the artwork/mock/placeholder backdrop chain (per active item), every other Desktop renderer, fallback pages, auth/profile/playback flows, DTO and contracts. No backend/shared/Web changes (per-title `genres` hydration gap is a documented follow-up).
+**Depends on:** TASK-092
+**Required capabilities:** flutter, testing
 **Execution mode:** ai_executable
-**Spec refs:** `coordination/protocol.md` (§3.3 claim branches, §4 scope enforcement, §7 merge authority), `implementation/infrastructure.md` (CI/CD gates), `state/change_requests.md` (`CR-033`)
-**Context pack:** Verified failing gates on trunk: `specs.sh check --strict` (17 identical-scope pairs), `pnpm run lint` (unused `TITLE_COLUMNS`), `pnpm audit --prod --audit-level=high` (2 high + 2 moderate `postcss` via `next`, patched at `>=8.5.23`). The two red admin harness tests are deliberately out of scope; they belong to `TASK-099` because `applications/web/admin/**` is claimed by `TASK-088`. Do not weaken or skip any check; do not touch `.specs/tools/specs.sh`.
+**Spec refs:** `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/change_requests.md` (`CR-031`)
+**Context pack:** Desktop-only series; TASK-089/090 Web parked. Current `_DesktopHeroBanner` is stateless, first-item only, eyebrow + pills + synopsis + actions (CR-030 rules must be preserved: contextual `Watch {title}` → `/watch/{id}`). Reference image: `uploads/image-4.webp` (owner-supplied). Fallback page builders (`desktop_experience.dart`) emit heroes with 0–1 items, so the redesign must degrade gracefully; existing tests assert leading-hero rects (1400×900 @1400×900) and `desktop-hero-*`/`desktop-cta-*`/`desktop-hero-info-*` keys.
 **Scope boundary:**
-  - INCLUDED: `.specs/execution/tasks.md`, `.specs/state/change_requests.md`, `.specs/coordination/claims/**`, `applications/backend/api/src/modules/content/content.repository.ts`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`
-  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `e2e/**`, `packages/**`, `design-evidence/**`, `.specs/tools/**`
-**Tests first:** Re-run `bash .specs/tools/specs.sh check --strict`, `pnpm run lint` and `pnpm audit --prod --audit-level=high` to capture the failures before editing, then prove each goes green after.
-**Verification target:** `bash .specs/tools/specs.sh check --strict`, `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run build` and `pnpm audit --prod --audit-level=high` all exit 0. The two `@tongdontv/admin` harness suites that abort on a duplicate React instance are excluded here by design and are owned by the concurrent admin-lane session; `pnpm -r test` must show only those two known failures and nothing else.
-**Done when:** Trunk gates above are green, `specs.sh scope TASK-098` shows no out-of-scope file, and `.specs/state/completed/TASK-098.md` is merged.
-**Budget:** Active effort 1–2h (confidence: high) · max_iterations: 3 · escalate_if: the `postcss` override breaks `next build`
-**Review required:** yes   **Risk:** low
+  - INCLUDED: `applications/flutter/desktop/**`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`, `e2e/**`, `.specs/**`
+**Tests first:** Extend `desktop_main_hero_test.dart`: number marker per active item, genre line from section genres, card selection switching copy/actions, prev/next wrap-around, no schedule/book strings, single/no-item heroes hide the slider; keep the existing suite green.
+**Verification target:** `flutter analyze --fatal-infos lib test && flutter test` in `applications/flutter/desktop` exits 0 (plus Windows debug build when available).
+**Done when:** Desktop analyze/tests pass, a live desktop preview shows the Astral-style hero rendering Admin content, and `.specs/state/completed/TASK-093.md` is merged.
+**Budget:** Active effort 2h (confidence: medium) · max_iterations: 2 · escalate_if: fallback layout regression or missing artwork for active items
+**Review required:** no   **Risk:** low
 
 ### TASK-098: Standalone New Title page and import workflow fixes (`CR-032` follow-up)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** S
@@ -1828,6 +1792,42 @@ updated: 2026-12-15
 **Done when:** Works on `main` and `.specs/state/completed/TASK-098.md` is merged.
 **Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
 **Review required:** no   **Risk:** low
+
+### TASK-099: Separate List, Edit and Import surfaces; resolve WF-001 menu (`CR-032` follow-up)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-003 · US-004 · DR-002
+**Objective:** Make every Content Studio library route list-only, move the import wizards onto a dedicated `/content/import-wizard` route with its own library switcher and `?source=tmdb|omdb|csv` preselection, redirect legacy `?section=import` deep-links there, and keep editing on `/content/[id]`.
+**Depends on:** TASK-098
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
+**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-099.md`. Several `/content` suites still assert the pre-split inline import section (see `state/known_issues.md`) and are being repaired separately.
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/src/app/content/import-wizard/**`, `applications/web/admin/src/app/content/page.tsx`
+  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin tests asserting the list-only library page, the import-wizard route, and the legacy deep-link redirects.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
+**Done when:** Works on `main` and `.specs/state/completed/TASK-099.md` is merged.
+**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
+**Review required:** no   **Risk:** low
+
+### TASK-100: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup (`CR-033`)
+**Slice:** S-011   **Lane:** platform (devops)   **Complexity:** S
+**Governs:** CAP-001 · DR-005 · DR-006
+**Objective:** Return `main` to a green CI baseline by (a) adding the missing `Depends on` edges for every pair of tasks whose `INCLUDED` scopes are identical (`TASK-077` → `TASK-027`; `TASK-080` → `TASK-060`, `TASK-065`, `TASK-070`, `TASK-072`), (b) deleting the unused `TITLE_COLUMNS` constant in `content.repository.ts`, (c) pinning `pnpm.overrides.postcss` to `>=8.5.23` in the root manifest and regenerating the lockfile so all four open `postcss` advisories resolve, and (d) removing the 13 `.specs/coordination/claims/*.claim.md` artifacts that were wrongly merged into `main` (protocol §3.3). No application behaviour may change.
+**Depends on:** —
+**Required capabilities:** devops, backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `coordination/protocol.md` (§3.3 claim branches, §4 scope enforcement, §7 merge authority), `implementation/infrastructure.md` (CI/CD gates), `state/change_requests.md` (`CR-033`)
+**Context pack:** Verified failing gates on trunk: `specs.sh check --strict` (17 identical-scope pairs), `pnpm run lint` (unused `TITLE_COLUMNS`), `pnpm audit --prod --audit-level=high` (2 high + 2 moderate `postcss` via `next`, patched at `>=8.5.23`). The two red admin harness tests are deliberately out of scope; they belong to `TASK-099` because `applications/web/admin/**` is claimed by `TASK-088`. Do not weaken or skip any check; do not touch `.specs/tools/specs.sh`.
+**Scope boundary:**
+  - INCLUDED: `.specs/execution/tasks.md`, `.specs/state/change_requests.md`, `.specs/coordination/claims/**`, `applications/backend/api/src/modules/content/content.repository.ts`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `e2e/**`, `packages/**`, `design-evidence/**`, `.specs/tools/**`
+**Tests first:** Re-run `bash .specs/tools/specs.sh check --strict`, `pnpm run lint` and `pnpm audit --prod --audit-level=high` to capture the failures before editing, then prove each goes green after.
+**Verification target:** `bash .specs/tools/specs.sh check --strict`, `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run build` and `pnpm audit --prod --audit-level=high` all exit 0. The two `@tongdontv/admin` harness suites that abort on a duplicate React instance are excluded here by design and are owned by the concurrent admin-lane session; `pnpm -r test` must show only those two known failures and nothing else.
+**Done when:** Trunk gates above are green, `specs.sh scope TASK-098` shows no out-of-scope file, and `.specs/state/completed/TASK-098.md` is merged.
+**Budget:** Active effort 1–2h (confidence: high) · max_iterations: 3 · escalate_if: the `postcss` override breaks `next build`
+**Review required:** yes   **Risk:** low
 
 ### TASK-101: Per-item Categories, Collections, Genres & Tags on every Content Studio item; remove standalone Categories & Collections surface (`CR-036`)
 **Slice:** S-010   **Lane:** web-admin + api   **Complexity:** M
@@ -1865,23 +1865,6 @@ updated: 2026-12-15
 **Budget:** Active effort 3h (confidence: medium) · max_iterations: 3 · escalate_if: the genres table conflicts with stored `titles.genres` jsonb values from imports (seed-if-missing strategy covers it)
 **Review required:** no   **Risk:** low-medium
 
-### TASK-099: Separate List, Edit and Import surfaces; resolve WF-001 menu (`CR-032` follow-up)
-**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
-**Governs:** CAP-003 · US-004 · DR-002
-**Objective:** Make every Content Studio library route list-only, move the import wizards onto a dedicated `/content/import-wizard` route with its own library switcher and `?source=tmdb|omdb|csv` preselection, redirect legacy `?section=import` deep-links there, and keep editing on `/content/[id]`.
-**Depends on:** TASK-098
-**Required capabilities:** frontend, testing
-**Execution mode:** ai_executable
-**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-032`)
-**Context pack:** Delivered directly on `main` by the owner's session; this definition was reconstructed from the merged evidence `.specs/state/completed/TASK-099.md`. Several `/content` suites still assert the pre-split inline import section (see `state/known_issues.md`) and are being repaired separately.
-**Scope boundary:**
-  - INCLUDED: `applications/web/admin/src/app/content/import-wizard/**`, `applications/web/admin/src/app/content/page.tsx`
-  - EXCLUDED: `applications/web/frontend/**`, `applications/backend/**`, `packages/**`, `e2e/**`
-**Tests first:** Admin tests asserting the list-only library page, the import-wizard route, and the legacy deep-link redirects.
-**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exits 0.
-**Done when:** Works on `main` and `.specs/state/completed/TASK-099.md` is merged.
-**Budget:** Active effort 1h (confidence: high) · max_iterations: 2 · escalate_if: —
-**Review required:** no   **Risk:** low
 ### TASK-104: Admin Panel UI Cleanup and Improvement (`CR-038`)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** M
 **Governs:** CAP-003 · US-004 · CAP-006
@@ -1899,7 +1882,6 @@ updated: 2026-12-15
 **Done when:** `specs.sh scope TASK-104` shows no CR-038 out-of-scope file (pre-existing WIP noise excluded) and `.specs/state/completed/TASK-104.md` evidence is written.
 **Budget:** Active effort 4h (confidence: medium) · max_iterations: 3 · escalate_if: Button component cannot render icon-only without design-system change (use native icon buttons instead)
 **Review required:** no   **Risk:** low-medium
-
 
 ### TASK-103: WF-001 Scheduled Publish & Rights-Expiry Worker (`CR-034`)
 **Slice:** S-010   **Lane:** media-publishing   **Complexity:** M
@@ -1990,6 +1972,7 @@ updated: 2026-12-15
 **Done when:** Verification passes and \.specs/state/completed/TASK-108.md\ records evidence.
 **Budget:** Active effort 3h (confidence: medium) - max_iterations: 3 - escalate_if: backend/API/schema changes are needed or Live TV taxonomy must be removed from shared taxonomy pages
 **Review required:** yes   **Risk:** low
+
 ### TASK-109: Content Studio routing, taxonomy scope & navigation stability (CR-043)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** M
 **Governs:** CAP-003 - US-004 - CAP-006
@@ -2080,6 +2063,7 @@ updated: 2026-12-15
 **Budget:** Active effort 8h (confidence: medium) - max_iterations: 3 - escalate_if: Hardware Widevine L1 or FairPlay device testing requires physical runners
 **Review required:** yes   **Risk:** medium
 **Review required:** yes   **Risk:** medium
+
 ### TASK-114: Admin Console spacing scale and layout polish (CR-045)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** S
 **Governs:** CAP-006 - US-004 - NFR-A11Y-001
@@ -2115,3 +2099,4 @@ updated: 2026-12-15
 **Budget:** Active effort 2h (confidence: high) · max_iterations: 3 · escalate_if: a linked-page signal needs a contract change, or the Live TV takeover regresses
 **Review required:** no   **Risk:** low
 **Review required:** yes   **Risk:** low
+

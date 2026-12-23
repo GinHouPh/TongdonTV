@@ -330,8 +330,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final password = _passwordController.text;
     final displayName = _displayNameController.text.trim();
     if (email.isEmpty || password.isEmpty || displayName.isEmpty) {
-      setState(() => _registerError =
-          'Enter your display name, email and password.');
+      setState(() =>
+          _registerError = 'Enter your display name, email and password.');
       return;
     }
     setState(() {
@@ -535,9 +535,9 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       }
       List<DesktopLiveChannel>? liveTvChannels;
       final authoredSections = _authoredSections(bootstrap);
-      final needsLiveSchedule =
-          desktopPageKindFor(target.pageSlug) == DesktopPageKind.liveTv ||
-              authoredSections.any((section) => section.type == 'live_tv_guide');
+      final needsLiveSchedule = desktopPageKindFor(target.pageSlug) ==
+              DesktopPageKind.liveTv ||
+          authoredSections.any((section) => section.type == 'live_tv_guide');
       if (needsLiveSchedule) {
         try {
           final schedule = await client.getLiveTvSchedule();
@@ -1001,18 +1001,18 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   List<ExperienceSectionDto> _resolveSections(
       ExperienceBootstrapDto? bootstrap) {
-    final authored = _authoredSections(bootstrap);
-    final template = buildDesktopFallbackSections(
+    // A linked (published) Widget Studio page is authoritative — including a
+    // published blank page with zero sections (CR-046: "even if blank start
+    // linking"). Only unlinked (draft/missing) pages use the native template.
+    if (desktopPageIsLinked(bootstrap)) {
+      return _authoredSections(bootstrap);
+    }
+    return buildDesktopFallbackSections(
       target: _target,
       catalog: _fallbackCatalog(),
       continueWatching: _continueWatching,
       selectedGenre: _selectedGenre,
     );
-    // A published Admin layout is authoritative: render exactly the sections
-    // configured in App Experience, even when they carry no bound content yet.
-    if (authored.isNotEmpty) return authored;
-    // No published layout for this platform: use the built-in native template.
-    return template;
   }
 
   @override
@@ -1240,9 +1240,13 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         section.genres.isNotEmpty ||
         section.tags.isNotEmpty ||
         section.persons.isNotEmpty);
+    final linked = desktopPageIsLinked(bootstrap);
+    // A blank published Live TV page is linked too (CR-046): render the linked
+    // empty state instead of hijacking it with the built-in guide screen.
     final builtInLiveTv = liveGuide != null ||
         (desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
-            !authoredHasContent);
+            !authoredHasContent &&
+            !(linked && authored.isEmpty));
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,
@@ -1274,6 +1278,40 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                 headerClearance: _floatingHeaderClearance,
                 guide: liveGuide ?? const DesktopLiveTvGuideConfig(),
                 channels: _liveTvChannels,
+              )
+            else if (linked && sections.isEmpty)
+              // Published from Widget Studio but zero widgets so far — the
+              // page is linked; show the calm blank state, not a template.
+              Padding(
+                padding: EdgeInsets.only(top: topClearance + 48),
+                child: Center(
+                  child: Column(
+                    key: const Key('desktop-linked-blank-page'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        desktopPageDisplayName(_target),
+                        key: const Key('desktop-linked-blank-title'),
+                        style: TextStyle(
+                          color: TongdonDesignTokens.headline,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'This page is linked from Admin App Experience and is '
+                        'waiting for its first widget.',
+                        key: Key('desktop-linked-blank-message'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: TongdonDesignTokens.mutedAa,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               )
             else if (leadsWithBanner)
               // Banner pages run full-bleed behind the floating header.

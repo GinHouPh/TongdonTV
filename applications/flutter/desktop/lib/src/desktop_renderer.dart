@@ -1098,7 +1098,7 @@ class _PersonPlaceholder extends StatelessWidget {
   }
 }
 
-class _DesktopHeroBanner extends StatelessWidget {
+class _DesktopHeroBanner extends StatefulWidget {
   const _DesktopHeroBanner({
     required this.section,
     required this.accentColor,
@@ -1115,21 +1115,55 @@ class _DesktopHeroBanner extends StatelessWidget {
   final ValueChanged<String>? onCtaSelected;
   final ValueChanged<TitleSummaryDto>? onTitleSelected;
 
+  @override
+  State<_DesktopHeroBanner> createState() => _DesktopHeroBannerState();
+}
+
+class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
+  int _activeIndex = 0;
+
   String _typeLabel(String raw) {
     final value = raw.trim();
     if (value.isEmpty) return '';
     return '${value[0].toUpperCase()}${value.substring(1).toLowerCase()}';
   }
 
+  String _twoDigit(int index) => (index + 1).toString().padLeft(2, '0');
+
+  List<TitleSummaryDto> get _items {
+    final maxItems = widget.section.maxItems;
+    return maxItems == null
+        ? widget.section.items
+        : widget.section.items.take(maxItems).toList();
+  }
+
+  void _activate(int index) {
+    if (index < 0 || index >= _items.length || index == _activeIndex) return;
+    setState(() => _activeIndex = index);
+  }
+
+  void _step(int delta) {
+    final length = _items.length;
+    if (length == 0) return;
+    _activate((_activeIndex + delta) % length);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final section = widget.section;
+    final accentColor = widget.accentColor;
+    final compact = widget.compact;
+    final onCtaSelected = widget.onCtaSelected;
+    final onTitleSelected = widget.onTitleSelected;
     final viewport = MediaQuery.sizeOf(context);
     // Leading page banners fit the screen (full window height and width) so
     // the banner and its actions are visible without scrolling.
-    final height = fillViewport
+    final height = widget.fillViewport
         ? viewport.height
         : (viewport.height * 0.5).clamp(320.0, 560.0);
-    final firstItem = section.items.isEmpty ? null : section.items.first;
+    final items = _items;
+    final index = items.isEmpty ? 0 : _activeIndex.clamp(0, items.length - 1);
+    final firstItem = items.isEmpty ? null : items[index];
     final headline = (section.headline?.isNotEmpty ?? false)
         ? section.headline!
         : firstItem?.title ?? section.title;
@@ -1142,7 +1176,7 @@ class _DesktopHeroBanner extends StatelessWidget {
                 : DesktopArtworkScope.backdropFor(context, firstItem)) ??
             DesktopArtworkScope.featuredBackdrop(context);
     // Canonical widget rules (CR-030): Admin overrides win; otherwise the
-    // first bound title drives the CTA (`Watch {title}` → `/watch/{id}`).
+    // active bound title drives the CTA (`Watch {title}` → `/watch/{id}`).
     final ctaHref = (section.ctaHref?.trim().isNotEmpty ?? false)
         ? section.ctaHref!.trim()
         : firstItem != null
@@ -1154,8 +1188,10 @@ class _DesktopHeroBanner extends StatelessWidget {
             ? 'Watch ${firstItem.title}'
             : '';
     final seedTitle = firstItem?.title ?? headline;
-    final showEyebrow = section.title.isNotEmpty &&
-        section.title.toLowerCase() != headline.toLowerCase();
+    // Genre line (CR-031): section-authored genres; per-title genres are not
+    // in the frozen DTO (backend hydration follow-up), so never invent them.
+    final genreLine =
+        section.genres.isEmpty ? '' : 'Genre: ${section.genres.join(', ')}';
 
     Widget backdrop() {
       final placeholder = Stack(
@@ -1212,7 +1248,9 @@ class _DesktopHeroBanner extends StatelessWidget {
           ),
         ],
       );
-      if (artwork != null && artwork.isNotEmpty) {
+      if (artwork != null &&
+          artwork.isNotEmpty &&
+          (firstItem == null || index == 0)) {
         return Image.network(
           artwork,
           key: ValueKey('desktop-hero-artwork-${section.id}'),
@@ -1223,8 +1261,11 @@ class _DesktopHeroBanner extends StatelessWidget {
         );
       }
       // No Admin artwork URL: dress mock/fallback banners with a bundled
-      // sample banner, keeping the gradient placeholder as the backstop.
-      final mockAsset = DesktopMockArtwork.bannerForSection(section);
+      // sample banner for the active item, keeping the gradient placeholder
+      // as the backstop.
+      final mockAsset = firstItem != null
+          ? DesktopMockArtwork.bannerFor(firstItem)
+          : DesktopMockArtwork.bannerForSection(section);
       if (mockAsset == null) return placeholder;
       return Stack(
         fit: StackFit.expand,
@@ -1232,11 +1273,133 @@ class _DesktopHeroBanner extends StatelessWidget {
           placeholder,
           Image.asset(
             mockAsset,
-            key: ValueKey('desktop-hero-artwork-${section.id}'),
+            key: ValueKey(
+                'desktop-hero-artwork-${section.id}-${firstItem?.id ?? 'none'}'),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         ],
+      );
+    }
+
+    // Astral slider (CR-031): numbered portrait cards above the details row,
+    // title label below each card, circular prev/next pagination. No
+    // Today/Tomorrow headers and no section top header inside the hero.
+    Widget sliderCard(int i) {
+      final item = items[i];
+      final selected = i == index;
+      final poster = DesktopMockArtwork.posterFor(item);
+      final art = Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  accentColor.withValues(alpha: 0.35),
+                  const Color(0xFF141419),
+                ],
+              ),
+            ),
+          ),
+          if (poster != null)
+            Image.asset(
+              poster,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          Positioned(
+            right: 6,
+            bottom: 2,
+            child: IgnorePointer(
+              child: Text(
+                initialsFor(item.title),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: selected ? 0.10 : 0.16),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      return SizedBox(
+        width: compact ? 104 : 132,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _twoDigit(i),
+              key:
+                  ValueKey('desktop-hero-card-number-${section.id}-${item.id}'),
+              style: TextStyle(
+                color: selected
+                    ? TongdonDesignTokens.headline
+                    : TongdonDesignTokens.mutedAa,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              key: ValueKey('desktop-hero-card-${section.id}-${item.id}'),
+              button: true,
+              selected: selected,
+              label: item.title,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _activate(i),
+                child: Container(
+                  height: compact ? 150 : 192,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: selected ? accentColor : TongdonDesignTokens.line,
+                      width: selected ? 2.5 : 1,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: art,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected
+                    ? TongdonDesignTokens.headline
+                    : TongdonDesignTokens.mutedAa,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget pageButton(String name, IconData icon, VoidCallback onPressed) {
+      return IconButton(
+        key: ValueKey('desktop-hero-$name-${section.id}'),
+        tooltip: name == 'prev' ? 'Previous slide' : 'Next slide',
+        onPressed: onPressed,
+        icon: Icon(icon),
+        color: TongdonDesignTokens.headline,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0x33000000),
+          side: const BorderSide(color: Color(0x66FFFFFF)),
+          fixedSize: const Size(44, 44),
+        ),
       );
     }
 
@@ -1287,40 +1450,81 @@ class _DesktopHeroBanner extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (showEyebrow)
-                  Text(
-                    section.title.toUpperCase(),
-                    style: TextStyle(
-                      color: accentColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2.2,
+                if (items.length > 1) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      key: ValueKey('desktop-hero-slider-${section.id}'),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            sliderCard(i),
+                            if (i < items.length - 1) const SizedBox(width: 14),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                if (showEyebrow) const SizedBox(height: 8),
-                Flexible(
-                  child: Text(
-                    headline,
-                    maxLines: compact ? 3 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: TongdonDesignTokens.headline,
-                      fontSize: compact ? 30 : 46,
-                      height: 1.05,
-                      fontWeight: FontWeight.w900,
+                  const SizedBox(height: 20),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (firstItem != null) ...[
+                      // Outlined index marker (Astral reference): big thin
+                      // two-digit number left of the bold headline.
+                      Text(
+                        _twoDigit(index),
+                        key: ValueKey('desktop-hero-number-${section.id}'),
+                        style: TextStyle(
+                          color: TongdonDesignTokens.headline
+                              .withValues(alpha: 0.9),
+                          fontSize: compact ? 52 : 84,
+                          height: 1,
+                          fontWeight: FontWeight.w200,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(
+                      child: Text(
+                        headline,
+                        maxLines: compact ? 3 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: TongdonDesignTokens.headline,
+                          fontSize: compact ? 30 : 46,
+                          height: 1.05,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                if (firstItem != null) ...[
+                if (firstItem != null || genreLine.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _HeroPill(label: _typeLabel(firstItem.type)),
-                      if (firstItem.maturityRating.trim().isNotEmpty)
+                      if (firstItem != null)
+                        _HeroPill(label: _typeLabel(firstItem.type)),
+                      if (firstItem != null &&
+                          firstItem.maturityRating.trim().isNotEmpty)
                         _HeroPill(
                             label: firstItem.maturityRating.toUpperCase()),
+                      if (genreLine.isNotEmpty)
+                        Text(
+                          genreLine,
+                          style: const TextStyle(
+                            color: TongdonDesignTokens.body,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -1340,52 +1544,71 @@ class _DesktopHeroBanner extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (ctaLabel.isNotEmpty) ...[
+                if (ctaLabel.isNotEmpty || items.length > 1) ...[
                   const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
                     children: [
-                      FilledButton.icon(
-                        key: ValueKey('desktop-cta-${section.id}'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accentColor,
-                          foregroundColor: TongdonDesignTokens.onAccent,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 22, vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999)),
-                        ),
-                        onPressed: onCtaSelected == null
-                            ? null
-                            : () => onCtaSelected!(ctaHref),
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(
-                          ctaLabel,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      if (firstItem != null && onTitleSelected != null)
-                        OutlinedButton.icon(
-                          key: ValueKey('desktop-hero-info-${section.id}'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: TongdonDesignTokens.headline,
-                            side: const BorderSide(color: Color(0x66FFFFFF)),
-                            backgroundColor: const Color(0x33000000),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999)),
+                      if (ctaLabel.isNotEmpty)
+                        Flexible(
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              FilledButton.icon(
+                                key: ValueKey('desktop-cta-${section.id}'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: accentColor,
+                                  foregroundColor: TongdonDesignTokens.onAccent,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 22, vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999)),
+                                ),
+                                onPressed: onCtaSelected == null
+                                    ? null
+                                    : () => onCtaSelected(ctaHref),
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: Text(
+                                  ctaLabel,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              if (firstItem != null && onTitleSelected != null)
+                                OutlinedButton.icon(
+                                  key: ValueKey(
+                                      'desktop-hero-info-${section.id}'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor:
+                                        TongdonDesignTokens.headline,
+                                    side: const BorderSide(
+                                        color: Color(0x66FFFFFF)),
+                                    backgroundColor: const Color(0x33000000),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(999)),
+                                  ),
+                                  onPressed: () => onTitleSelected(firstItem),
+                                  icon: const Icon(Icons.info_outline_rounded,
+                                      size: 18),
+                                  label: const Text(
+                                    'More Info',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                            ],
                           ),
-                          onPressed: () => onTitleSelected!(firstItem),
-                          icon:
-                              const Icon(Icons.info_outline_rounded, size: 18),
-                          label: const Text(
-                            'More Info',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
                         ),
+                      if (items.length > 1) ...[
+                        const Spacer(),
+                        pageButton('prev', Icons.chevron_left, () => _step(-1)),
+                        const SizedBox(width: 10),
+                        pageButton('next', Icons.chevron_right, () => _step(1)),
+                      ],
                     ],
                   ),
                 ],
@@ -1395,7 +1618,7 @@ class _DesktopHeroBanner extends StatelessWidget {
         ],
       ),
     );
-    if (fillViewport) return banner;
+    if (widget.fillViewport) return banner;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
       child: banner,
@@ -1762,10 +1985,10 @@ class _DesktopVerticalThumbnailBannerState
     }
     final index = _activeIndex.clamp(0, items.length - 1);
     final active = items[index];
-    final hasAdminHeadline = section.headline != null && section.headline!.isNotEmpty;
+    final hasAdminHeadline =
+        section.headline != null && section.headline!.isNotEmpty;
     final headline = hasAdminHeadline ? section.headline! : active.title;
-    final subheadline =
-        (section.subheadline ?? active.synopsis) ?? '';
+    final subheadline = (section.subheadline ?? active.synopsis) ?? '';
     final ctaLabel = section.ctaLabel?.isNotEmpty ?? false
         ? section.ctaLabel!
         : 'Watch ${active.title}';
@@ -1926,9 +2149,8 @@ class _DesktopVerticalThumbnailBannerState
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: selected
-                      ? widget.accentColor
-                      : TongdonDesignTokens.line,
+                  color:
+                      selected ? widget.accentColor : TongdonDesignTokens.line,
                   width: selected ? 2.5 : 1,
                 ),
               ),

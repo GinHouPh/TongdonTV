@@ -174,7 +174,7 @@ test("CR-019 Experience Pages Directory: search, filter, sort, Grid/List toggle,
   await expect(page).toHaveURL(/\/experience\/studio.*pageSlug=anime-hub/);
   await expect(page.getByTestId("exp-widget-toolbox")).toBeVisible();
 
-  await page.getByRole("link", { name: /Back to Pages/i }).click();
+  await page.getByRole("link", { name: "Pages" }).click();
   await expect(page).toHaveURL(/\/experience$/);
   await expect(page.getByText("Anime Hub")).toBeVisible();
 

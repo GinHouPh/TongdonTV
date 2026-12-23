@@ -1,10 +1,10 @@
 ---
 task: TASK-093
 slice: S-010
-title: TMDb & OMDb Metadata Import Into Content Studio (`CR-031`)
-session: xx-20261219-151605
-branch: agent/xx-20261219-151605
-completed_at: 2026-12-19
+title: Astral-Style Desktop Main Hero Banner Redesign (`main_banner`/`hero_banner`) (`CR-031`)
+session: xx-20261219-120000
+branch: agent/xx-20261219-120000
+completed_at: 2026-12-24
 status: done
 ---
 
@@ -12,80 +12,34 @@ status: done
 
 ## What was delivered
 
-Server-proxied TMDb/OMDb metadata import in Admin Content Studio (CR-031, Option A). API keys
-never reach the browser, DTOs, logs, or error bodies (`DR-005`); import always creates a
-**draft** title through the existing create path.
+Astral-reference redesign of the Desktop Main Hero Banner (owner supplied `uploads/image-4.webp`):
 
-- `applications/backend/services/content/metadata-import.ts` — pure mappers
-  (`slugifyImportTitle`, `mapTmdbSearchResults`, `mapTmdbDetailToImportDraft`,
-  `mapOmdbSearchResults`, `mapOmdbDetailToImportDraft`): TMDb `/search/multi` (people skipped),
-  w500/w1280 images, US certification → `g/pg/pg13/r/adult` (fallback `pg13`), cast capped at
-  20, Directors-only crew; OMDb `N/A` cleanup, `Rated` normalization, Actors→Cast + Director→Director.
-- `applications/backend/api/src/modules/content/metadata-import.client.ts` — outbound client with
-  8s `AbortSignal.timeout`; TMDb detail fans out credits/external_ids/ratings (sub-failures
-  degrade to null, main detail failure → redacted `503 ERR_PROVIDER_UNAVAILABLE`); OMDb
-  no-match → `404 ERR_NOT_FOUND`.
-- `content.service.ts` — `resolveMetadataProviderKey` (env `TMDB_API_KEY`/`OMDB_API_KEY` first,
-  then encrypted provider-config store `metadata_tmdb`/`metadata_omdb` `apiKey` field via
-  `APP_ENCRYPTION_KEY`), `adminSearchMetadataImport`, `adminImportMetadataTitle` (EDITOR_ROLES +
-  audit `cms.title.metadata_import`; synopsis gains `[Imported from …]` facts line; slug collision
-  retry `{slug}-{source}-{externalId}` then `409 ERR_CONFLICT`; returns `importedFrom`).
-- `content.repository.ts` — `getMetadataProviderApiKey` on both repositories (in-memory Map;
-  Postgres `streaming_providers` decrypt, fail-closed to null).
-- `content.controller.ts` / `content.router.ts` / `content.schema.ts` — strict Zod schemas,
-  `POST /admin/titles/import/search` + `POST /admin/titles/import` registered before
-  `GET /admin/titles`; injectable `metadataImportFetch` for tests.
-- `packages/shared/api_contracts/openapi.json` — two operations + `MetadataImport*`
-  requestBodies/schemas; `content.test.ts`/`openapi.test.ts` extended (`requiredOperations`).
-- `packages/react/shared_models/src/index.ts` — `MetadataImportSource/MediaType/SearchResultDto/
-  SearchRequestDto/RequestDto/TitleDetailDto`.
-- `packages/react/api_client/src/index.ts` — `adminSearchMetadataImport`, `adminImportMetadataTitle`.
-- `applications/web/admin/src/app/content/page.tsx` — **Import Metadata** card above Create
-  Draft: source toggle (TMDb/OMDb), search input + results (poster/title/year/type/source id),
-  per-result *Import as Draft*, OMDb IMDb-id direct lookup, success/error toasts via existing
-  status/error messages, library refresh after import.
-- `.env.example`, `.specs/implementation/infrastructure.md`, `.specs/contracts/api_contracts.md`,
-  `.specs/contracts/ui_contracts.md` — env schema rows + contract rows for the new operations/UI.
+- `applications/flutter/desktop/lib/src/desktop_renderer.dart` — `_DesktopHeroBanner` is now stateful (`_DesktopHeroBannerState`, active index over the `maxItems`-capped bound items):
+  - **Details area:** large thin outlined two-digit index number (`01`, `02`, …; key `desktop-hero-number-{id}`) beside the bold headline; meta line with type/maturity pills plus `Genre: A, B, C` from the section's authored `genres`. The eyebrow is gone; there are NO session-schedule chips and NO book-session button. Exactly two actions remain: Watch CTA (`desktop-cta-{id}`, Admin override or contextual `Watch {title}` → `/watch/{id}`) and More Info (`desktop-hero-info-{id}`).
+  - **Slider:** numbered portrait poster cards (`desktop-hero-card-{id}-{titleId}`) with the two-digit number above the card (`desktop-hero-card-number-{id}-{titleId}`) and the title label below, plus circular prev/next pagination buttons (`desktop-hero-prev-{id}` / `desktop-hero-next-{id}`) with wrap-around. Selecting a card or button re-targets backdrop, number, copy and actions to that item; artwork follows the active item (Admin `artworkUrl` on the first slot, else per-title mock banner, else placeholder). Slider + pagination hidden with fewer than 2 items. No `Today`/`Tomorrow` headers and no in-hero top section header.
+  - Preserved CR-030 rules: Admin headline/subheadline/ctaLabel/ctaHref/artworkUrl overrides win; leading full-viewport vs non-leading framed sizing; all other Desktop renderers untouched.
+
+## Honest-data notes (documented follow-ups, not faked)
+
+- **Stars/ratings:** the frozen `TitleSummaryDto` and every API serializer carry no score field, so no star row renders. The meta line shows pills + genres only.
+- **Per-title genres:** titles have `genres` in PostgreSQL, but experience hydration drops them (`toTitleSummaryDto` in `content.service.ts` omits `genres`) and the Flutter DTO has no field. The hero therefore reads genres from the section's authored `genres` list. Surfacing per-title genres needs a DTO + hydration change (separate task).
 
 ## Tests first (failing before implementation)
 
-- `applications/backend/services/content/content.test.ts` — 7 new CR-031 mapping tests
-  (red first: `mapOmdbDetailToImportDraft is not a function`).
-- `applications/backend/api/src/modules/content/metadata-import.test.ts` — 7 endpoint tests with
-  stubbed upstream fetch (red first: routes 404'd): TMDb search (key in outbound URL only, never
-  echoed), TMDb import-as-draft, OMDb search+import+IMDb lookup, missing-key `503`, upstream `503`,
-  OMDb no-match `404`, viewer `403`.
-- `packages/react/api_client/src/client.test.ts` — CR-031 search/import method coverage.
-- `applications/web/admin/tests/admin-cr031-metadata-import.test.tsx` — search→results→import→
-  library refresh and OMDb IMDb-id direct import, `0` axe-core violations (red first: card absent).
+- Extended `applications/flutter/desktop/test/desktop_main_hero_test.dart`: number marker per active item + eyebrow removed + no `Session schedule`/`book` strings; genre line from section genres; numbered cards + pagination present; card selection switching number/copy/Watch/More Info target; next/prev wrap-around (incl. CTA href `/watch/t3`); single-item hero hides slider/pagination. Confirmed red before implementation (3 failures), green after.
 
 ## Verification evidence
 
-- `pnpm --filter @tongdontv/api test` — 9 files / 29 tests passed (incl. OpenAPI contract test).
-- `pnpm --filter @tongdontv/api typecheck && lint && build` — pass.
-- `pnpm --filter @tongdontv/services test` — 5 files / 23 tests passed.
-- `pnpm --filter @tongdontv/react-api-client test` — 7 passed; typecheck/lint pass.
-- `pnpm --filter @tongdontv/react-shared-models test` — no test script defined (exits 0);
-  typecheck/lint/build pass.
-- `pnpm --filter @tongdontv/admin test` — 18 files / 53 tests passed (axe 0 violations in new tests).
-- `pnpm --filter @tongdontv/admin typecheck && lint && build` — pass (`/content` static).
+- `flutter analyze --fatal-infos lib test` — **No issues found**.
+- `flutter test` — **55/55 passed**.
+- `flutter build windows --debug` — **built** `build/windows/x64/runner/Debug/tongdon_desktop.exe`.
+
+## Live preview evidence
+
+- Bound three published titles (Spider-Man 2, Spider-Man: Across the Spider-Verse, Spider-Man 3) plus section genres `Action, Adventure, Science Fiction` to the published `home`/`all` `main_banner` in the shared local PostgreSQL — demo data only, not a migration (the earlier slider/vtb demo sections were no longer present in this config).
+- `GET /api/v1/experience/home?platform=desktop` returns the hero with 3 hydrated items and the genre list.
+- Relaunched the new Windows debug build; the Astral-style hero (numbered cards, `01` marker, genre line, Watch Now + More Info, prev/next) renders from Admin content in the running app.
 
 ## Scope compliance
 
-Changed only TASK-093 INCLUDED paths (`modules/content/**`, `services/content/**`,
-`react/shared_models/**`, `react/api_client/**`, `shared/api_contracts/**`,
-`applications/web/admin/**`, `.env.example`) plus protocol/spec files (CR-031, TASK-093,
-contract/infra doc rows, session/messages/evidence) and `openapi.test.ts` (required-operations
-extension named in the task's Tests first). Manual scope check (`specs.sh` fails under WSL on the
-Windows-path worktree, same limitation as the claim): all non-spec changed files are inside
-INCLUDED; no EXCLUDED paths touched.
-
-## Assumptions & limitations
-
-- OMDb search is movie-only (`type=movie`); series results are still mapped if returned. TMDb
-  search covers movie+tv via `/search/multi`.
-- Year filter is TMDb-only (OMDb search has no year parameter); DTO accepts `year` for both.
-- Imported poster/backdrop URLs are stored as synopsis facts (no asset upload in this task), so
-  editors still upload real media via the existing asset flow.
-- Live upstream calls were not exercised with real keys (no keys in this environment); behavior
-  is covered by stubbed-fetch tests asserting key placement/redaction.
+Changed only: `applications/flutter/desktop/**`, plus its own claim/evidence files and the already-registered `.specs` CR-031/TASK-093 entries. No backend, contract, OpenAPI, shared-package, Admin, or Web changes. `claim/TASK-093` created manually (same Windows Git Bash worktree limitation) and pushed.
