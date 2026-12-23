@@ -1512,6 +1512,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Row 1: number (col 1) + movie title (col 2).
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -1523,8 +1524,12 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                 SizedBox(
                                   key: ValueKey(
                                       'desktop-hero-number-${section.id}'),
-                                  width: compact ? 74 : 128,
-                                  height: compact ? 56 : 96,
+                                  // Montserrat digits are wide: two digits at
+                                  // 104px need ~150px. The box is sized from
+                                  // the font size and the painter scales to
+                                  // fit (no wrap, no overflow into row 2).
+                                  width: compact ? 96 : 152,
+                                  height: compact ? 62 : 104,
                                   child: CustomPaint(
                                     painter: _OutlinedNumberPainter(
                                       _twoDigit(index),
@@ -1532,7 +1537,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 18),
+                                const SizedBox(width: 20),
                               ],
                               Expanded(
                                 child: Text(
@@ -1553,14 +1558,36 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                               ),
                             ],
                           ),
+                          // Row 2: ratings/tags (col 1) + genres (col 2).
+                          // Col 1 matches the number column width so genres
+                          // align under the title, per the reference. No
+                          // invented stars (no score field in the DTO).
                           if (firstItem != null || genreLine.isNotEmpty) ...[
-                            const SizedBox(height: 18),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            const SizedBox(height: 16),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
+                                SizedBox(
+                                  width: compact ? 116 : 172,
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (firstItem != null)
+                                        _HeroPill(
+                                            label: _typeLabel(firstItem.type)),
+                                      if (firstItem != null &&
+                                          firstItem.maturityRating
+                                              .trim()
+                                              .isNotEmpty)
+                                        _HeroPill(
+                                            label: firstItem.maturityRating
+                                                .toUpperCase()),
+                                    ],
+                                  ),
+                                ),
                                 if (genreLine.isNotEmpty) ...[
+                                  const SizedBox(width: 16),
                                   const Text(
                                     'Genre:',
                                     style: TextStyle(
@@ -1570,27 +1597,26 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  Text(
-                                    section.genres.join(', '),
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      color: TongdonDesignTokens.body
-                                          .withValues(alpha: 0.95),
-                                      fontSize: compact ? 13 : 15,
-                                      fontWeight: FontWeight.w400,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      section.genres.join(', '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        color: TongdonDesignTokens.body
+                                            .withValues(alpha: 0.95),
+                                        fontSize: compact ? 13 : 15,
+                                        fontWeight: FontWeight.w400,
+                                      ),
                                     ),
                                   ),
                                 ],
-                                if (firstItem != null)
-                                  _HeroPill(label: _typeLabel(firstItem.type)),
-                                if (firstItem != null &&
-                                    firstItem.maturityRating.trim().isNotEmpty)
-                                  _HeroPill(
-                                      label: firstItem.maturityRating
-                                          .toUpperCase()),
                               ],
                             ),
                           ],
+                          // Row 3: short description/excerpt, full width.
                           if (subheadline != null &&
                               subheadline.isNotEmpty) ...[
                             const SizedBox(height: 14),
@@ -1742,23 +1768,30 @@ class _OutlinedNumberPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final style = TextStyle(
+      fontFamily: 'Montserrat',
+      fontSize: fontSize,
+      fontWeight: FontWeight.w600,
+      height: 1,
+      foreground: Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = const Color(0xE6FFFFFF),
+    );
     final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontFamily: 'Montserrat',
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          height: 1,
-          foreground: Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.4
-            ..color = const Color(0xE6FFFFFF),
-        ),
-      ),
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.width);
+      maxLines: 1,
+    )..layout();
+    // Scale down only if the measured digits exceed the box, so the two
+    // digits always fit on one line (never wrap/overflow).
+    final scale = painter.width > size.width && painter.width > 0
+        ? size.width / painter.width
+        : 1.0;
+    canvas.save();
+    if (scale < 1) canvas.scale(scale);
     painter.paint(canvas, const Offset(0, 0));
+    canvas.restore();
   }
 
   @override
