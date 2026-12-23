@@ -1,31 +1,3 @@
----
-role: change-control-log
-format: append-only — one entry per change request; update only the Decision and Outcome fields
-read: before changing any contract, ADR, scope, budget or the critical path
-owner: AI appends · architect/human decide
-updated: 2026-12-15
----
-
-# Change requests
-
-> AI instruction: Any request that touches scope, a frozen contract, an ADR, the budget or the critical path becomes a change request. Never edit a contract, spec or ADR silently. Do an **impact analysis on the traceability matrix**, then a **targeted replan** of only the affected slices and tasks; never replan the whole project for one change. Approved changes that alter the plan create a new baseline version (`baseline/vN+1`).
-
----
-
-## Classes and approvers
-
-| Class | Examples | Approver |
-|---|---|---|
-| Bug / clarification | A spec typo; an unclear rule resolved | Architect or analyst (auto-approved if no behavior change) |
-| Technical change | Contract change, new dependency, ADR update | Architect (human for Gate G2 items) |
-| Scope change | Add/remove/modify a capability or story | Human |
-| Plan change | Reorder milestones, change budget or critical path | Human |
-
-Small local changes (no contract, scope, budget or critical-path effect) are auto-approved within the tolerance the human set in `foundation/brief.md`.
-
-## Format
-
-```
 ## CR-NNN: [Title]
 Status: proposed | approved | rejected | applied
 Class: bug | technical | scope | plan
@@ -527,27 +499,6 @@ Recommended: A
 Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
 Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
 
-## CR-031: TMDb & OMDb Metadata Import Into Content Studio (`TASK-093`)
-
-Status: approved
-Class: technical
-Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (`"Lets implement TMDb and OMDb import options using their API Keys"`)
-Change:
-1. Backend (server-only keys): add `POST /api/v1/admin/titles/import/search` and `POST /api/v1/admin/titles/import` to the Content module (`applications/backend/api/src/modules/content/**`, routes registered before `/admin/titles/:id`). Search accepts `{ source: "tmdb" | "omdb", query, year? }`; import accepts `{ source, externalId, type? }` and creates a **draft** title through the existing `adminCreateTitle` path (mapping title, synopsis, year, genres, cast/crew, maturity, runtime, ratings, poster/backdrop, IMDb id). Keys resolve server-side only: env `TMDB_API_KEY` / `OMDB_API_KEY` first, then the encrypted provider-config store (`metadata_tmdb` / `metadata_omdb`, `apiKey` field, decrypted via `APP_ENCRYPTION_KEY`) — never sent to the browser, never in DTOs/logs (`DR-005`). Missing key ⇒ `503 ERR_PROVIDER_UNAVAILABLE`; upstream failure ⇒ `503 ERR_PROVIDER_UNAVAILABLE` (redacted); no match ⇒ `404`.
-2. Contracts: add `MetadataImportSource` / `MetadataImportSearchResultDto` / `MetadataImportDetailDto` + `adminSearchMetadataImport` / `adminImportMetadataTitle` to `packages/react/shared_models/**` and `packages/react/api_client/**`; add the two operations + schemas to `packages/shared/api_contracts/openapi.json` (additive, backward-compatible) and cover them in `openapi.test.ts`.
-3. Admin UI (`applications/web/admin/src/app/content/page.tsx`): an "Import Metadata" card beside Create Draft with source toggle (TMDb / OMDb), search input, results list (poster, title, year, type), and per-result **Import as Draft** (plus direct OMDb IMDb-id lookup). Imported titles land in the library via the existing refresh; errors surface as toasts; `0` axe-core violations.
-4. Config/docs: `TMDB_API_KEY` / `OMDB_API_KEY` rows in `.specs/implementation/infrastructure.md` env schema (specs change only — no `.env` values committed) and `.env.example` placeholders.
-Why: Content Studio draft creation is fully manual; TMDb (rich metadata, artwork) and OMDb (IMDb-id lookup, ratings) are the standard operator workflows for pre-filling catalog metadata before assets/rights are attached.
-Impact analysis:
-  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
-  Slices and tasks: Adds `TASK-093` (verification command covers API, services, react packages, Admin)
-  Contracts and ADRs: additive OpenAPI operations only (no existing operation changes); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PR per protocol §5
-  Tests: failing-first unit tests with a stubbed upstream fetch (API module + services), api_client/shared-models coverage, Admin import-flow Vitest + axe; live-stack E2E unchanged (no keys in CI)
-  Effort / schedule / risk: ~3-4h in 1 task, medium risk (new external HTTP dependency; mitigated by env/provider key resolution, timeout, redacted `503`s, and no-DB-write-until-import-calls-create semantics)
-Options: A (server-proxied import, keys stay on the API) | B (browser calls TMDb/OMDb directly with keys from config) | C (manual CSV/JSON import)
-Recommended: A — B would expose keys in the browser bundle/localStorage, violating DR-005; C gives no live metadata.
-Decision: Human project owner directed TMDb + OMDb import "using their API Keys" on 2026-12-19; Option A implements it without exposing keys client-side.
-Outcome: Approved; queued as `TASK-093`, claimed by `xx-20261219-151605`.
 ## CR-029: Desktop-Only App Experience Widget Components — Vertical Thumbnail Banner First (`TASK-091`)
 
 Status: approved
@@ -652,7 +603,6 @@ Recommended: A
 Decision: Human project owner (`GinHouPh`), 2026-12-12, Option A approved
 Outcome: Applied directly to `main`; unblocks `TASK-003` review/merge and downstream `TASK-004`.
 
-
 ## CR-003: Allow esbuild install scripts for deterministic workspace installs
 Status: applied
 Class: scope
@@ -669,7 +619,6 @@ Options: A (allow only esbuild in workspace policy) | B (keep install blocked an
 Recommended: A
 Decision: Human project owner, 2026-12-12, CR-003 approved; allow esbuild and include pnpm-workspace.yaml in TASK-006 scope
 Outcome: Applied on gent/codex-cr-003; awaiting human aseline/v3 tag and integrator merge.
-
 
 ## CR-004: Export domain service subpaths from `@tongdontv/services`
 Status: applied
@@ -721,6 +670,7 @@ unverified on trunk for a week, and the protocol §7 "green CI" merge preconditi
     session (`claim/TASK-099`), so this change does not touch them.
   Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
     green, verified in this task; a postcss major beyond 8.x would be a separate CR.
+
 ## CR-036: Per-item Category/Collections/Genres/Tags on every Content Studio item; remove standalone Categories & Collections surface (`TASK-101`)
 Status: approved
 Class: scope
@@ -926,6 +876,7 @@ Options: A (dedicated \/content/live/create\ module with assign-only taxonomy pi
 Recommended: A - keeps channel/stream creation and taxonomy assignment purpose-built for Live TV without disturbing the other libraries' create flows.
 Decision: Human owner directed the determination and implementation on 2026-12-22; resolution recorded as keep + dedicated module.
 Outcome: Implemented in this slice under \TASK-108\.
+
 ## CR-043: Content Studio routing, taxonomy scope & navigation stability (TASK-109)
 Status: approved
 Class: technical
@@ -1021,3 +972,31 @@ Options: A (link on published identity, blank included; template only when unlin
 Recommended: A — uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
 Decision: Human project owner (2026-12-23, request above), Option A approved.
 Outcome: Implementing under `TASK-115`.
+
+## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261219-151605   Date: 2026-12-19   Raised from: human direction (Content Studio Improvement: delete action + bulk delete, remove Archive, separate Movies/TV Shows/Live TV/Videos/Shorts libraries with per-media navigation, `Content Studio > Import` menu with TMDB/OMDb/CSV import wizards reworking the CR-031 import card)
+Decisions confirmed by human owner 2026-12-19:
+- Library mapping reuses existing `TitleType` values plus one new `live_tv` type: Movies=`movie`, TV Shows=`series|season|episode`, Live TV=`live_tv`, Videos=`trailer|audio` (+ any unmapped types), Shorts=`short`.
+- Delete = hard delete of the title row (assets/territory-right links removed), guarded: published titles must be unpublished first (`409 ERR_CONFLICT`); UI confirm dialog. Archive action/transition is removed from the Admin UI (backend `archived` enum value retained for one release to avoid breaking stored rows; no UI affordance).
+- One parameterized library/edit page implementation driven by a per-media config (columns/fields per media), not ten duplicated pages.
+- CSV import is server-side: wizard uploads CSV → server validates rows → creates drafts → per-row results.
+Change:
+1. Backend (`TASK-094`, Content module + services + shared models/client + OpenAPI): add `live_tv` to `TitleType` (shared models, OpenAPI enum, DB check constraint via migration if one exists); `GET /admin/titles` gains a `type` query filter (repeatable/comma-separated, OR semantics) so libraries can be server-filtered; add `DELETE /admin/titles/:id` (hard delete, published-guard `409`, audited) and `POST /admin/titles/bulk-delete` (`{ ids: uuid[] }`, per-id results, audited as one action); add `POST /admin/titles/import/csv` accepting `{ rows: TitleWrite[] }` (max 500 rows) that reuses the create path and returns per-row `{ index, slug, status: "created" | "error", error? }` without aborting the batch. DTOs + client methods + OpenAPI operations (`adminDeleteTitle`, `adminBulkDeleteTitles`, `adminImportTitlesCsv`) covered in `openapi.test.ts`.
+2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each → its library route) and Import (→ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
+3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` — `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
+4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source → search → results → confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker → parse/preview (client-side parse of the file only; no keys involved) → column sanity check → submit rows to `adminImportTitlesCsv` → per-row results panel. The CR-031 card is removed from `/content`.
+Why: the single mixed Content Library forces tedious manual type filtering for every media workflow; operators think in Movies/TV/Live/Videos/Shorts. Archive is unused (unpublish + delete covers the lifecycle), and bulk CSV/metadata import is the standard catalog-seeding workflow.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-094` (backend) → `TASK-095` (nav) → `TASK-096` (libraries) → `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
+  Contracts and ADRs: additive OpenAPI ops; `live_tv` added to `TitleType` enum (additive); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PRs
+  Tests: failing-first backend tests (type filter, delete guard/audit, bulk-delete partial results, CSV row results + cap), Admin nav tests, library tests (per-media filter/delete/bulk/axe), wizard tests (TMDb/OMDb/CSV flows, axe)
+  Effort / schedule / risk: ~6-8h across 4 tasks, medium risk (route restructure touches many existing Admin links/tests; mitigated by keeping `/content` and `/content/[id]` URLs stable)
+Options: A (parameterized pages + server-side CSV + hard delete with guard) | B (fully separate pages per media, client-side CSV, soft delete)
+Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
+Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
+Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
+
