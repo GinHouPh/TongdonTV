@@ -463,8 +463,7 @@ class _DesktopSection extends StatelessWidget {
                         .withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
-                      key: ValueKey(
-                          'desktop-episode-${section.id}-${item.id}'),
+                      key: ValueKey('desktop-episode-${section.id}-${item.id}'),
                       borderRadius: BorderRadius.circular(12),
                       onTap: onTitleSelected == null
                           ? null
@@ -474,8 +473,7 @@ class _DesktopSection extends StatelessWidget {
                             horizontal: 16, vertical: 12),
                         child: Row(
                           children: [
-                            Icon(Icons.play_circle_outline,
-                                color: accentColor),
+                            Icon(Icons.play_circle_outline, color: accentColor),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -1121,6 +1119,31 @@ class _DesktopHeroBanner extends StatefulWidget {
 
 class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
   int _activeIndex = 0;
+  final ScrollController _railController = ScrollController();
+
+  @override
+  void dispose() {
+    _railController.dispose();
+    super.dispose();
+  }
+
+  // Drives the poster rail so it slides to keep the active card in view
+  // whenever pagination or a card tap changes the active item.
+  void _scrollRailToActive(int index, double cardWidth) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_railController.hasClients) return;
+      final step = cardWidth + 16;
+      final target = (index * step).clamp(
+        0.0,
+        _railController.position.maxScrollExtent,
+      );
+      _railController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
 
   String _typeLabel(String raw) {
     final value = raw.trim();
@@ -1140,6 +1163,14 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
   void _activate(int index) {
     if (index < 0 || index >= _items.length || index == _activeIndex) return;
     setState(() => _activeIndex = index);
+    final viewport = MediaQuery.sizeOf(context);
+    final heroHeight = widget.fillViewport
+        ? viewport.height
+        : (viewport.height * 0.5).clamp(320.0, 560.0).toDouble();
+    final cardWidth = widget.compact
+        ? 150.0
+        : (heroHeight * 0.22).clamp(170.0, 240.0).toDouble();
+    _scrollRailToActive(index, cardWidth);
   }
 
   void _step(int delta) {
@@ -1509,6 +1540,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                   maxLines: compact ? 3 : 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
+                                    fontFamily: 'Montserrat',
                                     color: TongdonDesignTokens.headline,
                                     fontSize: compact
                                         ? 34
@@ -1522,22 +1554,33 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                             ],
                           ),
                           if (firstItem != null || genreLine.isNotEmpty) ...[
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 18),
                             Wrap(
-                              spacing: 10,
+                              spacing: 12,
                               runSpacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                if (genreLine.isNotEmpty)
-                                  Text(
-                                    genreLine,
+                                if (genreLine.isNotEmpty) ...[
+                                  const Text(
+                                    'Genre:',
                                     style: TextStyle(
-                                      color: TongdonDesignTokens.body
-                                          .withValues(alpha: 0.95),
-                                      fontSize: compact ? 13 : 15,
+                                      fontFamily: 'Inter',
+                                      color: TongdonDesignTokens.headline,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  Text(
+                                    section.genres.join(', '),
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: TongdonDesignTokens.body
+                                          .withValues(alpha: 0.95),
+                                      fontSize: compact ? 13 : 15,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
                                 if (firstItem != null)
                                   _HeroPill(label: _typeLabel(firstItem.type)),
                                 if (firstItem != null &&
@@ -1558,6 +1601,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                 maxLines: compact ? 2 : 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
+                                  fontFamily: 'Inter',
                                   color: TongdonDesignTokens.body
                                       .withValues(alpha: 0.92),
                                   fontSize: compact ? 14 : 15.5,
@@ -1636,6 +1680,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             SingleChildScrollView(
+                              controller: _railController,
                               scrollDirection: Axis.horizontal,
                               key:
                                   ValueKey('desktop-hero-slider-${section.id}'),
@@ -1650,29 +1695,27 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 22),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  pageButton('prev', Icons.chevron_left,
-                                      () => _step(-1)),
-                                  const SizedBox(width: 12),
-                                  Transform.scale(
-                                    scale: 1.18,
-                                    child: pageButton('next',
-                                        Icons.chevron_right, () => _step(1)),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
                         ),
                       ),
                     ],
                   ],
                 ),
+                if (items.length > 1) ...[
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      pageButton('prev', Icons.chevron_left, () => _step(-1)),
+                      const SizedBox(width: 12),
+                      Transform.scale(
+                        scale: 1.18,
+                        child: pageButton(
+                            'next', Icons.chevron_right, () => _step(1)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1703,12 +1746,13 @@ class _OutlinedNumberPainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: 'Montserrat',
           fontSize: fontSize,
-          fontWeight: FontWeight.w200,
+          fontWeight: FontWeight.w600,
           height: 1,
           foreground: Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
+            ..strokeWidth = 1.4
             ..color = const Color(0xE6FFFFFF),
         ),
       ),
@@ -1848,7 +1892,8 @@ class _DesktopPromoBanner extends StatelessWidget {
                 key: ValueKey('desktop-promo-artwork-${section.id}'),
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) {
-                  final mockAsset = DesktopMockArtwork.bannerForSection(section);
+                  final mockAsset =
+                      DesktopMockArtwork.bannerForSection(section);
                   if (mockAsset == null) return const SizedBox.shrink();
                   return Image.asset(
                     mockAsset,
@@ -2090,9 +2135,8 @@ class _DesktopVerticalThumbnailBannerState
         : 'Watch ${active.title}';
     final adminArtwork = section.artworkUrl?.trim();
     final artwork = adminArtwork;
-    final scopeBackdrop =
-        DesktopArtworkScope.backdropFor(context, active) ??
-            DesktopArtworkScope.featuredBackdrop(context);
+    final scopeBackdrop = DesktopArtworkScope.backdropFor(context, active) ??
+        DesktopArtworkScope.featuredBackdrop(context);
     final mockAsset = DesktopMockArtwork.bannerFor(active);
 
     final placeholder = Stack(
@@ -2373,8 +2417,8 @@ class _DesktopVerticalThumbnailBannerState
                                 _HeroPill(label: _typeLabel(active.type)),
                                 if (active.maturityRating.trim().isNotEmpty)
                                   _HeroPill(
-                                      label: active.maturityRating
-                                          .toUpperCase()),
+                                      label:
+                                          active.maturityRating.toUpperCase()),
                               ],
                             ),
                             if (subheadline.isNotEmpty) ...[
@@ -2433,8 +2477,7 @@ class _DesktopVerticalThumbnailBannerState
                                           TongdonDesignTokens.headline,
                                       side: const BorderSide(
                                           color: Color(0x66FFFFFF)),
-                                      backgroundColor:
-                                          const Color(0x33000000),
+                                      backgroundColor: const Color(0x33000000),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 20, vertical: 14),
                                       shape: RoundedRectangleBorder(
@@ -2443,8 +2486,7 @@ class _DesktopVerticalThumbnailBannerState
                                     ),
                                     onPressed: () =>
                                         widget.onTitleSelected!(active),
-                                    icon: const Icon(
-                                        Icons.info_outline_rounded,
+                                    icon: const Icon(Icons.info_outline_rounded,
                                         size: 18),
                                     label: const Text(
                                       'More Info',
