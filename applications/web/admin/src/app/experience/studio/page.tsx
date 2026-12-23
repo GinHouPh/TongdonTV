@@ -560,24 +560,17 @@ export default function ExperienceStudioPage(): JSX.Element {
   const heroCatalogTitle = heroTitleId ? titlesById.get(heroTitleId) : undefined;
 
   return (
-    <AdminShell title="3-Pane Widget Studio" requiredRoles={["content_editor", "super_admin"]}>
+    <AdminShell title="Widget Studio" requiredRoles={["content_editor", "super_admin"]}>
       <div className="exp-studio-page">
         <Toast
           tone="info"
           message="DR-002: Placement does not publish. Unpublished or geo-blocked titles placed into rails are filtered automatically from public APIs."
         />
 
-        {/* Top Page Breadcrumb, Tabs, Slug, Platform & Metadata Bar */}
-        <Card title="Page Context & Target Bar">
+        {/* Page tabs, preview controls, metadata & target bar (inline header row removed) */}
+        <Card className="exp-studio-context-card">
           <div style={{ display: "grid", gap: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                <Link href="/experience" className="admin-header-chip-btn">
-                  ← Back to Pages
-                </Link>
-                <strong>{pageMeta.pageName || `/${pageSlug}`}</strong>
-                <code style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>/{pageSlug}</code>
-              </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
               <div className="exp-studio-quicklinks">
                 <div
                   className="exp-device-icon-group"
@@ -789,10 +782,6 @@ export default function ExperienceStudioPage(): JSX.Element {
                               className="exp-widget-thumb"
                               title={w.description}
                             >
-                              <span className="exp-widget-thumb-icon">
-                                <WidgetThumbIcon type={w.type} />
-                              </span>
-                              <span className="exp-widget-thumb-name">{w.label}</span>
                               <button
                                 type="button"
                                 className="admin-icon-action exp-widget-thumb-add"
@@ -804,6 +793,10 @@ export default function ExperienceStudioPage(): JSX.Element {
                               >
                                 +
                               </button>
+                              <span className="exp-widget-thumb-name">{w.label}</span>
+                              <span className="exp-widget-thumb-icon">
+                                <WidgetThumbIcon type={w.type} />
+                              </span>
                             </div>
                           ))}
                         </div>

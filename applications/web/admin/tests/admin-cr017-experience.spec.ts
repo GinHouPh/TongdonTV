@@ -190,8 +190,8 @@ test("CR-017 App Experience studio: SDUI sections, rollback, pages/navigation, a
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
-  await page.getByRole("link", { name: "3-Pane Widget Studio" }).click();
-  await expect(page.getByRole("heading", { name: "3-Pane Widget Studio" })).toBeVisible();
+  await page.getByRole("link", { name: "Widget Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Widget Studio" })).toBeVisible();
   await page.getByRole("button", { name: "Open desktop preview" }).click();
   await expect(page.getByTestId("device-preview-desktop").getByText("Featured Picks")).toBeVisible();
 

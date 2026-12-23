@@ -351,7 +351,7 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
     expect(results.violations).toEqual([]);
   });
 
-  it("renders /experience/studio with Back to Pages breadcrumb link and Created pages tabs including newly added pages", async () => {
+  it("renders /experience/studio without Page Context header / Back link, with Created pages tabs including newly added pages", async () => {
     signInEditor();
     window.history.replaceState(null, "", "/experience/studio?pageSlug=movies&platform=web");
 
@@ -405,8 +405,9 @@ describe("TASK-070 CR-019 Experience Pages Directory, Creation Modal & Studio Ro
       </AdminProviders>,
     );
 
-    expect(await screen.findByRole("link", { name: /Back to Pages/i })).toHaveAttribute("href", "/experience");
     expect(await screen.findByTestId("exp-widget-toolbox")).toBeInTheDocument();
+    expect(screen.queryByText("Page Context & Target Bar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Back to Pages/i })).not.toBeInTheDocument();
 
     // Top-middle "Created pages" tabs include defaults plus recently added pages.
     const tabs = await screen.findByRole("navigation", { name: "Created pages" });

@@ -424,7 +424,7 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           },
           {
             id: "exp-bld-rails",
-            label: "3-Pane Widget Studio",
+            label: "Widget Studio",
             href: "/experience/studio",
           },
           {

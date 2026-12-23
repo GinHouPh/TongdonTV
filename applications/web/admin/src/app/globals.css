@@ -3288,6 +3288,30 @@ html[data-studio-mode="light"] .exp-dr002-badge {
   }
 }
 
+/* Widget Studio polish: centred pane titles, contained toolbox overflow,
+   top-aligned enlarged widget icons with label below Add, tight collapsed categories */
+.exp-studio-page { min-width: 0; }
+.exp-studio-page > .exp-studio-context-card { min-width: 0; }
+.exp-studio-page .exp-3pane-builder { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.exp-studio-page .exp-3pane-builder > .exp-pane-sticky { min-width: 0; box-sizing: border-box; }
+.exp-studio-page .exp-toolbox-pane,
+.exp-studio-page .exp-stack-pane,
+.exp-studio-page .exp-props-pane { overflow-x: hidden; max-width: 100%; }
+.exp-studio-page .exp-toolbox-pane-card,
+.exp-studio-page .exp-toolbox-panel { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.exp-studio-page .exp-toolbox-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.exp-studio-page .exp-widget-thumb { min-width: 0; align-content: start; justify-items: center; }
+.exp-studio-page .exp-widget-thumb-icon svg { width: 34px; height: 34px; }
+.exp-studio-page .exp-widget-thumb-add { order: -1; }
+.exp-studio-page .exp-widget-thumb-name { order: 0; }
+.exp-studio-page .exp-widget-thumb-icon { order: 1; }
+.exp-studio-page .exp-toolbox-pane-card h2,
+.exp-studio-page .exp-stack-pane h2,
+.exp-studio-page .exp-props-pane h2 { text-align: center; }
+.exp-studio-page .exp-toolbox-panel > div { min-width: 0; }
+.exp-studio-page .exp-toolbox-panel > div:has(> .exp-category-head[aria-expanded="false"]) { gap: 0 !important; }
+.exp-studio-page .exp-toolbox-panel:has(> div > .exp-category-head[aria-expanded="false"]) { align-content: start; }
+
 /* CR-045: tablet/phone stacking and compressed page padding */
 @media (max-width: 640px) {
   main,

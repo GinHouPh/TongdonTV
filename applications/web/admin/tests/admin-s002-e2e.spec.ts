@@ -101,8 +101,8 @@ test("S-002 Demo: Admin MFA -> Content Studio -> Upload/Publish/Preview -> Exper
   await expect(page.getByLabel("Admin preview player")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "App Experience" }).click();
-  await page.getByRole("link", { name: "3-Pane Widget Studio" }).click();
-  await expect(page.getByRole("heading", { name: "3-Pane Widget Studio" })).toBeVisible();
+  await page.getByRole("link", { name: "Widget Studio" }).click();
+  await expect(page.getByRole("heading", { name: "Widget Studio" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Level 1 modules dock" }).getByRole("button", { name: "Finance" }).click();
   await page.getByRole("link", { name: "Finance & Support" }).click();
