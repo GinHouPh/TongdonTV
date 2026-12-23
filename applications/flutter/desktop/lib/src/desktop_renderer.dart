@@ -1252,8 +1252,13 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
     }
 
     // Astral slider (CR-031): numbered portrait cards above the details row,
-    // title label below each card, circular prev/next pagination. No
-    // Today/Tomorrow headers and no section top header inside the hero.
+    // title label overlaid at the card's bottom edge, circular prev/next
+    // pagination. No Today/Tomorrow headers and no section top header inside
+    // the hero. Cards are sized off the hero height (reference proportions:
+    // cards span most of the hero's lower half, titles sit inside them).
+    final cardWidth = compact ? 150.0 : (height * 0.22).clamp(170.0, 240.0);
+    final cardHeight = cardWidth * 1.42;
+
     Widget sliderCard(int i) {
       final item = items[i];
       final selected = i == index;
@@ -1279,17 +1284,35 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: const [
+                    Color(0x00000000),
+                    Color(0xA6000000),
+                  ],
+                  stops: const [0.5, 1],
+                ),
+              ),
+            ),
+          ),
           Positioned(
-            right: 6,
-            bottom: 2,
+            left: 12,
+            right: 12,
+            bottom: 12,
             child: IgnorePointer(
               child: Text(
-                initialsFor(item.title),
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: selected ? 0.10 : 0.16),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  height: 1,
+                  color: Colors.white.withValues(alpha: selected ? 0.97 : 0.82),
+                  fontSize: compact ? 13 : 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
                 ),
               ),
             ),
@@ -1297,9 +1320,10 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
         ],
       );
       return SizedBox(
-        width: compact ? 104 : 132,
+        width: cardWidth,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               _twoDigit(i),
@@ -1309,47 +1333,45 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                 color: selected
                     ? TongdonDesignTokens.headline
                     : TongdonDesignTokens.mutedAa,
-                fontSize: 13,
+                fontSize: compact ? 14 : 16,
                 fontWeight: FontWeight.w600,
+                height: 1.2,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Semantics(
               key: ValueKey('desktop-hero-card-${section.id}-${item.id}'),
               button: true,
               selected: selected,
               label: item.title,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => _activate(i),
                 child: Container(
-                  height: compact ? 150 : 192,
+                  height: cardHeight,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: selected ? accentColor : TongdonDesignTokens.line,
+                      color: selected
+                          ? accentColor
+                          : TongdonDesignTokens.line.withValues(alpha: 0.6),
                       width: selected ? 2.5 : 1,
                     ),
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: accentColor.withValues(alpha: 0.35),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ]
+                        : null,
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     child: art,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: selected
-                    ? TongdonDesignTokens.headline
-                    : TongdonDesignTokens.mutedAa,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -1386,11 +1408,11 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  Color(0xF20A0A0A),
-                  Color(0xA60A0A0A),
-                  Color(0x1F0A0A0A)
+                  Color(0xE60A0A0A),
+                  Color(0x990A0A0A),
+                  Color(0x140A0A0A)
                 ],
-                stops: [0, 0.52, 1],
+                stops: [0, 0.55, 1],
               ),
             ),
           ),
@@ -1400,187 +1422,226 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x66000000),
+                  Color(0x4D000000),
                   Color(0x00000000),
-                  Color(0xB3000000)
+                  Color(0xCC000000)
                 ],
-                stops: [0, 0.42, 1],
+                stops: [0, 0.45, 1],
               ),
             ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
-              compact ? 20 : 44,
-              compact ? 20 : 32,
-              compact ? 20 : 44,
-              compact ? 24 : 42,
+              compact ? 20 : 56,
+              compact ? 20 : 36,
+              compact ? 20 : 56,
+              compact ? 24 : 52,
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (items.length > 1) ...[
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      key: ValueKey('desktop-hero-slider-${section.id}'),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < items.length; i++) ...[
-                            sliderCard(i),
-                            if (i < items.length - 1) const SizedBox(width: 14),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                ],
+                const Spacer(),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (firstItem != null) ...[
-                      // Outlined index marker (Astral reference): big thin
-                      // two-digit number left of the bold headline.
-                      Text(
-                        _twoDigit(index),
-                        key: ValueKey('desktop-hero-number-${section.id}'),
-                        style: TextStyle(
-                          color: TongdonDesignTokens.headline
-                              .withValues(alpha: 0.9),
-                          fontSize: compact ? 52 : 84,
-                          height: 1,
-                          fontWeight: FontWeight.w200,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
                     Expanded(
-                      child: Text(
-                        headline,
-                        maxLines: compact ? 3 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: TongdonDesignTokens.headline,
-                          fontSize: compact ? 30 : 46,
-                          height: 1.05,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (firstItem != null || genreLine.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (firstItem != null)
-                        _HeroPill(label: _typeLabel(firstItem.type)),
-                      if (firstItem != null &&
-                          firstItem.maturityRating.trim().isNotEmpty)
-                        _HeroPill(
-                            label: firstItem.maturityRating.toUpperCase()),
-                      if (genreLine.isNotEmpty)
-                        Text(
-                          genreLine,
-                          style: const TextStyle(
-                            color: TongdonDesignTokens.body,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                if (subheadline != null && subheadline.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: Text(
-                      subheadline,
-                      maxLines: compact ? 2 : 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TongdonDesignTokens.body,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-                if (ctaLabel.isNotEmpty || items.length > 1) ...[
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      if (ctaLabel.isNotEmpty)
-                        Flexible(
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 10,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                      flex: items.length > 1 ? 6 : 1,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              FilledButton.icon(
-                                key: ValueKey('desktop-cta-${section.id}'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: accentColor,
-                                  foregroundColor: TongdonDesignTokens.onAccent,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 22, vertical: 14),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999)),
+                              if (firstItem != null) ...[
+                                // Outlined index marker (Astral reference):
+                                // large thin-stroke two-digit number left of
+                                // the bold headline. Painted with a stroke so
+                                // the digits are truly outlined, not solid.
+                                SizedBox(
+                                  key: ValueKey(
+                                      'desktop-hero-number-${section.id}'),
+                                  width: compact ? 74 : 128,
+                                  height: compact ? 56 : 96,
+                                  child: CustomPaint(
+                                    painter: _OutlinedNumberPainter(
+                                      _twoDigit(index),
+                                      fontSize: compact ? 62 : 104,
+                                    ),
+                                  ),
                                 ),
-                                onPressed: onCtaSelected == null
-                                    ? null
-                                    : () => onCtaSelected(ctaHref),
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: Text(
-                                  ctaLabel,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700),
+                                const SizedBox(width: 18),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  headline,
+                                  maxLines: compact ? 3 : 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: TongdonDesignTokens.headline,
+                                    fontSize: compact
+                                        ? 34
+                                        : (height * 0.062).clamp(46.0, 68.0),
+                                    height: 1.08,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
                                 ),
                               ),
-                              if (firstItem != null && onTitleSelected != null)
-                                OutlinedButton.icon(
-                                  key: ValueKey(
-                                      'desktop-hero-info-${section.id}'),
-                                  style: OutlinedButton.styleFrom(
+                            ],
+                          ),
+                          if (firstItem != null || genreLine.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (genreLine.isNotEmpty)
+                                  Text(
+                                    genreLine,
+                                    style: TextStyle(
+                                      color: TongdonDesignTokens.body
+                                          .withValues(alpha: 0.95),
+                                      fontSize: compact ? 13 : 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                if (firstItem != null)
+                                  _HeroPill(label: _typeLabel(firstItem.type)),
+                                if (firstItem != null &&
+                                    firstItem.maturityRating.trim().isNotEmpty)
+                                  _HeroPill(
+                                      label: firstItem.maturityRating
+                                          .toUpperCase()),
+                              ],
+                            ),
+                          ],
+                          if (subheadline != null &&
+                              subheadline.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 640),
+                              child: Text(
+                                subheadline,
+                                maxLines: compact ? 2 : 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: TongdonDesignTokens.body
+                                      .withValues(alpha: 0.92),
+                                  fontSize: compact ? 14 : 15.5,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (ctaLabel.isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            Wrap(
+                              spacing: 14,
+                              runSpacing: 10,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                FilledButton.icon(
+                                  key: ValueKey('desktop-cta-${section.id}'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: accentColor,
                                     foregroundColor:
-                                        TongdonDesignTokens.headline,
-                                    side: const BorderSide(
-                                        color: Color(0x66FFFFFF)),
-                                    backgroundColor: const Color(0x33000000),
+                                        TongdonDesignTokens.onAccent,
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 20, vertical: 14),
+                                        horizontal: 26, vertical: 16),
                                     shape: RoundedRectangleBorder(
                                         borderRadius:
                                             BorderRadius.circular(999)),
                                   ),
-                                  onPressed: () => onTitleSelected(firstItem),
-                                  icon: const Icon(Icons.info_outline_rounded,
-                                      size: 18),
-                                  label: const Text(
-                                    'More Info',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w600),
+                                  onPressed: onCtaSelected == null
+                                      ? null
+                                      : () => onCtaSelected(ctaHref),
+                                  icon: const Icon(Icons.play_arrow_rounded),
+                                  label: Text(
+                                    ctaLabel,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
                                   ),
                                 ),
-                            ],
-                          ),
+                                if (firstItem != null &&
+                                    onTitleSelected != null)
+                                  OutlinedButton.icon(
+                                    key: ValueKey(
+                                        'desktop-hero-info-${section.id}'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          TongdonDesignTokens.headline,
+                                      side: const BorderSide(
+                                          color: Color(0x66FFFFFF)),
+                                      backgroundColor: const Color(0x33000000),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 24, vertical: 16),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(999)),
+                                    ),
+                                    onPressed: () => onTitleSelected(firstItem),
+                                    icon: const Icon(Icons.info_outline_rounded,
+                                        size: 18),
+                                    label: const Text(
+                                      'More Info',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (items.length > 1) ...[
+                      const SizedBox(width: 36),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              key:
+                                  ValueKey('desktop-hero-slider-${section.id}'),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0; i < items.length; i++) ...[
+                                    sliderCard(i),
+                                    if (i < items.length - 1)
+                                      const SizedBox(width: 16),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  pageButton('prev', Icons.chevron_left,
+                                      () => _step(-1)),
+                                  const SizedBox(width: 12),
+                                  Transform.scale(
+                                    scale: 1.18,
+                                    child: pageButton('next',
+                                        Icons.chevron_right, () => _step(1)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      if (items.length > 1) ...[
-                        const Spacer(),
-                        pageButton('prev', Icons.chevron_left, () => _step(-1)),
-                        const SizedBox(width: 10),
-                        pageButton('next', Icons.chevron_right, () => _step(1)),
-                      ],
+                      ),
                     ],
-                  ),
-                ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -1593,6 +1654,41 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
       child: banner,
     );
   }
+}
+
+/// Paints the large two-digit hero index as a hollow outline (Astral
+/// reference), instead of a solid thin-weight glyph that renders too small
+/// and filled on Windows. Uses `PaintingStyle.stroke` with a light-weight
+/// system font so the digits read as outlined at hero sizes.
+class _OutlinedNumberPainter extends CustomPainter {
+  _OutlinedNumberPainter(this.text, {required this.fontSize});
+
+  final String text;
+  final double fontSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w200,
+          height: 1,
+          foreground: Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = const Color(0xE6FFFFFF),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: size.width);
+    painter.paint(canvas, const Offset(0, 0));
+  }
+
+  @override
+  bool shouldRepaint(_OutlinedNumberPainter oldDelegate) =>
+      oldDelegate.text != text || oldDelegate.fontSize != fontSize;
 }
 
 class _HeroPill extends StatelessWidget {
