@@ -681,9 +681,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Admin Banner Announcement'), findsNothing);
 
-    // Hero and promo banners.
+    // Hero and promo banners. The hero showcases the bound title, not the
+    // section's static headline.
     expect(find.byKey(const ValueKey('desktop-hero-s-hero')), findsOneWidget);
-    expect(find.text('Featured Headline'), findsOneWidget);
+    expect(find.text('Hero Title'), findsWidgets);
+    expect(find.text('Featured Headline'), findsNothing);
     expect(find.byKey(const ValueKey('desktop-cta-s-hero')), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-promo-s-promo')), findsOneWidget);
     expect(find.text('Promo Headline'), findsOneWidget);
@@ -1506,7 +1508,10 @@ void main() {
         find.byType(DesktopExperienceRenderer));
     expect(renderer.sections.map((s) => s.id).toList(),
         ['home-hero', 'home-rail']);
-    expect(find.text('Admin Mix Headline'), findsOneWidget);
+    // The hero shows the bound title; the section headline is only a
+    // fallback when no title is bound.
+    expect(find.text('Catalog Movie'), findsWidgets);
+    expect(find.text('Admin Mix Headline'), findsNothing);
     expect(find.text('Admin Curated Rail'), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-card-home-rail-cat-2')),
         findsOneWidget);
@@ -1777,7 +1782,9 @@ void main() {
 
     expect(find.byKey(const ValueKey('desktop-hero-authored-live-banner')),
         findsOneWidget);
-    expect(find.text('Admin Live TV'), findsOneWidget);
+    // The hero showcases the bound title, not the static section headline.
+    expect(find.text('Live One'), findsWidgets);
+    expect(find.text('Admin Live TV'), findsNothing);
     expect(find.byKey(const Key('desktop-live-tv-page')), findsNothing);
   });
 

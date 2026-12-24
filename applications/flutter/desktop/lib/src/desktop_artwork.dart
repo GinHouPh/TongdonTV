@@ -83,6 +83,8 @@ class DesktopArtworkScope extends InheritedWidget {
     super.key,
     required this.artworkBySlug,
     this.featured,
+    this.genresBySlug = const {},
+    this.synopsisBySlug = const {},
     required super.child,
   });
 
@@ -91,6 +93,14 @@ class DesktopArtworkScope extends InheritedWidget {
 
   /// Fallback artwork used by page banners with no bound title of their own.
   final DesktopArtwork? featured;
+
+  /// Real genres by lowercase title slug, hydrated with artwork from the
+  /// public catalog payload (the frozen summary DTO carries none).
+  final Map<String, List<String>> genresBySlug;
+
+  /// Real synopsis/description by lowercase title slug, hydrated the same
+  /// way. Hero banners prefer these over static section subheadlines.
+  final Map<String, String> synopsisBySlug;
 
   static String _key(String? slug) => (slug ?? '').trim().toLowerCase();
 
@@ -132,9 +142,36 @@ class DesktopArtworkScope extends InheritedWidget {
   static String? featuredBackdrop(BuildContext context) =>
       maybeOf(context)?.featured?.backdrop;
 
+  /// Hydrated genres for [title] (empty when unknown).
+  static List<String> genresOf(
+    BuildContext context,
+    TitleSummaryDto? title,
+  ) {
+    if (title == null) return const [];
+    final scope = maybeOf(context);
+    if (scope == null) return const [];
+    return scope.genresBySlug[_key(title.slug)] ?? const [];
+  }
+
+  /// Hydrated synopsis for [title], falling back to any synopsis already on
+  /// the summary DTO.
+  static String? synopsisOf(
+    BuildContext context,
+    TitleSummaryDto? title,
+  ) {
+    if (title == null) return null;
+    final scope = maybeOf(context);
+    final hydrated = scope?.synopsisBySlug[_key(title.slug)]?.trim();
+    if (hydrated != null && hydrated.isNotEmpty) return hydrated;
+    final dto = title.synopsis?.trim();
+    return (dto != null && dto.isNotEmpty) ? dto : null;
+  }
+
   @override
   bool updateShouldNotify(DesktopArtworkScope oldWidget) {
     if (!identical(oldWidget.artworkBySlug, artworkBySlug)) return true;
+    if (!identical(oldWidget.genresBySlug, genresBySlug)) return true;
+    if (!identical(oldWidget.synopsisBySlug, synopsisBySlug)) return true;
     if (oldWidget.featured?.backdrop != featured?.backdrop) return true;
     if (oldWidget.featured?.poster != featured?.poster) return true;
     return false;

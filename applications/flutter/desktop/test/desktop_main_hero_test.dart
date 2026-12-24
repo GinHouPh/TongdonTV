@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tongdon_desktop/src/desktop_artwork.dart';
 import 'package:tongdon_desktop/src/desktop_renderer.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -25,6 +26,8 @@ Future<void> _pumpHero(
   List<ExperienceSectionDto> sections, {
   ValueChanged<TitleSummaryDto>? onTitleSelected,
   ValueChanged<String>? onCtaSelected,
+  Map<String, List<String>> genresBySlug = const {},
+  Map<String, String> synopsisBySlug = const {},
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
@@ -34,10 +37,15 @@ Future<void> _pumpHero(
     MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: DesktopExperienceRenderer(
-            sections: sections,
-            onTitleSelected: onTitleSelected,
-            onCtaSelected: onCtaSelected,
+          child: DesktopArtworkScope(
+            artworkBySlug: const {},
+            genresBySlug: genresBySlug,
+            synopsisBySlug: synopsisBySlug,
+            child: DesktopExperienceRenderer(
+              sections: sections,
+              onTitleSelected: onTitleSelected,
+              onCtaSelected: onCtaSelected,
+            ),
           ),
         ),
       ),
@@ -95,16 +103,17 @@ void main() {
       expect(selected.single.id, 't1');
     });
 
-    testWidgets('Admin overrides win for headline, subheadline and CTA',
+    testWidgets(
+        'active title drives headline and description; Admin CTA still wins',
         (tester) async {
       final selected = <TitleSummaryDto>[];
       final ctas = <String>[];
       final section = ExperienceSectionDto(
         id: 's-hero',
         type: 'hero_banner',
-        title: 'Featured Hero',
-        headline: 'Admin Headline',
-        subheadline: 'Admin subheadline',
+        title: 'Mix',
+        headline: 'Mix',
+        subheadline: 'Primary multi-format OTT storefront',
         ctaLabel: 'Watch Now',
         ctaHref: '/p/movies',
         items: [_title('t1', 'Hero Title', synopsis: 'Hero synopsis')],
@@ -112,10 +121,13 @@ void main() {
       await _pumpHero(tester, [section],
           onTitleSelected: selected.add, onCtaSelected: ctas.add);
 
-      expect(find.text('Admin Headline'), findsOneWidget);
-      expect(find.text('Hero Title'), findsNothing);
-      expect(find.text('Admin subheadline'), findsOneWidget);
-      expect(find.text('Hero synopsis'), findsNothing);
+      // The hero showcases the bound title, not the static section copy
+      // (owner report: "Mix is still statics, it should be the movie title").
+      expect(find.text('Hero Title'), findsWidgets);
+      expect(find.text('Mix'), findsNothing);
+      expect(find.text('Hero synopsis'), findsOneWidget);
+      expect(find.text('Primary multi-format OTT storefront'), findsNothing);
+      // Authored CTA overrides still win for the action itself.
       expect(find.text('Watch Now'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('desktop-cta-s-hero')));
@@ -125,6 +137,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('desktop-hero-info-s-hero')));
       await tester.pumpAndSettle();
       expect(selected.single.id, 't1');
+    });
+
+    testWidgets('section copy is the fallback when the title has no synopsis',
+        (tester) async {
+      final section = ExperienceSectionDto(
+        id: 's-hero',
+        type: 'main_banner',
+        title: 'Mix',
+        headline: 'Mix',
+        subheadline: 'Section fallback copy',
+        items: [_title('t1', 'Bare Title')],
+      );
+      await _pumpHero(tester, [section]);
+
+      expect(find.text('Bare Title'), findsWidgets);
+      expect(find.text('Mix'), findsNothing);
+      expect(find.text('Section fallback copy'), findsOneWidget);
     });
 
     testWidgets('leading hero fills the viewport; later hero is framed',
@@ -288,6 +317,53 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('desktop-cta-s-hero')));
       await tester.pumpAndSettle();
       expect(ctas, ['/watch/t3']);
+    });
+
+    testWidgets(
+        'hydrated title genres and synopsis win over section copy',
+        (tester) async {
+      final section = ExperienceSectionDto(
+        id: 's-hero',
+        type: 'main_banner',
+        title: 'Mix',
+        headline: 'Mix',
+        subheadline: 'Primary multi-format OTT storefront',
+        genres: const ['Action', 'Adventure', 'Science Fiction'],
+        items: [
+          _title('t1', 'Spider-Man 2',
+              synopsis: 'Peter Parker identity crisis synopsis'),
+          _title('t2', 'Across the Spider-Verse',
+              synopsis: 'Miles Morales multiverse synopsis'),
+        ],
+      );
+      await _pumpHero(
+        tester,
+        [section],
+        genresBySlug: const {
+          'slug-t1': ['Action', 'Superhero'],
+          'slug-t2': ['Animation', 'Adventure'],
+        },
+        synopsisBySlug: const {
+          'slug-t1': 'Hydrated Spider-Man 2 synopsis',
+          'slug-t2': 'Hydrated Spider-Verse synopsis',
+        },
+      );
+
+      expect(find.text('Spider-Man 2'), findsWidgets);
+      expect(find.text('Mix'), findsNothing);
+      expect(find.text('Hydrated Spider-Man 2 synopsis'), findsOneWidget);
+      expect(find.text('Primary multi-format OTT storefront'), findsNothing);
+      expect(find.textContaining('Genre:'), findsOneWidget);
+      expect(find.textContaining('Superhero'), findsOneWidget);
+      expect(find.textContaining('Science Fiction'), findsNothing);
+
+      // Switching the active card re-targets genres + description too.
+      await tester
+          .tap(find.byKey(const ValueKey('desktop-hero-card-s-hero-t2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hydrated Spider-Verse synopsis'), findsOneWidget);
+      expect(find.textContaining('Animation'), findsOneWidget);
+      expect(find.textContaining('Superhero'), findsNothing);
     });
 
     testWidgets('single-item hero hides slider and pagination', (tester) async {

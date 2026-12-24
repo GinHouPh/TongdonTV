@@ -1195,10 +1195,19 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
     final items = _items;
     final index = items.isEmpty ? 0 : _activeIndex.clamp(0, items.length - 1);
     final firstItem = items.isEmpty ? null : items[index];
-    final headline = (section.headline?.isNotEmpty ?? false)
-        ? section.headline!
-        : firstItem?.title ?? section.title;
-    final subheadline = section.subheadline ?? firstItem?.synopsis;
+    // The hero is a showcase for the active bound title, so its title,
+    // genres and description come from that title. The Admin-authored
+    // section copy is only a fallback when the title carries no value.
+    final activeTitle = firstItem?.title;
+    final headline = (activeTitle != null && activeTitle.trim().isNotEmpty)
+        ? activeTitle
+        : (section.headline?.isNotEmpty ?? false)
+            ? section.headline!
+            : section.title;
+    final titleSynopsis = DesktopArtworkScope.synopsisOf(context, firstItem);
+    final subheadline = (titleSynopsis != null && titleSynopsis.isNotEmpty)
+        ? titleSynopsis
+        : section.subheadline;
     final adminArtwork = section.artworkUrl?.trim();
     final artwork = (adminArtwork != null && adminArtwork.isNotEmpty)
         ? adminArtwork
@@ -1219,10 +1228,12 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
             ? 'Watch ${firstItem.title}'
             : '';
     final seedTitle = firstItem?.title ?? headline;
-    // Genre line (CR-031): section-authored genres; per-title genres are not
-    // in the frozen DTO (backend hydration follow-up), so never invent them.
+    // Genre line: the active title's hydrated genres win; the section's
+    // authored genres are the fallback. Never invent genres.
+    final titleGenres = DesktopArtworkScope.genresOf(context, firstItem);
+    final heroGenres = titleGenres.isNotEmpty ? titleGenres : section.genres;
     final genreLine =
-        section.genres.isEmpty ? '' : 'Genre: ${section.genres.join(', ')}';
+        heroGenres.isEmpty ? '' : 'Genre: ${heroGenres.join(', ')}';
 
     Widget backdrop() {
       final placeholder = Stack(
@@ -1600,7 +1611,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      section.genres.join(', '),
+                                      heroGenres.join(', '),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(

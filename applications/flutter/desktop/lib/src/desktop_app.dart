@@ -88,6 +88,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   int _playlistIdSeq = 0;
   final Map<String, DesktopTitleExtras> _playlistExtras = {};
   Map<String, DesktopArtwork> _artworkBySlug = const {};
+  Map<String, List<String>> _genresBySlug = const {};
+  Map<String, String> _synopsisBySlug = const {};
   final Set<String> _artworkPending = {};
   CheckoutResponseDto? _pendingCheckout;
   int? _savedResumeSeconds;
@@ -398,14 +400,17 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   /// artwork that was already resolved.
   void _rememberArtwork(Map<String, DesktopTitleExtras> extrasBySlug) {
     final additions = <String, DesktopArtwork>{};
+    final genreAdditions = <String, List<String>>{};
     for (final entry in extrasBySlug.entries) {
       final key = _artworkKey(entry.key);
       if (key.isEmpty) continue;
       final artwork = entry.value.artwork;
-      if (artwork.isEmpty) continue;
-      additions[key] = artwork;
+      if (artwork.isNotEmpty) additions[key] = artwork;
+      if (entry.value.genres.isNotEmpty &&
+          !_genresBySlug.containsKey(key)) {
+        genreAdditions[key] = List.unmodifiable(entry.value.genres);
+      }
     }
-    if (additions.isEmpty) return;
     final next = Map<String, DesktopArtwork>.from(_artworkBySlug);
     var changed = false;
     for (final entry in additions.entries) {
@@ -414,6 +419,10 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         next[entry.key] = entry.value;
         changed = true;
       }
+    }
+    if (genreAdditions.isNotEmpty) {
+      _genresBySlug = Map.unmodifiable({..._genresBySlug, ...genreAdditions});
+      changed = true;
     }
     if (!changed) return;
     if (mounted) {
@@ -454,8 +463,15 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
           }
         }));
         final next = Map<String, DesktopArtwork>.from(_artworkBySlug);
+        final genreNext = Map<String, List<String>>.from(_genresBySlug);
         var changed = false;
         for (final entry in fetched) {
+          final key = _artworkKey(entry.key);
+          if (entry.value.genres.isNotEmpty &&
+              !genreNext.containsKey(key)) {
+            genreNext[key] = List.unmodifiable(entry.value.genres);
+            changed = true;
+          }
           final artwork = entry.value.artwork;
           if (artwork.isNotEmpty) {
             next[entry.key] = artwork;
@@ -467,7 +483,12 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         }
         if (!mounted) return;
         if (changed) {
-          setState(() => _artworkBySlug = Map.unmodifiable(next));
+          setState(() {
+            _artworkBySlug = Map.unmodifiable(next);
+            if (genreNext.length != _genresBySlug.length) {
+              _genresBySlug = Map.unmodifiable(genreNext);
+            }
+          });
         }
       }
     } finally {
@@ -941,6 +962,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _savedResumeSeconds = null;
       _selectedTitleExtras = DesktopTitleExtras.empty;
       _artworkBySlug = const {};
+      _genresBySlug = const {};
+      _synopsisBySlug = const {};
       _artworkPending.clear();
       _titleParentIds = const {};
       _titleExtrasSeq++;
@@ -1075,6 +1098,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                             child: DesktopArtworkScope(
                               artworkBySlug: _artworkBySlug,
                               featured: _featuredArtwork(),
+                              genresBySlug: _genresBySlug,
+                              synopsisBySlug: _synopsisBySlug,
                               child: _buildAuthenticatedBody(
                                 session,
                                 controller,
