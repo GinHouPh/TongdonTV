@@ -1519,193 +1519,270 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                   children: [
                     Expanded(
                       flex: items.length > 1 ? 6 : 1,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Row 1: number (col 1) + movie title (col 2).
-                          Row(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // The numbered block can be tall; when the hero is
+                          // short (e.g. a later in-page banner) it switches to
+                          // a denser scale so the copy never overflows.
+                          final dense =
+                              box.maxHeight.isFinite && box.maxHeight < 330;
+                          final numberHeight = compact
+                              ? 72.0
+                              : (dense
+                                  ? 72.0
+                                  : (widget.fillViewport ? 150.0 : 104.0));
+                          final numberWidth = compact
+                              ? 130.0
+                              : (dense ? 130.0 : 250.0);
+                          final titleSize = compact
+                              ? 30.0
+                              : (dense
+                                  ? 30.0
+                                  : (height * 0.056).clamp(42.0, 60.0));
+                          final bodyGap = dense ? 8.0 : (compact ? 12.0 : 14.0);
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // Numbered layout (reference design):
+                              // oversized outlined numeral at the top, a
+                              // hairline rule, then a left-ruled block with a
+                              // light-weight title, small paragraph and
+                              // icon+caption actions.
                               if (firstItem != null) ...[
-                                // Outlined index marker (Astral reference):
-                                // large thin-stroke two-digit number left of
-                                // the bold headline. Painted with a stroke so
-                                // the digits are truly outlined, not solid.
                                 SizedBox(
                                   key: ValueKey(
                                       'desktop-hero-number-${section.id}'),
-                                  // Montserrat digits are wide: two digits at
-                                  // 104px need ~150px. The box is sized from
-                                  // the font size and the painter scales to
-                                  // fit (no wrap, no overflow into row 2).
-                                  width: compact ? 96 : 152,
-                                  height: compact ? 62 : 104,
+                                  width: numberWidth,
+                                  height: numberHeight,
                                   child: CustomPaint(
                                     painter: _OutlinedNumberPainter(
                                       _twoDigit(index),
-                                      fontSize: compact ? 62 : 104,
+                                      fontSize: numberHeight,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 20),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  headline,
-                                  maxLines: compact ? 3 : 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Montserrat',
-                                    color: TongdonDesignTokens.headline,
-                                    fontSize: compact
-                                        ? 34
-                                        : (height * 0.062).clamp(46.0, 68.0),
-                                    height: 1.08,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                  ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  height: 1,
+                                  width: double.infinity,
+                                  color: const Color(0x40FFFFFF),
                                 ),
-                              ),
-                            ],
-                          ),
-                          // Row 2: ratings/tags (col 1) + genres (col 2).
-                          // Col 1 matches the number column width so genres
-                          // align under the title, per the reference. No
-                          // invented stars (no score field in the DTO).
-                          if (firstItem != null || genreLine.isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: compact ? 116 : 172,
-                                  child: Wrap(
-                                    spacing: 8,
-                                    runSpacing: 6,
+                              ],
+                              if (firstItem != null)
+                                Container(
+                                  margin: EdgeInsets.only(
+                                      left: dense ? 14 : 22, top: 0),
+                                  padding: EdgeInsets.only(
+                                      left: compact ? 16 : 26,
+                                      top: dense ? 10 : 16,
+                                      bottom: 4),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      left: BorderSide(
+                                          color: Color(0x40FFFFFF)),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (firstItem != null)
-                                        _HeroPill(
-                                            label: _typeLabel(firstItem.type)),
-                                      if (firstItem != null &&
-                                          firstItem.maturityRating
-                                              .trim()
-                                              .isNotEmpty)
-                                        _HeroPill(
-                                            label: firstItem.maturityRating
-                                                .toUpperCase()),
+                                      Text(
+                                        headline,
+                                        maxLines: compact ? 3 : 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          color: TongdonDesignTokens.headline,
+                                          fontSize: titleSize,
+                                          height: 1.1,
+                                          fontWeight: FontWeight.w400,
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      if (subheadline != null &&
+                                          subheadline.isNotEmpty) ...[
+                                        SizedBox(height: bodyGap),
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                              maxWidth: 520),
+                                          child: Text(
+                                            subheadline,
+                                            maxLines:
+                                                (compact || dense) ? 2 : 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: 'Inter',
+                                              color: TongdonDesignTokens.body
+                                                  .withValues(alpha: 0.9),
+                                              fontSize:
+                                                  compact ? 12.5 : 13.5,
+                                              height: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (!dense) ...[
+                                        SizedBox(height: bodyGap + 2),
+                                        Wrap(
+                                          spacing: 12,
+                                          runSpacing: 8,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            _HeroPill(
+                                              label: _typeLabel(firstItem.type),
+                                            ),
+                                            if (firstItem.maturityRating
+                                                .trim()
+                                                .isNotEmpty)
+                                              _HeroPill(
+                                                label: firstItem.maturityRating
+                                                    .trim()
+                                                    .toUpperCase(),
+                                              ),
+                                            if (genreLine.isNotEmpty)
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Text(
+                                                    'Genre:',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      color: TongdonDesignTokens
+                                                          .headline,
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Flexible(
+                                                    child: Text(
+                                                      heroGenres.join(', '),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Inter',
+                                                        color:
+                                                            TongdonDesignTokens
+                                                                .body
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.95),
+                                                        fontSize:
+                                                            compact ? 12 : 13,
+                                                        fontWeight:
+                                                            FontWeight.w400,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                      if (ctaLabel.isNotEmpty) ...[
+                                        SizedBox(height: dense ? 10 : 18),
+                                        Wrap(
+                                          spacing: dense ? 24 : 32,
+                                          runSpacing: 10,
+                                          children: [
+                                            _HeroActionCell(
+                                              key: ValueKey(
+                                                  'desktop-cta-${section.id}'),
+                                              icon: Icons
+                                                  .play_circle_outline_rounded,
+                                              label: ctaLabel,
+                                              dense: dense,
+                                              onTap: onCtaSelected == null
+                                                  ? null
+                                                  : () =>
+                                                      onCtaSelected(ctaHref),
+                                            ),
+                                            if (onTitleSelected != null)
+                                              _HeroActionCell(
+                                                key: ValueKey(
+                                                    'desktop-hero-info-${section.id}'),
+                                                icon:
+                                                    Icons.info_outline_rounded,
+                                                label: 'More Info',
+                                                dense: dense,
+                                                onTap: () => onTitleSelected(
+                                                    firstItem),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
-                                ),
-                                if (genreLine.isNotEmpty) ...[
-                                  const SizedBox(width: 16),
-                                  const Text(
-                                    'Genre:',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      color: TongdonDesignTokens.headline,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      heroGenres.join(', '),
-                                      maxLines: 2,
+                                )
+                              else
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      headline,
+                                      maxLines: compact ? 3 : 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        color: TongdonDesignTokens.body
-                                            .withValues(alpha: 0.95),
-                                        fontSize: compact ? 13 : 15,
+                                        fontFamily: 'Montserrat',
+                                        color: TongdonDesignTokens.headline,
+                                        fontSize: titleSize,
+                                        height: 1.1,
                                         fontWeight: FontWeight.w400,
+                                        letterSpacing: -0.4,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                          // Row 3: short description/excerpt, full width.
-                          if (subheadline != null &&
-                              subheadline.isNotEmpty) ...[
-                            const SizedBox(height: 14),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 640),
-                              child: Text(
-                                subheadline,
-                                maxLines: compact ? 2 : 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  color: TongdonDesignTokens.body
-                                      .withValues(alpha: 0.92),
-                                  fontSize: compact ? 14 : 15.5,
-                                  height: 1.45,
+                                    if (subheadline != null &&
+                                        subheadline.isNotEmpty) ...[
+                                      SizedBox(height: bodyGap),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                            maxWidth: 520),
+                                        child: Text(
+                                          subheadline,
+                                          maxLines:
+                                              (compact || dense) ? 2 : 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            color: TongdonDesignTokens.body
+                                                .withValues(alpha: 0.9),
+                                            fontSize: compact ? 12.5 : 13.5,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    if (ctaLabel.isNotEmpty) ...[
+                                      SizedBox(height: bodyGap + 6),
+                                      Wrap(
+                                        spacing: dense ? 24 : 32,
+                                        runSpacing: 10,
+                                        children: [
+                                          _HeroActionCell(
+                                            key: ValueKey(
+                                                'desktop-cta-${section.id}'),
+                                            icon: Icons
+                                                .play_circle_outline_rounded,
+                                            label: ctaLabel,
+                                            dense: dense,
+                                            onTap: onCtaSelected == null
+                                                ? null
+                                                : () => onCtaSelected(ctaHref),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ),
-                            ),
-                          ],
-                          if (ctaLabel.isNotEmpty) ...[
-                            const SizedBox(height: 24),
-                            Wrap(
-                              spacing: 14,
-                              runSpacing: 10,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                FilledButton.icon(
-                                  key: ValueKey('desktop-cta-${section.id}'),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: accentColor,
-                                    foregroundColor:
-                                        TongdonDesignTokens.onAccent,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 26, vertical: 16),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(999)),
-                                  ),
-                                  onPressed: onCtaSelected == null
-                                      ? null
-                                      : () => onCtaSelected(ctaHref),
-                                  icon: const Icon(Icons.play_arrow_rounded),
-                                  label: Text(
-                                    ctaLabel,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                if (firstItem != null &&
-                                    onTitleSelected != null)
-                                  OutlinedButton.icon(
-                                    key: ValueKey(
-                                        'desktop-hero-info-${section.id}'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor:
-                                          TongdonDesignTokens.headline,
-                                      side: const BorderSide(
-                                          color: Color(0x66FFFFFF)),
-                                      backgroundColor: const Color(0x33000000),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 24, vertical: 16),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(999)),
-                                    ),
-                                    onPressed: () => onTitleSelected(firstItem),
-                                    icon: const Icon(Icons.info_outline_rounded,
-                                        size: 18),
-                                    label: const Text(
-                                      'More Info',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
                     if (items.length > 1) ...[
@@ -1808,6 +1885,59 @@ class _OutlinedNumberPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OutlinedNumberPainter oldDelegate) =>
       oldDelegate.text != text || oldDelegate.fontSize != fontSize;
+}
+
+class _HeroActionCell extends StatelessWidget {
+  const _HeroActionCell({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.dense = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: dense ? 2 : 6, horizontal: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: dense ? 24 : 28,
+              color: TongdonDesignTokens.headline,
+            ),
+            SizedBox(height: dense ? 5 : 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  color: TongdonDesignTokens.headline,
+                  fontSize: dense ? 11.5 : 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _HeroPill extends StatelessWidget {
