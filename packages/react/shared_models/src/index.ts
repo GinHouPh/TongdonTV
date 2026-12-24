@@ -105,6 +105,10 @@ export interface TitleMetadataDto {
   numberOfSeasons?: number | null;
   /** TV only: TMDb `number_of_episodes`. */
   numberOfEpisodes?: number | null;
+  /** Season/Episode only: 0-based or 1-based season index (CR-047). */
+  seasonNumber?: number | null;
+  /** Episode only: episode number within the season (CR-047). */
+  episodeNumber?: number | null;
   /** TV only: TMDb `in_production`. */
   inProduction?: boolean | null;
   /** TV only: TMDb `networks[].name`. */
@@ -212,6 +216,8 @@ export interface TitleSummaryDto {
   slug: string;
   type: TitleType;
   parentTitleId?: string | null;
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
   title: string;
   synopsis?: string | null;
   maturityRating: string;
@@ -224,6 +230,16 @@ export interface TitleSummaryDto {
   metadata?: TitleMetadataDto;
 }
 
+export interface TitleSeasonHierarchyDto extends TitleDetailDto {
+  episodes?: TitleDetailDto[];
+}
+
+export interface TitleHierarchyDto {
+  series: TitleDetailDto;
+  seasons: TitleSeasonHierarchyDto[];
+  orphanEpisodes?: TitleDetailDto[];
+}
+
 export interface TitleDetailDto extends TitleSummaryDto {
   editorialStatus?: string;
   publishAt?: string | null;
@@ -234,6 +250,8 @@ export interface TitleDetailDto extends TitleSummaryDto {
   streamUrl?: string | null;
   /** Live TV only: operator-facing channel number label. */
   channelNumber?: string | null;
+  /** TV Series only (CR-047): published seasons and episodes. */
+  seasons?: TitleSeasonHierarchyDto[];
 }
 
 export type ExperiencePlatform = "all" | "web" | "mobile" | "desktop" | "tv";
@@ -594,6 +612,7 @@ export interface MetadataImportRequestDto {
   source: MetadataImportSource;
   externalId: string;
   mediaType?: MetadataImportMediaType;
+  includeSeasonsAndEpisodes?: boolean;
 }
 
 export interface MetadataImportTitleDetailDto extends TitleDetailDto {
@@ -601,6 +620,8 @@ export interface MetadataImportTitleDetailDto extends TitleDetailDto {
     source: MetadataImportSource;
     externalId: string;
     imdbId?: string;
+    importedSeasons?: number;
+    importedEpisodes?: number;
   };
 }
 

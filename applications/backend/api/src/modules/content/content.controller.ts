@@ -39,6 +39,7 @@ import {
 import type { ContentService } from "./content.service.js";
 
 const BODY_METADATA_KEYS = [
+  "seasonNumber", "episodeNumber",
   "year", "releaseDate", "lastAirDate", "runtimeMinutes", "rating", "voteCount",
   "tmdbId", "imdbId", "tagline", "originalTitle", "originalLanguage",
   "releaseStatus", "posterUrl", "backdropUrl", "homepage", "budget", "revenue",
@@ -158,6 +159,7 @@ export class ContentController {
       source: body.source,
       externalId: body.externalId,
       mediaType: body.mediaType,
+      includeSeasonsAndEpisodes: body.includeSeasonsAndEpisodes,
       correlationId: request.id,
     });
     return reply.status(201).send({ data: created });
@@ -246,6 +248,17 @@ export class ContentController {
       correlationId: request.id,
     });
     return reply.status(200).send({ data: title });
+  };
+
+  adminGetTitleHierarchy = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const { id } = parseWithSchema(UuidParamSchema, request.params);
+    const hierarchy = await this.getService().adminGetTitleHierarchy({
+      claims,
+      id,
+      correlationId: request.id,
+    });
+    return reply.status(200).send({ data: hierarchy });
   };
 
   adminGetTitleSummary = async (request: FastifyRequest, reply: FastifyReply) => {

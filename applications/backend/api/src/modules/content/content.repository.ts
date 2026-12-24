@@ -18,6 +18,8 @@ export interface ContentTitleRecord {
   slug: string;
   type: string;
   parentTitleId: string | null;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
   title: string;
   synopsis: string | null;
   maturityRating: string;
@@ -109,6 +111,8 @@ export interface LiveTvProgrammeInput {
 
 /** Write-side fields for the TMDb-aligned metadata columns (all optional). */
 export interface TitleMetadataFields {
+  seasonNumber?: number | null | undefined;
+  episodeNumber?: number | null | undefined;
   year?: number | null | undefined;
   releaseDate?: string | null | undefined;
   lastAirDate?: string | null | undefined;
@@ -322,6 +326,7 @@ export interface ContentRepository {
 
   getTitleById(id: string): Promise<ContentTitleRecord | null>;
   getTitleBySlug(slug: string): Promise<ContentTitleRecord | null>;
+  listTitlesByParentIds(parentIds: string[]): Promise<ContentTitleRecord[]>;
 
   listTitles(options: {
     status?: EditorialStatus | undefined;
@@ -577,6 +582,8 @@ export class InMemoryContentRepository implements ContentRepository {
       slug: input.slug,
       type: input.type,
       parentTitleId: input.parentTitleId,
+      seasonNumber: input.seasonNumber ?? null,
+      episodeNumber: input.episodeNumber ?? null,
       title: input.title,
       synopsis: input.synopsis,
       maturityRating: input.maturityRating,
@@ -656,6 +663,10 @@ export class InMemoryContentRepository implements ContentRepository {
       slug: input.slug,
       type: input.type,
       parentTitleId: input.parentTitleId,
+      seasonNumber:
+        input.seasonNumber === undefined ? existing.seasonNumber : input.seasonNumber,
+      episodeNumber:
+        input.episodeNumber === undefined ? existing.episodeNumber : input.episodeNumber,
       title: input.title,
       synopsis: input.synopsis,
       maturityRating: input.maturityRating,
@@ -743,6 +754,19 @@ export class InMemoryContentRepository implements ContentRepository {
       if (t.slug === slug) return t;
     }
     return null;
+  }
+
+  async listTitlesByParentIds(parentIds: string[]): Promise<ContentTitleRecord[]> {
+    if (parentIds.length === 0) return [];
+    const allowed = new Set(parentIds);
+    return Array.from(this.titles.values())
+      .filter((t) => t.parentTitleId !== null && allowed.has(t.parentTitleId))
+      .sort((a, b) => {
+        const numA = a.type === "season" ? (a.seasonNumber ?? Number.MAX_SAFE_INTEGER) : (a.episodeNumber ?? Number.MAX_SAFE_INTEGER);
+        const numB = b.type === "season" ? (b.seasonNumber ?? Number.MAX_SAFE_INTEGER) : (b.episodeNumber ?? Number.MAX_SAFE_INTEGER);
+        if (numA !== numB) return numA - numB;
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      });
   }
 
   async listTitles(options: {
@@ -1271,6 +1295,8 @@ interface TitleRow {
   slug: string;
   type: string;
   parent_title_id: string | null;
+  season_number?: number | null;
+  episode_number?: number | null;
   title: string;
   synopsis: string | null;
   maturity_rating: string;
@@ -1426,6 +1452,8 @@ function metadataParams(
     objects(input.audioSources, existing?.audioSources),
     objects(input.subtitleSources, existing?.subtitleSources),
     objects(input.artworkSources, existing?.artworkSources),
+    input.seasonNumber === undefined ? (existing?.seasonNumber ?? null) : input.seasonNumber,
+    input.episodeNumber === undefined ? (existing?.episodeNumber ?? null) : input.episodeNumber,
   ];
 }
 
@@ -1516,6 +1544,8 @@ function mapTitleRow(row: TitleRow): ContentTitleRecord {
     slug: row.slug,
     type: row.type,
     parentTitleId: row.parent_title_id,
+    seasonNumber: row.season_number ?? null,
+    episodeNumber: row.episode_number ?? null,
     title: row.title,
     synopsis: row.synopsis,
     maturityRating: row.maturity_rating,
@@ -1601,9 +1631,9 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       try {
         const res = await pool.query<TitleRow>(
           `
-          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources)
-          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30::jsonb, $31::jsonb, $32::jsonb, $33::jsonb, $34::jsonb, $35, $36, $37, $38, $39::jsonb, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50::jsonb, NULLIF($51, '__clear__')::uuid, $52::jsonb, $53, $54::jsonb, $55::jsonb, $56::jsonb, $57::jsonb)
-          RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
+          INSERT INTO titles (slug, type, parent_title_id, title, synopsis, maturity_rating, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, season_number, episode_number)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30::jsonb, $31::jsonb, $32::jsonb, $33::jsonb, $34::jsonb, $35, $36, $37, $38, $39::jsonb, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50::jsonb, NULLIF($51, '__clear__')::uuid, $52::jsonb, $53, $54::jsonb, $55::jsonb, $56::jsonb, $57::jsonb, $58, $59)
+          RETURNING id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
           `,
           [
             input.slug,
@@ -1690,10 +1720,12 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
             audio_sources = $57::jsonb,
             subtitle_sources = $58::jsonb,
             artwork_sources = $59::jsonb,
+            season_number = $60,
+            episode_number = $61,
             version = version + 1,
             updated_at = now()
         WHERE id = $1 AND version = $13
-        RETURNING id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
+        RETURNING id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
         `,
         [
           input.id,
@@ -1726,7 +1758,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleById(id) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE id = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE id = $1 LIMIT 1`,
         [id],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
@@ -1734,10 +1766,19 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
 
     async getTitleBySlug(slug) {
       const res = await pool.query<TitleRow>(
-        `SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE slug = $1 LIMIT 1`,
+        `SELECT id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE slug = $1 LIMIT 1`,
         [slug],
       );
       return res.rows[0] ? mapTitleRow(res.rows[0]) : null;
+    },
+
+    async listTitlesByParentIds(parentIds) {
+      if (parentIds.length === 0) return [];
+      const res = await pool.query<TitleRow>(
+        `SELECT id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at FROM titles WHERE parent_title_id = ANY($1::uuid[]) ORDER BY COALESCE(season_number, 2147483647) ASC, COALESCE(episode_number, 2147483647) ASC, created_at ASC`,
+        [parentIds],
+      );
+      return res.rows.map(mapTitleRow);
     },
 
     async listTitles(options) {
@@ -1760,7 +1801,7 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const offset = (options.page - 1) * options.limit;
       const rowsRes = await pool.query<TitleRow>(
         `
-        SELECT id, slug, type, parent_title_id, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
+        SELECT id, slug, type, parent_title_id, season_number, episode_number, title, synopsis, maturity_rating, editorial_status, publish_at, version, genres, cast_crew, related_title_ids, stream_url, channel_number, year, release_date, last_air_date, runtime_minutes, rating, vote_count, tmdb_id, imdb_id, tagline, original_title, original_language, release_status, poster_url, backdrop_url, homepage, budget, revenue, popularity, origin_countries, languages, production_companies, production_countries, spoken_languages, collection_name, number_of_seasons, number_of_episodes, in_production, networks, author, excerpt, thumbnail_url, seo_description, trailer_url, view_count, notification_enabled, upcoming, ads_enabled, censor_rating, tag_ids, category_id, related_product_ids, asset_source_mode, video_sources, audio_sources, subtitle_sources, artwork_sources, created_at
         FROM titles
         ${where}
         ORDER BY created_at DESC

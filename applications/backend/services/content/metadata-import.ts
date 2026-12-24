@@ -22,6 +22,32 @@ export interface MetadataImportSearchResult {
   posterUrl?: string;
 }
 
+export interface MetadataImportEpisodeDraft {
+  externalId: string;
+  episodeNumber: number;
+  title: string;
+  slug: string;
+  synopsis?: string;
+  releaseDate?: string;
+  runtimeMinutes?: number;
+  rating?: number;
+  voteCount?: number;
+  posterUrl?: string;
+  thumbnailUrl?: string;
+}
+
+export interface MetadataImportSeasonDraft {
+  externalId: string;
+  seasonNumber: number;
+  title: string;
+  slug: string;
+  synopsis?: string;
+  releaseDate?: string;
+  posterUrl?: string;
+  numberOfEpisodes?: number;
+  episodes: MetadataImportEpisodeDraft[];
+}
+
 export interface MetadataImportDraft {
   source: MetadataImportSource;
   externalId: string;
@@ -61,6 +87,7 @@ export interface MetadataImportDraft {
   numberOfEpisodes?: number;
   inProduction?: boolean;
   networks?: string[];
+  seasons?: MetadataImportSeasonDraft[];
 }
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
@@ -482,5 +509,105 @@ export function mapOmdbDetailToImportDraft(payload: unknown): MetadataImportDraf
     ...(released ? { releaseDate: released } : {}),
     ...spreadString("originalLanguage", omdbClean(detail.Language)),
     ...spreadString("homepage", omdbClean(detail.Website)),
+  };
+}
+
+/** Maps a TMDb `/tv/{id}/season/{n}` payload into a normalized season + episodes draft (CR-047). */
+export function mapTmdbSeasonDetailToDraft(
+  payload: unknown,
+  seriesSlug: string,
+  seriesTitle: string,
+): MetadataImportSeasonDraft {
+  const detail = asRecord(payload);
+  const seasonNumber = asPositiveInt(detail.season_number) ?? (detail.season_number === 0 ? 0 : 1);
+  const rawName = asString(detail.name) ?? `Season ${seasonNumber}`;
+  const title = rawName.toLowerCase().includes("season") || seasonNumber === 0
+    ? `${seriesTitle} — ${rawName}`
+    : `${seriesTitle} — Season ${seasonNumber}`;
+  const id = detail.id;
+  const externalId = typeof id === "number" || typeof id === "string" ? String(id) : `s${seasonNumber}`;
+  const synopsis = asString(detail.overview);
+  const releaseDate = asDateOnly(detail.air_date);
+  const posterUrl = tmdbImage(detail.poster_path, "w500");
+
+  const rawEpisodes = Array.isArray(detail.episodes) ? detail.episodes : [];
+  const episodes: MetadataImportEpisodeDraft[] = [];
+  for (const entry of rawEpisodes) {
+    const ep = asRecord(entry);
+    const epNum = asPositiveInt(ep.episode_number) ?? (ep.episode_number === 0 ? 0 : episodes.length + 1);
+    const epTitle = asString(ep.name) ?? `Episode ${epNum}`;
+    const epId = ep.id;
+    const epExternalId =
+      typeof epId === "number" || typeof epId === "string"
+        ? String(epId)
+        : `${externalId}-e${epNum}`;
+    const epSynopsis = asString(ep.overview);
+    const epDate = asDateOnly(ep.air_date);
+    const epRuntime = asPositiveInt(ep.runtime);
+    const epRating = asFiniteNumber(ep.vote_average);
+    const epVotes = asPositiveInt(ep.vote_count);
+    const stillUrl = tmdbImage(ep.still_path, "w500");
+
+    episodes.push({
+      externalId: epExternalId,
+      episodeNumber: epNum,
+      title: epTitle,
+      slug: slugifyImportTitle(`${seriesSlug}-s${seasonNumber}-e${epNum}-${epTitle}`),
+      ...(epSynopsis ? { synopsis: epSynopsis } : {}),
+      ...(epDate ? { releaseDate: epDate } : {}),
+      ...(epRuntime !== undefined ? { runtimeMinutes: epRuntime } : {}),
+      ...(epRating !== undefined ? { rating: epRating } : {}),
+      ...(epVotes !== undefined ? { voteCount: epVotes } : {}),
+      ...(stillUrl ? { posterUrl: stillUrl, thumbnailUrl: stillUrl } : {}),
+    });
+  }
+
+  return {
+    externalId,
+    seasonNumber,
+    title,
+    slug: slugifyImportTitle(`${seriesSlug}-season-${seasonNumber}`),
+    ...(synopsis ? { synopsis } : {}),
+    ...(releaseDate ? { releaseDate } : {}),
+    ...(posterUrl ? { posterUrl } : {}),
+    numberOfEpisodes: episodes.length,
+    episodes,
+  };
+}
+
+/** Maps an OMDb `?i={imdbId}&Season={n}` payload into a normalized season + episodes draft (CR-047). */
+export function mapOmdbSeasonDetailToDraft(
+  payload: unknown,
+  seriesSlug: string,
+  seriesTitle: string,
+  fallbackSeasonNumber: number,
+): MetadataImportSeasonDraft {
+  const detail = asRecord(payload);
+  const seasonNumber = asPositiveInt(detail.Season) ?? fallbackSeasonNumber;
+  const rawEpisodes = Array.isArray(detail.Episodes) ? detail.Episodes : [];
+  const episodes: MetadataImportEpisodeDraft[] = [];
+  for (const entry of rawEpisodes) {
+    const ep = asRecord(entry);
+    const epNum = asPositiveInt(ep.Episode) ?? episodes.length + 1;
+    const epTitle = omdbClean(ep.Title) ?? `Episode ${epNum}`;
+    const epExternalId = omdbClean(ep.imdbID) ?? `s${seasonNumber}-e${epNum}`;
+    const epDate = asDateOnly(omdbClean(ep.Released));
+    const ratingVal = Number(omdbClean(ep.imdbRating));
+    episodes.push({
+      externalId: epExternalId,
+      episodeNumber: epNum,
+      title: epTitle,
+      slug: slugifyImportTitle(`${seriesSlug}-s${seasonNumber}-e${epNum}-${epTitle}`),
+      ...(epDate ? { releaseDate: epDate } : {}),
+      ...(Number.isFinite(ratingVal) ? { rating: ratingVal } : {}),
+    });
+  }
+  return {
+    externalId: `omdb-s${seasonNumber}`,
+    seasonNumber,
+    title: `${seriesTitle} — Season ${seasonNumber}`,
+    slug: slugifyImportTitle(`${seriesSlug}-season-${seasonNumber}`),
+    numberOfEpisodes: episodes.length,
+    episodes,
   };
 }

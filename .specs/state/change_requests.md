@@ -1000,4 +1000,33 @@ Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps
 Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
 Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
 
+## CR-047: Full TV Shows, Seasons & Episodes Import, Hierarchy CRUD, Admin Management & Consumer Views (`TASK-116`–`TASK-120`)
+
+Status: approved
+Class: feature
+Proposed by: Antigravity   Date: 2026-12-24   Raised from: human direction (Pre-Check & approved implementation plan for TV shows, seasons, and episodes)
+Decisions confirmed by human owner 2026-12-24:
+- Extend `titles` with `season_number` and `episode_number` (plus unique/lookup indexes per parent) rather than duplicating separate `seasons`/`episodes` tables, preserving existing `parent_title_id`, media assets, territory rights, and editorial workflows.
+- TMDb and OMDb TV Show (`series`) imports fetch and create child `season` and `episode` draft titles automatically when `includeSeasonsAndEpisodes !== false`.
+- Admin Content Studio provides a dedicated **Seasons & Episodes** management workspace inside `/content/[id]` for `series`, defaults `/content/tv` to `series` with season/episode counts, and replaces raw `parentTitleId` UUID entry with a parent selector.
+- Consumer Web `/title/[slug]` renders a Season selector and Episode list with `/watch/[episodeId]` links for `series`.
+Change:
+1. `TASK-116`: Migration `20261224000000_tv_season_episode_numbers.sql` (`season_number`, `episode_number`, indexes) + OpenAPI contracts (`GET /admin/titles/:id/hierarchy`, `seasonNumber`/`episodeNumber`, `includeSeasonsAndEpisodes`, `seasons` tree on `CatalogTitleDetail`).
+2. `TASK-117`: Backend parent-type hierarchy validation (`season` -> `series`, `episode` -> `season`), `adminGetTitleHierarchy`, recursive TMDb `/tv/{id}/season/{n}` and OMDb `&Season={n}` import, CSV `parentSlug`/`seasonNumber`/`episodeNumber` support, and `getCatalogTitle` nested seasons/episodes.
+3. `TASK-118`: Shared React models & API client updates (`TitleDetailDto`, `TitleHierarchyDto`, `adminGetTitleHierarchy`, `includeSeasonsAndEpisodes`).
+4. `TASK-119`: Admin UI — Import Wizard toggle & counts, `/content/tv` series-first default with flat toggle, `/content/[id]` Seasons & Episodes management panel + inline Add/Edit/Delete Season & Episode + parent selector.
+5. `TASK-120`: Consumer Web `/title/[slug]` Season selector & Episode list.
+Why: Pre-check showed TV import only created a single `series` row without seasons/episodes, and neither Admin nor Consumer Web had a Season/Episode hierarchy UI.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, DR-005
+  Slices and tasks: Adds `TASK-116`..`TASK-120` in isolated worktree `feat/tv-seasons-episodes`
+  Contracts and ADRs: additive OpenAPI & DB columns; backward compatible
+  Tests: backend unit/integration tests for recursive import, parent validation, hierarchy endpoint; admin unit tests for wizard & Season/Episode manager; consumer web unit test for Season/Episode rendering
+  Effort / schedule / risk: ~4-6h, low-medium risk (additive schema and endpoints)
+Options: A (extend `titles` with `season_number`/`episode_number` + hierarchy endpoints) | B (separate `seasons`/`episodes` tables)
+Recommended: A — reuses existing `titles` FK, assets, territory rights, and publishing workflow without breaking existing endpoints.
+Decision: Human project owner approved Option A plan on 2026-12-24.
+Outcome: In progress on `feat/tv-seasons-episodes`.
+
+
 

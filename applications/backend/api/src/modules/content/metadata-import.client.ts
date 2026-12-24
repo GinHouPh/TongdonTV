@@ -1,11 +1,14 @@
 import {
   mapOmdbDetailToImportDraft,
   mapOmdbSearchResults,
+  mapOmdbSeasonDetailToDraft,
   mapTmdbDetailToImportDraft,
   mapTmdbSearchResults,
+  mapTmdbSeasonDetailToDraft,
   type MetadataImportDraft,
   type MetadataImportMediaType,
   type MetadataImportSearchResult,
+  type MetadataImportSeasonDraft,
   type MetadataImportSource,
 } from "@tongdontv/services/content";
 import { AppError } from "../../core/errors.js";
@@ -145,8 +148,10 @@ export class MetadataImportClient {
     source: MetadataImportSource;
     externalId: string;
     mediaType?: MetadataImportMediaType | undefined;
+    includeSeasonsAndEpisodes?: boolean | undefined;
     apiKey: string;
   }): Promise<MetadataImportDraft> {
+    const includeTree = input.includeSeasonsAndEpisodes !== false;
     if (input.source === "tmdb") {
       const mediaType = input.mediaType ?? "movie";
       const segment = mediaType === "movie" ? "movie" : "tv";
@@ -164,7 +169,32 @@ export class MetadataImportClient {
           ? (detail as Record<string, unknown>)
           : {};
       if (!merged.title && !merged.name) throw notFound("tmdb");
-      return mapTmdbDetailToImportDraft(merged, mediaType);
+      const draft = mapTmdbDetailToImportDraft(merged, mediaType);
+
+      if (mediaType === "series" && includeTree && Array.isArray(merged.seasons)) {
+        const seasons: MetadataImportSeasonDraft[] = [];
+        const seasonNumbers = merged.seasons
+          .map((s) =>
+            s && typeof s === "object" ? (s as Record<string, unknown>).season_number : undefined,
+          )
+          .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1);
+        for (const seasonNumber of seasonNumbers) {
+          const seasonParams = new URLSearchParams();
+          if (!isTmdbV4Token(input.apiKey)) seasonParams.set("api_key", input.apiKey);
+          const qs = seasonParams.toString();
+          const seasonUrl = `${TMDB_BASE_URL}/tv/${encodeURIComponent(input.externalId)}/season/${seasonNumber}${qs ? `?${qs}` : ""}`;
+          try {
+            const seasonPayload = await this.fetchJson(seasonUrl, "tmdb", input.apiKey);
+            seasons.push(mapTmdbSeasonDetailToDraft(seasonPayload, draft.slug, draft.title));
+          } catch {
+            // Skip individual missing/unavailable season payloads without failing the series import.
+          }
+        }
+        if (seasons.length > 0) {
+          draft.seasons = seasons;
+        }
+      }
+      return draft;
     }
 
     const params = new URLSearchParams({
@@ -177,6 +207,32 @@ export class MetadataImportClient {
     if (record.Response === "False" || !record.Title) {
       throw notFound("omdb");
     }
-    return mapOmdbDetailToImportDraft(payload);
+    const draft = mapOmdbDetailToImportDraft(payload);
+    if (draft.type === "series" && includeTree && draft.numberOfSeasons && draft.numberOfSeasons > 0) {
+      const seasons: MetadataImportSeasonDraft[] = [];
+      for (let s = 1; s <= draft.numberOfSeasons; s += 1) {
+        const seasonParams = new URLSearchParams({
+          apikey: input.apiKey,
+          i: input.externalId,
+          Season: String(s),
+        });
+        try {
+          const seasonPayload = await this.fetchJson(`${OMDB_BASE_URL}?${seasonParams.toString()}`, "omdb");
+          const seasonRec =
+            typeof seasonPayload === "object" && seasonPayload !== null
+              ? (seasonPayload as Record<string, unknown>)
+              : {};
+          if (seasonRec.Response !== "False") {
+            seasons.push(mapOmdbSeasonDetailToDraft(seasonPayload, draft.slug, draft.title, s));
+          }
+        } catch {
+          // Skip unavailable season responses cleanly.
+        }
+      }
+      if (seasons.length > 0) {
+        draft.seasons = seasons;
+      }
+    }
+    return draft;
   }
 }
