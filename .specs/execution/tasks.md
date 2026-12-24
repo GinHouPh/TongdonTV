@@ -2100,3 +2100,89 @@
 **Review required:** no   **Risk:** low
 **Review required:** yes   **Risk:** low
 
+### TASK-116: Add `season_number` / `episode_number` migration and OpenAPI hierarchy contracts (`CR-047`)
+**Slice:** S-010   **Lane:** backend-api   **Complexity:** S
+**Governs:** CAP-003 · US-004
+**Objective:** Add `season_number` and `episode_number` columns and parent-scoped indexes to `titles`, and update `packages/shared/api_contracts/openapi.json` with `seasonNumber`, `episodeNumber`, `GET /admin/titles/:id/hierarchy`, `includeSeasonsAndEpisodes` on metadata import, and `seasons` tree on `TitleDetail`.
+**Depends on:** TASK-094
+**Required capabilities:** backend, contracts
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/database_schema.md`, `contracts/api_contracts.md`, `state/change_requests.md` (`CR-047`)
+**Context pack:** `applications/backend/api/migrations/`, `packages/shared/api_contracts/openapi.json`
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/migrations/**`, `packages/shared/api_contracts/**`, `.specs/contracts/**`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-116.md`
+  - EXCLUDED: `applications/flutter/**`, `e2e/**`
+**Tests first:** `openapi.test.ts` passes with the new operation and schema properties.
+**Verification target:** `pnpm --filter @tongdontv/api-contracts test` (or `openapi.test.mjs`) passes.
+**Done when:** Migration and OpenAPI contract updates pass validation.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-117: Implement backend TV hierarchy CRUD, recursive TMDb/OMDb import, and catalog tree (`CR-047`)
+**Slice:** S-010   **Lane:** backend-api   **Complexity:** M
+**Governs:** CAP-003 · US-004 · DR-005
+**Objective:** Enforce `series -> season -> episode` parent rules in `content.service.ts`, add `GET /admin/titles/:id/hierarchy`, implement recursive season/episode fetching & creation in `MetadataImportClient` + `adminImportMetadataTitle`, support `parentSlug`/`seasonNumber`/`episodeNumber` in CSV import, and return nested `seasons` + `episodes` in `getCatalogTitle`.
+**Depends on:** TASK-116
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md` (`CR-047`)
+**Context pack:** `applications/backend/services/content/`, `applications/backend/api/src/modules/content/`
+**Scope boundary:**
+  - INCLUDED: `applications/backend/services/content/**`, `applications/backend/api/src/modules/content/**`, `.specs/state/completed/TASK-117.md`
+  - EXCLUDED: `applications/flutter/**`, `e2e/**`
+**Tests first:** Vitest tests for recursive TMDb/OMDb TV import, parent-type validation, `adminGetTitleHierarchy`, and `getCatalogTitle` nested seasons/episodes.
+**Verification target:** `pnpm --filter @tongdontv/services test && pnpm --filter @tongdontv/api test` exit 0.
+**Done when:** All backend unit tests, typecheck, lint, and build pass.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** medium
+
+### TASK-118: Extend React shared models and API client for TV hierarchy (`CR-047`)
+**Slice:** S-010   **Lane:** shared-react   **Complexity:** S
+**Governs:** CAP-003 · US-004
+**Objective:** Add `seasonNumber`, `episodeNumber`, `TitleHierarchyDto`, `TitleSeasonHierarchyDto`, `adminGetTitleHierarchy`, and `includeSeasonsAndEpisodes` to `@tongdontv/react-shared-models` and `@tongdontv/react-api-client`.
+**Depends on:** TASK-117
+**Required capabilities:** frontend, typescript
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md` (`CR-047`)
+**Context pack:** `packages/react/shared_models/**`, `packages/react/api_client/**`
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`, `.specs/state/completed/TASK-118.md`
+  - EXCLUDED: `applications/flutter/**`, `e2e/**`
+**Tests first:** `client.test.ts` covers `adminGetTitleHierarchy` and `includeSeasonsAndEpisodes`.
+**Verification target:** `pnpm --filter @tongdontv/react-shared-models build && pnpm --filter @tongdontv/react-api-client test` exit 0.
+**Done when:** Shared models and API client build and pass tests.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-119: Build Admin TV Show, Season & Episode management UI and Import Wizard support (`CR-047`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-003 · US-004 · NFR-A11Y-001
+**Objective:** Add `"Import all seasons & episodes"` toggle and counts to `ProviderImportWizard`, default `/content/tv` to `series` with season/episode badges, add a **Seasons & Episodes** management workspace to `/content/[id]` for `series` (inline add/edit/publish/delete Season & Episode), and replace raw `parentTitleId` UUID inputs with a parent selector.
+**Depends on:** TASK-118
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-047`)
+**Context pack:** `applications/web/admin/src/`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-119.md`
+  - EXCLUDED: `applications/flutter/**`, `e2e/**`
+**Tests first:** Admin Vitest tests covering import wizard season/episode toggle, `/content/tv` series-first view, and `/content/[id]` Season & Episode management UI.
+**Verification target:** `pnpm --filter @tongdontv/admin test && typecheck && lint && build` exit 0.
+**Done when:** Admin UI and unit tests pass.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** medium
+
+### TASK-120: Add Season selector and Episode list to Consumer Web `/title/[slug]` (`CR-047`)
+**Slice:** S-010   **Lane:** web-frontend   **Complexity:** S
+**Governs:** CAP-003 · US-005
+**Objective:** Render Season tabs/selector and Episode list with `/watch/[episodeId]` links in `TitleDetailClient` when viewing a `series`.
+**Depends on:** TASK-118
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-047`)
+**Context pack:** `applications/web/frontend/src/components/title-detail-client.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-120.md`
+  - EXCLUDED: `applications/flutter/**`, `e2e/**`
+**Tests first:** Consumer Web Vitest test verifying Season selector and Episode list rendering for a `series`.
+**Verification target:** `pnpm --filter @tongdontv/frontend test && typecheck && lint && build` exit 0.
+**Done when:** Consumer Web builds and passes tests.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+

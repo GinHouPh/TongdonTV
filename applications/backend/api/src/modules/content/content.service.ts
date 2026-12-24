@@ -145,6 +145,8 @@ function buildPagination(total: number, page: number, limit: number) {
 }
 
 const TITLE_METADATA_KEYS = [
+  "seasonNumber",
+  "episodeNumber",
   "year",
   "releaseDate",
   "lastAirDate",
@@ -229,6 +231,8 @@ function serializeTitleSummary(t: ContentTitleRecord) {
     slug: t.slug,
     type: t.type,
     parentTitleId: t.parentTitleId,
+    seasonNumber: t.seasonNumber,
+    episodeNumber: t.episodeNumber,
     title: t.title,
     synopsis: t.synopsis,
     maturityRating: t.maturityRating,
@@ -690,6 +694,74 @@ export class ContentService {
   }
 
   /**
+   * Returns the full Series -> Seasons -> Episodes hierarchy for a title
+   * (accepts a series ID, or resolves upward from a season/episode ID) (CR-047).
+   */
+  async adminGetTitleHierarchy(input: {
+    claims: AccessTokenClaims;
+    id: string;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EDITOR_ROLES, {
+      action: "cms.title.hierarchy",
+      targetType: "title",
+      targetId: input.id,
+      correlationId: input.correlationId,
+    });
+    const target = await this.repository.getTitleById(input.id);
+    if (!target) {
+      throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    }
+    let series = target;
+    if (target.type === "season" && target.parentTitleId) {
+      const parent = await this.repository.getTitleById(target.parentTitleId);
+      if (parent) series = parent;
+    } else if (target.type === "episode" && target.parentTitleId) {
+      const season = await this.repository.getTitleById(target.parentTitleId);
+      if (season?.parentTitleId) {
+        const parent = await this.repository.getTitleById(season.parentTitleId);
+        if (parent) series = parent;
+      }
+    }
+
+    const directChildren = await this.repository.listTitlesByParentIds([series.id]);
+    const seasonRecords = directChildren.filter((c) => c.type === "season");
+    const orphanEpisodes = directChildren.filter((c) => c.type === "episode");
+    const seasonIds = seasonRecords.map((s) => s.id);
+    const episodeRecords =
+      seasonIds.length > 0 ? await this.repository.listTitlesByParentIds(seasonIds) : [];
+
+    const episodesBySeason = new Map<string, ContentTitleRecord[]>();
+    for (const ep of episodeRecords) {
+      if (!ep.parentTitleId) continue;
+      const list = episodesBySeason.get(ep.parentTitleId) ?? [];
+      list.push(ep);
+      episodesBySeason.set(ep.parentTitleId, list);
+    }
+
+    const seriesDto = await serializeWithCollections(series, this.repository);
+    const seasonsDto = await Promise.all(
+      seasonRecords.map(async (season) => {
+        const sDto = await serializeWithCollections(season, this.repository);
+        const eps = episodesBySeason.get(season.id) ?? [];
+        const epDtos = await Promise.all(
+          eps.map((ep) => serializeWithCollections(ep, this.repository)),
+        );
+        return { ...sDto, episodes: epDtos };
+      }),
+    );
+    const orphanDtos = await Promise.all(
+      orphanEpisodes.map((ep) => serializeWithCollections(ep, this.repository)),
+    );
+
+    return {
+      series: seriesDto,
+      seasons: seasonsDto,
+      orphanEpisodes: orphanDtos,
+    };
+  }
+
+  /**
    * Hard delete (CR-032): published titles must be unpublished first
    * (`409 ERR_CONFLICT` otherwise) and a title with children (seasons /
    * episodes) cannot be deleted while they exist. Audited per title.
@@ -971,6 +1043,7 @@ export class ContentService {
       titleId?: string;
       error?: string;
     }> = [];
+    const createdBySlug = new Map<string, string>();
     for (let index = 0; index < input.rows.length; index += 1) {
       const rawRow = input.rows[index];
       // Deep-scan fix: validate each row independently so one bad row is a
@@ -994,11 +1067,22 @@ export class ContentService {
       }
       const row = parsed.data;
       try {
+        let resolvedParentId = row.parentTitleId ?? undefined;
+        if (!resolvedParentId && row.parentSlug) {
+          resolvedParentId = createdBySlug.get(row.parentSlug);
+          if (!resolvedParentId) {
+            const existingParent = await this.repository.getTitleBySlug(row.parentSlug);
+            if (existingParent) resolvedParentId = existingParent.id;
+          }
+          if (!resolvedParentId) {
+            throw new AppError(400, "ERR_VALIDATION", `Unknown parentSlug: ${row.parentSlug}`);
+          }
+        }
         const created = await this.adminCreateTitle({
           claims: input.claims,
           slug: row.slug,
           type: row.type,
-          parentTitleId: row.parentTitleId ?? undefined,
+          parentTitleId: resolvedParentId,
           title: row.title,
           synopsis: row.synopsis ?? undefined,
           maturityRating: row.maturityRating,
@@ -1010,6 +1094,7 @@ export class ContentService {
           ...pickTitleMetadata(row),
           correlationId: input.correlationId,
         });
+        createdBySlug.set(created.slug, created.id);
         results.push({ index, slug: row.slug, status: "created", titleId: created.id });
       } catch (err) {
         results.push({
@@ -1059,6 +1144,7 @@ export class ContentService {
 
     try {
       await validateTitleTaxonomy(this.repository, input);
+      await this.validateTitleParent(input.type, input.parentTitleId ?? null);
       const created = await this.repository.createTitle({
         slug: input.slug,
         type: input.type,
@@ -1157,11 +1243,87 @@ export class ContentService {
     return { data: results };
   }
 
+  private async validateTitleParent(
+    type: string,
+    parentTitleId: string | null,
+    selfId?: string,
+  ): Promise<void> {
+    if (!parentTitleId) return;
+    if (selfId && parentTitleId === selfId) {
+      throw new AppError(400, "ERR_VALIDATION", "A title cannot be its own parent");
+    }
+    if (type === "series" || type === "movie" || type === "live_tv") {
+      throw new AppError(400, "ERR_VALIDATION", `Titles of type ${type} cannot have a parentTitleId`);
+    }
+    const parent = await this.repository.getTitleById(parentTitleId);
+    if (!parent) {
+      throw new AppError(400, "ERR_VALIDATION", "Referenced parentTitleId does not exist");
+    }
+    if (type === "season" && parent.type !== "series") {
+      throw new AppError(400, "ERR_VALIDATION", "A season must have a series parentTitleId");
+    }
+    if (type === "episode" && parent.type !== "season" && parent.type !== "series") {
+      throw new AppError(400, "ERR_VALIDATION", "An episode must have a season or series parentTitleId");
+    }
+  }
+
+  private async createUniqueImportTitle(input: {
+    baseSlug: string;
+    fallbackSuffix: string;
+    type: string;
+    parentTitleId: string | null;
+    title: string;
+    synopsis: string | null;
+    maturityRating: string;
+    genres: string[];
+    castCrew: CastCrewMember[];
+    metadata: TitleMetadataFields;
+  }): Promise<ContentTitleRecord> {
+    let slug = input.baseSlug;
+    try {
+      return await this.repository.createTitle({
+        slug,
+        type: input.type,
+        parentTitleId: input.parentTitleId,
+        title: input.title,
+        synopsis: input.synopsis,
+        maturityRating: input.maturityRating,
+        genres: input.genres,
+        castCrew: input.castCrew,
+        relatedTitleIds: [],
+        ...input.metadata,
+      });
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "DUPLICATE_SLUG") throw err;
+      slug = slugifyImportTitle(`${input.baseSlug}-${input.fallbackSuffix}`);
+      try {
+        return await this.repository.createTitle({
+          slug,
+          type: input.type,
+          parentTitleId: input.parentTitleId,
+          title: input.title,
+          synopsis: input.synopsis,
+          maturityRating: input.maturityRating,
+          genres: input.genres,
+          castCrew: input.castCrew,
+          relatedTitleIds: [],
+          ...input.metadata,
+        });
+      } catch (retryErr) {
+        if (retryErr instanceof Error && retryErr.message === "DUPLICATE_SLUG") {
+          throw new AppError(409, "ERR_CONFLICT", "Title slug already exists");
+        }
+        throw retryErr;
+      }
+    }
+  }
+
   async adminImportMetadataTitle(input: {
     claims: AccessTokenClaims;
     source: MetadataImportSource;
     externalId: string;
     mediaType?: MetadataImportMediaType | undefined;
+    includeSeasonsAndEpisodes?: boolean | undefined;
     correlationId: string;
   }) {
     const roles = await this.requireRole(input.claims, EDITOR_ROLES, {
@@ -1173,10 +1335,12 @@ export class ContentService {
     const apiKey = await this.resolveMetadataProviderKey(input.source);
     if (!apiKey) throw this.metadataProviderNotConfigured(input.source);
 
+    const includeSeasonsAndEpisodes = input.includeSeasonsAndEpisodes !== false;
     const draft = await this.metadataImportClient.getDraft({
       source: input.source,
       externalId: input.externalId,
       mediaType: input.mediaType,
+      includeSeasonsAndEpisodes,
       apiKey,
     });
 
@@ -1185,43 +1349,69 @@ export class ContentService {
     const synopsis = draft.synopsis ?? null;
     const metadata = draftMetadataFields(draft);
 
-    let slug = draft.slug;
-    let created: ContentTitleRecord;
-    try {
-      created = await this.repository.createTitle({
-        slug,
-        type: draft.type,
-        parentTitleId: null,
-        title: draft.title,
-        synopsis,
-        maturityRating: draft.maturityRating,
-        genres: draft.genres,
-        castCrew: draft.castCrew,
-        relatedTitleIds: [],
-        ...metadata,
-      });
-    } catch (err) {
-      if (!(err instanceof Error) || err.message !== "DUPLICATE_SLUG") throw err;
-      slug = `${draft.slug}-${draft.source}-${draft.externalId}`;
-      slug = slugifyImportTitle(slug);
-      try {
-        created = await this.repository.createTitle({
-          slug,
-          type: draft.type,
-          parentTitleId: null,
-          title: draft.title,
-          synopsis,
+    const created = await this.createUniqueImportTitle({
+      baseSlug: draft.slug,
+      fallbackSuffix: `${draft.source}-${draft.externalId}`,
+      type: draft.type,
+      parentTitleId: null,
+      title: draft.title,
+      synopsis,
+      maturityRating: draft.maturityRating,
+      genres: draft.genres,
+      castCrew: draft.castCrew,
+      metadata,
+    });
+
+    let importedSeasons = 0;
+    let importedEpisodes = 0;
+    if (draft.type === "series" && includeSeasonsAndEpisodes && Array.isArray(draft.seasons)) {
+      for (const seasonDraft of draft.seasons) {
+        const createdSeason = await this.createUniqueImportTitle({
+          baseSlug: seasonDraft.slug,
+          fallbackSuffix: `${draft.source}-${seasonDraft.externalId}`,
+          type: "season",
+          parentTitleId: created.id,
+          title: seasonDraft.title,
+          synopsis: seasonDraft.synopsis ?? null,
           maturityRating: draft.maturityRating,
           genres: draft.genres,
-          castCrew: draft.castCrew,
-          relatedTitleIds: [],
-          ...metadata,
+          castCrew: [],
+          metadata: {
+            seasonNumber: seasonDraft.seasonNumber,
+            ...(seasonDraft.releaseDate ? { releaseDate: seasonDraft.releaseDate } : {}),
+            ...(seasonDraft.posterUrl ? { posterUrl: seasonDraft.posterUrl } : {}),
+            ...(seasonDraft.numberOfEpisodes !== undefined
+              ? { numberOfEpisodes: seasonDraft.numberOfEpisodes }
+              : {}),
+          },
         });
-      } catch (retryErr) {
-        if (retryErr instanceof Error && retryErr.message === "DUPLICATE_SLUG") {
-          throw new AppError(409, "ERR_CONFLICT", "Title slug already exists");
+        importedSeasons += 1;
+        for (const epDraft of seasonDraft.episodes) {
+          await this.createUniqueImportTitle({
+            baseSlug: epDraft.slug,
+            fallbackSuffix: `${draft.source}-${epDraft.externalId}`,
+            type: "episode",
+            parentTitleId: createdSeason.id,
+            title: epDraft.title,
+            synopsis: epDraft.synopsis ?? null,
+            maturityRating: draft.maturityRating,
+            genres: draft.genres,
+            castCrew: [],
+            metadata: {
+              seasonNumber: seasonDraft.seasonNumber,
+              episodeNumber: epDraft.episodeNumber,
+              ...(epDraft.releaseDate ? { releaseDate: epDraft.releaseDate } : {}),
+              ...(epDraft.runtimeMinutes !== undefined
+                ? { runtimeMinutes: epDraft.runtimeMinutes }
+                : {}),
+              ...(epDraft.rating !== undefined ? { rating: epDraft.rating } : {}),
+              ...(epDraft.voteCount !== undefined ? { voteCount: epDraft.voteCount } : {}),
+              ...(epDraft.posterUrl ? { posterUrl: epDraft.posterUrl } : {}),
+              ...(epDraft.thumbnailUrl ? { thumbnailUrl: epDraft.thumbnailUrl } : {}),
+            },
+          });
+          importedEpisodes += 1;
         }
-        throw retryErr;
       }
     }
 
@@ -1240,6 +1430,8 @@ export class ContentService {
         externalId: draft.externalId,
         slug: created.slug,
         type: created.type,
+        importedSeasons,
+        importedEpisodes,
       }),
     });
 
@@ -1249,6 +1441,7 @@ export class ContentService {
         source: draft.source,
         externalId: draft.externalId,
         ...(draft.imdbId ? { imdbId: draft.imdbId } : {}),
+        ...(draft.type === "series" ? { importedSeasons, importedEpisodes } : {}),
       },
     };
   }
@@ -1340,6 +1533,7 @@ export class ContentService {
     });
 
     await validateTitleTaxonomy(this.repository, input);
+    await this.validateTitleParent(input.type, input.parentTitleId ?? null, input.id);
     const result = await this.repository.updateTitle({
       id: input.id,
       slug: input.slug,
@@ -2298,6 +2492,37 @@ export class ContentService {
       throw new AppError(404, "ERR_NOT_FOUND", "Title unavailable in current territory");
     }
 
+    let seasons: Array<ReturnType<typeof serializeTitleDetail> & { episodes: ReturnType<typeof serializeTitleDetail>[] }> | undefined;
+    if (title.type === "series") {
+      const seasonRecords = (await this.repository.listTitlesByParentIds([title.id])).filter(
+        (c) =>
+          c.type === "season" &&
+          c.editorialStatus === "published" &&
+          (!c.publishAt || c.publishAt.getTime() <= now),
+      );
+      const seasonIds = seasonRecords.map((s) => s.id);
+      const episodeRecords =
+        seasonIds.length > 0
+          ? (await this.repository.listTitlesByParentIds(seasonIds)).filter(
+              (c) =>
+                c.type === "episode" &&
+                c.editorialStatus === "published" &&
+                (!c.publishAt || c.publishAt.getTime() <= now),
+            )
+          : [];
+      const episodesBySeason = new Map<string, ContentTitleRecord[]>();
+      for (const ep of episodeRecords) {
+        if (!ep.parentTitleId) continue;
+        const list = episodesBySeason.get(ep.parentTitleId) ?? [];
+        list.push(ep);
+        episodesBySeason.set(ep.parentTitleId, list);
+      }
+      seasons = seasonRecords.map((season) => ({
+        ...serializeTitleDetail(season),
+        episodes: (episodesBySeason.get(season.id) ?? []).map((ep) => serializeTitleDetail(ep)),
+      }));
+    }
+
     return {
       data: {
         ...serializeTitleSummary(title),
@@ -2305,6 +2530,7 @@ export class ContentService {
         publishAt: title.publishAt ? title.publishAt.toISOString() : null,
         territoryAvailable,
         assets,
+        ...(seasons !== undefined ? { seasons } : {}),
       },
     };
   }

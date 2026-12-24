@@ -37,6 +37,7 @@ import {
   Toast,
 } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import { TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
 import { createAdminApiClient } from "@/lib/api";
 import {
   ASSET_KINDS,
@@ -48,10 +49,11 @@ import {
 } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
-type EditTab = "metadata" | "assets" | "territories" | "publishing";
+type EditTab = "metadata" | "seasons" | "assets" | "territories" | "publishing";
 
-const EDIT_TABS: readonly { id: EditTab; label: string }[] = [
+const EDIT_TABS: readonly { id: EditTab; label: string; seriesOnly?: boolean }[] = [
   { id: "metadata", label: "Metadata" },
+  { id: "seasons", label: "Seasons & Episodes", seriesOnly: true },
   { id: "assets", label: "Media Assets & Quality" },
   { id: "territories", label: "Territory Rights" },
   { id: "publishing", label: "Publishing & WF-001" },
@@ -185,6 +187,8 @@ function ContentEditPageInner(): JSX.Element {
   const [editSlug, setEditSlug] = useState("");
   const [editType, setEditType] = useState<TitleType>("movie");
   const [editParentId, setEditParentId] = useState("");
+  const [metaSeasonNumber, setMetaSeasonNumber] = useState("");
+  const [metaEpisodeNumber, setMetaEpisodeNumber] = useState("");
   const [editMaturity, setEditMaturity] = useState("pg13");
   const [editSynopsis, setEditSynopsis] = useState("");
   const [metaAuthor, setMetaAuthor] = useState("");
@@ -270,6 +274,10 @@ function ContentEditPageInner(): JSX.Element {
     setEditSlug(item.slug);
     setEditType(item.type);
     setEditParentId(item.parentTitleId ?? "");
+    const sNum = item.seasonNumber ?? item.metadata?.seasonNumber;
+    const eNum = item.episodeNumber ?? item.metadata?.episodeNumber;
+    setMetaSeasonNumber(sNum != null ? String(sNum) : "");
+    setMetaEpisodeNumber(eNum != null ? String(eNum) : "");
     setEditMaturity(item.maturityRating);
     setEditSynopsis(item.synopsis ?? "");
     setEditGenres(item.genres ?? []);
@@ -560,6 +568,8 @@ function ContentEditPageInner(): JSX.Element {
     put("imdbId", text(metaImdbId));
     put("releaseDate", text(metaReleaseDate));
     put("runtimeMinutes", num(metaRuntimeMinutes));
+    put("seasonNumber", num(metaSeasonNumber));
+    put("episodeNumber", num(metaEpisodeNumber));
     put("censorRating", text(metaCensorRating));
     out.languages = metaLanguages;
     out.tagIds = metaTagIds;
@@ -1023,7 +1033,7 @@ function ContentEditPageInner(): JSX.Element {
                 document.getElementById(`tab-${nextTab.id}`)?.focus();
               }}
             >
-              {EDIT_TABS.map((tab) => {
+              {EDIT_TABS.filter((tab) => !tab.seriesOnly || titleRecord.type === "series").map((tab) => {
                 const selected = activeTab === tab.id;
                 return (
                   <button
@@ -1780,16 +1790,52 @@ function ContentEditPageInner(): JSX.Element {
                               />
                               <span>Upcoming</span>
                             </label>
-                            <label htmlFor="meta-parent-id" className="td-field admin-col-span-2">
-                              <span className="td-label">Parent series/season ID (season &amp; episode only)</span>
-                              <input
-                                id="meta-parent-id"
-                                className="td-input"
-                                value={editParentId}
-                                onChange={(e) => setEditParentId(e.target.value)}
-                                placeholder="UUID of the parent series or season"
-                              />
-                            </label>
+                            {editType === "season" || editType === "episode" ? (
+                              <>
+                                <label htmlFor="meta-parent-select" className="td-field admin-col-span-2">
+                                  <span className="td-label">
+                                    {editType === "season" ? "Parent TV Series" : "Parent Season"}
+                                  </span>
+                                  <select
+                                    id="meta-parent-select"
+                                    className="td-input"
+                                    value={editParentId}
+                                    onChange={(e) => setEditParentId(e.target.value)}
+                                  >
+                                    <option value="">Select parent…</option>
+                                    {catalogTitles
+                                      .filter((t) =>
+                                        editType === "season"
+                                          ? t.type === "series"
+                                          : t.type === "season" || t.type === "series",
+                                      )
+                                      .map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                          {t.title} ({t.type})
+                                        </option>
+                                      ))}
+                                  </select>
+                                </label>
+                                <Input
+                                  label="Season number"
+                                  name="editSeasonNumber"
+                                  type="number"
+                                  value={metaSeasonNumber}
+                                  onChange={(e) => setMetaSeasonNumber(e.target.value)}
+                                  placeholder="1"
+                                />
+                                {editType === "episode" ? (
+                                  <Input
+                                    label="Episode number"
+                                    name="editEpisodeNumber"
+                                    type="number"
+                                    value={metaEpisodeNumber}
+                                    onChange={(e) => setMetaEpisodeNumber(e.target.value)}
+                                    placeholder="1"
+                                  />
+                                ) : null}
+                              </>
+                            ) : null}
                             {editType === "live_tv" ? (
                               <>
                                 <Input
@@ -1850,6 +1896,21 @@ function ContentEditPageInner(): JSX.Element {
                     </div>
                   </form>
                 </Card>
+              </section>
+            ) : null}
+
+            {activeTab === "seasons" && titleRecord.type === "series" ? (
+              <section
+                id="panel-seasons"
+                role="tabpanel"
+                aria-labelledby="tab-seasons"
+              >
+                <TvHierarchyPanel
+                  seriesId={titleRecord.id}
+                  seriesSlug={titleRecord.slug}
+                  seriesTitle={titleRecord.title}
+                  maturityRating={titleRecord.maturityRating}
+                />
               </section>
             ) : null}
 

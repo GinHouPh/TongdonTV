@@ -64,6 +64,7 @@ import type {
   TagWriteDto,
   TerritoryRightDto,
   TitleDetailDto,
+  TitleHierarchyDto,
   TitleMetadataDto,
   TitleSummaryCountsDto,
   TitleSummaryDto,
@@ -432,6 +433,10 @@ export class TongdonApiClient {
     return this.request("GET", `/api/v1/admin/titles/${id}`);
   }
 
+  adminGetTitleHierarchy(id: string): Promise<{ data: TitleHierarchyDto }> {
+    return this.request("GET", `/api/v1/admin/titles/${id}/hierarchy`);
+  }
+
   /** CR-041: admin read of one Live TV channel's full programme schedule. */
   adminGetLiveTvSchedule(channelId: string): Promise<{ data: LiveTvChannelScheduleDto }> {
     return this.request("GET", "/api/v1/admin/live-tv/schedule", {
@@ -489,6 +494,9 @@ export class TongdonApiClient {
       slug: string;
       type: string;
       parentTitleId?: string | null;
+      parentSlug?: string;
+      seasonNumber?: number;
+      episodeNumber?: number;
       title: string;
       synopsis?: string | null;
       maturityRating: string;
@@ -583,6 +591,9 @@ export class TongdonApiClient {
       slug: string;
       type: string;
       parentTitleId?: string | null;
+      parentSlug?: string;
+      seasonNumber?: number;
+      episodeNumber?: number;
       title: string;
       synopsis?: string | null;
       maturityRating: string;

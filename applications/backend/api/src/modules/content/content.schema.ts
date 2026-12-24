@@ -57,6 +57,9 @@ export const TitleWriteSchema = z
     slug: z.string().min(1).max(160),
     type: TitleTypeSchema,
     parentTitleId: z.string().uuid().nullable().optional(),
+    parentSlug: z.string().trim().min(1).max(160).optional(),
+    seasonNumber: z.number().int().min(0).nullable().optional(),
+    episodeNumber: z.number().int().min(0).nullable().optional(),
     title: z.string().min(1).max(255),
     synopsis: z.string().nullable().optional(),
     maturityRating: z.string().min(1).max(16),
@@ -440,6 +443,7 @@ export const MetadataImportSchema = z
     source: MetadataImportSourceSchema,
     externalId: z.string().trim().min(1).max(64),
     mediaType: z.enum(["movie", "series"]).optional(),
+    includeSeasonsAndEpisodes: z.boolean().optional(),
   })
   .strict();
 

@@ -82,6 +82,7 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   const [importingId, setImportingId] = useState<string | null>(null);
   const [importingSelection, setImportingSelection] = useState(false);
   const [confirmResult, setConfirmResult] = useState<MetadataImportSearchResultDto | null>(null);
+  const [includeSeasonsAndEpisodes, setIncludeSeasonsAndEpisodes] = useState(true);
 
   // ID tab
   const [providerId, setProviderId] = useState("");
@@ -184,8 +185,13 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
         source,
         externalId: result.externalId,
         mediaType: result.mediaType,
+        ...(result.mediaType === "series" ? { includeSeasonsAndEpisodes } : {}),
       });
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}). View drafts below.`);
+      const extra =
+        res.data.importedFrom?.importedSeasons !== undefined
+          ? ` (${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes)`
+          : "";
+      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug})${extra}. View drafts below.`);
       setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
       setConfirmResult(null);
       void onImported?.();
@@ -246,12 +252,20 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
     }
     setImportingIdTab(true);
     try {
+      const effectiveMediaType = isTmdb ? (scopedMediaType ?? providerIdMediaType) : undefined;
       const res = await createAdminApiClient().adminImportMetadataTitle({
         source,
         externalId: trimmed,
-        ...(isTmdb ? { mediaType: scopedMediaType ?? providerIdMediaType } : {}),
+        ...(effectiveMediaType ? { mediaType: effectiveMediaType } : {}),
+        ...(effectiveMediaType === "series" || scopedMediaType === "series"
+          ? { includeSeasonsAndEpisodes }
+          : {}),
       });
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug}). View drafts below.`);
+      const extra =
+        res.data.importedFrom?.importedSeasons !== undefined
+          ? ` (${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes)`
+          : "";
+      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug})${extra}. View drafts below.`);
       setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
       void onImported?.();
     } catch (err) {
@@ -409,6 +423,17 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
           </div>
         ) : null}
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
+
+        {scopedMediaType === "series" ? (
+          <label className="admin-checkbox-label" data-testid="import-seasons-episodes-toggle">
+            <input
+              type="checkbox"
+              checked={includeSeasonsAndEpisodes}
+              onChange={(e) => setIncludeSeasonsAndEpisodes(e.target.checked)}
+            />
+            <span>Import all seasons &amp; episodes (creates linked season &amp; episode drafts)</span>
+          </label>
+        ) : null}
 
         <nav aria-label={`${providerName} search options`} className="admin-tabs" role="tablist">
           {tabs.map((t) => (
