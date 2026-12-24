@@ -227,27 +227,40 @@ void main() {
       'assets/mock/banner_horizon_signal.webp',
     );
 
-    // Banner title block.
+    // Banner title block (reference numbered layout: light-weight title,
+    // ghost numeral behind it, small meta caption, credit rule, fact strip).
+    expect(find.byKey(const Key('desktop-detail-number')), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-genres')), findsOneWidget);
     expect(
-        find.text('Science Fiction  •  Action  •  Adventure'), findsOneWidget);
-    expect(find.text('HORIZON SIGNAL'), findsOneWidget);
+        find.textContaining('Science Fiction'), findsWidgets);
+    expect(find.text('Horizon Signal'), findsOneWidget);
+    expect(find.text('HORIZON SIGNAL'), findsNothing);
     expect(find.byKey(const Key('desktop-detail-synopsis')), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-read-more')), findsOneWidget);
     expect(find.text('Read More'), findsOneWidget);
     await tester.tap(find.byKey(const Key('desktop-detail-read-more')));
     await tester.pumpAndSettle();
     expect(find.text('Read Less'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-credit')), findsOneWidget);
+    expect(find.textContaining('Marvel Studios'), findsWidgets);
+    expect(find.byKey(const Key('desktop-detail-fact-language')),
+        findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-fact-release')),
+        findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-fact-runtime')),
+        findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-fact-country')),
+        findsOneWidget);
+    expect(find.byKey(const Key('desktop-detail-fact-genre')), findsOneWidget);
 
-    // Banner meta row: year, runtime, views, score + IMDb badge, maturity,
-    // language.
-    expect(find.text('2026'), findsOneWidget);
-    expect(find.text('2hr 32mins'), findsOneWidget);
+    // Banner meta row: runtime, views, score + IMDb badge, maturity badge.
+    // (Year and language now live in the fact strip below.)
+    expect(find.byKey(const Key('desktop-detail-year')), findsNothing);
+    expect(find.text('2hr 32mins'), findsWidgets);
     expect(find.text('284 views'), findsOneWidget);
     expect(find.text('7.4'), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-imdb')), findsOneWidget);
     expect(find.text('PG13'), findsOneWidget);
-    expect(find.text('English  •  French'), findsOneWidget);
 
     // Banner action buttons.
     expect(find.byKey(const Key('desktop-watch-now')), findsOneWidget);
@@ -652,7 +665,12 @@ void main() {
     expect(find.byKey(const Key('desktop-title-scroll')), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-artwork')), findsOneWidget);
     expect(find.byKey(const Key('desktop-detail-panel')), findsOneWidget);
-    expect(find.text('HORIZON SIGNAL'), findsOneWidget);
+    // Empty extras: no credit rule and no fact cells (only honest fallbacks).
+    expect(find.byKey(const Key('desktop-detail-credit')), findsNothing);
+    expect(find.byKey(const Key('desktop-detail-fact-language')), findsNothing);
+    expect(find.byKey(const Key('desktop-detail-fact-release')), findsNothing);
+    expect(find.text('Horizon Signal'), findsWidgets);
+    expect(find.text('HORIZON SIGNAL'), findsNothing);
     expect(find.text('No synopsis available for this title.'), findsOneWidget);
     expect(find.text('Geo-blocked in current region.'), findsOneWidget);
     expect(

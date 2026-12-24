@@ -166,6 +166,7 @@ class DesktopTitleDetailPage extends StatefulWidget {
     this.onOpenRelated,
     this.onOpenRecommended,
     this.onOpenEpisode,
+    this.indexInCollection,
   });
 
   final TitleDetailDto title;
@@ -193,6 +194,12 @@ class DesktopTitleDetailPage extends StatefulWidget {
   final ValueChanged<TitleSummaryDto>? onOpenRelated;
   final ValueChanged<TitleSummaryDto>? onOpenRecommended;
   final ValueChanged<TitleSummaryDto>? onOpenEpisode;
+
+  /// 1-based position of this title in the collection it was opened from
+  /// (e.g. its rail). Drives the oversized ghost numeral behind the title
+  /// block, mirroring the numbered layout of the reference design. When null
+  /// the page derives a stable position from the title id.
+  final int? indexInCollection;
 
   @override
   State<DesktopTitleDetailPage> createState() => _DesktopTitleDetailPageState();
@@ -537,6 +544,17 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     );
   }
 
+  /// Oversized ghost numeral behind the title block, mirroring the numbered
+  /// headings of the reference layout. Uses the caller-supplied collection
+  /// index when available; otherwise derives a stable position from the id.
+  String get _ghostNumber {
+    final index = widget.indexInCollection;
+    final value = (index != null && index > 0)
+        ? index
+        : 1 + (widget.title.id.hashCode.abs() % 99);
+    return value.toString().padLeft(2, '0');
+  }
+
   Widget _buildBannerContent({required bool compact}) {
     final title = widget.title;
     final extras = widget.extras;
@@ -547,236 +565,351 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     final showReadMore = hasSynopsis && synopsis.length > 150;
     final releaseYear = extras.publishAt?.year;
     final rating = extras.rating;
+    final runtimeLabel = extras.runtimeMinutes == null
+        ? null
+        : desktopFormatRuntime(extras.runtimeMinutes)
+            .replaceAll('min', 'mins');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        if (extras.genres.isNotEmpty) ...[
-          Text(
-            extras.genres.join('  •  '),
-            key: const Key('desktop-detail-genres'),
-            style: const TextStyle(
-              color: TongdonDesignTokens.pureWhite,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
-              shadows: _textShadow,
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        Text(
-          title.title.toUpperCase(),
-          key: const Key('desktop-detail-title'),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: TongdonDesignTokens.pureWhite,
-            fontSize: compact ? 32 : 48,
-            fontWeight: FontWeight.w900,
-            height: 1.02,
-            letterSpacing: 0.5,
-            shadows: _textShadow,
-          ),
-        ),
-        const SizedBox(height: 14),
-        if (hasSynopsis) ...[
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+        // Oversized ghost numeral (reference layout: huge 01/02/03 heading
+        // cropped by the frame edge), sitting behind the title block.
+        Positioned(
+          left: -6,
+          top: compact ? -118 : -148,
+          child: IgnorePointer(
             child: Text(
-              synopsis,
-              key: const Key('desktop-detail-synopsis'),
-              maxLines: (!showReadMore || _synopsisExpanded) ? null : 3,
-              overflow: (!showReadMore || _synopsisExpanded)
-                  ? TextOverflow.visible
-                  : TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: TongdonDesignTokens.body,
-                fontSize: 15,
-                height: 1.55,
+              _ghostNumber,
+              key: const Key('desktop-detail-number'),
+              style: TextStyle(
+                color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.16),
+                fontSize: compact ? 150 : 190,
+                fontWeight: FontWeight.w800,
+                height: 0.95,
+                letterSpacing: -2,
                 shadows: _textShadow,
               ),
             ),
           ),
-          if (showReadMore) ...[
-            const SizedBox(height: 8),
-            _TextButton(
-              key: const Key('desktop-detail-read-more'),
-              label: _synopsisExpanded ? 'Read Less' : 'Read More',
-              onTap: () =>
-                  setState(() => _synopsisExpanded = !_synopsisExpanded),
-            ),
-          ],
-        ] else
-          Text(
-            'No synopsis available for this title.',
-            key: const Key('desktop-detail-synopsis'),
-            style: TextStyle(
-              color: TongdonDesignTokens.mutedAa,
-              fontSize: 15,
-              height: 1.55,
-              shadows: _textShadow,
-            ),
-          ),
-        const SizedBox(height: 18),
-        Wrap(
-          spacing: 18,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (releaseYear != null)
-              _MetaText(
-                key: const Key('desktop-detail-year'),
-                text: '$releaseYear',
-              ),
-            if (extras.runtimeMinutes != null)
-              _MetaText(
-                key: const Key('desktop-detail-runtime'),
-                icon: Icons.schedule_rounded,
-                text: desktopFormatRuntime(extras.runtimeMinutes)
-                    .replaceAll('min', 'mins'),
-              ),
-            if (extras.viewCount != null)
-              _MetaText(
-                key: const Key('desktop-detail-views'),
-                icon: Icons.visibility_outlined,
-                text: desktopFormatViews(extras.viewCount!),
-              ),
-            if (rating != null) ...[
-              _MetaText(
-                key: const Key('desktop-detail-score'),
-                text: rating.toStringAsFixed(1),
-              ),
-              const _ImdbBadge(),
-            ],
-            _RatingBadge(label: title.maturityRating),
-            if (_selectedSeason != null)
-              _SeasonSelector(
-                key: const Key('desktop-detail-season-selector'),
-                seasons: widget.seasons,
-                selected: _selectedSeason!,
-                onSelected: _selectSeason,
-              ),
-          ],
         ),
-        if (extras.spokenLanguages.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _MetaText(
-            key: const Key('desktop-detail-languages'),
-            icon: Icons.translate_rounded,
-            text: extras.spokenLanguages.join('  •  '),
-          ),
-        ],
-        const SizedBox(height: 22),
-        if (widget.savedResumeSeconds != null) ...[
-          TongdonStateBanner(
-            key: const Key('desktop-resume-banner'),
-            message:
-                'Saved progress from previous session: ${widget.savedResumeSeconds}s.',
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (widget.flowError != null) ...[
-          TongdonStateBanner(message: widget.flowError!, isError: true),
-          const SizedBox(height: 12),
-        ],
-        if (_notice != null) ...[
-          Text(
-            _notice!,
-            key: const Key('desktop-detail-notice'),
-            style: const TextStyle(
-              color: TongdonDesignTokens.infoBlue,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              shadows: _textShadow,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: compact ? 54 : 74),
+            Text(
+              title.title,
+              key: const Key('desktop-detail-title'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: TongdonDesignTokens.pureWhite,
+                fontSize: compact ? 34 : 52,
+                fontWeight: FontWeight.w300,
+                height: 1.04,
+                shadows: _textShadow,
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        ValueListenableBuilder<PlaybackState>(
-          valueListenable: widget.playbackController,
-          builder: (context, state, _) {
-            if (state.sessionId == null) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: TongdonVideoPlayer(
-                        controller: widget.playbackController,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TongdonButton(
-                      key: const Key('desktop-stop-playback'),
-                      label: 'Stop Playback',
-                      onPressed: widget.onStopPlayback,
-                    ),
-                  ],
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Text(
+                _detailSubtitleLines(extras).join('  •  '),
+                key: const Key('desktop-detail-genres'),
+                style: const TextStyle(
+                  color: TongdonDesignTokens.pureWhite,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  height: 1.45,
+                  shadows: _textShadow,
                 ),
               ),
-            );
-          },
-        ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _PrimaryAction(
-              key: const Key('desktop-watch-now'),
-              label: 'Start Watching',
-              icon: Icons.play_arrow_rounded,
-              color: TongdonDesignTokens.accent,
-              loading: widget.loadingFlow,
-              onTap: widget.loadingFlow ? null : widget.onWatch,
             ),
-            _SecondaryAction(
-              key: const Key('desktop-title-save'),
-              label: _saved ? 'In Watch List' : 'Watch List',
-              icon: _saved ? Icons.check_rounded : Icons.add_rounded,
-              onTap: _toggleSaved,
+            if (hasSynopsis) ...[
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Text(
+                  synopsis,
+                  key: const Key('desktop-detail-synopsis'),
+                  maxLines: (!showReadMore || _synopsisExpanded) ? null : 3,
+                  overflow: (!showReadMore || _synopsisExpanded)
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.82),
+                    fontSize: 13.5,
+                    height: 1.55,
+                    shadows: _textShadow,
+                  ),
+                ),
+              ),
+              if (showReadMore) ...[
+                const SizedBox(height: 6),
+                _TextButton(
+                  key: const Key('desktop-detail-read-more'),
+                  label: _synopsisExpanded ? 'Read Less' : 'Read More',
+                  onTap: () =>
+                      setState(() => _synopsisExpanded = !_synopsisExpanded),
+                ),
+              ],
+            ] else
+              Text(
+                'No synopsis available for this title.',
+                key: const Key('desktop-detail-synopsis'),
+                style: TextStyle(
+                  color: TongdonDesignTokens.mutedAa,
+                  fontSize: 13.5,
+                  height: 1.55,
+                  shadows: _textShadow,
+                ),
+              ),
+            // Hairline credit rule (reference: thin divider above the
+            // "Group Project" / "Individual Project" credit line). Here it
+            // carries the production credits when known.
+            if (_creditLine(extras) != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                height: 1,
+                width: 520,
+                color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.22),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _creditLine(extras)!,
+                key: const Key('desktop-detail-credit'),
+                style: TextStyle(
+                  color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.78),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  shadows: _textShadow,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 18,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (runtimeLabel != null)
+                  _MetaText(
+                    key: const Key('desktop-detail-runtime'),
+                    icon: Icons.schedule_rounded,
+                    text: runtimeLabel,
+                  ),
+                if (extras.viewCount != null)
+                  _MetaText(
+                    key: const Key('desktop-detail-views'),
+                    icon: Icons.visibility_outlined,
+                    text: desktopFormatViews(extras.viewCount!),
+                  ),
+                if (rating != null) ...[
+                  _MetaText(
+                    key: const Key('desktop-detail-score'),
+                    text: rating.toStringAsFixed(1),
+                  ),
+                  const _ImdbBadge(),
+                ],
+                _RatingBadge(label: title.maturityRating),
+                if (_selectedSeason != null)
+                  _SeasonSelector(
+                    key: const Key('desktop-detail-season-selector'),
+                    seasons: widget.seasons,
+                    selected: _selectedSeason!,
+                    onSelected: _selectSeason,
+                  ),
+              ],
             ),
-            _CircleAction(
-              key: const Key('desktop-title-favorite'),
-              icon: _favorite
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              tooltip:
-                  _favorite ? 'Remove from favourites' : 'Add to favourites',
-              active: _favorite,
-              onTap: _toggleFavorite,
+            if (widget.savedResumeSeconds != null) ...[
+              const SizedBox(height: 14),
+              TongdonStateBanner(
+                key: const Key('desktop-resume-banner'),
+                message:
+                    'Saved progress from previous session: ${widget.savedResumeSeconds}s.',
+              ),
+            ],
+            if (widget.flowError != null) ...[
+              const SizedBox(height: 12),
+              TongdonStateBanner(message: widget.flowError!, isError: true),
+            ],
+            if (_notice != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _notice!,
+                key: const Key('desktop-detail-notice'),
+                style: const TextStyle(
+                  color: TongdonDesignTokens.infoBlue,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  shadows: _textShadow,
+                ),
+              ),
+            ],
+            ValueListenableBuilder<PlaybackState>(
+              valueListenable: widget.playbackController,
+              builder: (context, state, _) {
+                if (state.sessionId == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: TongdonVideoPlayer(
+                            controller: widget.playbackController,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TongdonButton(
+                          key: const Key('desktop-stop-playback'),
+                          label: 'Stop Playback',
+                          onPressed: widget.onStopPlayback,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-            _CircleAction(
-              key: const Key('desktop-title-share'),
-              icon: Icons.share_rounded,
-              tooltip: 'Share',
-              onTap: () => unawaited(_onShare()),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _PrimaryAction(
+                  key: const Key('desktop-watch-now'),
+                  label: 'Start Watching',
+                  icon: Icons.play_arrow_rounded,
+                  color: TongdonDesignTokens.accent,
+                  loading: widget.loadingFlow,
+                  onTap: widget.loadingFlow ? null : widget.onWatch,
+                ),
+                _SecondaryAction(
+                  key: const Key('desktop-title-save'),
+                  label: _saved ? 'In Watch List' : 'Watch List',
+                  icon: _saved ? Icons.check_rounded : Icons.add_rounded,
+                  onTap: _toggleSaved,
+                ),
+                _CircleAction(
+                  key: const Key('desktop-title-favorite'),
+                  icon: _favorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  tooltip:
+                      _favorite ? 'Remove from favourites' : 'Add to favourites',
+                  active: _favorite,
+                  onTap: _toggleFavorite,
+                ),
+                _CircleAction(
+                  key: const Key('desktop-title-share'),
+                  icon: Icons.share_rounded,
+                  tooltip: 'Share',
+                  onTap: () => unawaited(_onShare()),
+                ),
+                _CircleAction(
+                  key: const Key('desktop-title-add'),
+                  icon: inPlaylist
+                      ? Icons.playlist_add_check_rounded
+                      : Icons.playlist_add_rounded,
+                  tooltip: inPlaylist ? 'In playlist' : 'Add to playlist',
+                  active: inPlaylist,
+                  onTap: () => unawaited(_onAddToQueue()),
+                ),
+                _CircleAction(
+                  key: const Key('desktop-title-download'),
+                  icon: Icons.file_download_outlined,
+                  tooltip: 'Download',
+                  onTap: _onDownload,
+                ),
+              ],
             ),
-            _CircleAction(
-              key: const Key('desktop-title-add'),
-              icon: inPlaylist
-                  ? Icons.playlist_add_check_rounded
-                  : Icons.playlist_add_rounded,
-              tooltip: inPlaylist ? 'In playlist' : 'Add to playlist',
-              active: inPlaylist,
-              onTap: () => unawaited(_onAddToQueue()),
+            // Icon + caption strip (reference bottom row): each cell pairs an
+            // icon with a two-line label, echoing the meta row above.
+            const SizedBox(height: 18),
+            Container(
+              height: 1,
+              width: 520,
+              color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.22),
             ),
-            _CircleAction(
-              key: const Key('desktop-title-download'),
-              icon: Icons.file_download_outlined,
-              tooltip: 'Download',
-              onTap: _onDownload,
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 28,
+              runSpacing: 14,
+              children: [
+                if (extras.spokenLanguages.isNotEmpty)
+                  _DetailFactCell(
+                    key: const Key('desktop-detail-fact-language'),
+                    icon: Icons.translate_rounded,
+                    caption: 'Language',
+                    value: extras.spokenLanguages.take(2).join(', '),
+                  ),
+                if (releaseYear != null)
+                  _DetailFactCell(
+                    key: const Key('desktop-detail-fact-release'),
+                    icon: Icons.calendar_month_outlined,
+                    caption: 'Release',
+                    value: '$releaseYear',
+                  ),
+                if (runtimeLabel != null)
+                  _DetailFactCell(
+                    key: const Key('desktop-detail-fact-runtime'),
+                    icon: Icons.schedule_rounded,
+                    caption: 'Runtime',
+                    value: runtimeLabel,
+                  ),
+                if (extras.productionCountries.isNotEmpty)
+                  _DetailFactCell(
+                    key: const Key('desktop-detail-fact-country'),
+                    icon: Icons.public_rounded,
+                    caption: 'Country',
+                    value: extras.productionCountries.first,
+                  ),
+                if (extras.genres.isNotEmpty)
+                  _DetailFactCell(
+                    key: const Key('desktop-detail-fact-genre'),
+                    icon: Icons.category_outlined,
+                    caption: 'Genre',
+                    value: extras.genres.first,
+                  ),
+              ],
             ),
           ],
         ),
       ],
     );
+  }
+
+  /// Subtitle/meta line under the title: type, release year, genres and
+  /// rating — mirroring the small stacked caption of the reference layout.
+  List<String> _detailSubtitleLines(DesktopTitleExtras extras) {
+    final parts = <String>[desktopDetailTypeLabel(widget.title.type)];
+    final year = extras.publishAt?.year;
+    if (year != null) parts.add('$year');
+    if (extras.genres.isNotEmpty) parts.addAll(extras.genres);
+    if (widget.extras.rating != null) {
+      parts.add('${widget.extras.rating!.toStringAsFixed(1)} / 10');
+    }
+    return parts;
+  }
+
+  /// Hairline credit line under the synopsis: production companies (or
+  /// country when no company is known), e.g. "Group Project · Marvel Studios".
+  String? _creditLine(DesktopTitleExtras extras) {
+    final companies = extras.productionCompanies;
+    if (companies.isNotEmpty) {
+      final shown = companies.take(2).join(', ');
+      return 'Production · $shown';
+    }
+    if (extras.productionCountries.isNotEmpty) {
+      return 'Production · ${extras.productionCountries.join(', ')}';
+    }
+    return null;
   }
 
   /// Transparent right-hand panel: no background, no borders or boxes; only a
@@ -1645,6 +1778,64 @@ class _DetailMetaRow extends StatelessWidget {
               fontSize: 14,
               fontWeight: FontWeight.w600,
               height: 1.4,
+              shadows: _textShadow,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One cell of the reference-style fact strip: a line icon above a two-line
+/// caption (small label over value), e.g. Language / English, Runtime / 2hr.
+class _DetailFactCell extends StatelessWidget {
+  const _DetailFactCell({
+    super.key,
+    required this.icon,
+    required this.caption,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String caption;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 120,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 22,
+            color: TongdonDesignTokens.pureWhite,
+            shadows: _textShadow,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            caption,
+            style: TextStyle(
+              color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.72),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
+              shadows: _textShadow,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: TongdonDesignTokens.pureWhite,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
               shadows: _textShadow,
             ),
           ),
