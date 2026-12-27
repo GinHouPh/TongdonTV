@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { SeasonEpisodesPanel, TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
-import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
+import { ADMIN_NAVIGATION_TREE, resolveActiveLevel2 } from "@/lib/admin-navigation";
 import { MEDIA_LIBRARIES, resolveMediaLibrary } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
@@ -186,5 +186,12 @@ describe("Admin TV Shows, Seasons & Episodes UI (CR-047)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "+ Add Episode" }));
     expect(screen.getByTestId("season-add-episode-form")).toBeTruthy();
+  });
+
+  it("resolveActiveLevel2 respects ?library=tv|seasons|episodes on /content/[id] routes", () => {
+    const contentModule = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
+    expect(resolveActiveLevel2(contentModule, "/content/abc-123", { library: "tv" }).id).toBe("cnt-tv");
+    expect(resolveActiveLevel2(contentModule, "/content/abc-123", { library: "seasons" }).id).toBe("cnt-tv");
+    expect(resolveActiveLevel2(contentModule, "/content/abc-123", { library: "episodes" }).id).toBe("cnt-tv");
   });
 });

@@ -32,6 +32,10 @@ import { useAdminSessionStore } from "@/stores/admin-session-store";
 export interface AdminShellProps {
   title: string;
   requiredRoles?: readonly string[];
+  /** Optional explicit Level-2 nav item ID override (e.g. /content/[id] matching loaded title type). */
+  activeLevel2Id?: string;
+  /** Optional explicit Level-3 nav item ID override (e.g. /content/[id] matching series/season/episode). */
+  activeLevel3Id?: string;
   children: ReactNode;
 }
 
@@ -103,6 +107,8 @@ function getContextAction(
 export function AdminShell({
   title,
   requiredRoles,
+  activeLevel2Id,
+  activeLevel3Id,
   children,
 }: AdminShellProps): JSX.Element {
   const pathname = usePathname() ?? "";
@@ -188,17 +194,24 @@ export function AdminShell({
   }, [activeDock, roles]);
 
   const activeLevel2: Level2NavItem = useMemo(() => {
+    if (activeLevel2Id) {
+      const explicit = visibleLevel2Items.find((item) => item.id === activeLevel2Id);
+      if (explicit) return explicit;
+    }
     const matched = resolveActiveLevel2(activeDock, pathname, navQuery);
     if (visibleLevel2Items.some((item) => item.id === matched.id)) {
       return matched;
     }
     return visibleLevel2Items[0] ?? activeDock.level2[0]!;
-  }, [activeDock, pathname, navQuery, visibleLevel2Items]);
+  }, [activeLevel2Id, activeDock, pathname, navQuery, visibleLevel2Items]);
 
-  const activeLevel3: Level3NavItem | null = useMemo(
-    () => resolveActiveLevel3(activeLevel2.level3, pathname, search, selectedLevel3Id),
-    [activeLevel2, selectedLevel3Id, pathname, search],
-  );
+  const activeLevel3: Level3NavItem | null = useMemo(() => {
+    if (activeLevel3Id) {
+      const explicit = activeLevel2.level3.find((item) => item.id === activeLevel3Id);
+      if (explicit) return explicit;
+    }
+    return resolveActiveLevel3(activeLevel2.level3, pathname, search, selectedLevel3Id);
+  }, [activeLevel3Id, activeLevel2, selectedLevel3Id, pathname, search]);
 
   const hasPermission =
     !requiredRoles ||

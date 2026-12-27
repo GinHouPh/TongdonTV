@@ -160,6 +160,31 @@ function isDisplayableUrl(url: string): boolean {
   return /^(https?:\/\/|\/|blob:|data:)/i.test(url.trim());
 }
 
+function navIdsForTitleType(type?: TitleType): {
+  level2Id?: string;
+  level3Id?: string;
+} {
+  switch (type) {
+    case "series":
+      return { level2Id: "cnt-tv", level3Id: "cnt-tv-list" };
+    case "season":
+      return { level2Id: "cnt-tv", level3Id: "cnt-tv-seasons" };
+    case "episode":
+      return { level2Id: "cnt-tv", level3Id: "cnt-tv-episodes" };
+    case "live_tv":
+      return { level2Id: "cnt-live", level3Id: "cnt-live-list" };
+    case "trailer":
+    case "audio":
+      return { level2Id: "cnt-videos", level3Id: "cnt-vid-list" };
+    case "short":
+      return { level2Id: "cnt-shorts", level3Id: "cnt-sho-list" };
+    case "movie":
+      return { level2Id: "cnt-movies", level3Id: "cnt-mov-list" };
+    default:
+      return {};
+  }
+}
+
 function describeError(err: unknown, fallback: string): string {
   if (!(err instanceof ApiClientError)) {
     return err instanceof Error ? err.message : fallback;
@@ -1020,10 +1045,14 @@ function ContentEditPageInner(): JSX.Element {
     ? `?from=${mediaLibraryForType(titleRecord.type).id}`
     : "";
 
+  const navIds = navIdsForTitleType(titleRecord?.type);
+
   return (
     <AdminShell
       title={titleRecord ? `${editPagePrefixForType(titleRecord.type)}: ${titleRecord.title}` : "Edit Media"}
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
+      {...(navIds.level2Id ? { activeLevel2Id: navIds.level2Id } : {})}
+      {...(navIds.level3Id ? { activeLevel3Id: navIds.level3Id } : {})}
     >
       <div className="admin-stack-lg">
         <section className="td-card admin-edit-hero">
