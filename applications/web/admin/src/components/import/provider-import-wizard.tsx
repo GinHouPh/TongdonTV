@@ -19,6 +19,12 @@ import {
   resultKey,
   type ImportResultsViewMode,
 } from "./import-results";
+import {
+  ImportedItemsPanel,
+  ImportProgressBanner,
+  type ImportedDraftRecord,
+  type ImportProgressState,
+} from "./import-progress";
 
 type SearchTab = "title" | "id" | "bulk";
 
@@ -44,6 +50,11 @@ interface ProviderImportWizardProps {
   /** Called after at least one draft is created so the hosting library page
    *  can refresh its table. */
   onImported?: () => void | Promise<void>;
+  /** Optional shared session list from ImportWizardPage so imported items stay
+   *  visible when switching between TMDb, OMDb, and CSV tabs. */
+  sessionImported?: ImportedDraftRecord[];
+  onItemsImported?: (items: ImportedDraftRecord[]) => void;
+  onClearImported?: () => void;
 }
 
 /** Provider media type a library maps to, or null when the provider has no
@@ -54,7 +65,14 @@ function libraryProviderMediaType(library: MediaLibraryConfig): MetadataImportMe
   return null;
 }
 
-export function ProviderImportWizard({ source, library, onImported }: ProviderImportWizardProps): JSX.Element {
+export function ProviderImportWizard({
+  source,
+  library,
+  onImported,
+  sessionImported,
+  onItemsImported,
+  onClearImported,
+}: ProviderImportWizardProps): JSX.Element {
   const isTmdb = source === "tmdb";
   const providerName = isTmdb ? "TMDb" : "OMDb";
   const scopedMediaType = library ? libraryProviderMediaType(library) : undefined;
@@ -67,9 +85,34 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   const [tab, setTab] = useState<SearchTab>("title");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [createdDrafts, setCreatedDrafts] = useState<
-    Array<{ id: string; title: string; slug: string }> | null
-  >(null);
+  const [progress, setProgress] = useState<ImportProgressState | null>(null);
+  const [localImported, setLocalImported] = useState<ImportedDraftRecord[]>([]);
+
+  const importedItems = sessionImported ?? localImported;
+
+  function recordImported(items: ImportedDraftRecord[]) {
+    const valid = items.filter((item) => item.id);
+    if (valid.length === 0) return;
+    if (onItemsImported) {
+      onItemsImported(valid);
+    } else {
+      setLocalImported((prev) => {
+        const seen = new Set(prev.map((p) => `${p.source}:${p.id}`));
+        const additions = valid.filter((v) => !seen.has(`${v.source}:${v.id}`));
+        return [...additions, ...prev];
+      });
+    }
+  }
+
+  const importedByKey = useMemo(() => {
+    const map = new Map<string, ImportedDraftRecord>();
+    for (const item of importedItems) {
+      if (item.externalId) {
+        map.set(`${item.source}:${item.externalId}`, item);
+      }
+    }
+    return map;
+  }, [importedItems]);
 
   // Title + Movie/TV search state (this page's source only — pages are split,
   // so no cross-source leakage is possible anymore).
@@ -150,12 +193,18 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   async function runSearch(mediaType?: MetadataImportMediaType) {
     setErrorMessage(null);
     setStatusMessage(null);
-    setCreatedDrafts(null);
     if (!query.trim()) {
       setErrorMessage("Enter a title to search the provider.");
       return;
     }
     setSearching(true);
+    setProgress({
+      active: true,
+      label: `Searching ${providerName} for "${query.trim()}"…`,
+      detail: scopedMediaType
+        ? `Filtering results to ${scopedMediaType === "series" ? "TV Shows" : "Movies"}…`
+        : "Fetching matching titles…",
+    });
     try {
       const res = await createAdminApiClient().adminSearchMetadataImport({
         source,
@@ -166,10 +215,12 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
       setResults(res.data);
       setSelected(new Set());
       setSearched(true);
+      setProgress(null);
     } catch (err) {
       setResults([]);
       setSelected(new Set());
       setSearched(false);
+      setProgress(null);
       setErrorMessage(err instanceof ApiClientError ? err.message : "Provider search failed.");
     } finally {
       setSearching(false);
@@ -180,6 +231,15 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
     setErrorMessage(null);
     setStatusMessage(null);
     setImportingId(result.externalId);
+    setProgress({
+      active: true,
+      label: `Importing "${result.title}" from ${providerName}…`,
+      detail:
+        result.mediaType === "series" && includeSeasonsAndEpisodes
+          ? "Fetching metadata and creating draft title, seasons, and episodes…"
+          : "Fetching metadata and creating draft title…",
+      total: 1,
+    });
     try {
       const res = await createAdminApiClient().adminImportMetadataTitle({
         source,
@@ -189,13 +249,39 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
       });
       const extra =
         res.data.importedFrom?.importedSeasons !== undefined
-          ? ` (${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes)`
-          : "";
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug})${extra}. View drafts below.`);
-      setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
+          ? `${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes`
+          : undefined;
+      setStatusMessage(
+        `Created draft title ${res.data.title} (${res.data.slug})${extra ? ` (${extra})` : ""}. View drafts below.`,
+      );
+      setProgress({
+        active: false,
+        label: `Imported "${res.data.title}" as draft`,
+        detail: extra ? `Included ${extra}` : `Saved to ${library?.label ?? "catalog"} drafts`,
+        total: 1,
+        completed: 1,
+        failed: 0,
+      });
+      recordImported([
+        {
+          id: res.data.id,
+          title: res.data.title,
+          slug: res.data.slug,
+          source,
+          externalId: result.externalId,
+          extra,
+        },
+      ]);
       setConfirmResult(null);
       void onImported?.();
     } catch (err) {
+      setProgress({
+        active: false,
+        label: `Failed to import "${result.title}"`,
+        total: 1,
+        completed: 0,
+        failed: 1,
+      });
       setErrorMessage(err instanceof ApiClientError ? err.message : "Metadata import failed.");
     } finally {
       setImportingId(null);
@@ -207,6 +293,12 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
     setErrorMessage(null);
     setStatusMessage(null);
     setImportingSelection(true);
+    setProgress({
+      active: true,
+      label: `Importing ${selectedResults.length} selected title(s) from ${providerName}…`,
+      detail: `Creating draft titles in ${library?.label ?? "catalog"}…`,
+      total: selectedResults.length,
+    });
     try {
       const res = await createAdminApiClient().adminBulkImportMetadataTitles({
         source,
@@ -221,14 +313,34 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
         `Imported ${created.length} of ${selectedResults.length} selected title(s)` +
           (failed > 0 ? ` — ${failed} failed.` : "."),
       );
-      setCreatedDrafts(
-        created.map((r) => ({ id: r.titleId ?? "", title: r.title ?? r.slug ?? r.externalId, slug: r.slug ?? "" })),
+      setProgress({
+        active: false,
+        label: `Imported ${created.length} of ${selectedResults.length} selected title(s)`,
+        total: selectedResults.length,
+        completed: created.length,
+        failed,
+      });
+      recordImported(
+        created.map((r) => ({
+          id: r.titleId ?? "",
+          title: r.title ?? r.slug ?? r.externalId,
+          slug: r.slug ?? "",
+          source,
+          externalId: r.externalId,
+        })),
       );
       // Everything attempted clears from the selection; failed ids stay
       // visible in status text above with their error detail count.
       setSelected(new Set());
       if (created.length > 0) void onImported?.();
     } catch (err) {
+      setProgress({
+        active: false,
+        label: `Selected import failed`,
+        total: selectedResults.length,
+        completed: 0,
+        failed: selectedResults.length,
+      });
       setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk import failed.");
     } finally {
       setImportingSelection(false);
@@ -239,7 +351,6 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
     event.preventDefault();
     setErrorMessage(null);
     setStatusMessage(null);
-    setCreatedDrafts(null);
     const trimmed = providerId.trim();
     if (isTmdb) {
       if (!/^\d+$/.test(trimmed)) {
@@ -251,6 +362,12 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
       return;
     }
     setImportingIdTab(true);
+    setProgress({
+      active: true,
+      label: `Importing ${providerName} ID ${trimmed}…`,
+      detail: "Fetching metadata and creating draft title…",
+      total: 1,
+    });
     try {
       const effectiveMediaType = isTmdb ? (scopedMediaType ?? providerIdMediaType) : undefined;
       const res = await createAdminApiClient().adminImportMetadataTitle({
@@ -263,12 +380,38 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
       });
       const extra =
         res.data.importedFrom?.importedSeasons !== undefined
-          ? ` (${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes)`
-          : "";
-      setStatusMessage(`Created draft title ${res.data.title} (${res.data.slug})${extra}. View drafts below.`);
-      setCreatedDrafts([{ id: res.data.id, title: res.data.title, slug: res.data.slug }]);
+          ? `${res.data.importedFrom.importedSeasons} seasons, ${res.data.importedFrom.importedEpisodes ?? 0} episodes`
+          : undefined;
+      setStatusMessage(
+        `Created draft title ${res.data.title} (${res.data.slug})${extra ? ` (${extra})` : ""}. View drafts below.`,
+      );
+      setProgress({
+        active: false,
+        label: `Imported "${res.data.title}" as draft`,
+        detail: extra ? `Included ${extra}` : `Saved to ${library?.label ?? "catalog"} drafts`,
+        total: 1,
+        completed: 1,
+        failed: 0,
+      });
+      recordImported([
+        {
+          id: res.data.id,
+          title: res.data.title,
+          slug: res.data.slug,
+          source,
+          externalId: trimmed,
+          extra,
+        },
+      ]);
       void onImported?.();
     } catch (err) {
+      setProgress({
+        active: false,
+        label: `Failed to import ${providerName} ID ${trimmed}`,
+        total: 1,
+        completed: 0,
+        failed: 1,
+      });
       setErrorMessage(err instanceof ApiClientError ? err.message : `${providerName} import failed.`);
     } finally {
       setImportingIdTab(false);
@@ -307,19 +450,50 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
       ? items.map((item) => ({ ...item, mediaType: scopedMediaType }))
       : items;
     setImportingBulk(true);
+    setProgress({
+      active: true,
+      label: `Bulk importing ${scopedItems.length} ${providerName} ID(s)…`,
+      detail: `Processing batch in ${library?.label ?? "catalog"}…`,
+      total: scopedItems.length,
+    });
     try {
       const res = await createAdminApiClient().adminBulkImportMetadataTitles({
         source,
         items: scopedItems,
       });
       setBulkResults(res.data);
-      const created = res.data.filter((r) => r.status === "created").length;
+      const createdRows = res.data.filter((r) => r.status === "created");
+      const created = createdRows.length;
+      const failed = res.data.length - created;
       setStatusMessage(
-        `Bulk ${providerName.toUpperCase()} import complete: ${created} created, ${res.data.length - created} failed.` +
+        `Bulk ${providerName.toUpperCase()} import complete: ${created} created, ${failed} failed.` +
           (created > 0 ? " View drafts below." : ""),
+      );
+      setProgress({
+        active: false,
+        label: `Bulk ${providerName} import complete: ${created} of ${res.data.length} created`,
+        total: res.data.length,
+        completed: created,
+        failed,
+      });
+      recordImported(
+        createdRows.map((r) => ({
+          id: r.titleId ?? "",
+          title: r.title ?? r.slug ?? r.externalId,
+          slug: r.slug ?? "",
+          source,
+          externalId: r.externalId,
+        })),
       );
       if (created > 0) void onImported?.();
     } catch (err) {
+      setProgress({
+        active: false,
+        label: `Bulk ${providerName} import failed`,
+        total: scopedItems.length,
+        completed: 0,
+        failed: scopedItems.length,
+      });
       setErrorMessage(err instanceof ApiClientError ? err.message : "Bulk import failed.");
     } finally {
       setImportingBulk(false);
@@ -360,6 +534,7 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
           results={scopedResults}
           viewMode={viewMode}
           selected={selected}
+          importedByKey={importedByKey}
           onToggle={toggleResult}
           onToggleAll={toggleAll}
           importingId={importingId}
@@ -392,36 +567,17 @@ export function ProviderImportWizard({ source, library, onImported }: ProviderIm
   return (
     <div data-testid={`${source}-import-wizard`}>
       <Card title={`${providerName} Import`}>
+        <ImportProgressBanner progress={progress} />
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
-        {createdDrafts && createdDrafts.length > 0 ? (
-          <div data-testid="created-draft-links">
-            <p className="admin-row-actions">
-              <Button
-                variant="primary"
-                onClick={async () => {
-                  await onImported?.();
-                  if (library) {
-                    // Standalone import page (library pages are list-only and
-                    // headerless): navigate back to the list where drafts landed.
-                    window.location.href = library.route;
-                  }
-                }}
-              >
-                View drafts
-              </Button>
-              <span className="admin-muted-small">— or open a draft directly:</span>
-            </p>
-            <ul>
-              {createdDrafts
-                .filter((d) => d.id)
-                .map((draft) => (
-                  <li key={draft.id}>
-                    Draft created: <Link href={`/content/${draft.id}`}>Open {draft.title}</Link>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ) : null}
+        <ImportedItemsPanel
+          items={importedItems}
+          library={library}
+          onViewDrafts={onImported}
+          onClear={() => {
+            if (onClearImported) onClearImported();
+            else setLocalImported([]);
+          }}
+        />
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
 
         {scopedMediaType === "series" ? (

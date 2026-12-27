@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { useState, type ChangeEvent, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
-import { Button, Card, Toast } from "@tongdontv/react-design-system";
+import { BadgeTag, Button, Card, Toast } from "@tongdontv/react-design-system";
 import { createAdminApiClient } from "@/lib/api";
 import { mediaLibraryForType, type MediaLibraryConfig } from "@/lib/content-helpers";
 import { parseCsvText, type CsvRow } from "./csv-import";
+import {
+  ImportedItemsPanel,
+  ImportProgressBanner,
+  type ImportedDraftRecord,
+  type ImportProgressState,
+} from "./import-progress";
 
 /** Sample CSV per library: required columns plus the key optional metadata
  *  columns. List cells are `;`-separated; `castCrew` is `Name:Role;…`.
@@ -48,9 +54,19 @@ interface CsvImportWizardProps {
   /** Called after at least one draft is created so the hosting library page
    *  can refresh its table. */
   onImported?: () => void | Promise<void>;
+  /** Optional shared session list from ImportWizardPage. */
+  sessionImported?: ImportedDraftRecord[];
+  onItemsImported?: (items: ImportedDraftRecord[]) => void;
+  onClearImported?: () => void;
 }
 
-export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = {}): JSX.Element {
+export function CsvImportWizard({
+  library,
+  onImported,
+  sessionImported,
+  onItemsImported,
+  onClearImported,
+}: CsvImportWizardProps = {}): JSX.Element {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -59,6 +75,24 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
     Array<{ index: number; slug: string; status: string; titleId?: string; error?: string }> | null
   >(null);
   const [importingCsv, setImportingCsv] = useState(false);
+  const [progress, setProgress] = useState<ImportProgressState | null>(null);
+  const [localImported, setLocalImported] = useState<ImportedDraftRecord[]>([]);
+
+  const importedItems = sessionImported ?? localImported;
+
+  function recordImported(items: ImportedDraftRecord[]) {
+    const valid = items.filter((item) => item.id);
+    if (valid.length === 0) return;
+    if (onItemsImported) {
+      onItemsImported(valid);
+    } else {
+      setLocalImported((prev) => {
+        const seen = new Set(prev.map((p) => `${p.source}:${p.id}`));
+        const additions = valid.filter((v) => !seen.has(`${v.source}:${v.id}`));
+        return [...additions, ...prev];
+      });
+    }
+  }
 
   function handleCsvFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -105,6 +139,12 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
     setErrorMessage(null);
     setStatusMessage(null);
     setImportingCsv(true);
+    setProgress({
+      active: true,
+      label: `Importing ${csvPreview.rows.length} CSV title(s)…`,
+      detail: `Validating rows and creating drafts in ${library?.label ?? "catalog"}…`,
+      total: csvPreview.rows.length,
+    });
     try {
       const res = await createAdminApiClient().adminImportTitlesCsv({
         // Forward every defined field: the server validates each row against
@@ -116,13 +156,38 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
         })),
       });
       setCsvResults(res.data);
-      const created = res.data.filter((r) => r.status === "created").length;
+      const createdRows = res.data.filter((r) => r.status === "created");
+      const created = createdRows.length;
+      const failed = res.data.length - created;
       setStatusMessage(
-        `CSV import complete: ${created} created, ${res.data.length - created} failed.` +
+        `CSV import complete: ${created} created, ${failed} failed.` +
           (created > 0 ? " View drafts below." : ""),
+      );
+      setProgress({
+        active: false,
+        label: `CSV import complete: ${created} of ${res.data.length} created`,
+        total: res.data.length,
+        completed: created,
+        failed,
+      });
+      const titleBySlug = new Map(csvPreview.rows.map((row) => [row.slug, row.title]));
+      recordImported(
+        createdRows.map((r) => ({
+          id: r.titleId ?? "",
+          title: titleBySlug.get(r.slug) ?? r.slug,
+          slug: r.slug,
+          source: "csv" as const,
+        })),
       );
       if (created > 0) void onImported?.();
     } catch (err) {
+      setProgress({
+        active: false,
+        label: "CSV import failed",
+        total: csvPreview.rows.length,
+        completed: 0,
+        failed: csvPreview.rows.length,
+      });
       setErrorMessage(err instanceof ApiClientError ? err.message : "CSV import failed.");
     } finally {
       setImportingCsv(false);
@@ -154,7 +219,17 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
           <code>Name:Role;…</code>. Rows are validated and created as drafts; failures are
           reported per row.
         </p>
+        <ImportProgressBanner progress={progress} />
         {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+        <ImportedItemsPanel
+          items={importedItems}
+          library={library}
+          onViewDrafts={onImported}
+          onClear={() => {
+            if (onClearImported) onClearImported();
+            else setLocalImported([]);
+          }}
+        />
         {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
         <label htmlFor="csv-file" className="td-field">
           <span className="td-label">CSV file</span>
@@ -247,8 +322,13 @@ export function CsvImportWizard({ library, onImported }: CsvImportWizardProps = 
             ) : null}
             <ul>
               {csvResults.map((r) => (
-                <li key={r.index}>
-                  {r.slug}: {r.status}
+                <li key={r.index} className="admin-row-actions">
+                  <BadgeTag tone={r.status === "created" ? "success" : "coral"}>
+                    {r.status === "created" ? "Created" : "Failed"}
+                  </BadgeTag>
+                  <span>
+                    {r.slug}: {r.status}
+                  </span>
                   {r.titleId ? (
                     <>
                       {" "}— <Link href={`/content/${r.titleId}`}>Open draft</Link>

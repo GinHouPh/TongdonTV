@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type JSX } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { CsvImportWizard } from "@/components/import/csv-import-wizard";
+import type { ImportedDraftRecord } from "@/components/import/import-progress";
 import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { MEDIA_LIBRARIES, type MediaLibraryConfig } from "@/lib/content-helpers";
 
@@ -37,6 +38,15 @@ function ImportWizardPageInner(): JSX.Element {
   // CSV only — force the CSV source and ignore any provider ?source=.
   const csvOnly = library.csvOnlyImport === true;
   const [importSource, setImportSource] = useState<ImportSource>(csvOnly ? "csv" : "tmdb");
+  const [sessionImported, setSessionImported] = useState<ImportedDraftRecord[]>([]);
+
+  function handleItemsImported(items: ImportedDraftRecord[]) {
+    setSessionImported((prev) => {
+      const seen = new Set(prev.map((p) => `${p.source}:${p.id}`));
+      const additions = items.filter((v) => v.id && !seen.has(`${v.source}:${v.id}`));
+      return [...additions, ...prev];
+    });
+  }
 
   useEffect(() => {
     if (csvOnly) {
@@ -109,7 +119,13 @@ function ImportWizardPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-tmdb"
             >
-              <ProviderImportWizard source="tmdb" library={library} />
+              <ProviderImportWizard
+                source="tmdb"
+                library={library}
+                sessionImported={sessionImported}
+                onItemsImported={handleItemsImported}
+                onClearImported={() => setSessionImported([])}
+              />
             </div>
           ) : null}
           {!csvOnly && importSource === "omdb" ? (
@@ -118,7 +134,13 @@ function ImportWizardPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-omdb"
             >
-              <ProviderImportWizard source="omdb" library={library} />
+              <ProviderImportWizard
+                source="omdb"
+                library={library}
+                sessionImported={sessionImported}
+                onItemsImported={handleItemsImported}
+                onClearImported={() => setSessionImported([])}
+              />
             </div>
           ) : null}
           {importSource === "csv" ? (
@@ -127,7 +149,12 @@ function ImportWizardPageInner(): JSX.Element {
               role="tabpanel"
               aria-labelledby="library-import-tab-csv"
             >
-              <CsvImportWizard library={library} />
+              <CsvImportWizard
+                library={library}
+                sessionImported={sessionImported}
+                onItemsImported={handleItemsImported}
+                onClearImported={() => setSessionImported([])}
+              />
             </div>
           ) : null}
         </section>
