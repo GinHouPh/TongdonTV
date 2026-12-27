@@ -1,8 +1,25 @@
+import { fileURLToPath } from "node:url";
 import { createPostgresClient, createRedisClient } from "@tongdontv/services/core";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./core/config.js";
 
+/**
+ * Loads the monorepo-root `.env` into `process.env` at process start so
+ * provider keys such as TMDB_API_KEY / OMDB_API_KEY are available in both
+ * `dev` (src/server.ts) and `start` (dist/server.js) runs. Existing shell
+ * variables take precedence (same semantics as node --env-file).
+ */
+function loadRootEnv(): void {
+  const envPath = fileURLToPath(new URL("../../../../.env", import.meta.url));
+  try {
+    process.loadEnvFile(envPath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+}
+
 async function start(): Promise<void> {
+  loadRootEnv();
   const config = loadConfig(process.env);
   const pgClient = createPostgresClient({
     connectionString: config.databaseUrl,

@@ -1745,6 +1745,61 @@ export class ContentService {
         for (const id of col.titleIds) expandedTitleIds.add(id);
       }
     }
+
+    // Resolve bound TV series (`parentTitleId`) for tvshow_season / tvshow_tab
+    // (or any section using parentTitleId without explicit collectionId/titleIds).
+    const boundParentIds = Array.from(
+      new Set(
+        parsed.sections
+          .filter(
+            (s) =>
+              typeof s.parentTitleId === "string" &&
+              s.parentTitleId.length > 0 &&
+              !s.collectionId &&
+              (s.titleIds ?? []).length === 0,
+          )
+          .map((s) => s.parentTitleId as string),
+      ),
+    );
+    const childRecordById = new Map<string, ContentTitleRecord>();
+    const directChildrenByParent = new Map<string, ContentTitleRecord[]>();
+    const episodesBySeason = new Map<string, ContentTitleRecord[]>();
+
+    if (boundParentIds.length > 0) {
+      const directChildren = await this.repository.listTitlesByParentIds(boundParentIds);
+      const seasonIds: string[] = [];
+      for (const child of directChildren) {
+        childRecordById.set(child.id, child);
+        expandedTitleIds.add(child.id);
+        if (child.parentTitleId) {
+          const list = directChildrenByParent.get(child.parentTitleId) ?? [];
+          list.push(child);
+          directChildrenByParent.set(child.parentTitleId, list);
+        }
+        if (child.type === "season") seasonIds.push(child.id);
+      }
+      if (seasonIds.length > 0) {
+        const seasonEpisodes = await this.repository.listTitlesByParentIds(seasonIds);
+        for (const ep of seasonEpisodes) {
+          childRecordById.set(ep.id, ep);
+          expandedTitleIds.add(ep.id);
+          if (ep.parentTitleId) {
+            const list = episodesBySeason.get(ep.parentTitleId) ?? [];
+            list.push(ep);
+            episodesBySeason.set(ep.parentTitleId, list);
+          }
+        }
+      }
+    }
+
+    const sortByEpisodeOrder = (a: ContentTitleRecord, b: ContentTitleRecord) => {
+      const seasonDiff = (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0);
+      if (seasonDiff !== 0) return seasonDiff;
+      const epDiff = (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0);
+      if (epDiff !== 0) return epDiff;
+      return a.title.localeCompare(b.title);
+    };
+
     const titlesMap = await this.repository.getTitlesWithCountriesByIds(
       Array.from(expandedTitleIds),
     );
@@ -1759,7 +1814,17 @@ export class ContentService {
       ) {
         return undefined;
       }
-      return toTitleSummaryDto(t);
+      const childRec = childRecordById.get(id);
+      return {
+        ...toTitleSummaryDto(t),
+        ...(childRec
+          ? {
+              parentTitleId: childRec.parentTitleId,
+              seasonNumber: childRec.seasonNumber,
+              episodeNumber: childRec.episodeNumber,
+            }
+          : {}),
+      };
     };
 
     let hero = parsed.hero;
@@ -1769,13 +1834,45 @@ export class ContentService {
       }
     }
 
+    const resolveParentSectionIds = (
+      parentTitleId: string,
+      sectionType: string,
+    ): string[] => {
+      const direct = [...(directChildrenByParent.get(parentTitleId) ?? [])].sort(sortByEpisodeOrder);
+      const seasons = direct.filter((c) => c.type === "season");
+      const directEpisodes = direct.filter((c) => c.type !== "season");
+      const seasonEpisodes = seasons.flatMap((s) =>
+        [...(episodesBySeason.get(s.id) ?? [])].sort(sortByEpisodeOrder),
+      );
+      const allEpisodes = [...seasonEpisodes, ...directEpisodes];
+
+      if (sectionType === "tvshow_tab") {
+        if (seasons.length > 0) {
+          return [...seasons.map((s) => s.id), ...allEpisodes.map((e) => e.id)];
+        }
+        return allEpisodes.map((e) => e.id);
+      }
+      if (sectionType === "tvshow_season") {
+        return allEpisodes.length > 0
+          ? allEpisodes.map((e) => e.id)
+          : seasons.map((s) => s.id);
+      }
+      return direct.map((c) => c.id);
+    };
+
     const sections = parsed.sections.map((section) => {
       const col = section.collectionId ? collectionsMap.get(section.collectionId) : undefined;
-      const sourceIds = section.collectionId
+      const explicitIds = section.collectionId
         ? col && (options.includeDrafts || col.isActive)
           ? col.titleIds
           : []
         : section.titleIds ?? [];
+      const sourceIds =
+        explicitIds.length > 0
+          ? explicitIds
+          : section.parentTitleId
+            ? resolveParentSectionIds(section.parentTitleId, section.type)
+            : [];
       const items = sourceIds
         .map(resolveItem)
         .filter((item): item is NonNullable<typeof item> => item !== undefined);

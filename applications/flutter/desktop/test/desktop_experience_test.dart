@@ -2048,4 +2048,116 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+      'published tv-shows page renders authored tvshow_tab season hierarchy and tvshow_season episodes',
+      (tester) async {
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'tv-shows') {
+          return bootstrapJson(
+            pageSlug: 'tv-shows',
+            sections: [
+              {
+                'id': 'authored-tv-tabs',
+                'type': 'tvshow_tab',
+                'title': 'Admin Series Hub',
+                'parentTitleId': 'series-1',
+                'items': [
+                  {
+                    'id': 'season-1',
+                    'slug': 'series-s1',
+                    'type': 'season',
+                    'parentTitleId': 'series-1',
+                    'seasonNumber': 1,
+                    'title': 'Season 1',
+                    'maturityRating': 'pg13',
+                  },
+                  {
+                    'id': 'season-2',
+                    'slug': 'series-s2',
+                    'type': 'season',
+                    'parentTitleId': 'series-1',
+                    'seasonNumber': 2,
+                    'title': 'Season 2',
+                    'maturityRating': 'pg13',
+                  },
+                  {
+                    'id': 'ep-1',
+                    'slug': 'series-s1e1',
+                    'type': 'episode',
+                    'parentTitleId': 'season-1',
+                    'seasonNumber': 1,
+                    'episodeNumber': 1,
+                    'title': 'Pilot Episode',
+                    'maturityRating': 'pg13',
+                  },
+                  {
+                    'id': 'ep-2',
+                    'slug': 'series-s2e1',
+                    'type': 'episode',
+                    'parentTitleId': 'season-2',
+                    'seasonNumber': 2,
+                    'episodeNumber': 1,
+                    'title': 'Season Two Premiere',
+                    'maturityRating': 'pg13',
+                  },
+                ],
+              },
+              {
+                'id': 'authored-tv-seasons',
+                'type': 'tvshow_season',
+                'title': 'Admin Episodes List',
+                'parentTitleId': 'series-1',
+                'items': [
+                  {
+                    'id': 'ep-1',
+                    'slug': 'series-s1e1',
+                    'type': 'episode',
+                    'parentTitleId': 'season-1',
+                    'seasonNumber': 1,
+                    'episodeNumber': 1,
+                    'title': 'Pilot Episode',
+                    'maturityRating': 'pg13',
+                  },
+                ],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-tv-shows')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin Series Hub'), findsOneWidget);
+    expect(find.text('Admin Episodes List'), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-hero-fallback-tv-hero')),
+        findsNothing);
+
+    // Season 1 is active by default and displays its episode.
+    expect(
+        find.byKey(const ValueKey('desktop-tab-episode-authored-tv-tabs-ep-1')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('desktop-tab-episode-authored-tv-tabs-ep-2')),
+        findsNothing);
+
+    // Switching to Season 2 tab swaps the episode list to Season 2's episode.
+    await tester.tap(find.byKey(const ValueKey('desktop-tab-authored-tv-tabs-1')));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('desktop-tab-episode-authored-tv-tabs-ep-2')),
+        findsOneWidget);
+
+    // tvshow_season renders S1 · E1 · pg13 metadata.
+    expect(find.text('S1 · E1 · pg13'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 }

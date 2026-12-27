@@ -485,6 +485,19 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           },
         ],
       },
+      {
+        id: "exp-fonts",
+        label: "Font Studio",
+        href: "/experience/font-studio",
+        status: "live",
+        level3: [
+          {
+            id: "exp-fnt-projects",
+            label: "Typography Projects & Presets",
+            href: "/experience/font-studio",
+          },
+        ],
+      },
     ],
   },
   {

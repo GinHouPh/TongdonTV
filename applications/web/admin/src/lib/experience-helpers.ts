@@ -304,6 +304,114 @@ export function pageRequiresLeadingHero(pageSlug: string): boolean {
   return !NO_LEADING_HERO_SLUG_PATTERNS.some((pattern) => pattern.test(slug));
 }
 
+/**
+ * Section types each core storefront page can host. Grounded in the starter
+ * widget per page (DEFAULT_STARTER_PAGES) and the native client fallback
+ * layouts in applications/flutter/desktop/lib/src/desktop_experience.dart.
+ */
+const PAGE_SECTION_TYPES: Readonly<Record<string, readonly ExperienceSectionType[]>> = {
+  home: [
+    "main_banner",
+    "main_card_slider",
+    "vertical_thumbnail_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "top_ten_slider",
+    "genre_tag_widget",
+    "persons_card_rail",
+    "continue_watching",
+  ],
+  movies: [
+    "main_banner",
+    "main_card_slider",
+    "vertical_thumbnail_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "top_ten_slider",
+    "genre_tag_widget",
+    "persons_card_rail",
+  ],
+  "tv-shows": [
+    "main_banner",
+    "main_card_slider",
+    "vertical_thumbnail_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "top_ten_slider",
+    "genre_tag_widget",
+    "persons_card_rail",
+    "tvshow_season",
+    "tvshow_tab",
+    "continue_watching",
+  ],
+  videos: [
+    "main_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "genre_tag_widget",
+    "persons_card_rail",
+  ],
+  "live-tv": [
+    "live_tv_guide",
+    "main_banner",
+    "simple_banner",
+    "collection_rail",
+    "collection_grid",
+    "genre_tag_widget",
+    "persons_card_rail",
+  ],
+};
+
+/** Custom/unknown pages have no dedicated fallback; offer the generic catalog widgets. */
+const CUSTOM_PAGE_SECTION_TYPES: readonly ExperienceSectionType[] = [
+  "main_banner",
+  "main_card_slider",
+  "vertical_thumbnail_banner",
+  "simple_banner",
+  "collection_rail",
+  "collection_grid",
+  "top_ten_slider",
+  "genre_tag_widget",
+  "persons_card_rail",
+  "continue_watching",
+];
+
+/**
+ * Section types available for a page slug. Used by Font Studio (and other
+ * page-scoped editors) so widget pickers only list what the selected page can
+ * render. Unknown/custom slugs resolve to a safe generic catalog set.
+ */
+export function availableSectionTypesForPage(
+  pageSlug: string | null | undefined,
+): ExperienceSectionType[] {
+  const slug = sanitizePageSlug(pageSlug ?? "home");
+  const exact = PAGE_SECTION_TYPES[slug];
+  if (exact) return [...exact];
+  if (/^live(?:-tv)?(?:-|$)/.test(slug)) return [...PAGE_SECTION_TYPES["live-tv"]!];
+  if (/^tv(?:-shows?)?(?:-|$)/.test(slug) || /^series(?:-|$)/.test(slug)) {
+    return [...PAGE_SECTION_TYPES["tv-shows"]!];
+  }
+  if (/^movies?(?:-|$)/.test(slug)) return [...PAGE_SECTION_TYPES.movies!];
+  if (/^(?:videos?|shorts?|clips?)(?:-|$)/.test(slug)) return [...PAGE_SECTION_TYPES.videos!];
+  if (/^(?:home|mix)(?:-|$)/.test(slug)) return [...PAGE_SECTION_TYPES.home!];
+  return [...CUSTOM_PAGE_SECTION_TYPES];
+}
+
+/** Starter widget configured for a page, falling back to its first available type. */
+export function starterWidgetForPage(pageSlug: string | null | undefined): ExperienceSectionType {
+  const slug = sanitizePageSlug(pageSlug ?? "home");
+  const allowed = availableSectionTypesForPage(slug);
+  const starter = DEFAULT_STARTER_PAGES.find((page) => page.pageSlug === slug)?.starterWidgetType as
+    | ExperienceSectionType
+    | undefined;
+  if (starter && allowed.includes(starter)) return starter;
+  return allowed[0] ?? "main_banner";
+}
+
 export function createSectionDraft(type: ExperienceSectionType): ExperienceSectionDto {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const meta = SECTION_TYPE_META[type];

@@ -32,6 +32,32 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const OMDB_BASE_URL = "https://www.omdbapi.com/";
 
+/**
+ * Transient upstream failures (network resets, timeouts, TMDb 429 rate
+ * limiting, 5xx) previously surfaced immediately as "provider unavailable".
+ * Retry a couple of times with short backoff so a single blip doesn't fail
+ * a TV import (which fans out to one request per season).
+ */
+const MAX_ATTEMPTS = 4;
+const RETRY_BASE_DELAY_MS = 250;
+const MAX_RETRY_DELAY_MS = 2000;
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelayMs(response: Response | undefined, attempt: number): number {
+  const retryAfter = response?.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
+    }
+  }
+  return Math.min(RETRY_BASE_DELAY_MS * attempt, MAX_RETRY_DELAY_MS);
+}
+
 function providerUnavailable(source: MetadataImportSource): AppError {
   return new AppError(
     503,
@@ -69,42 +95,56 @@ export class MetadataImportClient {
     source: MetadataImportSource,
     apiKey?: string,
   ): Promise<unknown> {
-    let response: Response;
-    try {
-      const headers: Record<string, string> = { accept: "application/json" };
-      // TMDb v4 read-access tokens are JWTs and must be sent as a Bearer
-      // token; v3 API keys go in the `api_key` query param instead. Sending
-      // a v4 token as `?api_key=` yields a 401 from TMDb (deep-scan fix:
-      // this was a common reason TMDb import "didn't work" — the dashboard
-      // prominently issues the v4 token).
-      if (source === "tmdb" && apiKey && isTmdbV4Token(apiKey)) {
-        headers.authorization = `Bearer ${apiKey}`;
-      }
-      response = await this.fetchImpl(url, {
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers,
-      });
-    } catch {
-      throw providerUnavailable(source);
+    const headers: Record<string, string> = { accept: "application/json" };
+    // TMDb v4 read-access tokens are JWTs and must be sent as a Bearer
+    // token; v3 API keys go in the `api_key` query param instead. Sending
+    // a v4 token as `?api_key=` yields a 401 from TMDb (deep-scan fix:
+    // this was a common reason TMDb import "didn't work" — the dashboard
+    // prominently issues the v4 token).
+    if (source === "tmdb" && apiKey && isTmdbV4Token(apiKey)) {
+      headers.authorization = `Bearer ${apiKey}`;
     }
-    if (!response.ok) {
-      // 401/403 means the configured key was rejected — surface that (still
-      // redacted: no key material) instead of a generic outage message.
-      if (response.status === 401 || response.status === 403) {
-        throw new AppError(
-          503,
-          "ERR_PROVIDER_UNAVAILABLE",
-          source === "tmdb"
-            ? "TMDb rejected the configured API key — check TMDB_API_KEY (v3 key or v4 access token) or the metadata_tmdb provider config"
-            : "OMDb rejected the configured API key — check OMDB_API_KEY or the metadata_omdb provider config",
-        );
+
+    for (let attempt = 1; ; attempt += 1) {
+      const isLastAttempt = attempt >= MAX_ATTEMPTS;
+      let response: Response;
+      try {
+        response = await this.fetchImpl(url, {
+          signal: AbortSignal.timeout(this.timeoutMs),
+          headers,
+        });
+      } catch {
+        if (isLastAttempt) throw providerUnavailable(source);
+        await sleep(retryDelayMs(undefined, attempt));
+        continue;
       }
-      throw providerUnavailable(source);
-    }
-    try {
-      return (await response.json()) as unknown;
-    } catch {
-      throw providerUnavailable(source);
+
+      if (!response.ok) {
+        // 401/403 means the configured key was rejected — surface that (still
+        // redacted: no key material) instead of a generic outage message.
+        if (response.status === 401 || response.status === 403) {
+          throw new AppError(
+            503,
+            "ERR_PROVIDER_UNAVAILABLE",
+            source === "tmdb"
+              ? "TMDb rejected the configured API key — check TMDB_API_KEY (v3 key or v4 access token) or the metadata_tmdb provider config"
+              : "OMDb rejected the configured API key — check OMDB_API_KEY or the metadata_omdb provider config",
+          );
+        }
+        if (RETRYABLE_STATUSES.has(response.status) && !isLastAttempt) {
+          await response.body?.cancel().catch(() => undefined);
+          await sleep(retryDelayMs(response, attempt));
+          continue;
+        }
+        throw providerUnavailable(source);
+      }
+
+      try {
+        return (await response.json()) as unknown;
+      } catch {
+        if (isLastAttempt) throw providerUnavailable(source);
+        await sleep(retryDelayMs(undefined, attempt));
+      }
     }
   }
 

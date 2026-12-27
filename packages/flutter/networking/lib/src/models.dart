@@ -158,6 +158,9 @@ class TitleSummaryDto {
     required this.title,
     required this.maturityRating,
     this.synopsis,
+    this.parentTitleId,
+    this.seasonNumber,
+    this.episodeNumber,
   });
 
   final String id;
@@ -166,6 +169,9 @@ class TitleSummaryDto {
   final String title;
   final String maturityRating;
   final String? synopsis;
+  final String? parentTitleId;
+  final int? seasonNumber;
+  final int? episodeNumber;
 
   factory TitleSummaryDto.fromJson(Map<String, dynamic> json) => TitleSummaryDto(
         id: json['id'] as String,
@@ -174,6 +180,9 @@ class TitleSummaryDto {
         title: json['title'] as String,
         maturityRating: json['maturityRating'] as String,
         synopsis: json['synopsis'] as String?,
+        parentTitleId: json['parentTitleId'] as String?,
+        seasonNumber: (json['seasonNumber'] as num?)?.toInt(),
+        episodeNumber: (json['episodeNumber'] as num?)?.toInt(),
       );
 }
 
