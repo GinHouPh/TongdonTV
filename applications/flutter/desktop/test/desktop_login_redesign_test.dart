@@ -5,10 +5,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_hardening.dart';
 import 'package:tongdon_desktop/src/desktop_login.dart';
 import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_desktop/src/desktop_window.dart';
@@ -926,6 +928,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'sign-in email and password inputs do not swallow a, c, k, or space keys',
+        (tester) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'))
+        ..httpClientAdapter = _IdleAdapter();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tongdonClientProvider.overrideWithValue(TongdonDioClient(dio: dio)),
+            desktopCatalogSourceProvider
+                .overrideWithValue(const StaticDesktopCatalogSource([])),
+            desktopTitleExtrasSourceProvider
+                .overrideWithValue(const StaticDesktopTitleExtrasSource()),
+            desktopResumeStoreProvider
+                .overrideWithValue(InMemoryDesktopResumeStore()),
+            desktopWindowBridgeProvider.overrideWithValue(_FakeWindowBridge()),
+          ],
+          child: const TongdonDesktopApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('desktop-login-email')));
+      await tester.pump();
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyA), isFalse);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyC), isFalse);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyK), isFalse);
+
+      await tester.tap(find.byKey(const Key('desktop-login-password')));
+      await tester.pump();
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyA), isFalse);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyC), isFalse);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyK), isFalse);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.space), isFalse);
     });
   });
 }
