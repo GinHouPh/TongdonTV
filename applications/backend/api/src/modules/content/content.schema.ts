@@ -323,6 +323,8 @@ export const AdminTitlesQuerySchema = z.object({
       return values.length > 0 ? values : undefined;
     })
     .pipe(z.array(TitleTypeSchema).optional()),
+  parentTitleId: z.string().uuid().optional(),
+  seriesId: z.string().uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

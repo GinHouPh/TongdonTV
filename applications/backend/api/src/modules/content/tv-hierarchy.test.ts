@@ -158,6 +158,25 @@ describe("TV Shows, Seasons & Episodes hierarchy (CR-047)", () => {
     });
     expect(treeRes.statusCode).toBe(200);
     expect(treeRes.json().data.seasons[0].episodes[0].id).toBe(rows[2].titleId);
+
+    // Filter seasons by parentTitleId (series) and episodes by seriesId / parentTitleId (season).
+    const seasonsBySeries = await app.inject({
+      method: "GET",
+      url: `/api/v1/admin/titles?type=season&parentTitleId=${rows[0].titleId}`,
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(seasonsBySeries.statusCode).toBe(200);
+    expect(seasonsBySeries.json().data).toHaveLength(1);
+    expect(seasonsBySeries.json().data[0].id).toBe(rows[1].titleId);
+
+    const episodesBySeries = await app.inject({
+      method: "GET",
+      url: `/api/v1/admin/titles?type=episode&seriesId=${rows[0].titleId}`,
+      headers: { authorization: `Bearer ${editorToken}` },
+    });
+    expect(episodesBySeries.statusCode).toBe(200);
+    expect(episodesBySeries.json().data).toHaveLength(1);
+    expect(episodesBySeries.json().data[0].id).toBe(rows[2].titleId);
   });
 
   it("includes published seasons and episodes in getCatalogTitle for a published series", async () => {

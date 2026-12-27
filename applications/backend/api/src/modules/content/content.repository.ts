@@ -331,6 +331,8 @@ export interface ContentRepository {
   listTitles(options: {
     status?: EditorialStatus | undefined;
     types?: string[] | undefined;
+    parentTitleId?: string | undefined;
+    seriesId?: string | undefined;
     page: number;
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }>;
@@ -772,12 +774,28 @@ export class InMemoryContentRepository implements ContentRepository {
   async listTitles(options: {
     status?: EditorialStatus | undefined;
     types?: string[] | undefined;
+    parentTitleId?: string | undefined;
+    seriesId?: string | undefined;
     page: number;
     limit: number;
   }): Promise<{ items: ContentTitleRecord[]; total: number }> {
+    const seriesChildIds = options.seriesId
+      ? new Set(
+          [...this.titles.values()]
+            .filter((t) => t.parentTitleId === options.seriesId)
+            .map((t) => t.id),
+        )
+      : null;
     const all = [...this.titles.values()]
       .filter((t) => (options.status ? t.editorialStatus === options.status : true))
       .filter((t) => (options.types && options.types.length > 0 ? options.types.includes(t.type) : true))
+      .filter((t) => (options.parentTitleId ? t.parentTitleId === options.parentTitleId : true))
+      .filter((t) =>
+        options.seriesId
+          ? t.parentTitleId === options.seriesId ||
+            (t.parentTitleId !== null && (seriesChildIds?.has(t.parentTitleId) ?? false))
+          : true,
+      )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const start = (options.page - 1) * options.limit;
     return { items: all.slice(start, start + options.limit), total: all.length };
@@ -1791,6 +1809,16 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       if (options.types && options.types.length > 0) {
         values.push(options.types);
         clauses.push(`type = ANY($${values.length}::varchar[])`);
+      }
+      if (options.parentTitleId) {
+        values.push(options.parentTitleId);
+        clauses.push(`parent_title_id = $${values.length}`);
+      }
+      if (options.seriesId) {
+        values.push(options.seriesId);
+        clauses.push(
+          `(parent_title_id = $${values.length} OR parent_title_id IN (SELECT id FROM titles WHERE parent_title_id = $${values.length}))`,
+        );
       }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
       const countRes = await pool.query<{ count: string }>(

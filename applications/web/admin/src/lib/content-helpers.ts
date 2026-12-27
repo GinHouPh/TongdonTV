@@ -19,7 +19,7 @@ export const TITLE_TYPES: readonly TitleType[] = [
  * `/content/import` (TASK-097).
  */
 export interface MediaLibraryConfig {
-  id: "movies" | "tv" | "live" | "videos" | "shorts";
+  id: "movies" | "tv" | "seasons" | "episodes" | "live" | "videos" | "shorts";
   label: string;
   route: string;
   types: readonly TitleType[];
@@ -44,9 +44,27 @@ export const MEDIA_LIBRARIES: readonly MediaLibraryConfig[] = [
     id: "tv",
     label: "TV Shows",
     route: "/content/tv",
-    types: ["series", "season", "episode"],
+    types: ["series"],
     defaultCreateType: "series",
+    showParentColumn: false,
+  },
+  {
+    id: "seasons",
+    label: "Seasons",
+    route: "/content/tv/seasons",
+    types: ["season"],
+    defaultCreateType: "season",
     showParentColumn: true,
+    csvOnlyImport: true,
+  },
+  {
+    id: "episodes",
+    label: "Episodes",
+    route: "/content/tv/episodes",
+    types: ["episode"],
+    defaultCreateType: "episode",
+    showParentColumn: true,
+    csvOnlyImport: true,
   },
   {
     id: "live",
