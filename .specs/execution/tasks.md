@@ -2202,4 +2202,21 @@
 **Done when:** Admin Console tests, typecheck, and lint pass and `TASK-121.md` evidence is recorded.
 **Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
 
+### TASK-122: Separate Publishing Workflow Pages with Filter Mode, Search & Bulk Actions (`CR-049`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-003 · US-004 · US-005 · NFR-A11Y-001
+**Objective:** Split `/content/publishing` into `/content/publishing/review`, `/content/publishing/approve`, and `/content/publishing/published` (with `/content/publishing` redirecting to `/content/publishing/review`), update `admin-navigation.ts` Level-3 hrefs, and add search, filter mode (stage, media type, maturity rating), and bulk transition actions (including bulk `publishAt` scheduling) via a shared `PublishingQueueScreen` component.
+**Depends on:** TASK-086
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-049`)
+**Context pack:** `applications/web/admin/src/app/content/publishing/page.tsx`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/app/content/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/contracts/ui_contracts.md`, `.specs/state/completed/TASK-122.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `e2e/**`
+**Tests first:** Admin Vitest + `axe-core` tests covering separated Review Queue, Approve & Schedule (with `publishAt`), and Published Catalog pages, search/filter mode, bulk transitions, navigation resolution, and zero `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Admin Console tests, typecheck, lint, and build pass and `TASK-122.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
 

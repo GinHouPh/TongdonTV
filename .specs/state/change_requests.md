@@ -1052,5 +1052,32 @@ Recommended: A — directly addresses the Admin dashboard unauthorized landing; 
 Decision: Human project owner approved Option A on 2026-12-28.
 Outcome: In progress (`TASK-121`).
 
+## CR-049: Separate Publishing Workflow Pages with Filter Mode, Search, and Bulk Actions (`TASK-122`)
+
+Status: approved
+Class: feature
+Proposed by: Antigravity   Date: 2026-12-28   Raised from: human direction (Publishing Workflow: separate Review, Approve & Schedule, Published Catalog pages + filter mode, search, and bulk actions)
+Decisions confirmed by human owner 2026-12-28:
+- Split the monolithic `/content/publishing` page into three dedicated routes matching the Level-3 navigation items under Content Studio > Publishing Workflow:
+  - `/content/publishing/review` — **Review Queue** (`draft` & `review` stages)
+  - `/content/publishing/approve` — **Approve & Schedule** (`approved` & `scheduled` stages, with `publishAt` scheduling)
+  - `/content/publishing/published` — **Published Catalog** (`published` stage)
+- Keep `/content/publishing` as a client redirect to `/content/publishing/review` for backward compatibility.
+- Build a shared parameterized `PublishingQueueScreen` component providing live search (title/slug), Filter Mode (stage sub-filter, media type, maturity rating, reset filters), and bulk selection + stage-appropriate bulk transitions via `adminBulkTransitionTitles` (including bulk `publishAt` scheduling on `/content/publishing/approve`).
+Change:
+1. `TASK-122`: Update `applications/web/admin/src/lib/admin-navigation.ts` (`cnt-pub-review`, `cnt-pub-approve`, `cnt-pub-live` hrefs), add shared `PublishingQueueScreen` component, implement `/content/publishing/review/page.tsx`, `/content/publishing/approve/page.tsx`, `/content/publishing/published/page.tsx`, update `/content/publishing/page.tsx` to redirect to `/content/publishing/review`, and update `contracts/ui_contracts.md` + Admin Vitest & `axe-core` tests.
+Why: All three Publishing Workflow Level-3 items previously pointed to a single page listing all 5 editorial stages without search, filtering, or bulk operations.
+Impact analysis:
+  Requirements/stories: CAP-003, US-004, US-005, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-122` in worktree `feat/publishing-workflow-pages`
+  Contracts and ADRs: `contracts/ui_contracts.md` updated; no backend or OpenAPI changes required (`adminBulkTransitionTitles` already supports `targetStatus` + `publishAt`)
+  Tests: Admin Vitest + `axe-core` tests for all three separated routes, search, filter mode, bulk transitions, and navigation resolution
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (3 separated routes + shared parameterized screen + search/filters/bulk) | B (tabbed single page)
+Recommended: A — matches the existing 3-item Level-3 navigation structure and user request for separate pages.
+Decision: Human project owner approved (`proceed, also commit, push, pr and merge to main`) on 2026-12-28.
+Outcome: Applied (`TASK-122` completed in `feat/publishing-workflow-pages`).
+
+
 
 
