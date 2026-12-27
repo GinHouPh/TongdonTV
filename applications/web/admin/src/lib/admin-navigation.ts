@@ -1202,6 +1202,8 @@ function contentLibraryLevel2Id(
     case "movies":
       return "cnt-movies";
     case "tv":
+    case "seasons":
+    case "episodes":
       return "cnt-tv";
     case "live":
       return "cnt-live";
@@ -1278,6 +1280,10 @@ export function resolveActiveLevel2(
         const movies = findById("cnt-movies");
         if (movies) return movies;
       }
+      const byExplicitLibrary = findById(
+        contentLibraryLevel2Id(navQuery.library ?? navQuery.from),
+      );
+      if (byExplicitLibrary) return byExplicitLibrary;
     }
   }
 
