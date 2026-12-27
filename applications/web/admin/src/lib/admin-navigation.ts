@@ -394,17 +394,17 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
           {
             id: "cnt-pub-review",
             label: "Review Queue",
-            href: "/content/publishing",
+            href: "/content/publishing/review",
           },
           {
             id: "cnt-pub-approve",
             label: "Approve & Schedule",
-            href: "/content/publishing",
+            href: "/content/publishing/approve",
           },
           {
             id: "cnt-pub-live",
             label: "Published Catalog",
-            href: "/content/publishing",
+            href: "/content/publishing/published",
           },
         ],
       },
