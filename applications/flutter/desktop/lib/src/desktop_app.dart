@@ -106,6 +106,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   bool _registerBusy = false;
   String? _registerError;
   bool _bannerDismissed = false;
+  bool _headerVisible = true;
   String? _selectedGenre;
   int _pageRequestSeq = 0;
 
@@ -226,6 +227,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   void _openSearch() {
     setState(() {
+      _headerVisible = true;
       _panel = _DesktopPanel.search;
       _selectedTitle = null;
       _flowError = null;
@@ -239,6 +241,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   void _openAccountPanel() {
     setState(() {
+      _headerVisible = true;
       _panel = _DesktopPanel.account;
       _selectedTitle = null;
       _flowError = null;
@@ -248,6 +251,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   void _openPlaylistPanel() {
     setState(() {
+      _headerVisible = true;
       _panel = _DesktopPanel.playlist;
       _openPlaylistId = null;
       _selectedTitle = null;
@@ -277,6 +281,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _pageScrollController.jumpTo(0);
     }
     setState(() {
+      _headerVisible = true;
       _panel = null;
       _selectedTitle = null;
       _selectedGenre = null;
@@ -332,6 +337,29 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       default:
         return 'Section';
     }
+  }
+
+  static const double _scrollDeltaThreshold = 0.25;
+
+  bool _handleScrollNotification(ScrollUpdateNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification.metrics.pixels <= 0) {
+      if (!_headerVisible) {
+        setState(() => _headerVisible = true);
+      }
+      return false;
+    }
+    final delta = notification.scrollDelta ?? 0;
+    if (delta > _scrollDeltaThreshold) {
+      if (_headerVisible) {
+        setState(() => _headerVisible = false);
+      }
+    } else if (delta < -_scrollDeltaThreshold) {
+      if (!_headerVisible) {
+        setState(() => _headerVisible = true);
+      }
+    }
+    return false;
   }
 
   void _onPageScroll() {
@@ -857,6 +885,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       if (!mounted) return;
       final extrasSeq = ++_titleExtrasSeq;
       setState(() {
+        _headerVisible = true;
         _selectedTitle = detail;
         _selectedTitleExtras = DesktopTitleExtras.empty;
         _savedResumeSeconds = (saved != null && saved.positionSeconds > 0)
@@ -1068,6 +1097,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     if (_selectedTitle != null) {
       _titleExtrasSeq++;
       setState(() {
+        _headerVisible = true;
         _selectedTitle = null;
         _selectedTitleExtras = DesktopTitleExtras.empty;
         _savedResumeSeconds = null;
@@ -1081,6 +1111,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       setState(() => _openPlaylistId = null);
     } else if (_panel != null) {
       setState(() {
+        _headerVisible = true;
         _panel = null;
         _flowError = null;
       });
@@ -1135,6 +1166,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _flowError = null;
       _loadingFlow = false;
       _bannerDismissed = false;
+      _headerVisible = true;
       _selectedGenre = null;
     });
   }
@@ -1249,24 +1281,27 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                       children: [
                         // Content owns the full window; there is no full-width
                         // header bar. The three header capsules float over it.
-                        _DesktopPageTransition(
-                          transitionKey: _bodyTransitionKey(),
-                          child: DesktopPlaylistScope(
-                            slugs: {
-                              for (final playlist in _playlists)
-                                for (final item in playlist.items) item.slug,
-                            },
-                            add: _addTitleToPlaylist,
-                            child: DesktopArtworkScope(
-                              artworkBySlug: _artworkBySlug,
-                              featured: _featuredArtwork(),
-                              genresBySlug: _genresBySlug,
-                              synopsisBySlug: _synopsisBySlug,
-                              child: _buildAuthenticatedBody(
-                                session,
-                                controller,
-                                codecMatrix,
-                                accent,
+                        NotificationListener<ScrollUpdateNotification>(
+                          onNotification: _handleScrollNotification,
+                          child: _DesktopPageTransition(
+                            transitionKey: _bodyTransitionKey(),
+                            child: DesktopPlaylistScope(
+                              slugs: {
+                                for (final playlist in _playlists)
+                                  for (final item in playlist.items) item.slug,
+                              },
+                              add: _addTitleToPlaylist,
+                              child: DesktopArtworkScope(
+                                artworkBySlug: _artworkBySlug,
+                                featured: _featuredArtwork(),
+                                genresBySlug: _genresBySlug,
+                                synopsisBySlug: _synopsisBySlug,
+                                child: _buildAuthenticatedBody(
+                                  session,
+                                  controller,
+                                  codecMatrix,
+                                  accent,
+                                ),
                               ),
                             ),
                           ),
@@ -1275,57 +1310,80 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                           top: 0,
                           left: 0,
                           right: 0,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              DesktopHeader(
-                                header: _bootstrap?.navigation.header,
-                                navigation: buildDesktopNavigation(
-                                    _bootstrap?.navigation),
-                                activeTarget: _target,
-                                accentColor: accent,
-                                maximized: _maximized,
-                                onHome: () =>
-                                    _navigateTo(DesktopPageTarget.home),
-                                onNavSelected: (entry) => _navigateTo(
-                                    DesktopPageTarget.parse(
-                                        entry.targetPageSlug)),
-                                onActionSelected: (kind) {
-                                  final actions = desktopHeaderActions(
-                                      _bootstrap?.navigation.header);
-                                  final action = actions
-                                      .where((a) => a.kind == kind)
-                                      .toList();
-                                  _onHeaderActionSelected(
-                                    kind,
-                                    action.isEmpty ? null : action.first.href,
-                                  );
-                                },
-                                onMinimize: _minimizeWindow,
-                                onToggleMaximize: () =>
-                                    unawaited(_toggleMaximizeWindow()),
-                                onClose: _closeWindow,
-                                onDragStart: _startWindowDrag,
-                              ),
-                              if (bannerText.isNotEmpty && !_bannerDismissed)
-                                DesktopAnnouncementBar(
-                                  text: bannerText,
-                                  accentColor: accent,
-                                  onDismiss: () =>
-                                      setState(() => _bannerDismissed = true),
+                          child: IgnorePointer(
+                            ignoring: !_headerVisible,
+                            child: AnimatedSlide(
+                              key: const Key('desktop-header-slide'),
+                              offset: _headerVisible
+                                  ? Offset.zero
+                                  : const Offset(0, -1),
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedOpacity(
+                                opacity: _headerVisible ? 1 : 0,
+                                duration: const Duration(milliseconds: 200),
+                                curve: Curves.easeOut,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    DesktopHeader(
+                                      header: _bootstrap?.navigation.header,
+                                      navigation: buildDesktopNavigation(
+                                          _bootstrap?.navigation),
+                                      activeTarget: _target,
+                                      accentColor: accent,
+                                      maximized: _maximized,
+                                      onHome: () =>
+                                          _navigateTo(DesktopPageTarget.home),
+                                      onNavSelected: (entry) => _navigateTo(
+                                          DesktopPageTarget.parse(
+                                              entry.targetPageSlug)),
+                                      onActionSelected: (kind) {
+                                        final actions = desktopHeaderActions(
+                                            _bootstrap?.navigation.header);
+                                        final action = actions
+                                            .where((a) => a.kind == kind)
+                                            .toList();
+                                        _onHeaderActionSelected(
+                                          kind,
+                                          action.isEmpty
+                                              ? null
+                                              : action.first.href,
+                                        );
+                                      },
+                                      onMinimize: _minimizeWindow,
+                                      onToggleMaximize: () =>
+                                          unawaited(_toggleMaximizeWindow()),
+                                      onClose: _closeWindow,
+                                      onDragStart: _startWindowDrag,
+                                    ),
+                                    if (bannerText.isNotEmpty &&
+                                        !_bannerDismissed)
+                                      DesktopAnnouncementBar(
+                                        text: bannerText,
+                                        accentColor: accent,
+                                        onDismiss: () => setState(
+                                            () => _bannerDismissed = true),
+                                      ),
+                                  ],
                                 ),
-                            ],
+                              ),
+                            ),
                           ),
                         ),
                         if (session.isAuthenticated &&
                             _panel == null &&
                             _selectedTitle == null &&
                             _renderedSectionEntries.isNotEmpty)
-                          Positioned(
-                            top: _floatingHeaderClearance +
-                                (bannerText.isNotEmpty && !_bannerDismissed
-                                    ? 42.0
-                                    : 0.0),
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                            top: _headerVisible
+                                ? _floatingHeaderClearance +
+                                    (bannerText.isNotEmpty && !_bannerDismissed
+                                        ? 42.0
+                                        : 0.0)
+                                : 12.0,
                             left: 0,
                             right: 0,
                             bottom: 0,

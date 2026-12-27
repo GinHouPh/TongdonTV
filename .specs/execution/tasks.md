@@ -2219,4 +2219,21 @@
 **Done when:** Admin Console tests, typecheck, lint, and build pass and `TASK-122.md` evidence is recorded.
 **Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
 
+### TASK-123: Desktop App Auto-Hide Header on Scroll (`CR-050`)
+**Slice:** S-010   **Lane:** flutter-desktop   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · US-001 · NFR-A11Y-001
+**Objective:** Smoothly hide the Desktop App top chrome (`DesktopHeader` + `DesktopAnnouncementBar`) to the top of the screen when the user scrolls down even slightly, and smoothly show it when scrolling back up toward the top or when at the top / switching pages.
+**Depends on:** TASK-077
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-050`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_app.dart`, `applications/flutter/desktop/lib/src/desktop_chrome.dart`, `applications/flutter/desktop/test/desktop_shell_test.dart`
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/desktop/**`, `.specs/state/completed/TASK-123.md`
+  - EXCLUDED: `applications/web/**`, `applications/backend/**`, `packages/**`
+**Tests first:** Flutter Desktop widget tests verifying top chrome hides smoothly on slight downward scroll, shows smoothly on slight upward scroll, stays visible at `pixels <= 0`, and resets to visible on page navigation.
+**Verification target:** `flutter analyze` and `flutter test` in `applications/flutter/desktop` exit 0.
+**Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
+**Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
+
 

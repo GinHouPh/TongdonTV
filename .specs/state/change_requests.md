@@ -1078,6 +1078,28 @@ Recommended: A — matches the existing 3-item Level-3 navigation structure and 
 Decision: Human project owner approved (`proceed, also commit, push, pr and merge to main`) on 2026-12-28.
 Outcome: Applied (`TASK-122` completed in `feat/publishing-workflow-pages`).
 
+## CR-050: Desktop App Auto-Hide Header on Scroll (`TASK-123`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20261228-033800   Date: 2026-12-28   Raised from: human direction (Desktop App Header Menu Improvements — smooth hide/show on scroll)
+Decisions confirmed by human owner 2026-12-28:
+- Standard reading behavior: hide the top chrome when scrolling down the page (content moves up, `scrollDelta > 0`), and show it when scrolling back up toward the top (`scrollDelta < 0`).
+- Slide the entire top chrome (`DesktopHeader` + `DesktopAnnouncementBar` when visible) smoothly by easing out to the top of the screen (`Curves.easeOutCubic` / `AnimatedSlide`), and always reveal when at the top (`pixels <= 0`) or when navigating/switching pages or panels.
+Change:
+1. `TASK-123`: Update `DesktopApp` (`applications/flutter/desktop/lib/src/desktop_app.dart`) to listen to vertical `ScrollUpdateNotification`s, track `_headerVisible` with a small delta threshold so even subtle scroll movements trigger immediately without jitter, animate the top chrome (`DesktopHeader` + `DesktopAnnouncementBar`) smoothly off/on the top of the screen (`AnimatedSlide` + `AnimatedOpacity` + `IgnorePointer` when hidden), reset to visible on page/panel/title navigation or when `pixels <= 0`, and shift `DesktopSectionMap`'s top offset smoothly with header visibility. Add widget tests in `applications/flutter/desktop/test/desktop_shell_test.dart`.
+Why: Keeps the floating Desktop header unobtrusive during content browsing while remaining immediately accessible with a slight upward scroll.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-123` in worktree `agent/ag-20261228-033800`
+  Contracts and ADRs: UI-only inside `applications/flutter/desktop`; no API, OpenAPI, or DB contract changes
+  Tests: Flutter Desktop widget tests verifying hide on scroll down, show on scroll up, top-edge reveal, and navigation reset
+  Effort / schedule / risk: ~0.5h, low risk
+Options: A (AnimatedSlide + AnimatedOpacity on top chrome driven by vertical ScrollUpdateNotification) | B (SliverAppBar refactor across all pages)
+Recommended: A — works uniformly across all SDUI pages, title details, playlists, and panels without refactoring every scrollable view.
+Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
+Outcome: In progress (`TASK-123`).
+
 
 
 

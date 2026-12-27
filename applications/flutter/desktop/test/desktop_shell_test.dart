@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tongdon_desktop/src/desktop_app.dart';
 import 'package:tongdon_desktop/src/desktop_catalog.dart';
+import 'package:tongdon_desktop/src/desktop_smooth_scroll.dart';
 import 'package:tongdon_desktop/src/desktop_title_extras.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -153,5 +154,71 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('desktop-search-input')), findsOneWidget);
+  });
+
+  testWidgets(
+      'Desktop header smoothly hides on slight downward scroll and shows on upward scroll',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:4000'));
+    final adapter = _DesktopStubAdapter();
+    dio.httpClientAdapter = adapter;
+    final client = TongdonDioClient(dio: dio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tongdonClientProvider.overrideWithValue(client),
+          desktopCatalogSourceProvider
+              .overrideWithValue(const StaticDesktopCatalogSource([])),
+          desktopTitleExtrasSourceProvider
+              .overrideWithValue(const StaticDesktopTitleExtrasSource()),
+        ],
+        child: const TongdonDesktopApp(),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('desktop-login-email')),
+      'desk@tongdontv.local',
+    );
+    await tester.enterText(
+      find.byKey(const Key('desktop-login-password')),
+      'VeryStrongPassword!123',
+    );
+    await tester.tap(find.byKey(const Key('desktop-login-submit')));
+    await tester.pumpAndSettle();
+
+    AnimatedSlide headerSlide() => tester.widget<AnimatedSlide>(
+          find.byKey(const Key('desktop-header-slide')),
+        );
+
+    expect(headerSlide().offset, Offset.zero);
+
+    final scrollView = find.byType(DesktopSmoothScrollView).first;
+
+    // Slight downward scroll (dragging content up) hides the header to the top.
+    await tester.drag(scrollView, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(headerSlide().offset, const Offset(0, -1));
+
+    // Slight upward scroll (dragging content down) brings the header back.
+    await tester.drag(scrollView, const Offset(0, 20));
+    await tester.pumpAndSettle();
+    expect(headerSlide().offset, Offset.zero);
+
+    // Hide again, then open search via Ctrl+K — header must reset to visible.
+    await tester.drag(scrollView, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(headerSlide().offset, const Offset(0, -1));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(headerSlide().offset, Offset.zero);
   });
 }
