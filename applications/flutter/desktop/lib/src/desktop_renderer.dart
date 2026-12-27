@@ -24,9 +24,14 @@ class DesktopExperienceRenderer extends StatelessWidget {
     this.onGenreSelected,
     this.selectedGenre,
     this.showContinueWatchingFirst = false,
+    this.sectionKeys = const {},
   });
 
   final List<ExperienceSectionDto> sections;
+
+  /// Optional keys used by the Section Map to measure and scroll to each
+  /// rendered section. The outer section Padding keeps its ValueKey.
+  final Map<String, GlobalKey> sectionKeys;
   final List<ContinueWatchingItemDto> continueWatching;
   final Color accentColor;
   final ValueChanged<TitleSummaryDto>? onTitleSelected;
@@ -96,6 +101,7 @@ class DesktopExperienceRenderer extends StatelessWidget {
                   // edge to edge.
                   final sideInset =
                       isBanner ? (framedPromo ? horizontal : 0.0) : horizontal;
+                  final measureKey = sectionKeys[section.id];
                   return Padding(
                     key: ValueKey('desktop-section-${section.id}'),
                     padding: EdgeInsets.only(
@@ -104,7 +110,9 @@ class DesktopExperienceRenderer extends StatelessWidget {
                       top: framedPromo ? 16 : 0,
                       bottom: framedPromo ? 8 : 0,
                     ),
-                    child: child,
+                    child: measureKey == null
+                        ? child
+                        : SizedBox(key: measureKey, child: child),
                   );
                 },
               ),
@@ -444,6 +452,21 @@ class _DesktopSection extends StatelessWidget {
     );
   }
 
+  String _episodeSubtitle(TitleSummaryDto item) {
+    final parts = <String>[];
+    if (item.seasonNumber != null) {
+      parts.add('S${item.seasonNumber}');
+    }
+    if (item.episodeNumber != null) {
+      parts.add('E${item.episodeNumber}');
+    }
+    if (parts.isEmpty) {
+      parts.add(item.type);
+    }
+    parts.add(item.maturityRating);
+    return parts.join(' · ');
+  }
+
   Widget _buildSeasonSection(BuildContext context) {
     final items = _limitedItems;
     return Column(
@@ -490,7 +513,7 @@ class _DesktopSection extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${item.type} · ${item.maturityRating}',
+                                    _episodeSubtitle(item),
                                     style: const TextStyle(
                                       color: TongdonDesignTokens.mutedAa,
                                       fontSize: 12,
@@ -534,10 +557,22 @@ class _DesktopTitleTabsState extends State<_DesktopTitleTabs> {
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.section.maxItems == null
-        ? widget.section.items
-        : widget.section.items.take(widget.section.maxItems!).toList();
-    if (items.isEmpty) {
+    final allItems = widget.section.items;
+    final seasons = allItems
+        .where((item) => item.type.toLowerCase() == 'season')
+        .toList();
+    final episodes = allItems
+        .where((item) => item.type.toLowerCase() != 'season')
+        .toList();
+    final hasSeasonHierarchy = seasons.isNotEmpty && episodes.isNotEmpty;
+
+    final tabItems = hasSeasonHierarchy
+        ? seasons
+        : (widget.section.maxItems == null
+            ? allItems
+            : allItems.take(widget.section.maxItems!).toList());
+
+    if (tabItems.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -557,8 +592,15 @@ class _DesktopTitleTabsState extends State<_DesktopTitleTabs> {
         ],
       );
     }
-    final index = _selectedIndex.clamp(0, items.length - 1);
-    final selected = items[index];
+    final index = _selectedIndex.clamp(0, tabItems.length - 1);
+    final selected = tabItems[index];
+    final seasonEpisodes = hasSeasonHierarchy
+        ? episodes
+            .where((ep) => ep.parentTitleId == selected.id)
+            .take(widget.section.maxItems ?? episodes.length)
+            .toList()
+        : const <TitleSummaryDto>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -584,12 +626,12 @@ class _DesktopTitleTabsState extends State<_DesktopTitleTabs> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              for (var i = 0; i < items.length; i++)
+              for (var i = 0; i < tabItems.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: _DesktopTagChip(
                     key: ValueKey('desktop-tab-${widget.section.id}-$i'),
-                    label: items[i].title,
+                    label: tabItems[i].title,
                     selected: index == i,
                     accentColor: widget.accentColor,
                     onTap: () => setState(() => _selectedIndex = i),
@@ -599,18 +641,83 @@ class _DesktopTitleTabsState extends State<_DesktopTitleTabs> {
           ),
         ),
         const SizedBox(height: 18),
-        Center(
-          child: DesktopTitleCard(
-            sectionId: '${widget.section.id}-tab',
-            item: selected,
-            width: 320,
-            landscape: true,
-            accentColor: widget.accentColor,
-            onTap: widget.onTitleSelected == null
-                ? null
-                : () => widget.onTitleSelected!(selected),
+        if (hasSeasonHierarchy)
+          if (seasonEpisodes.isEmpty)
+            const _DesktopEmptyMessage(message: 'No episodes available yet.')
+          else
+            Column(
+              children: [
+                for (final ep in seasonEpisodes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: TongdonDesignTokens.surfaceDarkBadge
+                          .withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        key: ValueKey(
+                            'desktop-tab-episode-${widget.section.id}-${ep.id}'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: widget.onTitleSelected == null
+                            ? null
+                            : () => widget.onTitleSelected!(ep),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(Icons.play_circle_outline,
+                                  color: widget.accentColor),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      ep.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: TongdonDesignTokens.headline,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      ep.episodeNumber != null
+                                          ? 'Episode ${ep.episodeNumber} · ${ep.maturityRating}'
+                                          : '${ep.type} · ${ep.maturityRating}',
+                                      style: const TextStyle(
+                                        color: TongdonDesignTokens.mutedAa,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right,
+                                  color: TongdonDesignTokens.mutedAa),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+        else
+          Center(
+            child: DesktopTitleCard(
+              sectionId: '${widget.section.id}-tab',
+              item: selected,
+              width: 320,
+              landscape: true,
+              accentColor: widget.accentColor,
+              onTap: widget.onTitleSelected == null
+                  ? null
+                  : () => widget.onTitleSelected!(selected),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -1531,9 +1638,8 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                               : (dense
                                   ? 72.0
                                   : (widget.fillViewport ? 150.0 : 104.0));
-                          final numberWidth = compact
-                              ? 130.0
-                              : (dense ? 130.0 : 250.0);
+                          final numberWidth =
+                              compact ? 130.0 : (dense ? 130.0 : 250.0);
                           final titleSize = compact
                               ? 30.0
                               : (dense
@@ -1579,8 +1685,8 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                       bottom: 4),
                                   decoration: const BoxDecoration(
                                     border: Border(
-                                      left: BorderSide(
-                                          color: Color(0x40FFFFFF)),
+                                      left:
+                                          BorderSide(color: Color(0x40FFFFFF)),
                                     ),
                                   ),
                                   child: Column(
@@ -1616,8 +1722,7 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                               fontFamily: 'Inter',
                                               color: TongdonDesignTokens.body
                                                   .withValues(alpha: 0.9),
-                                              fontSize:
-                                                  compact ? 12.5 : 13.5,
+                                              fontSize: compact ? 12.5 : 13.5,
                                               height: 1.5,
                                             ),
                                           ),
@@ -1710,8 +1815,8 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                                     Icons.info_outline_rounded,
                                                 label: 'More Info',
                                                 dense: dense,
-                                                onTap: () => onTitleSelected(
-                                                    firstItem),
+                                                onTap: () =>
+                                                    onTitleSelected(firstItem),
                                               ),
                                           ],
                                         ),
@@ -1741,12 +1846,11 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
                                         subheadline.isNotEmpty) ...[
                                       SizedBox(height: bodyGap),
                                       ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                            maxWidth: 520),
+                                        constraints:
+                                            const BoxConstraints(maxWidth: 520),
                                         child: Text(
                                           subheadline,
-                                          maxLines:
-                                              (compact || dense) ? 2 : 3,
+                                          maxLines: (compact || dense) ? 2 : 3,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontFamily: 'Inter',

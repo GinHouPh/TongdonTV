@@ -17,6 +17,7 @@ import 'desktop_login.dart';
 import 'desktop_playlist_scope.dart';
 import 'desktop_playlists.dart';
 import 'desktop_renderer.dart';
+import 'desktop_section_map.dart';
 import 'desktop_smooth_scroll.dart';
 import 'desktop_title_detail.dart';
 import 'desktop_title_extras.dart';
@@ -58,6 +59,12 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
   final _searchFocusNode = FocusNode();
   final _browseReturnFocusNode = FocusNode();
   final _pageScrollController = ScrollController();
+  final GlobalKey _pageViewportKey = GlobalKey();
+  final Map<String, GlobalKey> _sectionKeys = {};
+  List<DesktopSectionMapEntry> _renderedSectionEntries =
+      const <DesktopSectionMapEntry>[];
+  String? _activeSectionId;
+
   late final PlaybackController _playbackController;
   StreamSubscription<bool>? _windowStateSubscription;
 
@@ -142,6 +149,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         .read(desktopWindowBridgeProvider)
         .maximizedChanges
         .listen(_onNativeWindowState);
+    _pageScrollController.addListener(_onPageScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_syncWindowState());
     });
@@ -158,6 +166,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     _browseReturnFocusNode.dispose();
+    _pageScrollController.removeListener(_onPageScroll);
     _pageScrollController.dispose();
     _playbackController.dispose();
     super.dispose();
@@ -273,8 +282,130 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       _target = target;
       _pageBootstrap = cached;
       _liveTvChannels = null;
+      _activeSectionId = null;
+      _renderedSectionEntries = const <DesktopSectionMapEntry>[];
     });
     unawaited(_loadPage(target));
+  }
+
+  GlobalKey _sectionKeyFor(String sectionId) =>
+      _sectionKeys.putIfAbsent(sectionId, GlobalKey.new);
+
+  /// Title shown in the Section Map: the Admin-configured section name verbatim,
+  /// falling back to a readable type label only when the title is blank.
+  String _sectionMapTitle(ExperienceSectionDto section) {
+    final configured = section.title.trim();
+    if (configured.isNotEmpty) return configured;
+    switch (section.type) {
+      case 'main_banner':
+      case 'hero_banner':
+        return 'Featured Banner';
+      case 'main_card_slider':
+      case 'hero_carousel':
+        return 'Main Card Slider';
+      case 'simple_banner':
+      case 'promo_banner':
+        return 'Promotional Banner';
+      case 'collection_rail':
+        return 'Movie Carousel';
+      case 'collection_grid':
+        return 'Collection Grid';
+      case 'top_ten_slider':
+        return 'Top 10 Slider';
+      case 'vertical_thumbnail_banner':
+        return 'Vertical Thumbnail Banner';
+      case 'genre_tag_widget':
+      case 'category_filter_bar':
+        return 'Categories';
+      case 'persons_card_rail':
+        return 'People';
+      case 'tvshow_season':
+        return 'Seasons';
+      case 'tvshow_tab':
+        return 'Series Tabs';
+      case 'continue_watching':
+        return 'Continue Watching';
+      case 'live_tv_guide':
+        return 'Live TV Guide';
+      default:
+        return 'Section';
+    }
+  }
+
+  void _onPageScroll() {
+    if (!mounted || _renderedSectionEntries.isEmpty) return;
+    final active = _computeActiveSection();
+    if (active != null && active != _activeSectionId) {
+      setState(() => _activeSectionId = active);
+    }
+  }
+
+  String? _computeActiveSection() {
+    final viewportBox =
+        _pageViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewportBox == null || !viewportBox.hasSize || !viewportBox.attached) {
+      return _activeSectionId;
+    }
+    if (!_pageScrollController.hasClients) return _activeSectionId;
+    final entries = _renderedSectionEntries;
+    if (entries.isEmpty) return null;
+    final position = _pageScrollController.position;
+    // At the bottom of the page, the final section is active even if it is too
+    // short to reach the top threshold.
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 2) {
+      return entries.last.id;
+    }
+    final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
+    final threshold =
+        viewportTop + (viewportBox.size.height * 0.28).clamp(80.0, 190.0);
+    String? active;
+    for (final entry in entries) {
+      final key = _sectionKeys[entry.id];
+      final context = key?.currentContext;
+      if (context == null) continue;
+      final box = context.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize || !box.attached) continue;
+      final top = box.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
+      if (top <= threshold) {
+        active = entry.id;
+      } else {
+        break;
+      }
+    }
+    return active ?? entries.first.id;
+  }
+
+  void _refreshActiveSection() {
+    if (!mounted) return;
+    final active = _computeActiveSection();
+    if (active != null && active != _activeSectionId) {
+      setState(() => _activeSectionId = active);
+    }
+  }
+
+  void _scrollToSection(String sectionId) {
+    final targetContext = _sectionKeys[sectionId]?.currentContext;
+    final viewportBox =
+        _pageViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (targetContext == null || viewportBox == null) return;
+    if (!_pageScrollController.hasClients) return;
+    final targetBox = targetContext.findRenderObject() as RenderBox?;
+    if (targetBox == null || !targetBox.hasSize || !targetBox.attached) return;
+    final position = _pageScrollController.position;
+    final offsetInViewport =
+        targetBox.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
+    final target = (_pageScrollController.offset + offsetInViewport - 64)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    setState(() => _activeSectionId = sectionId);
+    unawaited(
+      _pageScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeInOutCubic,
+      ),
+    );
   }
 
   void _handleCta(String? href) {
@@ -406,8 +537,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
       if (key.isEmpty) continue;
       final artwork = entry.value.artwork;
       if (artwork.isNotEmpty) additions[key] = artwork;
-      if (entry.value.genres.isNotEmpty &&
-          !_genresBySlug.containsKey(key)) {
+      if (entry.value.genres.isNotEmpty && !_genresBySlug.containsKey(key)) {
         genreAdditions[key] = List.unmodifiable(entry.value.genres);
       }
     }
@@ -467,8 +597,7 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         var changed = false;
         for (final entry in fetched) {
           final key = _artworkKey(entry.key);
-          if (entry.value.genres.isNotEmpty &&
-              !genreNext.containsKey(key)) {
+          if (entry.value.genres.isNotEmpty && !genreNext.containsKey(key)) {
             genreNext[key] = List.unmodifiable(entry.value.genres);
             changed = true;
           }
@@ -1047,6 +1176,8 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     final codecMatrix = DesktopCodecMatrix.forOs(osTarget);
     final accent = desktopAccentColor(_bootstrap?.appearance);
     final bannerText = _bootstrap?.appearance.theme.bannerText.trim() ?? '';
+    // Recomputed by _buildPageView during this frame for the rendered sections.
+    _renderedSectionEntries = const <DesktopSectionMapEntry>[];
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -1155,6 +1286,24 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
                             ],
                           ),
                         ),
+                        if (session.isAuthenticated &&
+                            _panel == null &&
+                            _selectedTitle == null &&
+                            _renderedSectionEntries.isNotEmpty)
+                          Positioned(
+                            top: _floatingHeaderClearance +
+                                (bannerText.isNotEmpty && !_bannerDismissed
+                                    ? 42.0
+                                    : 0.0),
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: DesktopSectionMap(
+                              sections: _renderedSectionEntries,
+                              activeSectionId: _activeSectionId,
+                              onSectionSelected: _scrollToSection,
+                            ),
+                          ),
                       ],
                     )
                   : _buildLoginView(session, controller),
@@ -1272,11 +1421,35 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         (desktopPageKindFor(_target.pageSlug) == DesktopPageKind.liveTv &&
             !authoredHasContent &&
             !(linked && authored.isEmpty));
+    final showsRenderer =
+        !(_target.pageSlug != 'home' && bootstrap == null && _loadingFlow) &&
+            !builtInLiveTv &&
+            !(linked && sections.isEmpty);
+    if (showsRenderer) {
+      _renderedSectionEntries = [
+        for (final section in sections)
+          DesktopSectionMapEntry(
+            id: section.id,
+            title: _sectionMapTitle(section),
+            type: section.type,
+          ),
+      ];
+      if (_activeSectionId != null &&
+          !_renderedSectionEntries.any((e) => e.id == _activeSectionId)) {
+        _activeSectionId = null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refreshActiveSection();
+      });
+    }
     final renderer = DesktopExperienceRenderer(
       sections: sections,
       continueWatching: _continueWatching,
       accentColor: accent,
       selectedGenre: _selectedGenre,
+      sectionKeys: showsRenderer
+          ? {for (final s in sections) s.id: _sectionKeyFor(s.id)}
+          : const {},
       onTitleSelected: (item) => unawaited(_openTitle(item.slug)),
       onContinueWatching: (item) => unawaited(_openTitle(item.slug)),
       onCtaSelected: _handleCta,
@@ -1284,78 +1457,84 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     );
     return Focus(
       focusNode: _browseReturnFocusNode,
-      child: DesktopSmoothScrollView(
-        key: const Key('desktop-page-scroll'),
-        controller: _pageScrollController,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_target.pageSlug != 'home' && bootstrap == null && _loadingFlow)
-              Padding(
-                padding: EdgeInsets.only(top: topClearance + 56),
-                child: const Center(child: CircularProgressIndicator()),
-              )
-            else if (builtInLiveTv)
-              // Live TV template draws its own full-bleed hero behind the
-              // floating header.
-              DesktopLiveTvPage(
-                accentColor: accent,
-                headerClearance: _floatingHeaderClearance,
-                guide: liveGuide ?? const DesktopLiveTvGuideConfig(),
-                channels: _liveTvChannels,
-              )
-            else if (linked && sections.isEmpty)
-              // Published from Widget Studio but zero widgets so far — the
-              // page is linked; show the calm blank state, not a template.
-              Padding(
-                padding: EdgeInsets.only(top: topClearance + 48),
-                child: Center(
-                  child: Column(
-                    key: const Key('desktop-linked-blank-page'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        desktopPageDisplayName(_target),
-                        key: const Key('desktop-linked-blank-title'),
-                        style: TextStyle(
-                          color: TongdonDesignTokens.headline,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
+      child: SizedBox.expand(
+        key: _pageViewportKey,
+        child: DesktopSmoothScrollView(
+          key: const Key('desktop-page-scroll'),
+          controller: _pageScrollController,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_target.pageSlug != 'home' &&
+                  bootstrap == null &&
+                  _loadingFlow)
+                Padding(
+                  padding: EdgeInsets.only(top: topClearance + 56),
+                  child: const Center(child: CircularProgressIndicator()),
+                )
+              else if (builtInLiveTv)
+                // Live TV template draws its own full-bleed hero behind the
+                // floating header.
+                DesktopLiveTvPage(
+                  accentColor: accent,
+                  headerClearance: _floatingHeaderClearance,
+                  guide: liveGuide ?? const DesktopLiveTvGuideConfig(),
+                  channels: _liveTvChannels,
+                )
+              else if (linked && sections.isEmpty)
+                // Published from Widget Studio but zero widgets so far — the
+                // page is linked; show the calm blank state, not a template.
+                Padding(
+                  padding: EdgeInsets.only(top: topClearance + 48),
+                  child: Center(
+                    child: Column(
+                      key: const Key('desktop-linked-blank-page'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          desktopPageDisplayName(_target),
+                          key: const Key('desktop-linked-blank-title'),
+                          style: TextStyle(
+                            color: TongdonDesignTokens.headline,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'This page is linked from Admin App Experience and is '
-                        'waiting for its first widget.',
-                        key: Key('desktop-linked-blank-message'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: TongdonDesignTokens.mutedAa,
-                          fontSize: 14,
+                        const SizedBox(height: 10),
+                        const Text(
+                          'This page is linked from Admin App Experience and is '
+                          'waiting for its first widget.',
+                          key: Key('desktop-linked-blank-message'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: TongdonDesignTokens.mutedAa,
+                            fontSize: 14,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                )
+              else if (leadsWithBanner)
+                // Banner pages run full-bleed behind the floating header.
+                renderer
+              else
+                Padding(
+                  padding: EdgeInsets.only(top: topClearance),
+                  child: renderer,
                 ),
-              )
-            else if (leadsWithBanner)
-              // Banner pages run full-bleed behind the floating header.
-              renderer
-            else
-              Padding(
-                padding: EdgeInsets.only(top: topClearance),
-                child: renderer,
-              ),
-            if (_flowError != null)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                child: TongdonStateBanner(message: _flowError!, isError: true),
-              ),
-            if (footer != null)
-              DesktopExperienceFooter(footer: footer, accentColor: accent),
-            const SizedBox(height: 24),
-          ],
+              if (_flowError != null)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+                  child:
+                      TongdonStateBanner(message: _flowError!, isError: true),
+                ),
+              if (footer != null)
+                DesktopExperienceFooter(footer: footer, accentColor: accent),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );

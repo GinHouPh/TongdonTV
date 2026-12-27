@@ -1244,4 +1244,144 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
 
     await app.close();
   });
+
+  it("hydrates tvshow_season and tvshow_tab sections from bound parentTitleId in tv-shows bootstrap", async () => {
+    const keys = generateEphemeralEd25519Keys();
+    const editorUserId = "11111111-1111-4111-8111-111111111111";
+    const repo = createInMemoryContentRepository();
+    const app = await buildApp({
+      config: loadConfig({
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgres://localhost:5432/tongdontv",
+        REDIS_URL: "redis://localhost:16379",
+        LOG_LEVEL: "silent",
+      }),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem })],
+    });
+    const editorToken = signAccessToken(
+      {
+        sub: editorUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["content_editor", "reviewer_publisher"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+
+    const series = await repo.createTitle({
+      slug: "crimson-horizon",
+      type: "series",
+      parentTitleId: null,
+      title: "Crimson Horizon",
+      synopsis: "Sci-fi drama series",
+      maturityRating: "pg13",
+      genres: ["Drama"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+    const season1 = await repo.createTitle({
+      slug: "crimson-horizon-s1",
+      type: "season",
+      parentTitleId: series.id,
+      seasonNumber: 1,
+      title: "Season 1",
+      synopsis: null,
+      maturityRating: "pg13",
+      genres: ["Drama"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+    const ep1 = await repo.createTitle({
+      slug: "crimson-horizon-s1e1",
+      type: "episode",
+      parentTitleId: season1.id,
+      seasonNumber: 1,
+      episodeNumber: 1,
+      title: "Pilot",
+      synopsis: null,
+      maturityRating: "pg13",
+      genres: ["Drama"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+    const draftEp = await repo.createTitle({
+      slug: "crimson-horizon-s1e2-draft",
+      type: "episode",
+      parentTitleId: season1.id,
+      seasonNumber: 1,
+      episodeNumber: 2,
+      title: "Unreleased Episode",
+      synopsis: null,
+      maturityRating: "pg13",
+      genres: ["Drama"],
+      castCrew: [],
+      relatedTitleIds: [],
+    });
+
+    for (const t of [series, season1, ep1, draftEp]) {
+      await repo.upsertTerritoryRight({
+        titleId: t.id,
+        countryCode: "US",
+        accessType: "svod",
+        isAllowed: true,
+        validFrom: new Date(Date.now() - 60_000),
+        validUntil: null,
+      });
+    }
+    await repo.updateTitleStatus({ id: series.id, targetStatus: "published", publishAt: null });
+    await repo.updateTitleStatus({ id: season1.id, targetStatus: "published", publishAt: null });
+    await repo.updateTitleStatus({ id: ep1.id, targetStatus: "published", publishAt: null });
+
+    const putRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: {
+        platform: "desktop",
+        pageSlug: "tv-shows",
+        publish: true,
+        layoutJson: {
+          hero: null,
+          sections: [
+            {
+              id: "tv-tab-1",
+              type: "tvshow_tab",
+              title: "Series Hub",
+              parentTitleId: series.id,
+            },
+            {
+              id: "tv-season-1",
+              type: "tvshow_season",
+              title: "Seasons & Episodes",
+              parentTitleId: series.id,
+            },
+          ],
+        },
+      },
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const bootstrapRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/experience/bootstrap?platform=desktop&pageSlug=tv-shows",
+      headers: { "x-country-code": "US" },
+    });
+    expect(bootstrapRes.statusCode).toBe(200);
+    const sections = bootstrapRes.json().page.sections;
+    expect(sections).toHaveLength(2);
+
+    expect(sections[0].type).toBe("tvshow_tab");
+    expect(sections[0].items.map((i: { id: string }) => i.id)).toEqual([season1.id, ep1.id]);
+
+    expect(sections[1].type).toBe("tvshow_season");
+    expect(sections[1].items.map((i: { id: string }) => i.id)).toEqual([ep1.id]);
+    expect(sections[1].items[0].seasonNumber).toBe(1);
+    expect(sections[1].items[0].episodeNumber).toBe(1);
+
+    await app.close();
+  });
 });

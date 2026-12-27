@@ -182,6 +182,9 @@ DesktopPageKind desktopPageKindFor(String pageSlug) {
     case 'movies':
       return DesktopPageKind.movies;
     case 'tv-shows':
+    case 'tv_shows':
+    case 'tvshows':
+    case 'tv-show':
     case 'tv':
     case 'series':
       return DesktopPageKind.tvShows;

@@ -411,6 +411,43 @@ describe("TMDb / OMDb metadata import endpoints (CR-031)", () => {
     const body = res.json() as { error: { code: string } };
     expect(body.error.code).toBe("ERR_PROVIDER_UNAVAILABLE");
     expect(res.body).not.toContain("tmdb-test-key-123");
+    expect(fetchStub).toHaveBeenCalledTimes(4);
+    await app.close();
+  });
+
+  it("retries a transient TMDb 429/network failure and succeeds", async () => {
+    process.env.TMDB_API_KEY = "tmdb-test-key-123";
+    let calls = 0;
+    const fetchStub = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new TypeError("fetch failed");
+      if (calls === 2) return jsonResponse({ status_message: "Too many requests" }, 429);
+      return jsonResponse({
+        page: 1,
+        total_results: 1,
+        results: [
+          {
+            id: 1396,
+            media_type: "tv",
+            name: "Breaking Bad",
+            first_air_date: "2008-01-20",
+            overview: "A chemistry teacher turns to crime.",
+          },
+        ],
+      });
+    }) as unknown as typeof fetch;
+
+    const { app, editorToken } = await buildTestApp(fetchStub);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/titles/import/search",
+      headers: { authorization: `Bearer ${editorToken}` },
+      payload: { source: "tmdb", query: "Breaking Bad", mediaType: "series" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toBe(3);
+    const body = res.json() as { data: Array<Record<string, unknown>> };
+    expect(body.data[0]).toMatchObject({ externalId: "1396", title: "Breaking Bad" });
     await app.close();
   });
 
