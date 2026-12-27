@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
-import { TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
+import { SeasonEpisodesPanel, TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
 import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
 import { MEDIA_LIBRARIES, resolveMediaLibrary } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
@@ -53,7 +53,7 @@ describe("Admin TV Shows, Seasons & Episodes UI (CR-047)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import by TMDb ID" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/8 seasons, 73 episodes/)).toBeTruthy();
+      expect(screen.getAllByText(/8 seasons, 73 episodes/).length).toBeGreaterThan(0);
     });
 
     const body = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
@@ -128,5 +128,63 @@ describe("Admin TV Shows, Seasons & Episodes UI (CR-047)", () => {
     expect(resolveMediaLibrary("/content/tv").types).toEqual(["series"]);
     expect(resolveMediaLibrary("/content/tv/seasons").types).toEqual(["season"]);
     expect(resolveMediaLibrary("/content/tv/episodes").types).toEqual(["episode"]);
+  });
+
+  it("SeasonEpisodesPanel renders season episodes and inline + Add Episode form", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            series: { id: "s-1", slug: "nova", type: "series", title: "Nova", maturityRating: "pg13" },
+            seasons: [
+              {
+                id: "season-1",
+                slug: "nova-s1",
+                type: "season",
+                parentTitleId: "s-1",
+                seasonNumber: 1,
+                title: "Nova — Season 1",
+                maturityRating: "pg13",
+                editorialStatus: "draft",
+                episodes: [
+                  {
+                    id: "ep-1",
+                    slug: "nova-s1-e1",
+                    type: "episode",
+                    parentTitleId: "season-1",
+                    seasonNumber: 1,
+                    episodeNumber: 1,
+                    title: "Pilot",
+                    maturityRating: "pg13",
+                    editorialStatus: "draft",
+                  },
+                ],
+              },
+            ],
+            orphanEpisodes: [],
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(
+      <SeasonEpisodesPanel
+        seasonId="season-1"
+        seasonSlug="nova-s1"
+        seasonTitle="Nova — Season 1"
+        seasonNumber={1}
+        maturityRating="pg13"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Episodes in Nova — Season 1 \(1\)/)).toBeTruthy();
+      expect(screen.getByText(/Parent TV Show: Nova/)).toBeTruthy();
+      expect(screen.getByText(/Pilot/)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Episode" }));
+    expect(screen.getByTestId("season-add-episode-form")).toBeTruthy();
   });
 });
