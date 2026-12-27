@@ -111,8 +111,10 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
 
   bool get _isEditingText {
     final focus = FocusManager.instance.primaryFocus;
-    final widget = focus?.context?.widget;
-    return widget is EditableText;
+    final context = focus?.context;
+    if (context == null) return false;
+    return context.widget is EditableText ||
+        context.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
   @override
@@ -1028,6 +1030,40 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     unawaited(_playbackController.selectAudio(next));
   }
 
+  KeyEventResult _handlePlaybackKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (_isEditingText) return KeyEventResult.ignored;
+    if (_playbackController.value.sessionId == null) {
+      return KeyEventResult.ignored;
+    }
+    final hw = HardwareKeyboard.instance;
+    if (hw.isControlPressed || hw.isMetaPressed || hw.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+      _togglePlayPause();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _seekRelative(10);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _seekRelative(-10);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyC) {
+      _cycleCaptions();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyA) {
+      _cycleAudio();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _handleEscape() {
     if (_selectedTitle != null) {
       _titleExtrasSeq++;
@@ -1180,33 +1216,28 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
     _renderedSectionEntries = const <DesktopSectionMapEntry>[];
 
     return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            _openSearch,
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            _navigateTo(DesktopPageTarget.home),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true):
-            _openSearch,
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true):
-            _openAccountPanel,
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            _handleCta('/browse'),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true):
-            _openPlaylistPanel,
-        const SingleActivator(LogicalKeyboardKey.space): _togglePlayPause,
-        const SingleActivator(LogicalKeyboardKey.keyK): _togglePlayPause,
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _seekRelative(10),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _seekRelative(-10),
-        const SingleActivator(LogicalKeyboardKey.keyC): _cycleCaptions,
-        const SingleActivator(LogicalKeyboardKey.keyA): _cycleAudio,
-        const SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
-      },
+      bindings: session.isAuthenticated
+          ? <ShortcutActivator, VoidCallback>{
+              const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                  _openSearch,
+              const SingleActivator(LogicalKeyboardKey.digit1, control: true):
+                  () => _navigateTo(DesktopPageTarget.home),
+              const SingleActivator(LogicalKeyboardKey.digit2, control: true):
+                  _openSearch,
+              const SingleActivator(LogicalKeyboardKey.digit3, control: true):
+                  _openAccountPanel,
+              const SingleActivator(LogicalKeyboardKey.digit4, control: true):
+                  () => _handleCta('/browse'),
+              const SingleActivator(LogicalKeyboardKey.digit5, control: true):
+                  _openPlaylistPanel,
+              const SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
+            }
+          : const <ShortcutActivator, VoidCallback>{},
       child: FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),
         child: Focus(
           autofocus: true,
+          onKeyEvent: _handlePlaybackKeyEvent,
           child: Container(
             key: const Key('desktop-shell-frame'),
             color: TongdonDesignTokens.ink,
