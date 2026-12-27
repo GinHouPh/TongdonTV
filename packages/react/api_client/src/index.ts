@@ -412,12 +412,16 @@ export class TongdonApiClient {
   adminListTitles(params?: {
     status?: string;
     type?: string | string[];
+    parentTitleId?: string;
+    seriesId?: string;
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<TitleDetailDto>> {
     if (!params) return this.request("GET", "/api/v1/admin/titles");
     const query: Record<string, string | number | undefined> = {
       status: params.status,
+      parentTitleId: params.parentTitleId,
+      seriesId: params.seriesId,
       page: params.page,
       limit: params.limit,
     };

@@ -130,6 +130,8 @@ export class ContentController {
       claims,
       status: query.status,
       types: query.type,
+      parentTitleId: query.parentTitleId,
+      seriesId: query.seriesId,
       page: query.page,
       limit: query.limit,
       correlationId: request.id,

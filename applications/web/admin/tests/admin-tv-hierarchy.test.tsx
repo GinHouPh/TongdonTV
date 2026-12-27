@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProviderImportWizard } from "@/components/import/provider-import-wizard";
 import { TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
-import { MEDIA_LIBRARIES } from "@/lib/content-helpers";
+import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
+import { MEDIA_LIBRARIES, resolveMediaLibrary } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 describe("Admin TV Shows, Seasons & Episodes UI (CR-047)", () => {
@@ -114,5 +115,18 @@ describe("Admin TV Shows, Seasons & Episodes UI (CR-047)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "+ Add Season" }));
     expect(screen.getByTestId("add-season-form")).toBeTruthy();
+  });
+
+  it("separates Content Studio > TV Shows navigation into TV Shows, Seasons, and Episodes", () => {
+    const contentModule = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
+    const tvGroup = contentModule.level2.find((g) => g.id === "cnt-tv")!;
+    expect(tvGroup.level3?.slice(0, 3)).toEqual([
+      { id: "cnt-tv-list", label: "TV Shows", href: "/content/tv" },
+      { id: "cnt-tv-seasons", label: "Seasons", href: "/content/tv/seasons" },
+      { id: "cnt-tv-episodes", label: "Episodes", href: "/content/tv/episodes" },
+    ]);
+    expect(resolveMediaLibrary("/content/tv").types).toEqual(["series"]);
+    expect(resolveMediaLibrary("/content/tv/seasons").types).toEqual(["season"]);
+    expect(resolveMediaLibrary("/content/tv/episodes").types).toEqual(["episode"]);
   });
 });

@@ -56,6 +56,8 @@ const DEFAULT_CONTENT_FILTERS = {
   status: "all",
   type: "all",
   maturity: "all",
+  seriesId: "all",
+  seasonId: "all",
 };
 
 function ContentStudioPageInner(): JSX.Element {
@@ -82,12 +84,18 @@ function ContentStudioPageInner(): JSX.Element {
   const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<StudioViewMode>("list");
 
+  // Parent TV Show / Season filter options for separated Seasons & Episodes pages.
+  const [parentSeriesOptions, setParentSeriesOptions] = useState<TitleDetailDto[]>([]);
+  const [parentSeasonOptions, setParentSeasonOptions] = useState<TitleDetailDto[]>([]);
+  const [parentSeriesQuery, setParentSeriesQuery] = useState("");
+
   useEffect(() => {
     setSelectedIds([]);
     setPendingDelete(null);
     setBulkDeleteConfirmOpen(false);
     setBulkTerritoryOpen(false);
     setBulkTerritoryType("all");
+    setParentSeriesQuery("");
     setPage(1);
   }, [library.id]);
 
@@ -150,8 +158,17 @@ function ContentStudioPageInner(): JSX.Element {
     setLoadingTitles(true);
     setLoadError(null);
     try {
+      const parentFilter =
+        library.id === "seasons" && filters.seriesId !== "all"
+          ? { parentTitleId: filters.seriesId }
+          : library.id === "episodes" && filters.seasonId !== "all"
+            ? { parentTitleId: filters.seasonId }
+            : library.id === "episodes" && filters.seriesId !== "all"
+              ? { seriesId: filters.seriesId }
+              : {};
       const res = await createAdminApiClient().adminListTitles({
         type: library.types.join(","),
+        ...parentFilter,
         page,
         limit: PAGE_LIMIT,
       });
@@ -166,15 +183,23 @@ function ContentStudioPageInner(): JSX.Element {
     } finally {
       setLoadingTitles(false);
     }
-  }, [library.types, page]);
+  }, [library.id, library.types, filters.seriesId, filters.seasonId, page]);
 
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
     setLoadingTitles(true);
     setLoadError(null);
+    const parentFilter =
+      library.id === "seasons" && filters.seriesId !== "all"
+        ? { parentTitleId: filters.seriesId }
+        : library.id === "episodes" && filters.seasonId !== "all"
+          ? { parentTitleId: filters.seasonId }
+          : library.id === "episodes" && filters.seriesId !== "all"
+            ? { seriesId: filters.seriesId }
+            : {};
     createAdminApiClient()
-      .adminListTitles({ type: library.types.join(","), page, limit: PAGE_LIMIT })
+      .adminListTitles({ type: library.types.join(","), ...parentFilter, page, limit: PAGE_LIMIT })
       .then((res) => {
         if (!active) return;
         setTitles(res.data);
@@ -194,7 +219,64 @@ function ContentStudioPageInner(): JSX.Element {
     return () => {
       active = false;
     };
-  }, [accessToken, library.types, page]);
+  }, [accessToken, library.id, library.types, filters.seriesId, filters.seasonId, page]);
+
+  // Load TV Show options for Seasons/Episodes parent filter, and Seasons for Episodes.
+  useEffect(() => {
+    if (!accessToken || (library.id !== "seasons" && library.id !== "episodes")) {
+      return;
+    }
+    let active = true;
+    createAdminApiClient()
+      .adminListTitles({ type: "series", page: 1, limit: 100 })
+      .then((res) => {
+        if (active) setParentSeriesOptions(res.data);
+      })
+      .catch(() => {
+        if (active) setParentSeriesOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, library.id]);
+
+  useEffect(() => {
+    if (!accessToken || library.id !== "episodes") {
+      return;
+    }
+    let active = true;
+    createAdminApiClient()
+      .adminListTitles({
+        type: "season",
+        ...(filters.seriesId !== "all" ? { parentTitleId: filters.seriesId } : {}),
+        page: 1,
+        limit: 100,
+      })
+      .then((res) => {
+        if (active) setParentSeasonOptions(res.data);
+      })
+      .catch(() => {
+        if (active) setParentSeasonOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, library.id, filters.seriesId]);
+
+  const filteredSeriesOptions = useMemo(() => {
+    const q = parentSeriesQuery.trim().toLowerCase();
+    if (!q) return parentSeriesOptions;
+    return parentSeriesOptions.filter((s) =>
+      `${s.title} ${s.slug}`.toLowerCase().includes(q),
+    );
+  }, [parentSeriesOptions, parentSeriesQuery]);
+
+  const parentTitleMap = useMemo(() => {
+    const map = new Map<string, TitleDetailDto>();
+    for (const s of parentSeriesOptions) map.set(s.id, s);
+    for (const s of parentSeasonOptions) map.set(s.id, s);
+    return map;
+  }, [parentSeriesOptions, parentSeasonOptions]);
 
   const filteredTitles = useMemo(() => {
     const query = filters.q.trim().toLowerCase();
@@ -610,6 +692,67 @@ function ContentStudioPageInner(): JSX.Element {
               ))}
             </select>
 
+            {library.id === "seasons" || library.id === "episodes" ? (
+              <div
+                className="admin-row-actions"
+                data-testid="parent-media-filter"
+                style={{ gap: "8px", flexWrap: "wrap" }}
+              >
+                <input
+                  type="search"
+                  aria-label="Search TV shows"
+                  placeholder="Search TV shows…"
+                  className="td-input"
+                  style={{ width: "auto", minWidth: 150 }}
+                  value={parentSeriesQuery}
+                  onChange={(e) => setParentSeriesQuery(e.target.value)}
+                />
+                <select
+                  id="parent-series-filter"
+                  aria-label="Filter by TV Show"
+                  className="td-input"
+                  style={{ width: "auto", minWidth: 170 }}
+                  value={filters.seriesId}
+                  onChange={(e) => {
+                    setFilter("seriesId", e.target.value);
+                    setFilter("seasonId", "all");
+                    setPage(1);
+                  }}
+                >
+                  <option value="all">All TV Shows</option>
+                  {filteredSeriesOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+                {library.id === "episodes" ? (
+                  <select
+                    id="parent-season-filter"
+                    aria-label="Filter by Season"
+                    className="td-input"
+                    style={{ width: "auto", minWidth: 150 }}
+                    value={filters.seasonId}
+                    onChange={(e) => {
+                      setFilter("seasonId", e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="all">All Seasons</option>
+                    {parentSeasonOptions.map((season) => {
+                      const sNum = season.seasonNumber ?? season.metadata?.seasonNumber;
+                      return (
+                        <option key={season.id} value={season.id}>
+                          {sNum != null ? `S${sNum}: ` : ""}
+                          {season.title}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
+
             <input
               type="search"
               aria-label="Search titles"
@@ -851,6 +994,14 @@ function ContentStudioPageInner(): JSX.Element {
                       </th>
                       <th scope="col">Media</th>
                       <th scope="col">Type</th>
+                      {library.id === "tv" ? (
+                        <>
+                          <th scope="col">Seasons / Episodes</th>
+                          <th scope="col">Year / Air Status</th>
+                        </>
+                      ) : null}
+                      {library.id === "seasons" ? <th scope="col">Season #</th> : null}
+                      {library.id === "episodes" ? <th scope="col">Episode / Runtime</th> : null}
                       {library.showParentColumn ? <th scope="col">Parent</th> : null}
                       <th scope="col">Maturity</th>
                       <th scope="col">Version</th>
@@ -908,11 +1059,59 @@ function ContentStudioPageInner(): JSX.Element {
                           <td>
                             <BadgeTag tone="neutral">{item.type}</BadgeTag>
                           </td>
-                          {library.showParentColumn ? (
+                          {library.id === "tv" ? (
+                            <>
+                              <td>
+                                <span className="admin-media-meta">
+                                  {item.metadata?.numberOfSeasons ?? "—"} seasons ·{" "}
+                                  {item.metadata?.numberOfEpisodes ?? "—"} episodes
+                                </span>
+                              </td>
+                              <td>
+                                <span className="admin-media-meta">
+                                  {item.metadata?.year ?? "—"}
+                                  {item.metadata?.inProduction
+                                    ? " · In Production"
+                                    : item.metadata?.releaseStatus
+                                      ? ` · ${item.metadata.releaseStatus}`
+                                      : ""}
+                                </span>
+                              </td>
+                            </>
+                          ) : null}
+                          {library.id === "seasons" ? (
                             <td>
                               <span className="admin-media-meta">
-                                {item.parentTitleId ? item.parentTitleId.slice(0, 8) + "…" : "—"}
+                                {item.seasonNumber ?? item.metadata?.seasonNumber ?? "—"}
                               </span>
+                            </td>
+                          ) : null}
+                          {library.id === "episodes" ? (
+                            <td>
+                              <span className="admin-media-meta">
+                                {item.seasonNumber ?? item.metadata?.seasonNumber != null
+                                  ? `S${item.seasonNumber ?? item.metadata?.seasonNumber}`
+                                  : "S—"}
+                                {" · "}
+                                {item.episodeNumber ?? item.metadata?.episodeNumber != null
+                                  ? `E${item.episodeNumber ?? item.metadata?.episodeNumber}`
+                                  : "E—"}
+                                {item.metadata?.runtimeMinutes
+                                  ? ` · ${item.metadata.runtimeMinutes}m`
+                                  : ""}
+                              </span>
+                            </td>
+                          ) : null}
+                          {library.showParentColumn ? (
+                            <td>
+                              {item.parentTitleId ? (
+                                <Link href={`/content/${item.parentTitleId}`} className="admin-media-meta">
+                                  {parentTitleMap.get(item.parentTitleId)?.title ??
+                                    `${item.parentTitleId.slice(0, 8)}…`}
+                                </Link>
+                              ) : (
+                                <span className="admin-media-meta">—</span>
+                              )}
                             </td>
                           ) : null}
                           <td>

@@ -656,6 +656,8 @@ export class ContentService {
     claims: AccessTokenClaims;
     status?: EditorialStatus | undefined;
     types?: string[] | undefined;
+    parentTitleId?: string | undefined;
+    seriesId?: string | undefined;
     page: number;
     limit: number;
     correlationId: string;
@@ -669,6 +671,8 @@ export class ContentService {
     const res = await this.repository.listTitles({
       status: input.status,
       types: input.types,
+      parentTitleId: input.parentTitleId,
+      seriesId: input.seriesId,
       page: input.page,
       limit: input.limit,
     });

@@ -170,6 +170,16 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
             href: "/content/tv",
           },
           {
+            id: "cnt-tv-seasons",
+            label: "Seasons",
+            href: "/content/tv/seasons",
+          },
+          {
+            id: "cnt-tv-episodes",
+            label: "Episodes",
+            href: "/content/tv/episodes",
+          },
+          {
             id: "cnt-tv-hierarchy",
             label: "Create Series, Seasons & Episodes",
             href: "/content/new?library=tv",

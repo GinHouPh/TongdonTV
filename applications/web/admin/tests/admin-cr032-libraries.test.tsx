@@ -115,9 +115,10 @@ describe("CR-032 per-media Content Libraries (TASK-096)", () => {
     const table = await screen.findByTestId("content-catalog-table");
     expect(within(table).getAllByText(/Midnight Signal/).length).toBeGreaterThan(0);
 
-    // Server-side per-media filter: first fetch must carry type=series,season,episode.
+    // Server-side per-media filter: /content/tv now shows only main TV shows (type=series).
     const firstUrl = String(fetchSpy.mock.calls[0]?.[0]);
-    expect(firstUrl).toContain("type=series%2Cseason%2Cepisode");
+    expect(firstUrl).toContain("type=series");
+    expect(firstUrl).not.toContain("season");
 
     // Row actions: Delete present, Archive gone, CR-031 import card removed.
     expect(screen.getByRole("button", { name: `Delete Midnight Signal` })).toBeInTheDocument();
@@ -253,5 +254,64 @@ describe("CR-032 per-media Content Libraries (TASK-096)", () => {
     const delCall = fetchSpy.mock.calls[2];
     expect(String(delCall?.[0])).toContain(`/api/v1/admin/titles/${publishedId}`);
     expect(((delCall?.[1] as RequestInit)?.method ?? "").toUpperCase()).toBe("DELETE");
+  });
+
+  it("Seasons page (/content/tv/seasons) supports searchable TV Show parent filter", async () => {
+    signInContentEditor();
+    currentPathname = "/content/tv/seasons";
+    const series1Id = "55555555-5555-4555-8555-555555555555";
+    const series2Id = "66666666-6666-4666-8666-666666666666";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("type=series")) {
+        return json({
+          data: [
+            { id: series1Id, slug: "nova", type: "series", title: "Nova", maturityRating: "pg13", genres: [], version: 1 },
+            { id: series2Id, slug: "dark-star", type: "series", title: "Dark Star", maturityRating: "tv14", genres: [], version: 1 },
+          ],
+          pagination: { total: 2, page: 1, limit: 100, pages: 1 },
+        });
+      }
+      if (url.includes(`parentTitleId=${series1Id}`)) {
+        return json({
+          data: [
+            {
+              id: "77777777-7777-4777-8777-777777777777",
+              slug: "nova-s1",
+              type: "season",
+              parentTitleId: series1Id,
+              seasonNumber: 1,
+              title: "Nova — Season 1",
+              maturityRating: "pg13",
+              genres: [],
+              editorialStatus: "draft",
+              version: 1,
+            },
+          ],
+          pagination: { total: 1, page: 1, limit: 50, pages: 1 },
+        });
+      }
+      return json({
+        data: [],
+        pagination: { total: 0, page: 1, limit: 50, pages: 0 },
+      });
+    });
+
+    render(
+      <AdminProviders>
+        <ContentStudioPage />
+      </AdminProviders>,
+    );
+
+    const searchBox = await screen.findByLabelText("Search TV shows");
+    fireEvent.change(searchBox, { target: { value: "Nova" } });
+
+    const seriesSelect = screen.getByLabelText("Filter by TV Show") as HTMLSelectElement;
+    // Only "All TV Shows" + "Nova" should remain after searching "Nova".
+    expect(Array.from(seriesSelect.options).map((o) => o.text)).toEqual(["All TV Shows", "Nova"]);
+
+    fireEvent.change(seriesSelect, { target: { value: series1Id } });
+    expect(await screen.findByText(/Nova — Season 1/)).toBeInTheDocument();
   });
 });
