@@ -107,9 +107,12 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
       }
     }
     expect(allHrefs.some((h) => h.includes("section=workflow"))).toBe(false);
-    // The one live Publishing Workflow entry must resolve to the real page.
+    // The Publishing Workflow entry resolves to /content/publishing and its
+    // 3 separated level-3 pages (/review, /approve, /published).
     expect(content.level2.map((i) => i.href)).toContain("/content/publishing");
-    expect(allHrefs.filter((h) => h === "/content/publishing").length).toBeGreaterThan(0);
+    expect(allHrefs).toContain("/content/publishing/review");
+    expect(allHrefs).toContain("/content/publishing/approve");
+    expect(allHrefs).toContain("/content/publishing/published");
   });
 
   it("removes the Content Library & Filters entry everywhere", () => {
@@ -168,6 +171,15 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
       resolveActiveLevel2(content, "/content/import-wizard", { library: "live" }).label,
     ).toBe("Import");
     expect(resolveActiveLevel2(content, "/content/publishing").label).toBe(
+      "Publishing Workflow",
+    );
+    expect(resolveActiveLevel2(content, "/content/publishing/review").label).toBe(
+      "Publishing Workflow",
+    );
+    expect(resolveActiveLevel2(content, "/content/publishing/approve").label).toBe(
+      "Publishing Workflow",
+    );
+    expect(resolveActiveLevel2(content, "/content/publishing/published").label).toBe(
       "Publishing Workflow",
     );
     expect(resolveActiveLevel2(content, "/content").label).toBe("Movies");
