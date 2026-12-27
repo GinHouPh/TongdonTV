@@ -372,3 +372,222 @@ export function TvHierarchyPanel({
     </Card>
   );
 }
+
+interface SeasonEpisodesPanelProps {
+  seasonId: string;
+  seasonSlug: string;
+  seasonTitle: string;
+  seasonNumber: number;
+  maturityRating: string;
+  onChanged?: () => void | Promise<void>;
+}
+
+/** Focused Episodes manager for a single Season's edit page (/content/[seasonId]). */
+export function SeasonEpisodesPanel({
+  seasonId,
+  seasonSlug,
+  seasonTitle,
+  seasonNumber,
+  maturityRating,
+  onChanged,
+}: SeasonEpisodesPanelProps): JSX.Element {
+  const [hierarchy, setHierarchy] = useState<TitleHierarchyDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [newEpNumber, setNewEpNumber] = useState("1");
+  const [newEpTitle, setNewEpTitle] = useState("");
+  const [newEpRuntime, setNewEpRuntime] = useState("");
+  const [newEpSynopsis, setNewEpSynopsis] = useState("");
+
+  const loadSeason = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const res = await createAdminApiClient().adminGetTitleHierarchy(seasonId);
+      setHierarchy(res.data);
+      const season = res.data.seasons.find((s) => s.id === seasonId);
+      const nextEp =
+        (season?.episodes ?? []).reduce(
+          (max, ep) => Math.max(max, ep.episodeNumber ?? ep.metadata?.episodeNumber ?? 0),
+          0,
+        ) + 1;
+      setNewEpNumber(String(nextEp));
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Failed to load episodes.");
+    } finally {
+      setLoading(false);
+    }
+  }, [seasonId]);
+
+  useEffect(() => {
+    void loadSeason();
+  }, [loadSeason]);
+
+  async function handleCreateEpisode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const epNum = Number.parseInt(newEpNumber, 10);
+    if (!Number.isFinite(epNum) || epNum < 0) {
+      setErrorMessage("Episode number must be a non-negative integer.");
+      return;
+    }
+    const title = newEpTitle.trim() || `Episode ${epNum}`;
+    const runtime = newEpRuntime.trim() ? Number.parseInt(newEpRuntime, 10) : undefined;
+    setBusy(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await createAdminApiClient().adminCreateTitle({
+        slug: slugify(`${seasonSlug}-e${epNum}-${title}-${Date.now().toString(36).slice(-4)}`),
+        type: "episode",
+        parentTitleId: seasonId,
+        title,
+        ...(newEpSynopsis.trim() ? { synopsis: newEpSynopsis.trim() } : {}),
+        maturityRating: maturityRating || "pg13",
+        metadata: {
+          seasonNumber,
+          episodeNumber: epNum,
+          ...(runtime !== undefined && Number.isFinite(runtime) ? { runtimeMinutes: runtime } : {}),
+        },
+      });
+      setStatusMessage(`Added E${epNum}: ${title}.`);
+      setShowAdd(false);
+      setNewEpTitle("");
+      setNewEpRuntime("");
+      setNewEpSynopsis("");
+      await loadSeason();
+      await onChanged?.();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : "Unable to create episode.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteEpisode(id: string, label: string) {
+    setBusy(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await createAdminApiClient().adminDeleteTitle(id);
+      setStatusMessage(`Deleted ${label}.`);
+      await loadSeason();
+      await onChanged?.();
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : `Unable to delete ${label}.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const seasonNode = hierarchy?.seasons.find((s) => s.id === seasonId);
+  const episodes = seasonNode?.episodes ?? [];
+
+  return (
+    <Card
+      title={`Episodes in ${seasonTitle} (${episodes.length})`}
+      data-testid="season-episodes-panel"
+    >
+      <div className="admin-stack-md">
+        {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+        {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
+
+        <div className="admin-row-actions">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy}
+            onClick={() => setShowAdd((v) => !v)}
+          >
+            {showAdd ? "Cancel Add Episode" : "+ Add Episode"}
+          </Button>
+          {hierarchy?.series ? (
+            <Link href={`/content/${hierarchy.series.id}`}>
+              Parent TV Show: {hierarchy.series.title}
+            </Link>
+          ) : null}
+        </div>
+
+        {showAdd ? (
+          <form onSubmit={(e) => void handleCreateEpisode(e)} className="admin-form-grid-2" data-testid="season-add-episode-form">
+            <Input
+              label="Episode number"
+              name="seasonEpNumber"
+              type="number"
+              value={newEpNumber}
+              onChange={(e) => setNewEpNumber(e.target.value)}
+            />
+            <Input
+              label="Episode title"
+              name="seasonEpTitle"
+              value={newEpTitle}
+              onChange={(e) => setNewEpTitle(e.target.value)}
+              placeholder={`Episode ${newEpNumber}`}
+            />
+            <Input
+              label="Runtime (minutes)"
+              name="seasonEpRuntime"
+              type="number"
+              value={newEpRuntime}
+              onChange={(e) => setNewEpRuntime(e.target.value)}
+            />
+            <Input
+              label="Synopsis (optional)"
+              name="seasonEpSynopsis"
+              value={newEpSynopsis}
+              onChange={(e) => setNewEpSynopsis(e.target.value)}
+            />
+            <div className="admin-col-span-2">
+              <Button type="submit" loading={busy}>
+                Save Episode
+              </Button>
+            </div>
+          </form>
+        ) : null}
+
+        {loading ? (
+          <p className="admin-muted-small">Loading episodes…</p>
+        ) : episodes.length === 0 ? (
+          <p className="admin-muted-small">No episodes in this season yet.</p>
+        ) : (
+          <ul className="admin-stack-sm" style={{ paddingLeft: "18px" }}>
+            {episodes.map((ep) => {
+              const eNum = ep.episodeNumber ?? ep.metadata?.episodeNumber ?? 0;
+              return (
+                <li
+                  key={ep.id}
+                  className="admin-row-actions"
+                  style={{ justifyContent: "space-between", flexWrap: "wrap" }}
+                >
+                  <span>
+                    <strong>E{eNum}</strong> · {ep.title}{" "}
+                    <BadgeTag tone={statusBadgeTone(ep.editorialStatus)}>
+                      {ep.editorialStatus ?? "draft"}
+                    </BadgeTag>
+                    {ep.metadata?.runtimeMinutes ? (
+                      <span className="admin-muted-small"> · {ep.metadata.runtimeMinutes}m</span>
+                    ) : null}
+                  </span>
+                  <span className="admin-row-actions">
+                    <Link href={`/content/${ep.id}`}>Edit</Link>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void handleDeleteEpisode(ep.id, ep.title)}
+                    >
+                      Delete
+                    </Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Card>
+  );
+}

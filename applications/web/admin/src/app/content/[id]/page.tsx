@@ -37,7 +37,7 @@ import {
   Toast,
 } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
-import { TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
+import { SeasonEpisodesPanel, TvHierarchyPanel } from "@/components/content/tv-hierarchy-panel";
 import { createAdminApiClient } from "@/lib/api";
 import {
   ASSET_KINDS,
@@ -49,15 +49,45 @@ import {
 } from "@/lib/content-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
-type EditTab = "metadata" | "seasons" | "assets" | "territories" | "publishing";
+type EditTab = "metadata" | "seasons" | "season_episodes" | "assets" | "territories" | "publishing";
 
-const EDIT_TABS: readonly { id: EditTab; label: string; seriesOnly?: boolean }[] = [
+const EDIT_TABS: readonly {
+  id: EditTab;
+  label: string;
+  seriesOnly?: boolean;
+  seasonOnly?: boolean;
+  hideForTypes?: readonly TitleType[];
+}[] = [
   { id: "metadata", label: "Metadata" },
   { id: "seasons", label: "Seasons & Episodes", seriesOnly: true },
-  { id: "assets", label: "Media Assets & Quality" },
-  { id: "territories", label: "Territory Rights" },
+  { id: "season_episodes", label: "Episodes", seasonOnly: true },
+  { id: "assets", label: "Media Assets & Quality", hideForTypes: ["season"] },
+  { id: "territories", label: "Territory Rights", hideForTypes: ["season"] },
   { id: "publishing", label: "Publishing & WF-001" },
 ];
+
+function isTabVisibleForType(
+  tab: (typeof EDIT_TABS)[number],
+  type: TitleType,
+): boolean {
+  if (tab.seriesOnly && type !== "series") return false;
+  if (tab.seasonOnly && type !== "season") return false;
+  if (tab.hideForTypes && tab.hideForTypes.includes(type)) return false;
+  return true;
+}
+
+function editPagePrefixForType(type?: TitleType): string {
+  switch (type) {
+    case "series":
+      return "Edit TV Show";
+    case "season":
+      return "Edit Season";
+    case "episode":
+      return "Edit Episode";
+    default:
+      return "Edit Media";
+  }
+}
 
 type MetaCategory =
   | "recommended"
@@ -227,7 +257,13 @@ function ContentEditPageInner(): JSX.Element {
   const [upcoming, setUpcoming] = useState(false);
   const [adsEnabled, setAdsEnabled] = useState(false);
   const [metaImdbId, setMetaImdbId] = useState("");
+  const [metaTmdbId, setMetaTmdbId] = useState("");
+  const [metaYear, setMetaYear] = useState("");
+  const [metaRating, setMetaRating] = useState("");
   const [metaReleaseDate, setMetaReleaseDate] = useState("");
+  const [metaLastAirDate, setMetaLastAirDate] = useState("");
+  const [metaInProduction, setMetaInProduction] = useState(false);
+  const [metaNetworksText, setMetaNetworksText] = useState("");
   const [metaRelatedProductsText, setMetaRelatedProductsText] = useState("");
 
   // ---- Media Assets & Quality ----
@@ -299,7 +335,16 @@ function ContentEditPageInner(): JSX.Element {
     setUpcoming(meta?.upcoming ?? false);
     setAdsEnabled(meta?.adsEnabled ?? false);
     setMetaImdbId(meta?.imdbId ?? "");
+    setMetaTmdbId(meta?.tmdbId ?? "");
+    setMetaYear(meta?.year != null ? String(meta.year) : "");
+    setMetaRating(meta?.rating != null ? String(meta.rating) : "");
     setMetaReleaseDate(meta?.releaseDate ?? "");
+    setMetaLastAirDate(meta?.lastAirDate ?? "");
+    setMetaInProduction(meta?.inProduction ?? false);
+    setMetaNetworksText((meta?.networks ?? []).join(", "));
+    if (item.type === "season" || item.type === "episode") {
+      setMetaCategory("additional");
+    }
     setMetaTagIds(meta?.tagIds ?? []);
     setMetaCategoryId(meta?.categoryId ?? "");
     setMetaCollectionIds(meta?.collectionIds ?? []);
@@ -566,7 +611,29 @@ function ContentEditPageInner(): JSX.Element {
     out.upcoming = upcoming;
     out.adsEnabled = adsEnabled;
     put("imdbId", text(metaImdbId));
+    if (metaTmdbId.trim() !== (titleRecord?.metadata?.tmdbId ?? "")) {
+      put("tmdbId", text(metaTmdbId));
+    }
+    const origYear = titleRecord?.metadata?.year != null ? String(titleRecord.metadata.year) : "";
+    if (metaYear.trim() !== origYear) {
+      put("year", num(metaYear));
+    }
+    const origRating = titleRecord?.metadata?.rating != null ? String(titleRecord.metadata.rating) : "";
+    if (metaRating.trim() !== origRating) {
+      put("rating", num(metaRating));
+    }
     put("releaseDate", text(metaReleaseDate));
+    if (metaLastAirDate.trim() !== (titleRecord?.metadata?.lastAirDate ?? "")) {
+      put("lastAirDate", text(metaLastAirDate));
+    }
+    if (editType === "series") {
+      if (metaInProduction !== (titleRecord?.metadata?.inProduction ?? false)) {
+        out.inProduction = metaInProduction;
+      }
+      if (metaNetworksText.trim() !== (titleRecord?.metadata?.networks ?? []).join(", ")) {
+        out.networks = parseCsvList(metaNetworksText);
+      }
+    }
     put("runtimeMinutes", num(metaRuntimeMinutes));
     put("seasonNumber", num(metaSeasonNumber));
     put("episodeNumber", num(metaEpisodeNumber));
@@ -955,19 +1022,30 @@ function ContentEditPageInner(): JSX.Element {
 
   return (
     <AdminShell
-      title={titleRecord ? `Edit Media: ${titleRecord.title}` : "Edit Media"}
+      title={titleRecord ? `${editPagePrefixForType(titleRecord.type)}: ${titleRecord.title}` : "Edit Media"}
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
       <div className="admin-stack-lg">
         <section className="td-card admin-edit-hero">
           <div className="admin-edit-hero-left">
-            <Link
-              href={titleRecord ? mediaLibraryForType(titleRecord.type).route : "/content"}
-              className="admin-back-link"
-              data-hint="Return to the media library"
-            >
-              &laquo; Back to {titleRecord ? mediaLibraryForType(titleRecord.type).label : "Content Studio"}
-            </Link>
+            <div className="admin-row-actions" style={{ flexWrap: "wrap" }}>
+              <Link
+                href={titleRecord ? mediaLibraryForType(titleRecord.type).route : "/content"}
+                className="admin-back-link"
+                data-hint="Return to the media library"
+              >
+                &laquo; Back to {titleRecord ? mediaLibraryForType(titleRecord.type).label : "Content Studio"}
+              </Link>
+              {titleRecord?.parentTitleId ? (
+                <Link
+                  href={`/content/${titleRecord.parentTitleId}`}
+                  className="admin-back-link"
+                  data-testid="parent-breadcrumb-link"
+                >
+                  · {titleRecord.type === "season" ? "Parent TV Show" : "Parent Season"}
+                </Link>
+              ) : null}
+            </div>
             {titleRecord ? (
               <div className="admin-media-title-row">
                 <strong className="admin-hero-title">{titleRecord.title}</strong>
@@ -1025,15 +1103,18 @@ function ContentEditPageInner(): JSX.Element {
               className="admin-tabs"
               onKeyDown={(e) => {
                 if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                const currentIndex = EDIT_TABS.findIndex((t) => t.id === activeTab);
+                const visibleTabs = EDIT_TABS.filter((tab) =>
+                  isTabVisibleForType(tab, titleRecord.type),
+                );
+                const currentIndex = visibleTabs.findIndex((t) => t.id === activeTab);
                 const dir = e.key === "ArrowRight" ? 1 : -1;
-                const nextIndex = (currentIndex + dir + EDIT_TABS.length) % EDIT_TABS.length;
-                const nextTab = EDIT_TABS[nextIndex]!;
+                const nextIndex = (currentIndex + dir + visibleTabs.length) % visibleTabs.length;
+                const nextTab = visibleTabs[nextIndex]!;
                 setActiveTab(nextTab.id);
                 document.getElementById(`tab-${nextTab.id}`)?.focus();
               }}
             >
-              {EDIT_TABS.filter((tab) => !tab.seriesOnly || titleRecord.type === "series").map((tab) => {
+              {EDIT_TABS.filter((tab) => isTabVisibleForType(tab, titleRecord.type)).map((tab) => {
                 const selected = activeTab === tab.id;
                 return (
                   <button
@@ -1067,7 +1148,13 @@ function ContentEditPageInner(): JSX.Element {
                     <div className="admin-form-grid-2" style={{ alignItems: "start" }}>
                       <div className="admin-stack-md">
                         <Input
-                          label="Title *"
+                          label={
+                            editType === "season"
+                              ? "Season Name *"
+                              : editType === "episode"
+                                ? "Episode Title *"
+                                : "Title *"
+                          }
                           name="editTitle"
                           value={editTitleText}
                           onChange={(e) => setEditTitleText(e.target.value)}
@@ -1118,7 +1205,15 @@ function ContentEditPageInner(): JSX.Element {
                           required
                         />
                         <label htmlFor="edit-synopsis" className="td-field">
-                          <span className="td-label">Description</span>
+                          <span className="td-label">
+                            {editType === "series"
+                              ? "TV Show Description"
+                              : editType === "season"
+                                ? "Season Description"
+                                : editType === "episode"
+                                  ? "Episode Synopsis"
+                                  : "Description"}
+                          </span>
                           <textarea
                             id="edit-synopsis"
                             className="td-input"
@@ -1127,16 +1222,20 @@ function ContentEditPageInner(): JSX.Element {
                             onChange={(e) => setEditSynopsis(e.target.value)}
                           />
                         </label>
-                        <label htmlFor="meta-excerpt" className="td-field">
-                          <span className="td-label">Excerpt</span>
-                          <textarea
-                            id="meta-excerpt"
-                            className="td-input"
-                            rows={2}
-                            value={metaExcerpt}
-                            onChange={(e) => setMetaExcerpt(e.target.value)}
-                          />
-                        </label>
+                        {editType !== "season" ? (
+                          <label htmlFor="meta-excerpt" className="td-field">
+                            <span className="td-label">
+                              {editType === "episode" ? "Episode Excerpt" : "Excerpt"}
+                            </span>
+                            <textarea
+                              id="meta-excerpt"
+                              className="td-input"
+                              rows={2}
+                              value={metaExcerpt}
+                              onChange={(e) => setMetaExcerpt(e.target.value)}
+                            />
+                          </label>
+                        ) : null}
                       </div>
 
                       <div className="admin-stack-md">
@@ -1754,8 +1853,35 @@ function ContentEditPageInner(): JSX.Element {
                               onChange={(e) => setMetaImdbId(e.target.value)}
                               placeholder="tt0133093"
                             />
+                            <Input
+                              label="TMDb ID"
+                              name="metaTmdbId"
+                              value={metaTmdbId}
+                              onChange={(e) => setMetaTmdbId(e.target.value)}
+                              placeholder="1399"
+                            />
+                            <Input
+                              label={editType === "season" ? "Season Year" : "Release Year"}
+                              name="metaYear"
+                              type="number"
+                              value={metaYear}
+                              onChange={(e) => setMetaYear(e.target.value)}
+                              placeholder="2025"
+                            />
+                            <Input
+                              label="IMDb Rating (1–10)"
+                              name="metaRating"
+                              type="number"
+                              value={metaRating}
+                              onChange={(e) => setMetaRating(e.target.value)}
+                              placeholder="8.5"
+                            />
                             <label htmlFor="meta-release-date" className="td-field">
-                              <span className="td-label">Release date</span>
+                              <span className="td-label">
+                                {editType === "season" || editType === "episode"
+                                  ? "Air date"
+                                  : "Release date"}
+                              </span>
                               <input
                                 id="meta-release-date"
                                 type="date"
@@ -1764,6 +1890,54 @@ function ContentEditPageInner(): JSX.Element {
                                 onChange={(e) => setMetaReleaseDate(e.target.value)}
                               />
                             </label>
+                            {editType === "series" ? (
+                              <>
+                                <label htmlFor="meta-last-air-date" className="td-field">
+                                  <span className="td-label">Last air date</span>
+                                  <input
+                                    id="meta-last-air-date"
+                                    type="date"
+                                    className="td-input"
+                                    value={metaLastAirDate}
+                                    onChange={(e) => setMetaLastAirDate(e.target.value)}
+                                  />
+                                </label>
+                                <Input
+                                  label="Networks (comma-separated)"
+                                  name="metaNetworksText"
+                                  value={metaNetworksText}
+                                  onChange={(e) => setMetaNetworksText(e.target.value)}
+                                  placeholder="HBO, Netflix"
+                                />
+                                <label className="admin-checkbox-label">
+                                  <input
+                                    type="checkbox"
+                                    checked={metaInProduction}
+                                    onChange={(e) => setMetaInProduction(e.target.checked)}
+                                  />
+                                  <span>In production</span>
+                                </label>
+                              </>
+                            ) : null}
+                            {editType === "series" || editType === "season" ? (
+                              <Input
+                                label="Censor rating"
+                                name="metaCensorRatingAdditional"
+                                value={metaCensorRating}
+                                onChange={(e) => setMetaCensorRating(e.target.value)}
+                                placeholder="TV-MA"
+                              />
+                            ) : null}
+                            {editType === "episode" ? (
+                              <Input
+                                label="Episode runtime (minutes)"
+                                name="metaEpisodeRuntimeAdditional"
+                                type="number"
+                                value={metaRuntimeMinutes}
+                                onChange={(e) => setMetaRuntimeMinutes(e.target.value)}
+                                placeholder="45"
+                              />
+                            ) : null}
                             <label htmlFor="meta-related-products" className="td-field admin-col-span-2">
                               <span className="td-label">Related products (comma-separated IDs)</span>
                               <input
@@ -1909,6 +2083,22 @@ function ContentEditPageInner(): JSX.Element {
                   seriesId={titleRecord.id}
                   seriesSlug={titleRecord.slug}
                   seriesTitle={titleRecord.title}
+                  maturityRating={titleRecord.maturityRating}
+                />
+              </section>
+            ) : null}
+
+            {activeTab === "season_episodes" && titleRecord.type === "season" ? (
+              <section
+                id="panel-season_episodes"
+                role="tabpanel"
+                aria-labelledby="tab-season_episodes"
+              >
+                <SeasonEpisodesPanel
+                  seasonId={titleRecord.id}
+                  seasonSlug={titleRecord.slug}
+                  seasonTitle={titleRecord.title}
+                  seasonNumber={titleRecord.seasonNumber ?? titleRecord.metadata?.seasonNumber ?? 1}
                   maturityRating={titleRecord.maturityRating}
                 />
               </section>
