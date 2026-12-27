@@ -1028,5 +1028,29 @@ Recommended: A — reuses existing `titles` FK, assets, territory rights, and pu
 Decision: Human project owner approved Option A plan on 2026-12-24.
 Outcome: In progress on `feat/tv-seasons-episodes`.
 
+## CR-048: Enterprise Admin Console Login Redesign & Unauthenticated Redirect (`TASK-121`)
+
+Status: approved
+Class: feature
+Proposed by: Antigravity   Date: 2026-12-28   Raised from: human direction (enterprise login page redesign & eliminating unauthenticated dashboard landing)
+Decisions confirmed by human owner 2026-12-28:
+- Unauthenticated or MFA-pending visits to any `AdminShell`-protected route (`/dashboard`, `/content`, `/experience`, `/finance`, `/settings/*`, `/jobs`, `/audit`, etc.) automatically redirect to `/login?next=<encodedPath>` once session hydration finishes, instead of rendering the 3-level dashboard shell with an `"Administrator sign-in required."` banner.
+- Authenticated operators visiting `/login` without an active MFA challenge redirect automatically to the validated internal `?next=` path (defaulting to `/dashboard`).
+- `403 Forbidden` remains rendered inside `AdminShell` when an *authenticated* operator lacks `requiredRoles`.
+- `/login` is redesigned as a responsive split-screen enterprise console authentication experience using Crimson-Obsidian Studio tokens (dark & light mode, `ThemeSwatchPicker`, brand & security posture panel, frosted-glass credentials/MFA card, show/hide password toggle, `Caps Lock` indicator, and step indicator).
+Change:
+1. `TASK-121`: Update `AdminShell` (`applications/web/admin/src/components/admin-shell.tsx`) to redirect unauthenticated/MFA-pending sessions to `/login?next=...` with a minimal centered hydration/redirect state; redesign `applications/web/admin/src/app/login/page.tsx` and `applications/web/admin/src/app/globals.css` with enterprise split-screen layout, password visibility toggle, `Caps Lock` detection, safe `?next=` return routing, and theme/appearance toggle; add/update Vitest + `axe-core` tests.
+Why: Visiting `/` or dashboard routes while signed out previously landed on the dashboard shell in an unauthorized state with a plain warning banner, and `/login` used a minimal single-column card.
+Impact analysis:
+  Requirements/stories: CAP-001, US-002, NFR-A11Y-001, NFR-SEC-001
+  Slices and tasks: Adds `TASK-121`
+  Contracts and ADRs: UI-only inside `applications/web/admin`; no API or DB contract changes
+  Tests: Admin Vitest + `axe-core` tests for `AdminShell` redirect, `?next=` return routing, password toggle, MFA 6-box OTP, and login accessibility
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (Admin Console `/login` + `AdminShell` redirect) | B (Admin Console + Consumer Web `/auth/login`)
+Recommended: A — directly addresses the Admin dashboard unauthorized landing; Consumer Web `/auth/login` can follow separately if needed.
+Decision: Human project owner approved Option A on 2026-12-28.
+Outcome: In progress (`TASK-121`).
+
 
 

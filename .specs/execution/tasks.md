@@ -2185,4 +2185,21 @@
 **Done when:** Consumer Web builds and passes tests.
 **Budget:** Active effort 1h   **Review required:** no   **Risk:** low
 
+### TASK-121: Enterprise Admin Console Login Redesign & Unauthenticated Redirect (`CR-048`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-001 · US-002 · NFR-A11Y-001 · NFR-SEC-001
+**Objective:** Eliminate unauthenticated dashboard landing by redirecting unauthenticated/MFA-pending sessions from `AdminShell` to `/login?next=...`, and redesign `applications/web/admin/src/app/login/page.tsx` with an enterprise split-screen Crimson-Obsidian Studio layout, password visibility toggle, `Caps Lock` indicator, theme/appearance switcher, and safe `?next=` return routing.
+**Depends on:** TASK-086
+**Required capabilities:** frontend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-048`)
+**Context pack:** `applications/web/admin/src/app/login/page.tsx`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/app/globals.css`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-121.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `e2e/**`
+**Tests first:** Admin Vitest + `axe-core` tests covering `AdminShell` unauthenticated redirect to `/login?next=...`, safe `?next=` post-login redirect, password visibility toggle, 6-box MFA OTP flow, and zero `axe-core` violations.
+**Verification target:** `pnpm --filter @tongdontv/admin test && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Admin Console tests, typecheck, and lint pass and `TASK-121.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
 

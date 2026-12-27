@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
 import { ThemeSwatchPicker, Toast } from "@tongdontv/react-design-system";
 import {
@@ -106,6 +106,7 @@ export function AdminShell({
   children,
 }: AdminShellProps): JSX.Element {
   const pathname = usePathname() ?? "";
+  const router = useRouter();
   const search = useLocationSearch();
   const navQuery = useMemo(() => parseNavQuery(search), [search]);
   const locationKey = `${pathname}${search}`;
@@ -115,6 +116,19 @@ export function AdminShell({
   const user = useAdminSessionStore((s) => s.user);
   const clearSession = useAdminSessionStore((s) => s.clearSession);
   const hydrating = useAdminSessionStore((s) => s.hydrating);
+  const isAuthenticated = Boolean(accessToken) && (!ADMIN_MFA_REQUIRED || mfaVerified);
+
+  // CR-048: Redirect unauthenticated or MFA-pending sessions directly to /login
+  // instead of landing on the dashboard shell in an unauthorized state.
+  useEffect(() => {
+    if (hydrating || isAuthenticated) return;
+    const nextPath = locationKey && locationKey.startsWith("/") ? locationKey : "/dashboard";
+    const target =
+      nextPath === "/login" || nextPath.startsWith("/login?")
+        ? "/login"
+        : `/login?next=${encodeURIComponent(nextPath)}`;
+    router.replace(target);
+  }, [hydrating, isAuthenticated, locationKey, router]);
 
   // Sign out: revoke the refresh token server-side (best-effort) and clear
   // the persisted session so it does not come back on the next refresh.
@@ -237,6 +251,34 @@ export function AdminShell({
 
   function handleSelectLevel3(item: Level3NavItem) {
     setSelectedLevel3Id(item.id);
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <main id="admin-main-content" tabIndex={-1} className="admin-auth-main login-backdrop">
+        <div className="admin-auth-redirect-card" role="status" aria-live="polite">
+          <div className="admin-auth-redirect-head">
+            <AdminBrandMark />
+            <div>
+              <p className="admin-page-eyebrow">TongdonTV Operator Console</p>
+              <h1 className="admin-auth-redirect-title">
+                {hydrating ? "Restoring operator session" : "Sign-in required"}
+              </h1>
+            </div>
+          </div>
+          <p className="admin-auth-redirect-copy">
+            {hydrating
+              ? "Verifying your encrypted session credentials…"
+              : "Redirecting to the enterprise operator sign-in portal…"}
+          </p>
+          {!hydrating ? (
+            <Link href="/login" className="admin-header-cta">
+              Continue to Sign in
+            </Link>
+          ) : null}
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -590,28 +632,7 @@ export function AdminShell({
         ) : null}
 
         <main id="admin-main-content" tabIndex={-1} className="admin-main">
-
-          {hydrating ? (
-            <div className="admin-auth-gate">
-              <Toast tone="info" message="Restoring your session…" />
-            </div>
-          ) : !accessToken || (ADMIN_MFA_REQUIRED && !mfaVerified) ? (
-            <div className="admin-auth-gate">
-              <Toast
-                tone="warning"
-                message={
-                  ADMIN_MFA_REQUIRED
-                    ? "MFA-verified administrator session required."
-                    : "Administrator sign-in required."
-                }
-              />
-              <div>
-                <Link href="/login" className="admin-header-cta">
-                  {ADMIN_MFA_REQUIRED ? "Sign in with MFA" : "Operator Sign in"}
-                </Link>
-              </div>
-            </div>
-          ) : !hasPermission ? (
+          {!hasPermission ? (
             <Toast
               tone="danger"
               message={`403 Forbidden: role (${roles.join(", ") || "none"}) lacks permission. Requires ${requiredRoles?.join(" or ")}.`}

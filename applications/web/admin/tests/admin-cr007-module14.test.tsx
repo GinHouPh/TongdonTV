@@ -9,6 +9,7 @@ import { useAdminSessionStore } from "@/stores/admin-session-store";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/settings/admins",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 function renderWithQuery(ui: ReactElement) {
