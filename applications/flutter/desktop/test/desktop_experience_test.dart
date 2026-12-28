@@ -1222,6 +1222,122 @@ void main() {
   });
 
   testWidgets(
+      'card slider title bars show See More at the end and open every section title',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final selected = <String>[];
+    final rail = ExperienceSectionDto.fromJson({
+      'id': 's-movies',
+      'type': 'collection_rail',
+      'title': 'Movie Card Slider',
+      'maxItems': 2,
+      'items': [
+        titleJson(id: 't-1', slug: 'rail-one', title: 'Rail One'),
+        titleJson(id: 't-2', slug: 'rail-two', title: 'Rail Two'),
+        titleJson(id: 't-3', slug: 'rail-three', title: 'Rail Three'),
+        titleJson(id: 't-4', slug: 'rail-four', title: 'Rail Four'),
+      ],
+    });
+    final topTen = ExperienceSectionDto.fromJson({
+      'id': 's-top',
+      'type': 'top_ten_slider',
+      'title': 'Top 10 Slider',
+      'showRankNumbers': true,
+      'items': [
+        titleJson(id: 't-5', slug: 'top-one', title: 'Top One'),
+        titleJson(id: 't-6', slug: 'top-two', title: 'Top Two'),
+      ],
+    });
+    final grid = ExperienceSectionDto.fromJson({
+      'id': 's-grid',
+      'type': 'collection_grid',
+      'title': 'Movie Grid',
+      'items': [titleJson(id: 't-7', slug: 'grid-one', title: 'Grid One')],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DesktopExperienceRenderer(
+              sections: [rail, topTen, grid],
+              onTitleSelected: (item) => selected.add(item.slug),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // See More is a text button at the end (right edge) of the title bar for
+    // card sliders only.
+    for (final section in [rail, topTen]) {
+      final seeMore = find
+          .byKey(ValueKey('desktop-section-see-more-${section.id}'));
+      expect(seeMore, findsOneWidget);
+      final seeMoreRect = tester.getRect(seeMore);
+      final titleRect = tester.getRect(
+          find.byKey(ValueKey('desktop-section-title-${section.id}')));
+      expect(seeMoreRect.right, closeTo(titleRect.right, 1));
+      expect((seeMoreRect.center.dy - titleRect.center.dy).abs(),
+          lessThan(14));
+    }
+    expect(
+        find.byKey(const ValueKey('desktop-section-see-more-s-grid')),
+        findsNothing);
+
+    // The rail itself stays capped at maxItems; See More reveals the rest.
+    expect(find.byKey(const ValueKey('desktop-card-s-movies-t-1')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-card-s-movies-t-3')),
+        findsNothing);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-section-see-more-s-movies')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-see-more-s-movies')),
+        findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('desktop-see-more-title-s-movies')))
+          .data,
+      'Movie Card Slider',
+    );
+    for (var i = 1; i <= 4; i++) {
+      expect(
+          find.byKey(ValueKey('desktop-card-s-movies-see-more-t-$i')),
+          findsOneWidget);
+    }
+
+    // Choosing a card closes the listing and opens that title.
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-card-s-movies-see-more-t-3')));
+    await tester.pumpAndSettle();
+    expect(selected, ['rail-three']);
+    expect(find.byKey(const ValueKey('desktop-see-more-s-movies')),
+        findsNothing);
+
+    // Ranked sliders keep their rank numbers in the full listing.
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('desktop-section-see-more-s-top')));
+    await tester.tap(find.byKey(const ValueKey('desktop-section-see-more-s-top')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-see-more-s-top')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-rank-s-top-see-more-t-5')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-rank-s-top-see-more-t-6')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-see-more-close-s-top')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('desktop-see-more-s-top')), findsNothing);
+  });
+
+  testWidgets(
       'desktop title cards hover-zoom and push neighbouring cards in a rail',
       (tester) async {
     final section = ExperienceSectionDto.fromJson({
