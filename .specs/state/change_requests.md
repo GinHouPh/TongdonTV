@@ -1100,6 +1100,29 @@ Recommended: A — works uniformly across all SDUI pages, title details, playlis
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
+## CR-051: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`TASK-124`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-28   Raised from: human request ("Full Analzye the Design schema and fix all uneven UI sizings, overflows, buttons or components in the Admin panel", Option A approved)
+Change:
+1. Align Admin CSS tokens in `applications/web/admin/src/app/globals.css` with `contracts/design_system.md` (`CR-023`/`CR-045`): set `--studio-radius-card: 28px`, `--studio-radius-cover: 20px`, `--radius-cards: 20px`, `--radius-buttons: 12px`, `--radius-inputs: 12px`, define `--bg-elevated`, `--shadow-modal`, and `--shadow-dock`, and eliminate raw `0px`/`4px`/`6px`/`8px`/`10px` fallback radii where studio tokens apply.
+2. Unify button, input, icon-button, and tab heights across Admin (`32px` compact control minimum inside `.admin-workspace` / `--touch-min: 36px` standard, consistent `.td-btn`, `.admin-header-cta`, `.admin-header-chip-btn`, `.admin-icon-btn`, `.admin-icon-action`, `.admin-tab`, and `.fs-btn` geometry).
+3. Fix layout overflows and clipping: restore `.admin-studio-toolbar .admin-toolbar-cluster` wrapping (removing the `CR-038` `flex-wrap: nowrap` regression), allow `.admin-header-actions` to wrap cleanly before overflow, fix `.exp-studio-page` and `.fs-editor-page` desktop viewport-locked heights so they account for the sticky header and bottom dock clearance without colliding with `.admin-dock`, and prevent right-edge `[data-hint]` tooltip clipping on header action buttons.
+4. Normalize off-scale inline styles in Admin components/pages to use `--space-*` and studio token classes where applicable, and add/update Vitest CSS & layout regression tests in `applications/web/admin/tests/admin-cr051-design-audit.test.ts` (and keep `admin-cr045-spacing.test.ts` green).
+Why: Audit of `design_system.md`, `@tongdontv/design-tokens`, `@tongdontv/react-design-system`, and `applications/web/admin` found `--studio-radius-card` overridden to `20px`, 7+ competing button/control heights (`20px`–`38px`), toolbar `flex-wrap: nowrap` clipping, viewport-locked studio panes colliding with `.admin-dock`, and right-edge tooltip clipping.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-124` (depends on `TASK-114`)
+  Contracts and ADRs: Aligns Admin implementation with `contracts/design_system.md`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (full token alignment, unified button/control sizing, and overflow/clipping fixes in Admin) | B (overflow fixes only) | C (audit only)
+Recommended: A — resolves all uneven sizing and overflow issues consistently with Crimson-Obsidian Studio.
+Decision: Human project owner approved Option A on 2026-12-28.
+Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
+
+
 
 
 

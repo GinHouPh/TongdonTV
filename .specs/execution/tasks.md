@@ -2236,4 +2236,22 @@
 **Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
+### TASK-124: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`CR-051`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Align `applications/web/admin` CSS tokens, radii, button/input heights, and layout rules with `contracts/design_system.md` (`CR-023`/`CR-045`) and fix all toolbar, header, studio-pane, and tooltip overflows.
+**Depends on:** TASK-114
+**Required capabilities:** react, css, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-051`)
+**Context pack:** `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/tests/admin-cr045-spacing.test.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-124.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin Vitest tests (`admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts`) verifying studio token/radius alignment, unified button/control heights, toolbar/header wrap behavior, viewport-locked studio dock clearance, and tooltip edge safety.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr051-design-audit.test.ts tests/admin-cr045-spacing.test.ts && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Admin design-audit & spacing tests, typecheck, lint, and build pass and `TASK-124.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+
 
