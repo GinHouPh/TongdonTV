@@ -2236,4 +2236,22 @@
 **Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
+### TASK-125: Fix App Experience resolver so newer Admin `all`-platform pages are not shadowed by stale exact-platform rows (`CR-052`)
+**Slice:** S-010   **Lane:** backend-api   **Complexity:** S
+**Governs:** CAP-006 - US-008 - DR-002
+**Objective:** Update `getExperienceConfig` in `applications/backend/api/src/modules/content/content.repository.ts` (in-memory + Postgres) to pick the freshest candidate between the requested platform and `all` by effective timestamp (`published_at ?? created_at`), keeping exact-platform preference only as a tie-break. Newer Admin Page Builder publishes under `all` then reach Desktop/Web/Admin Studio bootstrap instead of being shadowed by older platform-specific rows; explicit platform-specific publishes saved later still override `all`. No API/DTO/schema/Admin changes.
+**Depends on:** TASK-105
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md` (`CR-052`)
+**Context pack:** `applications/backend/api/src/modules/content/content.repository.ts` (`getExperienceConfig` in-memory + Postgres), `applications/backend/api/src/modules/content/content.service.ts` (`adminGetExperience`, `getExperienceBootstrap`), `applications/backend/api/src/modules/content/content.test.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-125.md`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `packages/**`, `applications/backend/api/migrations/**`, `e2e/**`
+**Tests first:** Backend API tests publish an older exact-platform page then a newer `all` page for the same slug and assert bootstrap + admin GET return the newer `all` version/platform, and a newer exact-platform publish still overrides `all`; keep existing CR-017/CR-039 and integration tests green.
+**Verification target:** `pnpm --filter @tongdontv/api test -- src/modules/content/content.test.ts`, `pnpm --filter @tongdontv/api typecheck`, and `pnpm --filter @tongdontv/api lint` exit 0; `specs.sh check` clean; `specs.sh scope TASK-125` OK.
+**Done when:** Regression tests and API checks pass, `.specs/state/completed/TASK-125.md` records evidence, and live `platform=desktop&pageSlug=movies` returns the newer `all` page (or DB/query proof recorded).
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+
 

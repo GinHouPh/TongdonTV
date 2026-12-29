@@ -1100,6 +1100,26 @@ Recommended: A — works uniformly across all SDUI pages, title details, playlis
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
+## CR-052: Freshest platform page wins in App Experience resolver (`TASK-125`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261229-034802   Date: 2026-12-30   Raised from: human ("The movie page seem to not sync with the admin page builder created pages")
+Change:
+1. Backend (`applications/backend/api/src/modules/content/content.repository.ts`): `getExperienceConfig` (both in-memory and Postgres implementations) ranks candidates (exact platform + `all`) by the most recent effective timestamp (`COALESCE(published_at, created_at)`) before the exact-platform tie-break, instead of always preferring an exact-platform row. Applies to public bootstrap/page reads (published only) and Admin Studio reads (drafts included), so a newer Admin Page Builder publish under `all` is no longer shadowed by older stale `web`/`desktop` starter rows, while an explicit platform-specific publish saved afterwards still overrides `all`. No API, DTO, schema, or OpenAPI change.
+Why: Local DB shows Movies published from Admin Widget Studio under `all` at v11 (2026-12-29) but Desktop bootstrap kept returning a stale `desktop` v1 placeholder (`Movies` rail, 0 items) from 2026-12-28 because exact platform was unconditionally preferred over `all`. CR-046's `all` platform targeting therefore did not sync with Desktop after earlier per-platform rows existed.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002
+  Slices and tasks: Adds `TASK-125`
+  Contracts and ADRs: no contract/OpenAPI/schema change; refines resolver ordering semantics referenced in TASK-115 context
+  Tests: backend API test: older exact-platform published page + newer `all` published page -> bootstrap and admin GET return the newer `all` page; newer exact publish afterwards still overrides `all`; in-memory and Postgres ordering aligned
+  Effort / schedule / risk: ~1h, low risk
+Options: A (rank exact + `all` candidates by latest publish/edit timestamp, exact tie-break) | B (always prefer exact platform - status quo bug) | C (delete platform-specific rows on `all` publish)
+Recommended: A - preserves intentional platform-specific overrides while fixing stale shadowing; B reproduces the bug; C destructively drops overrides/history.
+Decision: Human project owner reported the sync bug on 2026-12-30; Option A applied as the minimal fix.
+Outcome: Implemented under `TASK-125`.
+
+
 
 
 
