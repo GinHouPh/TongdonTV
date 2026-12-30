@@ -2357,3 +2357,122 @@
 
 
 
+
+### TASK-133: Web Client Shell, Floating 3-Capsule Header, Experience Bootstrap, Section Map & Keyboard Shortcuts (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-001 · NFR-A11Y-001
+**Objective:** Clone the Desktop App shell, 3-capsule floating header (logo pill, screen-centered Admin-driven nav pill with Mega Menu, right actions pill), scroll auto-hide, announcement bar, popup deduplication, footer, `getExperienceBootstrap` routing (`/browse`, `/p/[slug]`, `dramas-<region>`), right-edge hover/pin Section Map rail with smooth scroll, keyboard shortcuts, and persisted Web session with 401 token refresh.
+**Depends on:** TASK-087
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_app.dart`, `applications/flutter/desktop/lib/src/desktop_chrome.dart`, `applications/flutter/desktop/lib/src/desktop_experience.dart`, `applications/flutter/desktop/lib/src/desktop_section_map.dart`, `applications/web/frontend/src/components/consumer-nav.tsx`, `applications/web/frontend/src/stores/session-store.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-133.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest unit/component tests for experience target parsing (`dramas-<region>`, `/p/`), Admin navigation filtering & fallback, 3-capsule header + Mega Menu, Section Map rail, and session persistence.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** Shell, floating header, bootstrap routing, Section Map, shortcuts, and session persistence pass tests, typecheck, and lint, and `TASK-133.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** medium
+
+### TASK-134: Web Client Artwork Hydration, Mock Artwork Fallbacks & Full SDUI Section Renderers (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** L
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Implement batched (6-at-a-time) title extras/artwork hydration, deterministic FNV-1a `.webp` mock artwork fallbacks in `public/mock/`, and all Desktop SDUI section renderers (`main_banner`/`hero_banner`, `simple_banner`/`promo_banner`, `vertical_thumbnail_banner`, `main_card_slider`/`hero_carousel`, `collection_rail`, `top_ten_slider`, `continue_watching`, `collection_grid`, `genre_tag_widget`/`category_filter_bar`, `persons_card_rail`, `tvshow_season`, `tvshow_tab`), neighbor-push hover cards, rank badges, and `"See More"` modal grid.
+**Depends on:** TASK-133
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_renderer.dart`, `applications/flutter/desktop/lib/src/desktop_artwork.dart`, `applications/flutter/desktop/lib/src/desktop_mock_artwork.dart`, `applications/flutter/desktop/lib/src/desktop_title_extras.dart`, `applications/web/frontend/src/components/experience-renderer.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-134.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest tests for FNV-1a mock artwork selection, batched artwork/extras hydration, all SDUI section types, and `"See More"` modal rendering.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** All SDUI renderers and artwork helpers pass tests, typecheck, and lint, and `TASK-134.md` evidence is recorded.
+**Budget:** Active effort 2.5h   **Review required:** no   **Risk:** medium
+
+### TASK-135: Web Client Live TV & EPG Guide (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Add consumer `getLiveTvSchedule()` to `@tongdontv/react-api-client` (with DTOs in `@tongdontv/react-shared-models`) and build the Desktop Live TV & EPG Guide clone (`/live-tv` and `live_tv_guide` SDUI section) with hero preview, live progress bar, Next Programme, `Now on Live TV`/`Movies` tabs, channel filter, 4-hour EPG timeline (`-1h`/`+1h`), proportional cells, floating preview card, and 29-hour deterministic mock schedule fallback.
+**Depends on:** TASK-134
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_live_tv.dart`, `packages/react/api_client/src/index.ts`, `packages/react/shared_models/src/index.ts`
+**Scope boundary:**
+  - INCLUDED: `packages/react/shared_models/**`, `packages/react/api_client/**`, `applications/web/frontend/**`, `.specs/state/completed/TASK-135.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest tests for Live TV schedule mapping, 29h mock schedule, Now/Movies tab & channel filtering, 4h window shifting, and hero/floating preview updates.
+**Verification target:** `pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** Live TV EPG tests, typecheck, and lint pass and `TASK-135.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-136: Web Client Playlists, Queue & Add-to-Playlist Scope (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Build the Desktop Playlists clone (`/playlists` + `PlaylistProvider` + `AddToPlaylistDialog`) with `localStorage` persistence (schema v1 + seed playlists), grid view (search, filter, sort, create tile, 2×2 collage cards, duration badge, favorites), and detail view (Play All, Shuffle, Add Movies dialog, Favorite, Clear, reorderable queue).
+**Depends on:** TASK-134
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_playlists.dart`, `applications/flutter/desktop/lib/src/desktop_playlist_scope.dart`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-136.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest tests for playlist store (`localStorage` + seed playlists), search/filter/sort, detail queue reorder/remove/clear/shuffle, and Add-to-Playlist modal.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** Playlist tests, typecheck, and lint pass and `TASK-136.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-137: Web Client Title Detail, Accordion Inspector, Fact Strip & Inline Playback (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-001 · CAP-005 · US-001 · US-002
+**Objective:** Clone `DesktopTitleDetailPage` in `/title/[slug]` with full-bleed backdrop + scrims, metadata, synopsis toggle (`>150` chars), production credit line, IMDb/maturity badges, season selector, action bar (`Start Watching`, `Watch List`, `Favourite`, `Share`, `Add to Playlist`, `Download` notice), bottom fact strip, right accordion panel (`Overview`, `Episodes`, `Casts`, `Crew`, `Recommended Menu`, `Related Movies`, `Reviews`), `localStorage` resume store, and inline player + `/watch/[titleId]`.
+**Depends on:** TASK-136
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_title_detail.dart`, `applications/web/frontend/src/components/title-detail-client.tsx`, `applications/web/frontend/src/components/watch-player-client.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-137.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest tests for Title Detail accordion tabs, season/episode switching, action bar (Watch List, Favorite, Share, Add to Playlist, Download notice), fact strip, and resume banner.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** Title Detail tests, typecheck, and lint pass and `TASK-137.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-138: Web Client Desktop Login Media Showcase, Search & Account/Plans (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-004 · US-001 · US-002
+**Objective:** Clone `DesktopLoginView` on `/auth/login` and `/auth/register` (full-bleed trailer backdrop switcher, 7s auto-advancing top trailer carousel, Now Playing block, right Sign In / Create Account accordion, preserving `/auth/recover` link), and align `/search`, `/account`, `/profiles`, and `/plans` with Desktop's Search and Account panels (profile switcher, device registration, codec matrix banner, subscription plans & entitlements).
+**Depends on:** TASK-137
+**Required capabilities:** react, typescript, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_login.dart`, `applications/flutter/desktop/lib/src/desktop_app.dart`, `applications/web/frontend/src/app/auth/login/page.tsx`, `applications/web/frontend/src/app/account/page.tsx`, `applications/web/frontend/src/app/search/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-138.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Vitest tests for Login media ranking & 7s carousel/accordion switching, Search grid & shortcut hint, and Account/Codec Matrix/Plans integration.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint` exit 0.
+**Done when:** Login, Search, and Account/Plans tests, typecheck, and lint pass and `TASK-138.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-139: Web Client Full Desktop Parity Verification & Live E2E Suite (`CR-058`)
+**Slice:** S-011   **Lane:** web-consumer   **Complexity:** M
+**Governs:** CAP-001 · CAP-002 · CAP-004 · CAP-005 · CAP-006
+**Objective:** Run full build, lint, typecheck, Vitest suite, and Playwright E2E verification across the cloned Web Client (Login showcase, Floating 3-Capsule Header & Mega Menu, SDUI sections & See More, Section Map, Live TV EPG, Playlists, Title Detail & Inline Playback, Search, Account/Plans).
+**Depends on:** TASK-135, TASK-138
+**Required capabilities:** react, typescript, playwright, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/web/frontend/tests/`, `applications/web/frontend/playwright.config.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/frontend/**`, `.specs/state/completed/TASK-139.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `applications/web/admin/**`
+**Tests first:** Playwright E2E spec covering all cloned Desktop flows on Web Client.
+**Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint && pnpm --filter @tongdontv/web-consumer build && pnpm --filter @tongdontv/web-consumer test:e2e` exit 0.
+**Done when:** All unit tests, typecheck, lint, Next.js build, and Playwright E2E pass and `TASK-139.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
