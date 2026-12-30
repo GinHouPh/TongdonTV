@@ -1100,6 +1100,29 @@ Recommended: A — works uniformly across all SDUI pages, title details, playlis
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
+<<<<<<< HEAD
+## CR-051: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`TASK-124`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-28   Raised from: human request ("Full Analzye the Design schema and fix all uneven UI sizings, overflows, buttons or components in the Admin panel", Option A approved)
+Change:
+1. Align Admin CSS tokens in `applications/web/admin/src/app/globals.css` with `contracts/design_system.md` (`CR-023`/`CR-045`): set `--studio-radius-card: 28px`, `--studio-radius-cover: 20px`, `--radius-cards: 20px`, `--radius-buttons: 12px`, `--radius-inputs: 12px`, define `--bg-elevated`, `--shadow-modal`, and `--shadow-dock`, and eliminate raw `0px`/`4px`/`6px`/`8px`/`10px` fallback radii where studio tokens apply.
+2. Unify button, input, icon-button, and tab heights across Admin (`32px` compact control minimum inside `.admin-workspace` / `--touch-min: 36px` standard, consistent `.td-btn`, `.admin-header-cta`, `.admin-header-chip-btn`, `.admin-icon-btn`, `.admin-icon-action`, `.admin-tab`, and `.fs-btn` geometry).
+3. Fix layout overflows and clipping: restore `.admin-studio-toolbar .admin-toolbar-cluster` wrapping (removing the `CR-038` `flex-wrap: nowrap` regression), allow `.admin-header-actions` to wrap cleanly before overflow, fix `.exp-studio-page` and `.fs-editor-page` desktop viewport-locked heights so they account for the sticky header and bottom dock clearance without colliding with `.admin-dock`, and prevent right-edge `[data-hint]` tooltip clipping on header action buttons.
+4. Normalize off-scale inline styles in Admin components/pages to use `--space-*` and studio token classes where applicable, and add/update Vitest CSS & layout regression tests in `applications/web/admin/tests/admin-cr051-design-audit.test.ts` (and keep `admin-cr045-spacing.test.ts` green).
+Why: Audit of `design_system.md`, `@tongdontv/design-tokens`, `@tongdontv/react-design-system`, and `applications/web/admin` found `--studio-radius-card` overridden to `20px`, 7+ competing button/control heights (`20px`–`38px`), toolbar `flex-wrap: nowrap` clipping, viewport-locked studio panes colliding with `.admin-dock`, and right-edge tooltip clipping.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-124` (depends on `TASK-114`)
+  Contracts and ADRs: Aligns Admin implementation with `contracts/design_system.md`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (full token alignment, unified button/control sizing, and overflow/clipping fixes in Admin) | B (overflow fixes only) | C (audit only)
+Recommended: A — resolves all uneven sizing and overflow issues consistently with Crimson-Obsidian Studio.
+Decision: Human project owner approved Option A on 2026-12-28.
+Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
+
 ## CR-052: Freshest platform page wins in App Experience resolver (`TASK-125`)
 
 Status: approved
@@ -1145,6 +1168,27 @@ Recommended: A
 Decision: Human project owner approved Option A (All clients, Custom Dio + disk LRU, bounded LRU + ETag/stale-while-revalidate + offline fallback) on 2026-12-30.
 Outcome: Approved; implementing `TASK-126`–`TASK-129`.
 
+## CR-055: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-130`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-30   Raised from: human request ("Fix all icons that are having the same icons but different identity labels")
+Change:
+1. Expand `AdminIconName` and `AdminIcon` in `applications/web/admin/src/components/admin-icons.tsx` so every distinct Level-2 and Level-3 module identity renders a unique SVG glyph.
+2. Export `getLevel2Icon` and `getLevel3Icon` in `applications/web/admin/src/components/admin-shell.tsx` so every Level-2 and Level-3 item in `ADMIN_NAVIGATION_TREE` maps to its own distinct icon.
+3. Update `WidgetThumbIcon` in `applications/web/admin/src/app/experience/studio/page.tsx` so distinct widget types (`collection_rail` vs `main_card_slider`, `vertical_thumbnail_banner` vs `persons_card_rail`, `category_filter_bar` vs `genre_tag_widget`, `tvshow_tab` vs `tvshow_season`, `continue_watching`, etc.) have unique glyphs.
+4. Add `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2/Level-3 icon assignments.
+Why: Previously `getLevel2Icon` and `getLevel3Icon` fell back to shared icons for items with different identity labels, and several `WidgetThumbIcon` branches shared identical SVGs.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-130` (depends on `TASK-124`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr052-unique-icons.test.tsx` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~0.5h, low risk
+Options: A (unique SVG per identity across AdminIcon and WidgetThumbIcon) | B (sidebar-only)
+Recommended: A — eliminates all duplicate icons across navigation and Widget Studio.
+Decision: Human project owner directed on 2026-12-30.
+Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
 
 
