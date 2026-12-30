@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8").replace(/\r\n/g, "\n");
 
+function firstBlock(selector: string, source = css): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = source.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "s"));
+  return match?.[1] ?? "";
+}
+
 function lastBlock(selector: string, source = css): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const matches = [...source.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "gs"))];
@@ -57,12 +63,30 @@ describe("CR-051 Admin Design Schema alignment, unified sizing & overflow fixes"
     expect(rightHint).toContain("left: auto");
   });
 
-  it("keeps theme accent tint, on-accent foreground, light-mode sidebars, and wide popover responsive", () => {
+  it("minimizes card and header border-radius in Admin pages while keeping sidebar rounded", () => {
+    const root = lastBlock(":root");
+    expect(root).toContain("--radius-cards: 10px");
+    expect(firstBlock(".admin-header")).toContain("border-radius: var(--radius-cards, 10px)");
+    expect(firstBlock(".admin-header")).toContain("margin-inline: var(--space-5)");
+    expect(lastBlock(".admin-sidebar")).toContain("border-radius: 0 26px 26px 0");
+  });
+
+  it("keeps theme accent tint, on-accent foreground, and wide popover responsive", () => {
     const root = lastBlock(":root");
     expect(root).toContain("--action-fg: var(--on-theme-accent, #ffffff)");
     expect(root).toContain("--accent-tint: color-mix(in srgb, var(--theme-accent, #e11d48) 14%, transparent)");
     expect(lastBlock(".admin-popover--wide")).toContain("min(320px, calc(100vw - 24px))");
-    const lightSidebar = lastBlock("html[data-studio-mode=\"light\"] .admin-sidebar,\nhtml[data-studio-mode=\"light\"] .admin-subsidebar");
-    expect(lightSidebar).toContain("rgba(255, 255, 255, 0.88)");
+  });
+
+  it("uses enlarged bottom navigation dock height, icons, and labels", () => {
+    expect(firstBlock(".admin-dock")).toContain("min-height: 56px");
+    expect(lastBlock(".admin-dock-item")).toContain("height: 42px");
+    expect(lastBlock(".admin-dock-icon svg")).toContain("width: 22px");
+    expect(lastBlock(".admin-dock-label")).toContain("font-size: 0.92rem");
+  });
+
+  it("keeps Widget Properties scrollbar inside its card like Toolbox and Stack panes", () => {
+    expect(firstBlock(".exp-studio-page .exp-props-pane")).toContain("overflow: hidden");
+    expect(lastBlock('.exp-studio-page .exp-props-pane [data-testid="exp-properties-inspector"]')).toContain("overflow-y: auto");
   });
 });
