@@ -34,10 +34,10 @@
   --text-muted: var(--td-color-text-dark-muted, #767687);
   --text-meta: var(--td-color-text-dark-muted, #767687);
   --action-bg: var(--theme-accent, #e11d48);
-  --action-fg: #ffffff;
+  --action-fg: var(--on-theme-accent, #ffffff);
   --accent: var(--theme-accent, #e11d48);
   --accent-text: var(--theme-accent-soft, #ff2d55);
-  --accent-tint: rgba(225, 29, 72, 0.14);
+  --accent-tint: color-mix(in srgb, var(--theme-accent, #e11d48) 14%, transparent);
   --info: var(--td-color-semantic-dark-info, #38bdf8);
   --success: var(--td-color-semantic-dark-success, #34d399);
   --warning: var(--td-color-semantic-dark-warning, #fbbf24);
@@ -864,7 +864,7 @@ body {
 }
 
 .admin-popover--wide {
-  width: 320px;
+  width: min(320px, calc(100vw - 24px));
 }
 
 .admin-popover-head {
@@ -2505,6 +2505,7 @@ dd {
 }
 
 .exp-section-card {
+  position: relative;
   display: grid;
   gap: 10px;
   padding: 12px;
@@ -3245,8 +3246,9 @@ html[data-studio-mode="light"] .admin-workspace::before {
 
 html[data-studio-mode="light"] .admin-sidebar,
 html[data-studio-mode="light"] .admin-subsidebar {
-  background: #000000;
-  filter: drop-shadow(4px 0 18px rgba(15, 23, 42, 0.2));
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.11);
+  filter: drop-shadow(4px 0 18px rgba(15, 23, 42, 0.14));
 }
 
 html[data-studio-mode="light"] .admin-notch-float-label {
@@ -3342,7 +3344,7 @@ html[data-studio-mode="light"] .exp-dr002-badge {
    compact ~30% smaller widget thumbnails / narrower toolbox, drag-drop affordances */
 .admin-workspace .exp-3pane-builder,
 .exp-3pane-builder {
-  grid-template-columns: minmax(176px, 0.56fr) minmax(0, 1.4fr) minmax(256px, 1.04fr);
+  grid-template-columns: minmax(210px, 244px) minmax(0, 1.56fr) minmax(204px, 0.76fr);
 }
 .exp-3pane-builder > .exp-pane-sticky { min-width: 0; align-self: start; }
 .exp-stack-pane {
@@ -3455,12 +3457,144 @@ html[data-studio-mode="light"] .exp-dr002-badge {
 .exp-studio-page .exp-props-pane { overflow-x: hidden; max-width: 100%; }
 .exp-studio-page .exp-toolbox-pane-card,
 .exp-studio-page .exp-toolbox-panel { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.exp-studio-page .exp-toolbox-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.exp-studio-page .exp-widget-thumb { min-width: 0; align-content: start; justify-items: center; }
-.exp-studio-page .exp-widget-thumb-icon svg { width: 34px; height: 34px; }
-.exp-studio-page .exp-widget-thumb-add { order: -1; }
-.exp-studio-page .exp-widget-thumb-name { order: 0; }
-.exp-studio-page .exp-widget-thumb-icon { order: 1; }
+.exp-studio-page .exp-toolbox-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.exp-studio-page .exp-toolbox-category {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.exp-studio-page .exp-widget-thumb {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: auto;
+  min-height: 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.exp-studio-page .exp-widget-thumb-icon {
+  order: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.16s ease;
+}
+.exp-studio-page .exp-widget-thumb-icon svg { width: 28px; height: 28px; }
+.exp-studio-page .exp-widget-thumb-name {
+  order: 1;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
+  max-width: 100%;
+  transition: opacity 0.16s ease;
+}
+.exp-studio-page .exp-widget-thumb-add {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  font-size: 0.95rem;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.exp-studio-page .exp-widget-thumb:hover,
+.exp-studio-page .exp-widget-thumb:focus-within {
+  background: color-mix(in srgb, var(--surface) 45%, #000);
+}
+.exp-studio-page .exp-widget-thumb:hover .exp-widget-thumb-icon,
+.exp-studio-page .exp-widget-thumb:hover .exp-widget-thumb-name,
+.exp-studio-page .exp-widget-thumb:focus-within .exp-widget-thumb-icon,
+.exp-studio-page .exp-widget-thumb:focus-within .exp-widget-thumb-name {
+  opacity: 0.22;
+}
+.exp-studio-page .exp-widget-thumb:hover .exp-widget-thumb-add,
+.exp-studio-page .exp-widget-thumb:focus-within .exp-widget-thumb-add {
+  opacity: 1;
+}
+
+.exp-stack-pane .exp-section-canvas {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.exp-edge-add-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--theme-accent, #e11d48);
+  background: var(--surface-raised, #141419);
+  color: var(--text, #fff);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.16s ease, background-color 0.16s ease;
+}
+.exp-edge-add-btn--top { top: -12px; }
+.exp-edge-add-btn--bottom { bottom: -12px; }
+.exp-section-card:hover .exp-edge-add-btn,
+.exp-section-card:focus-within .exp-edge-add-btn,
+.exp-edge-add-btn:hover,
+.exp-edge-add-btn:focus-visible {
+  opacity: 1;
+}
+.exp-edge-add-btn:hover,
+.exp-edge-add-btn:focus-visible {
+  background: var(--theme-accent, #e11d48);
+  color: #fff;
+}
+.exp-edge-picker {
+  padding: 10px;
+  border: 1px solid var(--theme-accent, #e11d48);
+  border-radius: 4px;
+  background: var(--surface-raised, #141419);
+  display: grid;
+  gap: 8px;
+}
+.exp-edge-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.exp-edge-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.exp-edge-picker-item:hover {
+  border-color: var(--theme-accent, #e11d48);
+}
 .exp-studio-page .exp-toolbox-pane-card h2,
 .exp-studio-page .exp-stack-pane h2,
 .exp-studio-page .exp-props-pane h2 { text-align: center; }

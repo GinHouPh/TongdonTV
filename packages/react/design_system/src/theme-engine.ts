@@ -11,6 +11,18 @@ export { COVER_PALETTES, JEWEL_BADGES, THEME_MODES, THEME_SWATCHES, type StudioT
 
 export const DEFAULT_THEME_SWATCH_KEY = "tongdon_studio_theme_swatch";
 export const DEFAULT_THEME_MODE_KEY = "tongdon_studio_theme_mode";
+export const STUDIO_THEME_CHANGE_EVENT = "tongdon-studio-theme-change";
+
+function emitThemeChange(swatch: ThemeSwatch, mode: StudioThemeMode): void {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(STUDIO_THEME_CHANGE_EVENT, { detail: { swatch, mode } }),
+    );
+  } catch {
+    // Ignore environments without CustomEvent support.
+  }
+}
 
 const memoryThemeStore = new Map<string, string>();
 
@@ -78,6 +90,7 @@ export function applyStudioMode(
     writeThemeStorage(modeStorageKey, mode);
   }
   applyCssThemeVariables(swatch, mode);
+  emitThemeChange(swatch, mode);
 
   return { mode, swatch };
 }
@@ -93,16 +106,12 @@ export function applyStudioSwatch(
       : swatchOrId;
 
   const currentMode = getStudioMode(modeStorageKey);
-  const nextMode: StudioThemeMode = swatch.defaultMode ?? currentMode;
-
-  if (modeStorageKey && nextMode !== currentMode) {
-    writeThemeStorage(modeStorageKey, nextMode);
-  }
   if (storageKey) {
     writeThemeStorage(storageKey, swatch.id);
   }
 
-  applyCssThemeVariables(swatch, nextMode);
+  applyCssThemeVariables(swatch, currentMode);
+  emitThemeChange(swatch, currentMode);
   return swatch;
 }
 

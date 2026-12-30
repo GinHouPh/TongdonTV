@@ -65,6 +65,25 @@ export default function AdminLoginPage(): JSX.Element {
     router.replace(nextPath);
   }, [alreadyAuthenticated, nextPath, router]);
 
+  useEffect(() => {
+    if (!themePickerOpen) return;
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") setThemePickerOpen(false);
+    }
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && !target.closest(".admin-popover-anchor")) {
+        setThemePickerOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [themePickerOpen]);
+
   function handlePasswordKeyState(event: KeyboardEvent<HTMLInputElement>) {
     if (typeof event.getModifierState === "function") {
       setCapsLockOn(event.getModifierState("CapsLock"));
@@ -190,7 +209,7 @@ export default function AdminLoginPage(): JSX.Element {
             <span>Appearance</span>
           </button>
           {themePickerOpen ? (
-            <div role="region" aria-label="Appearance theme selector" className="admin-popover">
+            <div role="region" aria-label="Appearance theme selector" className="admin-popover admin-popover--wide">
               <div className="admin-popover-head">
                 <strong>Studio Theme</strong>
                 <button

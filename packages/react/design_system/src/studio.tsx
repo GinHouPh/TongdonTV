@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type JSX, type ReactNode } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 import {
   applyStudioMode,
   applyStudioSwatch,
   getStudioMode,
   hashPaletteForId,
   initStudioTheme,
+  STUDIO_THEME_CHANGE_EVENT,
   THEME_MODES,
   THEME_SWATCHES,
   type StudioThemeMode,
@@ -231,9 +232,24 @@ export function ThemeSwatchPicker({
   onChange,
   onModeChange,
 }: ThemeSwatchPickerProps): JSX.Element {
-  const [active, setActive] = useState<ThemeSwatch>(() => initStudioTheme(storageKey, modeStorageKey));
-  const [mode, setMode] = useState<StudioThemeMode>(() => getStudioMode(modeStorageKey));
+  const [active, setActive] = useState<ThemeSwatch>(THEME_SWATCHES[0]!);
+  const [mode, setMode] = useState<StudioThemeMode>("dark");
   const swatches = compact ? THEME_SWATCHES.slice(0, 10) : THEME_SWATCHES;
+
+  useEffect(() => {
+    setActive(initStudioTheme(storageKey, modeStorageKey));
+    setMode(getStudioMode(modeStorageKey));
+
+    function handleExternalThemeChange() {
+      setActive(initStudioTheme(storageKey, modeStorageKey));
+      setMode(getStudioMode(modeStorageKey));
+    }
+
+    window.addEventListener(STUDIO_THEME_CHANGE_EVENT, handleExternalThemeChange);
+    return () => {
+      window.removeEventListener(STUDIO_THEME_CHANGE_EVENT, handleExternalThemeChange);
+    };
+  }, [storageKey, modeStorageKey]);
 
   function handleSelect(id: string) {
     const next = applyStudioSwatch(id, storageKey, modeStorageKey);
