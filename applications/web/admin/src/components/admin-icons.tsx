@@ -44,7 +44,17 @@ export type AdminIconName =
   | "notifications"
   | "moderation"
   | "custom_reports"
-  | "backups";
+  | "backups"
+  | "collections"
+  | "genres"
+  | "tags"
+  | "categories"
+  | "create_draft"
+  | "seasons"
+  | "episodes"
+  | "review"
+  | "approve"
+  | "published";
 
 export function AdminBrandMark(): JSX.Element {
   return (
@@ -428,6 +438,83 @@ export function AdminIcon({ name }: { name: AdminIconName }): JSX.Element {
           <ellipse cx="12" cy="6" rx="7.5" ry="3" />
           <path d="M4.5 6V12C4.5 13.7 7.9 15 12 15C16.1 15 19.5 13.7 19.5 12V6" />
           <path d="M4.5 12V18C4.5 19.7 7.9 21 12 21C16.1 21 19.5 19.7 19.5 18V12" />
+        </svg>
+      );
+    case "collections":
+      return (
+        <svg {...common}>
+          <rect x="3" y="7" width="14" height="13" rx="2" />
+          <path d="M7 4H19A2 2 0 0 1 21 6V17" />
+        </svg>
+      );
+    case "genres":
+      return (
+        <svg {...common}>
+          <circle cx="8" cy="8" r="3.5" />
+          <rect x="13" y="4.5" width="7" height="7" rx="1.5" />
+          <path d="M4.5 19.5L8 13.5L11.5 19.5H4.5Z" />
+          <circle cx="16.5" cy="16.5" r="3" />
+        </svg>
+      );
+    case "tags":
+      return (
+        <svg {...common}>
+          <path d="M12 3H5A2 2 0 0 0 3 5V12L11.5 20.5A2 2 0 0 0 14.3 20.5L20.5 14.3A2 2 0 0 0 20.5 11.5L12 3Z" />
+          <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" />
+        </svg>
+      );
+    case "categories":
+      return (
+        <svg {...common}>
+          <path d="M4 5V19" />
+          <path d="M4 8H10M4 13H10M4 18H10" />
+          <rect x="11" y="6" width="9" height="4" rx="1" />
+          <rect x="11" y="11" width="9" height="4" rx="1" />
+          <rect x="11" y="16" width="9" height="4" rx="1" />
+        </svg>
+      );
+    case "create_draft":
+      return (
+        <svg {...common}>
+          <path d="M14 3H6A2 2 0 0 0 4 5V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V9L14 3Z" />
+          <path d="M14 3V9H20" />
+          <path d="M12 12V18M9 15H15" />
+        </svg>
+      );
+    case "seasons":
+      return (
+        <svg {...common}>
+          <rect x="5" y="4" width="14" height="4" rx="1.2" />
+          <rect x="4" y="10" width="16" height="4" rx="1.2" />
+          <rect x="3" y="16" width="18" height="4" rx="1.2" />
+        </svg>
+      );
+    case "episodes":
+      return (
+        <svg {...common}>
+          <path d="M4 6H12M4 12H10M4 18H12" />
+          <polygon points="15 8 21 12 15 16 15 8" />
+        </svg>
+      );
+    case "review":
+      return (
+        <svg {...common}>
+          <path d="M2 12S5.5 6 12 6S22 12 22 12S18.5 18 12 18S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+      );
+    case "approve":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8.5 12.5L11 15L15.5 9.5" />
+        </svg>
+      );
+    case "published":
+      return (
+        <svg {...common}>
+          <path d="M5 12L10 17L20 7" />
+          <path d="M3 19H21" />
         </svg>
       );
   }

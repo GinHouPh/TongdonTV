@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AdminIcon, type AdminIconName } from "@/components/admin-icons";
-import { getLevel2Icon } from "@/components/admin-shell";
+import { getLevel2Icon, getLevel3Icon } from "@/components/admin-shell";
 import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
 
 const ALL_ADMIN_ICON_NAMES: readonly AdminIconName[] = [
@@ -49,6 +49,16 @@ const ALL_ADMIN_ICON_NAMES: readonly AdminIconName[] = [
   "moderation",
   "custom_reports",
   "backups",
+  "collections",
+  "genres",
+  "tags",
+  "categories",
+  "create_draft",
+  "seasons",
+  "episodes",
+  "review",
+  "approve",
+  "published",
 ];
 
 describe("CR-052 Unique identity icons across Admin navigation", () => {
@@ -75,6 +85,27 @@ describe("CR-052 Unique identity icons across Admin navigation", () => {
           `Module "${mod.id}": Level-2 "${item.id}" (${item.label}) shares icon "${iconName}" with "${prev}"`,
         ).toBeUndefined();
         seen.set(iconName, item.id);
+      }
+    }
+  });
+
+  it("assigns a distinct icon to every Level-3 item within Content Studio and App Experience", () => {
+    const targetModules = ADMIN_NAVIGATION_TREE.filter(
+      (m) => m.id === "content" || m.id === "experience",
+    );
+    for (const mod of targetModules) {
+      for (const l2 of mod.level2) {
+        const l2Icon = getLevel2Icon(l2.id, mod.icon);
+        const seen = new Map<AdminIconName, string>();
+        for (const l3 of l2.level3) {
+          const iconName = getLevel3Icon(l3, l2Icon);
+          const prev = seen.get(iconName);
+          expect(
+            prev,
+            `Module "${mod.id}" > "${l2.id}": Level-3 "${l3.id}" (${l3.label}) shares icon "${iconName}" with "${prev}"`,
+          ).toBeUndefined();
+          seen.set(iconName, l3.id);
+        }
       }
     }
   });

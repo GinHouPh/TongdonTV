@@ -1020,8 +1020,9 @@ body {
   background: transparent;
   color: var(--text-body);
   cursor: pointer;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   transform-origin: left center;
   transition:
     background var(--duration-fast) var(--ease-cockpit),
@@ -1041,6 +1042,17 @@ body {
   border-color: var(--border);
   border-left: 2px solid var(--accent);
   color: var(--text);
+}
+
+.admin-subsidebar-item[data-active="true"] .admin-subsidebar-item-icon {
+  color: var(--accent-text);
+}
+
+.admin-subsidebar-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .admin-subsidebar-item-title {
