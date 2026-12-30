@@ -186,10 +186,10 @@ void main() {
         ),
       );
       await tester.pump();
-      final portrait = tester.widget<Image>(
+      final portrait = tester.widget<CachedMediaImage>(
         find.byKey(const ValueKey('desktop-artwork-movie-slug-t1')),
       );
-      expect((portrait.image as NetworkImage).url, poster);
+      expect(portrait.url, poster);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -216,10 +216,10 @@ void main() {
         ),
       );
       await tester.pump();
-      final wide = tester.widget<Image>(
+      final wide = tester.widget<CachedMediaImage>(
         find.byKey(const ValueKey('desktop-artwork-movie-slug-t1')),
       );
-      expect((wide.image as NetworkImage).url, backdrop);
+      expect(wide.url, backdrop);
     });
 
     testWidgets('hero banner prefers item scope artwork then featured backdrop',
@@ -250,10 +250,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final heroImage = tester.widget<Image>(
+      final heroImage = tester.widget<CachedMediaImage>(
         find.byKey(const ValueKey('desktop-hero-artwork-s-hero')),
       );
-      expect((heroImage.image as NetworkImage).url, itemBackdrop);
+      expect(heroImage.url, itemBackdrop);
 
       // With no bound item artwork, the featured backdrop dresses the banner.
       await tester.pumpWidget(
@@ -281,10 +281,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final featured = tester.widget<Image>(
+      final featured = tester.widget<CachedMediaImage>(
         find.byKey(const ValueKey('desktop-hero-artwork-s-hero')),
       );
-      expect((featured.image as NetworkImage).url, featuredBackdrop);
+      expect(featured.url, featuredBackdrop);
     });
 
     testWidgets('title detail banner and cast use real artwork when available',
@@ -333,10 +333,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final banner = tester.widget<Image>(
+      final banner = tester.widget<CachedMediaImage>(
         find.byKey(const Key('desktop-detail-banner-artwork')),
       );
-      expect((banner.image as NetworkImage).url, backdrop);
+      expect(banner.url, backdrop);
 
       await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-casts')));
       await tester.pumpAndSettle();
@@ -347,7 +347,7 @@ void main() {
               matching: find.byType(Image),
             ),
           )
-          .map((image) => (image.image as NetworkImage).url)
+          .map((image) => (image.image as CachedMediaImageProvider).url)
           .toList();
       expect(castImages, [avatar]);
     });
@@ -405,7 +405,7 @@ void main() {
       final networkImages = tester
           .widgetList<Image>(find.byType(Image))
           .map((image) => image.image)
-          .whereType<NetworkImage>()
+          .whereType<CachedMediaImageProvider>()
           .map((image) => image.url)
           .toList();
       expect(networkImages, contains(backdrop));

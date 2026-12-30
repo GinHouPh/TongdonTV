@@ -469,7 +469,7 @@ class _DesktopSection extends StatelessWidget {
                               height: 76,
                               child: person.avatarUrl != null &&
                                       person.avatarUrl!.isNotEmpty
-                                  ? Image.network(
+                                  ? CachedMediaImage(
                                       person.avatarUrl!,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) =>
@@ -1320,13 +1320,11 @@ class _PosterPlaceholder extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           placeholder,
-          Image.network(
+          CachedMediaImage(
             realUrl,
             key: artworkKey,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : const SizedBox.shrink(),
           ),
         ],
       );
@@ -1580,13 +1578,12 @@ class _DesktopHeroBannerState extends State<_DesktopHeroBanner> {
       if (artwork != null &&
           artwork.isNotEmpty &&
           (firstItem == null || index == 0)) {
-        return Image.network(
+        return CachedMediaImage(
           artwork,
           key: ValueKey('desktop-hero-artwork-${section.id}'),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => placeholder,
-          loadingBuilder: (context, child, progress) =>
-              progress == null ? child : placeholder,
+          placeholder: placeholder,
         );
       }
       // No Admin artwork URL: dress mock/fallback banners with a bundled
@@ -2345,7 +2342,7 @@ class _DesktopPromoBanner extends StatelessWidget {
               ),
             ),
             if (artwork != null)
-              Image.network(
+              CachedMediaImage(
                 artwork,
                 key: ValueKey('desktop-promo-artwork-${section.id}'),
                 fit: BoxFit.cover,
@@ -2359,8 +2356,6 @@ class _DesktopPromoBanner extends StatelessWidget {
                     errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   );
                 },
-                loadingBuilder: (context, child, progress) =>
-                    progress == null ? child : const SizedBox.shrink(),
               )
             else if (DesktopMockArtwork.bannerForSection(section)
                 case final mockAsset?)
@@ -2652,13 +2647,12 @@ class _DesktopVerticalThumbnailBannerState
           ? artwork
           : scopeBackdrop;
       if (realArt != null) {
-        return Image.network(
+        return CachedMediaImage(
           realArt,
           key: ValueKey('desktop-vertical-artwork-${section.id}-${active.id}'),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => mockBackdrop(),
-          loadingBuilder: (context, child, progress) =>
-              progress == null ? child : placeholder,
+          placeholder: placeholder,
         );
       }
       return mockBackdrop();
@@ -2685,12 +2679,10 @@ class _DesktopVerticalThumbnailBannerState
             ),
           ),
           if (realPoster != null)
-            Image.network(
+            CachedMediaImage(
               realPoster,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : const SizedBox.shrink(),
             )
           else if (poster != null)
             Image.asset(

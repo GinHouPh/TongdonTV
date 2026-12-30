@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { initStudioTheme } from "@tongdontv/react-design-system";
+import { initStudioTheme, registerMediaCacheServiceWorker } from "@tongdontv/react-design-system";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { createAdminApiClient } from "@/lib/api";
 import {
@@ -113,6 +113,7 @@ export function AdminProviders({ children }: { children: ReactNode }): JSX.Eleme
 
   useEffect(() => {
     initStudioTheme();
+    void registerMediaCacheServiceWorker();
   }, []);
 
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;

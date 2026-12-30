@@ -2129,12 +2129,11 @@ class _ArtworkCell extends StatelessWidget {
     if (item == null) return _fallback();
     final realUrl = DesktopArtworkScope.stillFor(context, item.title);
     if (realUrl == null) return _sampleOrFallback(item.title);
-    return Image.network(
+    return CachedMediaImage(
       realUrl,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => _sampleOrFallback(item.title),
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _fallback(),
+      placeholder: _fallback(),
     );
   }
 }

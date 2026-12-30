@@ -1744,10 +1744,10 @@ void main() {
           ),
         }),
       );
-      final artwork = tester.widget<Image>(
+      final artwork = tester.widget<CachedMediaImage>(
         find.byKey(const ValueKey('desktop-artwork-movie-orbit-zero')),
       );
-      expect((artwork.image as NetworkImage).url, poster);
+      expect(artwork.url, poster);
     });
   });
 }
