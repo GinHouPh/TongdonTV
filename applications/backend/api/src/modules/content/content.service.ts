@@ -9,6 +9,9 @@ import {
   type ExperienceRailConfig,
   type MetadataImportMediaType,
   type MetadataImportSource,
+  type MediaStorageClient,
+  resolveStorageConfig,
+  S3MediaStorageClient,
 } from "@tongdontv/services/content";
 import {
   MetadataImportClient,
@@ -621,14 +624,19 @@ function toTitleSummaryDto(t: ConsumerCatalogTitle) {
 
 export class ContentService {
   private readonly metadataImportClient: MetadataImportClient;
+  private readonly mediaStorage: MediaStorageClient;
 
   constructor(
     private readonly repository: ContentRepository,
-    options: { metadataImportFetch?: MetadataImportFetch | undefined } = {},
+    options: {
+      metadataImportFetch?: MetadataImportFetch | undefined;
+      mediaStorage?: MediaStorageClient | undefined;
+    } = {},
   ) {
     this.metadataImportClient = new MetadataImportClient({
       ...(options.metadataImportFetch ? { fetchImpl: options.metadataImportFetch } : {}),
     });
+    this.mediaStorage = options.mediaStorage ?? new S3MediaStorageClient(resolveStorageConfig());
   }
 
   private async resolveRoles(claims: AccessTokenClaims): Promise<string[]> {
@@ -771,10 +779,109 @@ export class ContentService {
     };
   }
 
+  /** Collects a title and all descendant titles (series -> seasons -> episodes). */
+  private async collectTitleSubtree(root: ContentTitleRecord): Promise<ContentTitleRecord[]> {
+    const subtree: ContentTitleRecord[] = [root];
+    const visited = new Set<string>([root.id]);
+    let frontier: string[] = [root.id];
+    while (frontier.length > 0) {
+      const children = await this.repository.listTitlesByParentIds(frontier);
+      const next: string[] = [];
+      for (const child of children) {
+        if (visited.has(child.id)) continue;
+        visited.add(child.id);
+        subtree.push(child);
+        next.push(child.id);
+      }
+      frontier = next;
+    }
+    return subtree;
+  }
+
+  private async collectMediaStorageKeys(titles: ContentTitleRecord[]): Promise<string[]> {
+    const keys = new Set<string>();
+    const addKey = (value: unknown): void => {
+      if (typeof value === "string" && value.trim().length > 0) keys.add(value.trim());
+    };
+    for (const title of titles) {
+      for (const field of [
+        title.videoSources,
+        title.audioSources,
+        title.subtitleSources,
+        title.artworkSources,
+      ]) {
+        for (const source of field) addKey(source.storageKey);
+      }
+      const assets = await this.repository.getTitleAssets(title.id);
+      for (const asset of assets) addKey(asset.storageKey);
+    }
+    return [...keys];
+  }
+
   /**
-   * Hard delete (CR-032): published titles must be unpublished first
-   * (`409 ERR_CONFLICT` otherwise) and a title with children (seasons /
-   * episodes) cannot be deleted while they exist. Audited per title.
+   * Removes object-storage files for deleted titles. Runs after the database
+   * commit, so a storage outage never leaves metadata pointing at gone files;
+   * failures are recorded in the audit log for cleanup.
+   */
+  private async deleteTitleMedia(input: {
+    titles: ContentTitleRecord[];
+    keys: string[];
+    actorUserId: string;
+    actorRole: string;
+    correlationId: string;
+  }): Promise<void> {
+    if (input.titles.length === 0) return;
+    const keys = input.keys;
+    if (keys.length === 0) return;
+    const prefixes = input.titles.flatMap((title) => [
+      `uploads/${title.id}/`,
+      `packaged/${title.id}/`,
+    ]);
+    try {
+      const result = await this.mediaStorage.deleteObjects({ keys, prefixes });
+      if (result.failed.length > 0) {
+        await this.repository
+          .insertAuditEvent({
+            actorUserId: input.actorUserId,
+            actorRole: input.actorRole,
+            action: "cms.title.media_delete",
+            targetType: "title",
+            targetId: input.titles[0]?.id ?? null,
+            correlationId: input.correlationId,
+            outcome: "failure",
+            metadataRedacted: redactAuditMetadata({
+              requestedKeys: keys.length,
+              deletedKeys: result.deletedKeys.length,
+              failedCount: result.failed.length,
+            }),
+          })
+          .catch(() => undefined);
+      }
+    } catch (err) {
+      await this.repository
+        .insertAuditEvent({
+          actorUserId: input.actorUserId,
+          actorRole: input.actorRole,
+          action: "cms.title.media_delete",
+          targetType: "title",
+          targetId: input.titles[0]?.id ?? null,
+          correlationId: input.correlationId,
+          outcome: "failure",
+          metadataRedacted: redactAuditMetadata({
+            requestedKeys: keys.length,
+            failedCount: keys.length,
+            reason: err instanceof Error ? err.message.slice(0, 240) : "storage delete failed",
+          }),
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /**
+   * Hard delete (CR-032): published titles (and their published seasons or
+   * episodes) must be unpublished first (`409 ERR_CONFLICT` otherwise).
+   * Deleting a series deletes its seasons and episodes and removes the
+   * associated object-storage media files. Audited per title.
    */
   async adminDeleteTitle(input: {
     claims: AccessTokenClaims;
@@ -794,16 +901,25 @@ export class ContentService {
     if (existing.editorialStatus === "published") {
       throw new AppError(409, "ERR_CONFLICT", "Unpublish the title before deleting it");
     }
-    try {
-      const deleted = await this.repository.deleteTitle(input.id);
-      if (!deleted) throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
-    } catch (err) {
-      if (err instanceof AppError) throw err;
-      if (err instanceof Error && err.message === "HAS_CHILDREN") {
-        throw new AppError(409, "ERR_CONFLICT", "Delete child titles (seasons/episodes) first");
-      }
-      throw err;
+    const subtree = await this.collectTitleSubtree(existing);
+    if (subtree.slice(1).some((child) => child.editorialStatus === "published")) {
+      throw new AppError(
+        409,
+        "ERR_CONFLICT",
+        "Unpublish child titles (seasons/episodes) before deleting it",
+      );
     }
+    // Collect storage keys before the database delete cascades media_assets.
+    const mediaKeys = await this.collectMediaStorageKeys(subtree);
+    const deleted = await this.repository.deleteTitle(input.id);
+    if (!deleted) throw new AppError(404, "ERR_NOT_FOUND", "Title not found");
+    await this.deleteTitleMedia({
+      titles: subtree,
+      keys: mediaKeys,
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      correlationId: input.correlationId,
+    });
     await this.repository.insertAuditEvent({
       actorUserId: input.claims.sub,
       actorRole: roles[0] ?? "content_editor",
@@ -812,7 +928,11 @@ export class ContentService {
       targetId: input.id,
       correlationId: input.correlationId,
       outcome: "success",
-      metadataRedacted: redactAuditMetadata({ slug: existing.slug, type: existing.type }),
+      metadataRedacted: redactAuditMetadata({
+        slug: existing.slug,
+        type: existing.type,
+        deletedTitleCount: subtree.length,
+      }),
     });
   }
 
@@ -838,13 +958,28 @@ export class ContentService {
           results.push({ id, status: "error", error: "Unpublish the title before deleting it" });
           continue;
         }
+        const subtree = await this.collectTitleSubtree(existing);
+        if (subtree.slice(1).some((child) => child.editorialStatus === "published")) {
+          results.push({
+            id,
+            status: "error",
+            error: "Unpublish child titles (seasons/episodes) before deleting it",
+          });
+          continue;
+        }
+        const mediaKeys = await this.collectMediaStorageKeys(subtree);
         await this.repository.deleteTitle(id);
+        await this.deleteTitleMedia({
+          titles: subtree,
+          keys: mediaKeys,
+          actorUserId: input.claims.sub,
+          actorRole: roles[0] ?? "content_editor",
+          correlationId: input.correlationId,
+        });
         results.push({ id, status: "deleted" });
         deletedCount += 1;
       } catch (err) {
-        if (err instanceof Error && err.message === "HAS_CHILDREN") {
-          results.push({ id, status: "error", error: "Delete child titles first" });
-        } else if (err instanceof AppError) {
+        if (err instanceof AppError) {
           results.push({ id, status: "error", error: err.message });
         } else {
           results.push({ id, status: "error", error: "Delete failed" });

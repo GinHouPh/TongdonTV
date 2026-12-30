@@ -10,6 +10,8 @@ export interface PublishBlockerAsset {
   id: string;
   kind: string;
   processingStatus: string;
+  /** Object-storage key for the asset, when available. */
+  storageKey?: string | undefined;
 }
 
 export interface PublishBlockerTerritoryRight {

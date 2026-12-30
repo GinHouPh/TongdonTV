@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { createPostgresClient, type PostgresClient } from "@tongdontv/services/core";
 import { verifyAccessToken } from "@tongdontv/services/identity";
-import type { PublishBlockerAsset } from "@tongdontv/services/content";
+import type { MediaStorageClient, PublishBlockerAsset } from "@tongdontv/services/content";
 import type { BackendModule } from "../../core/module_registry.js";
 import { resolveJwtPublicKey } from "../../core/jwt_keys.js";
 import { ContentController } from "./content.controller.js";
@@ -20,6 +20,7 @@ export interface ContentRouterOptions {
   repository?: ContentRepository | undefined;
   jwtPublicKeyPem?: string | undefined;
   metadataImportFetch?: MetadataImportFetch | undefined;
+  mediaStorage?: MediaStorageClient | undefined;
 }
 
 function resolvePublicKeyPem(explicit?: string): string {
@@ -54,6 +55,7 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
       }
       serviceInstance = new ContentService(repo, {
         metadataImportFetch: options.metadataImportFetch ?? undefined,
+        mediaStorage: options.mediaStorage ?? undefined,
       });
       return serviceInstance;
     };

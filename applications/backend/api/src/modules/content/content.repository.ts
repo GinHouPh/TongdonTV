@@ -802,22 +802,43 @@ export class InMemoryContentRepository implements ContentRepository {
   }
 
   async deleteTitle(id: string): Promise<boolean> {
-    for (const t of this.titles.values()) {
-      if (t.parentTitleId === id) throw new Error("HAS_CHILDREN");
-    }
-    const existed = this.titles.delete(id);
-    if (existed) {
-      this.liveTvProgrammes.delete(id);
+    if (!this.titles.has(id)) return false;
+    // Delete the entire title tree (series -> seasons -> episodes) root-last
+    // so children never violate the self-referencing parent FK.
+    const subtreeIds = new Set<string>();
+    const collect = (parentId: string): void => {
+      for (const t of this.titles.values()) {
+        if (t.parentTitleId === parentId && !subtreeIds.has(t.id)) {
+          subtreeIds.add(t.id);
+          collect(t.id);
+        }
+      }
+    };
+    subtreeIds.add(id);
+    collect(id);
+    for (const titleId of subtreeIds) {
+      this.titles.delete(titleId);
+      this.liveTvProgrammes.delete(titleId);
+      this.assets.delete(titleId);
+      this.rights.delete(titleId);
       for (const [collectionId, collection] of this.collections.entries()) {
-        if (collection.titleIds.includes(id)) {
+        if (collection.titleIds.includes(titleId)) {
           this.collections.set(collectionId, {
             ...collection,
-            titleIds: collection.titleIds.filter((titleId) => titleId !== id),
+            titleIds: collection.titleIds.filter((item) => item !== titleId),
           });
         }
       }
     }
-    return existed;
+    for (const [titleId, title] of this.titles.entries()) {
+      if (title.relatedTitleIds.some((relatedId) => subtreeIds.has(relatedId))) {
+        this.titles.set(titleId, {
+          ...title,
+          relatedTitleIds: title.relatedTitleIds.filter((relatedId) => !subtreeIds.has(relatedId)),
+        });
+      }
+    }
+    return true;
   }
 
   async getTitleSummaryCounts() {
@@ -2013,14 +2034,20 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
     },
 
     async getTitleAssets(titleId) {
-      const res = await pool.query<{ id: string; kind: string; processing_status: string }>(
-        `SELECT id, kind, processing_status FROM media_assets WHERE title_id = $1`,
+      const res = await pool.query<{
+        id: string;
+        kind: string;
+        processing_status: string;
+        storage_key: string;
+      }>(
+        `SELECT id, kind, processing_status, storage_key FROM media_assets WHERE title_id = $1`,
         [titleId],
       );
       return res.rows.map((r) => ({
         id: r.id,
         kind: r.kind,
         processingStatus: r.processing_status,
+        storageKey: r.storage_key,
       }));
     },
 
@@ -2583,23 +2610,44 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const children = await client.query<{ id: string }>(
-          `SELECT id FROM titles WHERE parent_title_id = $1`,
+        // Delete the whole title tree (series -> seasons -> episodes).
+        const subtreeRes = await client.query<{ id: string; depth: number }>(
+          `
+          WITH RECURSIVE subtree AS (
+            SELECT id, 0 AS depth FROM titles WHERE id = $1
+            UNION ALL
+            SELECT t.id, s.depth + 1
+            FROM titles t
+            INNER JOIN subtree s ON t.parent_title_id = s.id
+          )
+          SELECT id, depth FROM subtree
+          `,
           [id],
         );
-        if (children.rows.length > 0) {
+        if (subtreeRes.rows.length === 0) {
           await client.query("ROLLBACK");
-          throw new Error("HAS_CHILDREN");
+          return false;
         }
+        const subtreeIds = subtreeRes.rows.map((r) => r.id);
+        const maxDepth = Math.max(...subtreeRes.rows.map((r) => r.depth));
         // Dependents mostly cascade from titles; delete playback_sessions
         // explicitly because its FK historically lacked ON DELETE CASCADE
         // (migration 20261219200000 fixes the constraint, but this keeps
         // delete working on databases that have not applied it yet).
-        await client.query(`DELETE FROM playback_sessions WHERE title_id = $1`, [id]);
-        await client.query(`DELETE FROM live_tv_programmes WHERE channel_title_id = $1`, [id]);
-        const res = await client.query(`DELETE FROM titles WHERE id = $1`, [id]);
+        await client.query(`DELETE FROM playback_sessions WHERE title_id = ANY($1::uuid[])`, [subtreeIds]);
+        await client.query(`DELETE FROM live_tv_programmes WHERE channel_title_id = ANY($1::uuid[])`, [subtreeIds]);
+        // Delete deepest descendants first so the self-referencing
+        // parent_title_id FK is satisfied at every statement.
+        for (let depth = maxDepth; depth >= 0; depth -= 1) {
+          const levelIds = subtreeRes.rows
+            .filter((r) => r.depth === depth)
+            .map((r) => r.id);
+          if (levelIds.length > 0) {
+            await client.query(`DELETE FROM titles WHERE id = ANY($1::uuid[])`, [levelIds]);
+          }
+        }
         await client.query("COMMIT");
-        return (res.rowCount ?? 0) > 0;
+        return true;
       } catch (err) {
         await client.query("ROLLBACK").catch(() => undefined);
         throw err;

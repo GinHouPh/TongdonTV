@@ -4,10 +4,12 @@ import {
   evaluatePublishBlockers,
   filterHomeExperienceForConsumer,
   generatePresignedPutUrl,
+  generatePresignedS3Url,
   mapOmdbDetailToImportDraft,
   mapOmdbSearchResults,
   mapTmdbDetailToImportDraft,
   mapTmdbSearchResults,
+  S3MediaStorageClient,
   slugifyImportTitle,
 } from "./index.js";
 
@@ -148,6 +150,74 @@ describe("content editorial state machine and publish blockers (WF-001, DR-002)"
     expect(url).toContain("X-Amz-Signature=");
     expect(url).toContain("/tongdontv-raw/titles/t1/source.mp4");
     expect(url).not.toContain("super-secret-minio-key");
+  });
+
+  it("signs DELETE and list URLs with the requested HTTP method and extra query params", () => {
+    const base = {
+      endpoint: "http://localhost:9000",
+      bucket: "tongdontv-media",
+      accessKeyId: "minioadmin",
+      secretAccessKey: "super-secret-minio-key",
+      region: "us-east-1",
+    };
+    const put = generatePresignedPutUrl({ ...base, key: "uploads/t1/audio.m4a" });
+    const del = generatePresignedS3Url({ ...base, key: "uploads/t1/audio.m4a", method: "DELETE" });
+    const list = generatePresignedS3Url({
+      ...base,
+      key: "",
+      method: "GET",
+      extraQuery: { "list-type": "2", prefix: "uploads/t1/" },
+    });
+    expect(del).toContain("/tongdontv-media/uploads/t1/audio.m4a?");
+    expect(del).not.toEqual(put);
+    expect(list).toContain("list-type=2");
+    expect(list).toContain("prefix=uploads%2Ft1%2F");
+    expect(list).toContain("X-Amz-Signature=");
+  });
+
+  it("deletes media objects by key and cleans up objects under title prefixes", async () => {
+    const calls: Array<{ url: string; method: string }> = [];
+    const storage = new S3MediaStorageClient({
+      endpoint: "http://localhost:9000",
+      bucket: "tongdontv-media",
+      accessKeyId: "minioadmin",
+      secretAccessKey: "super-secret-minio-key",
+      region: "us-east-1",
+      fetchImpl: async (url, init) => {
+        const method = init?.method ?? "GET";
+        calls.push({ url, method });
+        if (method === "GET") {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              "<ListBucketResult><Contents><Key>uploads/t1/stale-source.mp4</Key></Contents>" +
+              "<Contents><Key>packaged/t1/asset-1/master.m3u8</Key></Contents></ListBucketResult>",
+          };
+        }
+        return { ok: true, status: 204, text: async () => "" };
+      },
+    });
+
+    const result = await storage.deleteObjects({
+      keys: ["uploads/t1/audio.m4a"],
+      prefixes: ["uploads/t1/", "packaged/t1/"],
+    });
+
+    expect(result.failed).toEqual([]);
+    expect(result.deletedKeys.sort()).toEqual(
+      [
+        "packaged/t1/asset-1/master.m3u8",
+        "uploads/t1/audio.m4a",
+        "uploads/t1/stale-source.mp4",
+      ].sort(),
+    );
+    const listCalls = calls.filter((c) => c.method === "GET");
+    expect(listCalls).toHaveLength(2);
+    expect(listCalls[0]!.url).toContain("prefix=uploads%2Ft1%2F");
+    const deleteCalls = calls.filter((c) => c.method === "DELETE");
+    expect(deleteCalls).toHaveLength(3);
+    expect(deleteCalls.some((c) => c.url.includes("/tongdontv-media/uploads/t1/audio.m4a?"))).toBe(true);
   });
 });
 

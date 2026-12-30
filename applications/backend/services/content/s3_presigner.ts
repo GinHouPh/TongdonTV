@@ -33,14 +33,20 @@ function encodeS3PathSegment(segment: string): string {
   );
 }
 
+export interface PresignS3Options extends PresignPutOptions {
+  method?: "GET" | "PUT" | "DELETE" | undefined;
+  extraQuery?: Record<string, string> | undefined;
+}
+
 /**
- * Generates an AWS Signature Version 4 presigned HTTP PUT URL compatible with S3, MinIO, and RustFS.
+ * Generates an AWS Signature Version 4 presigned URL compatible with S3, MinIO, and RustFS.
  */
-export function generatePresignedPutUrl(options: PresignPutOptions): string {
+export function generatePresignedS3Url(options: PresignS3Options): string {
   const endpointUrl = new URL(options.endpoint);
   const region = options.region ?? "us-east-1";
   const expires = Math.min(Math.max(Math.trunc(options.expiresSeconds ?? 900), 60), 604800);
   const { amzDate, dateStamp } = formatAmzDate(options.now ?? new Date());
+  const method = options.method ?? "GET";
 
   const cleanKey = options.key.replace(/^\/+/, "");
   const basePath = endpointUrl.pathname.replace(/\/+$/, "");
@@ -49,22 +55,25 @@ export function generatePresignedPutUrl(options: PresignPutOptions): string {
   const canonicalUri = `${basePath}/${encodedBucket}/${encodedKey}`;
 
   const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
-  const queryParams = new URLSearchParams({
-    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
-    "X-Amz-Credential": `${options.accessKeyId}/${credentialScope}`,
-    "X-Amz-Date": amzDate,
-    "X-Amz-Expires": String(expires),
-    "X-Amz-SignedHeaders": "host",
+  const queryEntries: Array<[string, string]> = [
+    ...Object.entries(options.extraQuery ?? {}),
+    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Credential", `${options.accessKeyId}/${credentialScope}`],
+    ["X-Amz-Date", amzDate],
+    ["X-Amz-Expires", String(expires)],
+    ["X-Amz-SignedHeaders", "host"],
+  ];
+  const sortedEntries = queryEntries.sort((a, b) => {
+    const byKey = a[0].localeCompare(b[0]);
+    return byKey !== 0 ? byKey : a[1].localeCompare(b[1]);
   });
-
-  const sortedEntries = [...queryParams.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   const canonicalQuery = sortedEntries
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join("&");
 
   const canonicalHeaders = `host:${endpointUrl.host}\n`;
   const canonicalRequest = [
-    "PUT",
+    method,
     canonicalUri,
     canonicalQuery,
     canonicalHeaders,
@@ -89,4 +98,11 @@ export function generatePresignedPutUrl(options: PresignPutOptions): string {
     .digest("hex");
 
   return `${endpointUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+/**
+ * Generates an AWS Signature Version 4 presigned HTTP PUT URL compatible with S3, MinIO, and RustFS.
+ */
+export function generatePresignedPutUrl(options: PresignPutOptions): string {
+  return generatePresignedS3Url({ ...options, method: "PUT" });
 }

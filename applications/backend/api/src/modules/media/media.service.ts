@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { generatePresignedPutUrl } from "@tongdontv/services/content";
+import { generatePresignedPutUrl, resolveStorageConfig } from "@tongdontv/services/content";
 import { hasRequiredRole, redactAuditMetadata, type AccessTokenClaims } from "@tongdontv/services/identity";
 import { AppError } from "../../core/errors.js";
 import type { MediaRepository } from "./media.repository.js";
@@ -36,12 +36,18 @@ export class MediaService {
   private readonly region: string;
 
   constructor(private readonly options: MediaServiceOptions) {
-    this.endpoint = options.s3Endpoint ?? process.env.MINIO_ENDPOINT ?? "http://localhost:9000";
-    this.bucket = options.s3Bucket ?? process.env.MINIO_BUCKET_MEDIA ?? "tongdontv-media";
-    this.accessKeyId = options.s3AccessKeyId ?? process.env.MINIO_ACCESS_KEY ?? "minioadmin";
-    this.secretAccessKey =
-      options.s3SecretAccessKey ?? process.env.MINIO_SECRET_KEY ?? "minioadmin_dev_only";
-    this.region = options.s3Region ?? process.env.S3_REGION ?? "us-east-1";
+    const storage = resolveStorageConfig({
+      endpoint: options.s3Endpoint,
+      bucket: options.s3Bucket,
+      accessKeyId: options.s3AccessKeyId,
+      secretAccessKey: options.s3SecretAccessKey,
+      region: options.s3Region,
+    });
+    this.endpoint = storage.endpoint;
+    this.bucket = storage.bucket;
+    this.accessKeyId = storage.accessKeyId;
+    this.secretAccessKey = storage.secretAccessKey;
+    this.region = storage.region;
   }
 
   private async resolveRoles(claims: AccessTokenClaims): Promise<string[]> {
