@@ -18,6 +18,7 @@ import {
   DesktopUnsupportedSection,
   DesktopVerticalThumbnailBanner,
 } from "@/components/desktop-renderers";
+import { DesktopLiveTvPage } from "@/components/desktop-live-tv";
 
 export interface ExperienceSectionRendererProps {
   section: ExperienceSectionDto;
@@ -73,6 +74,15 @@ export function ExperienceSectionRenderer({
       return <DesktopTvSeasonSelector section={section} />;
     case "tvshow_tab":
       return <DesktopTvTabs section={section} />;
+    case "live_tv_guide":
+      return (
+        <DesktopLiveTvPage
+          guide={{
+            ...(section.genres?.length ? { genres: section.genres } : {}),
+            ...(section.maxItems ? { maxChannels: section.maxItems } : {}),
+          }}
+        />
+      );
     default:
       return <DesktopUnsupportedSection section={section} />;
   }
