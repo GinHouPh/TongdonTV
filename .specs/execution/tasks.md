@@ -2253,5 +2253,23 @@
 **Done when:** Admin design-audit & spacing tests, typecheck, lint, and build pass and `TASK-124.md` evidence is recorded.
 **Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
 
+### TASK-125: Unique Identity Icons Across Admin Navigation & Widget Studio (`CR-052`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Ensure every Admin navigation item and Widget Studio widget type with a distinct identity label renders a unique, semantically accurate SVG icon.
+**Depends on:** TASK-124
+**Required capabilities:** react, svg, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-052`)
+**Context pack:** `applications/web/admin/src/components/admin-icons.tsx`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/app/experience/studio/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-125.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr052-unique-icons.test.ts` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2 icon assignments within every `ADMIN_NAVIGATION_TREE` module.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr052-unique-icons.test.ts && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Icon uniqueness test, typecheck, lint, and build pass and `TASK-125.md` evidence is recorded.
+**Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
+
+
 
 

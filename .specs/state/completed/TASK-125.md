@@ -1,0 +1,18 @@
+# Completion Evidence: TASK-125
+
+- **Task:** `TASK-125` — Unique Identity Icons Across Admin Navigation & Widget Studio (`CR-052`)
+- **Session:** `ag-20261228-091116`
+- **Branch:** `agent/ag-20261228-091116`
+- **Date:** 2026-12-30
+
+## Changes
+- `applications/web/admin/src/components/admin-icons.tsx`: Added 29 distinct `AdminIconName` SVG glyphs (`movies`, `tv`, `videos`, `shorts`, `import`, `persons`, `assets`, `publishing`, `builder`, `navigation`, `appearance`, `fonts`, `jobs`, `providers`, `health`, `support`, `entitlements`, `invoices`, `geo`, `licensing`, `rbac`, `security`, `audit`, `epg`, `ads`, `notifications`, `moderation`, `custom_reports`, `backups`).
+- `applications/web/admin/src/components/admin-shell.tsx`: Exported `getLevel2Icon` and added `LEVEL2_ICON_BY_ID` mapping so every Level-2 navigation item within every Level-1 module has a unique icon.
+- `applications/web/admin/src/app/experience/studio/page.tsx`: Updated `WidgetThumbIcon` so `collection_rail`, `vertical_thumbnail_banner`, `persons_card_rail`, `category_filter_bar`, `genre_tag_widget`, `tvshow_tab`, `tvshow_season`, and `continue_watching` each render distinct glyphs.
+- `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx`: Added automated tests verifying unique SVG markup per `AdminIconName` and unique Level-2 icon assignments per module in `ADMIN_NAVIGATION_TREE`.
+
+## Verification
+- `pnpm --filter @tongdontv/admin test -- tests/admin-cr052-unique-icons.test.tsx`: 1 test file passed, 2/2 tests passed.
+- `pnpm --filter @tongdontv/admin typecheck`: exited 0.
+- `pnpm --filter @tongdontv/admin lint`: exited 0 (0 errors, 3 pre-existing warnings).
+- `pnpm --filter @tongdontv/admin build`: exited 0 (45 routes compiled).

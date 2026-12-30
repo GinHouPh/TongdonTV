@@ -1122,6 +1122,29 @@ Recommended: A — resolves all uneven sizing and overflow issues consistently w
 Decision: Human project owner approved Option A on 2026-12-28.
 Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
 
+## CR-052: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-125`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-30   Raised from: human request ("Fix all icons that are having the same icons but different identity labels")
+Change:
+1. Expand `AdminIconName` and `AdminIcon` in `applications/web/admin/src/components/admin-icons.tsx` so every distinct Level-2 module identity (`movies`, `tv`, `videos`, `shorts`, `import`, `persons`, `assets`, `publishing`, `builder`, `navigation`, `appearance`, `fonts`, `jobs`, `providers`, `health`, `support`, `entitlements`, `invoices`, `geo`, `licensing`, `rbac`, `security`, `audit`, `epg`, `ads`, `notifications`, `moderation`, `custom_reports`, `backups`, etc.) renders a unique SVG glyph.
+2. Update `getLevel2Icon` in `applications/web/admin/src/components/admin-shell.tsx` so every Level-2 item in `ADMIN_NAVIGATION_TREE` maps to its own distinct icon.
+3. Update `WidgetThumbIcon` in `applications/web/admin/src/app/experience/studio/page.tsx` so distinct widget types (`collection_rail` vs `main_card_slider`, `vertical_thumbnail_banner` vs `persons_card_rail`, `category_filter_bar` vs `genre_tag_widget`, `tvshow_tab` vs `tvshow_season`, `continue_watching`, etc.) have unique glyphs.
+4. Add `applications/web/admin/tests/admin-cr052-unique-icons.test.ts` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2 icon resolution per module.
+Why: Previously `getLevel2Icon` fell back to the parent module icon for almost all Level-2 items (e.g., all 9 Content Studio items shared `"content"`, all 4 App Experience items shared `"experience"`), and several `WidgetThumbIcon` branches shared identical SVGs across distinct widget identities.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-125` (depends on `TASK-124`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr052-unique-icons.test.ts` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~0.5h, low risk
+Options: A (unique SVG per identity across AdminIcon and WidgetThumbIcon) | B (sidebar-only)
+Recommended: A — eliminates all duplicate icons across navigation and Widget Studio.
+Decision: Human project owner directed on 2026-12-30.
+Outcome: Applied (`TASK-125` completed in `agent/ag-20261228-091116`).
+
+
 
 
 

@@ -39,16 +39,79 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
-function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
+const LEVEL2_ICON_BY_ID: Record<string, AdminIconName> = {
+  // Dashboard
+  "dash-overview": "dashboard",
+  "dash-business": "finance",
+  "dash-streaming": "reports",
+  // Content Studio
+  "cnt-movies": "movies",
+  "cnt-tv": "tv",
+  "cnt-live": "live",
+  "cnt-videos": "videos",
+  "cnt-shorts": "shorts",
+  "cnt-import": "import",
+  "cnt-person": "persons",
+  "cnt-assets": "assets",
+  "cnt-publishing": "publishing",
+  // App Experience
+  "exp-builder": "builder",
+  "exp-nav": "navigation",
+  "exp-themes": "appearance",
+  "exp-fonts": "fonts",
+  // Streaming Infra
+  "inf-jobs": "jobs",
+  "inf-providers": "providers",
+  "inf-health": "health",
+  // Customers
+  "cus-lookup": "customers",
+  "cus-support": "support",
+  // Subscriptions
+  "sub-active": "entitlements",
+  "sub-plans": "subscriptions",
+  "sub-entitlements": "entitlements",
+  // Finance
+  "fin-refunds": "finance",
+  "fin-invoices": "invoices",
+  // Rights & Geo
+  "rgt-geo": "geo",
+  "rgt-licensing": "licensing",
+  // Administration
+  "adm-users": "admin",
+  "adm-rbac": "rbac",
+  "adm-security": "security",
+  "adm-audit": "audit",
+  // Live Streaming
+  "liv-dashboard": "live",
+  "liv-epg": "epg",
+  // Monetization
+  "mon-models": "monetization",
+  "mon-ads": "ads",
+  // Marketing
+  "mkt-campaigns": "marketing",
+  "mkt-comms": "notifications",
+  // Discovery
+  "dsc-search": "discovery",
+  "dsc-moderation": "moderation",
+  // Reports & BI
+  "rep-standard": "reports",
+  "rep-custom": "custom_reports",
+  // System Settings
+  "sys-general": "settings",
+  "sys-ops": "backups",
+};
+
+export function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
+  if (LEVEL2_ICON_BY_ID[itemId]) return LEVEL2_ICON_BY_ID[itemId]!;
   if (itemId.includes("business") || itemId.includes("invoices") || itemId.includes("fin")) return "finance";
   if (itemId.includes("streaming") || itemId.includes("rep")) return "reports";
   if (itemId.includes("collections")) return "discovery";
-  if (itemId.includes("assets") || itemId.includes("library")) return "content";
+  if (itemId.includes("assets") || itemId.includes("library")) return "assets";
   if (itemId.includes("jobs") || itemId.includes("health")) return "infra";
   if (itemId.includes("providers") || itemId.includes("general") || itemId.includes("ops")) return "settings";
   if (itemId.includes("users") || itemId.includes("admins")) return "admin";
   if (itemId.includes("rbac") || itemId.includes("security") || itemId.includes("rgt")) return "rights";
-  if (itemId.includes("audit")) return "reports";
+  if (itemId.includes("audit")) return "audit";
   if (itemId.includes("exp")) return "experience";
   if (itemId.includes("sub")) return "subscriptions";
   if (itemId.includes("cus")) return "customers";

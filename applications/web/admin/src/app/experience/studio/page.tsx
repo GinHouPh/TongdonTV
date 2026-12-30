@@ -142,7 +142,7 @@ function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element
       </svg>
     );
   }
-  if (type === "main_card_slider" || type === "hero_carousel" || type === "collection_rail") {
+  if (type === "main_card_slider" || type === "hero_carousel") {
     return (
       <svg {...common}>
         <rect x="3" y="6" width="12" height="12" rx="2" />
@@ -150,7 +150,24 @@ function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element
       </svg>
     );
   }
-  if (type === "vertical_thumbnail_banner" || type === "persons_card_rail") {
+  if (type === "collection_rail") {
+    return (
+      <svg {...common}>
+        <rect x="2.5" y="7" width="6.5" height="10" rx="1.5" />
+        <rect x="11" y="7" width="6.5" height="10" rx="1.5" />
+        <path d="M20 9V15" />
+      </svg>
+    );
+  }
+  if (type === "vertical_thumbnail_banner") {
+    return (
+      <svg {...common}>
+        <rect x="7" y="3" width="10" height="18" rx="2" />
+        <path d="M9.5 14L12 10.5L14.5 14" />
+      </svg>
+    );
+  }
+  if (type === "persons_card_rail") {
     return (
       <svg {...common}>
         <rect x="7" y="3" width="10" height="18" rx="2" />
@@ -184,7 +201,7 @@ function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element
       </svg>
     );
   }
-  if (type === "genre_tag_widget" || type === "category_filter_bar") {
+  if (type === "genre_tag_widget") {
     return (
       <svg {...common}>
         <path d="M4 7H20M4 12H20M4 17H14" />
@@ -192,11 +209,37 @@ function WidgetThumbIcon({ type }: { type: ExperienceSectionType }): JSX.Element
       </svg>
     );
   }
-  if (type === "tvshow_season" || type === "tvshow_tab") {
+  if (type === "category_filter_bar") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="7.5" height="5.5" rx="1.5" />
+        <rect x="13.5" y="5" width="7.5" height="5.5" rx="1.5" />
+        <rect x="3" y="13.5" width="18" height="5.5" rx="1.5" />
+      </svg>
+    );
+  }
+  if (type === "tvshow_season") {
     return (
       <svg {...common}>
         <rect x="3" y="5" width="18" height="12" rx="2" />
         <path d="M8 21H16M12 17V21M8 2.8L12 5L16 2.8" />
+      </svg>
+    );
+  }
+  if (type === "tvshow_tab") {
+    return (
+      <svg {...common}>
+        <path d="M4 7H10L11.5 9H20V19H4V7Z" />
+        <path d="M8 13H16" />
+      </svg>
+    );
+  }
+  if (type === "continue_watching") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="12" rx="2" />
+        <path d="M10.5 9L14.5 11L10.5 13V9Z" />
+        <path d="M5 19.5H19M5 19.5H13" />
       </svg>
     );
   }
