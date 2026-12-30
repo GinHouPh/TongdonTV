@@ -2236,4 +2236,124 @@
 **Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
+### TASK-124: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`CR-051`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Align `applications/web/admin` CSS tokens, radii, button/input heights, and layout rules with `contracts/design_system.md` (`CR-023`/`CR-045`) and fix all toolbar, header, studio-pane, and tooltip overflows.
+**Depends on:** TASK-114
+**Required capabilities:** react, css, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-051`)
+**Context pack:** `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/tests/admin-cr045-spacing.test.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-124.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin Vitest tests (`admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts`) verifying studio token/radius alignment, unified button/control heights, toolbar/header wrap behavior, viewport-locked studio dock clearance, and tooltip edge safety.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr051-design-audit.test.ts tests/admin-cr045-spacing.test.ts && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Admin design-audit & spacing tests, typecheck, lint, and build pass and `TASK-124.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-125: Fix App Experience resolver so newer Admin `all`-platform pages are not shadowed by stale exact-platform rows (`CR-052`)
+**Slice:** S-010   **Lane:** backend-api   **Complexity:** S
+**Governs:** CAP-006 - US-008 - DR-002
+**Objective:** Update `getExperienceConfig` in `applications/backend/api/src/modules/content/content.repository.ts` (in-memory + Postgres) to pick the freshest candidate between the requested platform and `all` by effective timestamp (`published_at ?? created_at`), keeping exact-platform preference only as a tie-break. Newer Admin Page Builder publishes under `all` then reach Desktop/Web/Admin Studio bootstrap instead of being shadowed by older platform-specific rows; explicit platform-specific publishes saved later still override `all`. No API/DTO/schema/Admin changes.
+**Depends on:** TASK-105
+**Required capabilities:** backend, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/api_contracts.md`, `state/change_requests.md` (`CR-052`)
+**Context pack:** `applications/backend/api/src/modules/content/content.repository.ts` (`getExperienceConfig` in-memory + Postgres), `applications/backend/api/src/modules/content/content.service.ts` (`adminGetExperience`, `getExperienceBootstrap`), `applications/backend/api/src/modules/content/content.test.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/backend/api/src/modules/content/**`, `.specs/state/change_requests.md`, `.specs/execution/tasks.md`, `.specs/state/completed/TASK-125.md`
+  - EXCLUDED: `applications/web/**`, `applications/flutter/**`, `packages/**`, `applications/backend/api/migrations/**`, `e2e/**`
+**Tests first:** Backend API tests publish an older exact-platform page then a newer `all` page for the same slug and assert bootstrap + admin GET return the newer `all` version/platform, and a newer exact-platform publish still overrides `all`; keep existing CR-017/CR-039 and integration tests green.
+**Verification target:** `pnpm --filter @tongdontv/api test -- src/modules/content/content.test.ts`, `pnpm --filter @tongdontv/api typecheck`, and `pnpm --filter @tongdontv/api lint` exit 0; `specs.sh check` clean; `specs.sh scope TASK-125` OK.
+**Done when:** Regression tests and API checks pass, `.specs/state/completed/TASK-125.md` records evidence, and live `platform=desktop&pageSlug=movies` returns the newer `all` page (or DB/query proof recorded).
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-126: Implement Shared Flutter Disk Media Cache & `CachedMediaImage` (`CR-053`)
+**Slice:** S-010   **Lane:** flutter-shared   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Implement a pure-Dart + Dio bounded LRU disk cache (`MediaCacheManager`, 250 MB default quota, SHA-256 keys, ETag/`If-None-Match` revalidation, offline fallback) in `packages/flutter/networking` and `CachedMediaImage` / `CachedMediaImageProvider` in `packages/flutter/design_system`.
+**Depends on:** TASK-011
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-053`), `implementation/frontend_guide.md`
+**Context pack:** `packages/flutter/networking/pubspec.yaml`, `packages/flutter/networking/lib/tongdon_networking.dart`, `packages/flutter/design_system/pubspec.yaml`, `packages/flutter/design_system/lib/tongdon_design_system.dart`
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/networking/**`, `packages/flutter/design_system/**`, `.specs/state/completed/TASK-126.md`
+  - EXCLUDED: `applications/**`, `packages/react/**`, `packages/shared/**`
+**Tests first:** Unit tests for `MediaCacheManager` (disk hit/miss, ETag 304 revalidation, offline stale fallback, LRU eviction above maxBytes, clear) and widget tests for `CachedMediaImage` placeholder/error fallback.
+**Verification target:** `flutter analyze` and `flutter test` in `packages/flutter/networking` and `packages/flutter/design_system` exit 0.
+**Done when:** All unit/widget tests and `flutter analyze` pass and `TASK-126.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-127: Integrate `CachedMediaImage` Across Flutter Mobile & Desktop (`CR-053`)
+**Slice:** S-010   **Lane:** flutter-clients   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Replace `Image.network` and `NetworkImage` artwork calls (posters, backdrops, thumbnails, logos, avatars) in `applications/flutter/mobile` and `applications/flutter/desktop` with `CachedMediaImage` / `CachedMediaImageProvider`.
+**Depends on:** TASK-019, TASK-077, TASK-126
+**Required capabilities:** flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-053`)
+**Context pack:** `applications/flutter/mobile/lib/src/experience_renderer.dart`, `applications/flutter/desktop/lib/src/desktop_artwork.dart`, `applications/flutter/desktop/lib/src/desktop_renderer.dart`, `applications/flutter/desktop/lib/src/desktop_title_detail.dart`
+**Scope boundary:**
+  - INCLUDED: `applications/flutter/mobile/**`, `applications/flutter/desktop/**`, `.specs/state/completed/TASK-127.md`
+  - EXCLUDED: `applications/web/**`, `applications/tv/**`, `applications/backend/**`, `packages/**`
+**Tests first:** Update/add widget tests in `mobile` and `desktop` verifying artwork renders via `CachedMediaImage` and offline cached image fallback works cleanly.
+**Verification target:** `flutter analyze` and `flutter test` in `applications/flutter/mobile` and `applications/flutter/desktop` exit 0.
+**Done when:** Mobile and Desktop analyze & test suites pass and `TASK-127.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-128: Implement Web Service Worker Media Cache & React Integration (`CR-053`)
+**Slice:** S-010   **Lane:** web-clients   **Complexity:** M
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Add a Service Worker (`/media-cache-sw.js`) for Consumer Web (`applications/web/frontend`) and Admin Console (`applications/web/admin`) with bounded 500-entry `CacheStorage` LRU/FIFO eviction, stale-while-revalidate online, and offline fallback for media images; add SW registration and cache management utilities in `packages/react/design_system`.
+**Depends on:** TASK-079, TASK-080, TASK-081
+**Required capabilities:** react, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-053`), `implementation/frontend_guide.md`
+**Context pack:** `packages/react/design_system/src/index.ts`, `applications/web/frontend/src/app/layout.tsx`, `applications/web/admin/src/app/layout.tsx`
+**Scope boundary:**
+  - INCLUDED: `packages/react/design_system/**`, `applications/web/frontend/**`, `applications/web/admin/**`, `.specs/state/completed/TASK-128.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/tv/**`, `applications/backend/**`
+**Tests first:** Vitest unit tests for SW media request matching, bounded 500-entry eviction, stale-while-revalidate + offline fallback, and React registration/cache helper.
+**Verification target:** `pnpm --filter @tongdontv/react-design-system test`, `pnpm --filter @tongdontv/web-consumer test`, `pnpm --filter @tongdontv/admin test`, plus `typecheck` and `lint` exit 0.
+**Done when:** All React/Web unit tests, typecheck, and lint pass and `TASK-128.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-129: Implement Smart TV Offline Media Caching (`CR-053`)
+**Slice:** S-010   **Lane:** tv-clients   **Complexity:** S
+**Governs:** CAP-001 · CAP-006 · US-001
+**Objective:** Add bounded 100 MB Coil disk cache configuration (`MediaImageCache.kt`) in `applications/tv/android-tv` and bounded 250-entry `MediaCache` helper in `applications/tv/webos/webos-client.mjs` with unit tests.
+**Depends on:** TASK-028
+**Required capabilities:** kotlin, javascript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-053`)
+**Context pack:** `applications/tv/android-tv/app/build.gradle.kts`, `applications/tv/android-tv/app/src/main/kotlin/com/tongdontv/tv/TvModelsAndPolicy.kt`, `applications/tv/webos/webos-client.mjs`, `applications/tv/webos/webos-client.test.mjs`
+**Scope boundary:**
+  - INCLUDED: `applications/tv/android-tv/**`, `applications/tv/webos/**`, `.specs/state/completed/TASK-129.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/web/**`, `applications/backend/**`, `packages/**`
+**Tests first:** JUnit test in `TvAppHardeningTest.kt` verifying `MediaImageCache` disk quota/policy config, and Node test in `webos-client.test.mjs` verifying `MediaCache` bounded eviction and offline fallback.
+**Verification target:** `node --test applications/tv/webos/webos-client.test.mjs` and Android TV Gradle test (if Gradle/JDK available, or syntax/unit check documented) exit 0.
+**Done when:** TV tests pass and `TASK-129.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-130: Unique Identity Icons Across Admin Navigation & Widget Studio (`CR-055`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Ensure every Admin navigation item and Widget Studio widget type with a distinct identity label renders a unique, semantically accurate SVG icon.
+**Depends on:** TASK-124
+**Required capabilities:** react, svg, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-055`)
+**Context pack:** `applications/web/admin/src/components/admin-icons.tsx`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/app/experience/studio/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-130.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2/Level-3 icon assignments.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Icon uniqueness test, typecheck, lint, and build pass and `TASK-130.md` evidence is recorded.
+**Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
+
+
 

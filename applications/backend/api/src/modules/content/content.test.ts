@@ -1390,4 +1390,138 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
 
     await app.close();
   });
+
+  it("CR-052 resolves the freshest page across exact platform and all so newer Admin page-builder pages reach Desktop", async () => {
+    const keys = generateEphemeralEd25519Keys();
+    const editorUserId = "11111111-1111-4111-8111-111111111111";
+    const repo = createInMemoryContentRepository({
+      rolesByUserId: new Map([
+        [editorUserId, ["content_editor", "reviewer_publisher"]],
+      ]),
+    });
+    const app = await buildApp({
+      config: loadConfig({
+        NODE_ENV: "test",
+        PORT: "4000",
+        DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+        REDIS_URL: "redis://localhost:16379",
+        LOG_LEVEL: "silent",
+      }),
+      postgresCheck: async () => true,
+      redisCheck: async () => true,
+      modulesDir: "__nonexistent_modules_dir__",
+      extraModules: [createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem })],
+    });
+    const editorToken = signAccessToken(
+      {
+        sub: editorUserId,
+        tenantId: "00000000-0000-0000-0000-000000000001",
+        roles: ["content_editor", "reviewer_publisher"],
+        mfaVerified: true,
+      },
+      { privateKeyPem: keys.privateKeyPem },
+    );
+    const savePage = (
+      platform: string,
+      section: { id: string; type: string; title: string },
+      publish: boolean,
+    ) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/v1/admin/experience",
+        headers: { authorization: `Bearer ${editorToken}` },
+        payload: {
+          platform,
+          pageSlug: "movies",
+          publish,
+          layoutJson: {
+            hero: null,
+            sections: [{ ...section, titleIds: [] }],
+          },
+        },
+      });
+    const bootstrapDesktopMovies = () =>
+      app.inject({
+        method: "GET",
+        url: "/api/v1/experience/bootstrap?platform=desktop&pageSlug=movies",
+        headers: { "x-country-code": "US" },
+      });
+    const adminDesktopMovies = () =>
+      app.inject({
+        method: "GET",
+        url: "/api/v1/admin/experience?platform=desktop&pageSlug=movies",
+        headers: { authorization: `Bearer ${editorToken}` },
+      });
+
+    // Older exact desktop placeholder (the stale row reported in the bug).
+    const staleDesktop = await savePage(
+      "desktop",
+      { id: "stale-desktop-rail", type: "collection_rail", title: "Stale Desktop Placeholder" },
+      true,
+    );
+    expect(staleDesktop.statusCode).toBe(200);
+    const staleRecord = await repo.getExperienceConfigById(staleDesktop.json().id as string);
+    expect(staleRecord).not.toBeNull();
+    staleRecord!.publishedAt = new Date(Date.now() - 60_000);
+    staleRecord!.createdAt = new Date(Date.now() - 60_000);
+
+    // Newer Admin Page Builder publish targeted at All Platforms.
+    const allPublished = await savePage(
+      "all",
+      { id: "admin-movies-banner", type: "main_banner", title: "Admin Movies Page" },
+      true,
+    );
+    expect(allPublished.statusCode).toBe(200);
+
+    // Desktop bootstrap and Admin Studio both resolve the newer all-platform page.
+    const desktopBoot = await bootstrapDesktopMovies();
+    expect(desktopBoot.statusCode).toBe(200);
+    expect(desktopBoot.json().page.platform).toBe("all");
+    expect(desktopBoot.json().page.sections.map((s: { id: string }) => s.id)).toEqual([
+      "admin-movies-banner",
+    ]);
+
+    const adminRead = await adminDesktopMovies();
+    expect(adminRead.statusCode).toBe(200);
+    expect(adminRead.json().platform).toBe("all");
+    expect(adminRead.json().sections.map((s: { id: string }) => s.id)).toEqual([
+      "admin-movies-banner",
+    ]);
+
+    // A newer desktop draft is visible in Admin Studio but does not shadow the public all page.
+    const desktopDraft = await savePage(
+      "desktop",
+      { id: "desktop-draft", type: "hero_banner", title: "Desktop Draft" },
+      false,
+    );
+    expect(desktopDraft.statusCode).toBe(200);
+    const adminDraftRead = await adminDesktopMovies();
+    expect(adminDraftRead.statusCode).toBe(200);
+    expect(adminDraftRead.json().platform).toBe("desktop");
+    expect(adminDraftRead.json().status).toBe("draft");
+    expect(adminDraftRead.json().sections.map((s: { id: string }) => s.id)).toEqual([
+      "desktop-draft",
+    ]);
+    const bootWithDraft = await bootstrapDesktopMovies();
+    expect(bootWithDraft.json().page.platform).toBe("all");
+    expect(bootWithDraft.json().page.sections.map((s: { id: string }) => s.id)).toEqual([
+      "admin-movies-banner",
+    ]);
+
+    // An explicit platform-specific publish saved afterwards still overrides all.
+    const desktopOverride = await savePage(
+      "desktop",
+      { id: "desktop-override", type: "collection_rail", title: "Desktop Override" },
+      true,
+    );
+    expect(desktopOverride.statusCode).toBe(200);
+    const bootOverride = await bootstrapDesktopMovies();
+    expect(bootOverride.statusCode).toBe(200);
+    expect(bootOverride.json().page.platform).toBe("desktop");
+    expect(bootOverride.json().page.sections.map((s: { id: string }) => s.id)).toEqual([
+      "desktop-override",
+    ]);
+
+    await app.close();
+  });
 });

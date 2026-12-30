@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  createWebOsMediaCache,
   createWebOsTvAppController,
   normalizeWebOsKey,
   sanitizeTvError,
@@ -141,4 +142,33 @@ test("LG webOS capability probe and Content Store packaging manifest validate cl
   );
   assert.equal(storeManifest.platform, "lg_webos");
   assert.ok(storeManifest.supportedVersions.length > 0);
+});
+
+test("LG webOS media cache stores artwork, evicts LRU beyond maxEntries, and falls back offline", async () => {
+  let offline = false;
+  const fetchMock = async (url) => {
+    if (offline) throw new Error("network down");
+    return new Response(`bytes:${url}`, { status: 200 });
+  };
+
+  const cache = createWebOsMediaCache({
+    maxEntries: 2,
+    fetchImpl: fetchMock,
+    cachesImpl: null,
+  });
+
+  const first = await cache.get("https://cdn.example.com/poster-1.jpg");
+  assert.equal(await first.text(), "bytes:https://cdn.example.com/poster-1.jpg");
+  await cache.get("https://cdn.example.com/poster-2.jpg");
+  await cache.get("https://cdn.example.com/poster-3.jpg");
+  assert.equal(cache.size(), 2);
+
+  offline = true;
+  const offlineHit = await cache.get("https://cdn.example.com/poster-3.jpg");
+  assert.ok(offlineHit);
+  const offlineMiss = await cache.get("https://cdn.example.com/poster-1.jpg");
+  assert.equal(offlineMiss, null);
+
+  await cache.clear();
+  assert.equal(cache.size(), 0);
 });

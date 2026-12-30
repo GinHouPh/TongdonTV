@@ -1100,6 +1100,97 @@ Recommended: A — works uniformly across all SDUI pages, title details, playlis
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
+<<<<<<< HEAD
+## CR-051: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`TASK-124`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-28   Raised from: human request ("Full Analzye the Design schema and fix all uneven UI sizings, overflows, buttons or components in the Admin panel", Option A approved)
+Change:
+1. Align Admin CSS tokens in `applications/web/admin/src/app/globals.css` with `contracts/design_system.md` (`CR-023`/`CR-045`): set `--studio-radius-card: 28px`, `--studio-radius-cover: 20px`, `--radius-cards: 20px`, `--radius-buttons: 12px`, `--radius-inputs: 12px`, define `--bg-elevated`, `--shadow-modal`, and `--shadow-dock`, and eliminate raw `0px`/`4px`/`6px`/`8px`/`10px` fallback radii where studio tokens apply.
+2. Unify button, input, icon-button, and tab heights across Admin (`32px` compact control minimum inside `.admin-workspace` / `--touch-min: 36px` standard, consistent `.td-btn`, `.admin-header-cta`, `.admin-header-chip-btn`, `.admin-icon-btn`, `.admin-icon-action`, `.admin-tab`, and `.fs-btn` geometry).
+3. Fix layout overflows and clipping: restore `.admin-studio-toolbar .admin-toolbar-cluster` wrapping (removing the `CR-038` `flex-wrap: nowrap` regression), allow `.admin-header-actions` to wrap cleanly before overflow, fix `.exp-studio-page` and `.fs-editor-page` desktop viewport-locked heights so they account for the sticky header and bottom dock clearance without colliding with `.admin-dock`, and prevent right-edge `[data-hint]` tooltip clipping on header action buttons.
+4. Normalize off-scale inline styles in Admin components/pages to use `--space-*` and studio token classes where applicable, and add/update Vitest CSS & layout regression tests in `applications/web/admin/tests/admin-cr051-design-audit.test.ts` (and keep `admin-cr045-spacing.test.ts` green).
+Why: Audit of `design_system.md`, `@tongdontv/design-tokens`, `@tongdontv/react-design-system`, and `applications/web/admin` found `--studio-radius-card` overridden to `20px`, 7+ competing button/control heights (`20px`–`38px`), toolbar `flex-wrap: nowrap` clipping, viewport-locked studio panes colliding with `.admin-dock`, and right-edge tooltip clipping.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-124` (depends on `TASK-114`)
+  Contracts and ADRs: Aligns Admin implementation with `contracts/design_system.md`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (full token alignment, unified button/control sizing, and overflow/clipping fixes in Admin) | B (overflow fixes only) | C (audit only)
+Recommended: A — resolves all uneven sizing and overflow issues consistently with Crimson-Obsidian Studio.
+Decision: Human project owner approved Option A on 2026-12-28.
+Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
+
+## CR-052: Freshest platform page wins in App Experience resolver (`TASK-125`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261229-034802   Date: 2026-12-30   Raised from: human ("The movie page seem to not sync with the admin page builder created pages")
+Change:
+1. Backend (`applications/backend/api/src/modules/content/content.repository.ts`): `getExperienceConfig` (both in-memory and Postgres implementations) ranks candidates (exact platform + `all`) by the most recent effective timestamp (`COALESCE(published_at, created_at)`) before the exact-platform tie-break, instead of always preferring an exact-platform row. Applies to public bootstrap/page reads (published only) and Admin Studio reads (drafts included), so a newer Admin Page Builder publish under `all` is no longer shadowed by older stale `web`/`desktop` starter rows, while an explicit platform-specific publish saved afterwards still overrides `all`. No API, DTO, schema, or OpenAPI change.
+Why: Local DB shows Movies published from Admin Widget Studio under `all` at v11 (2026-12-29) but Desktop bootstrap kept returning a stale `desktop` v1 placeholder (`Movies` rail, 0 items) from 2026-12-28 because exact platform was unconditionally preferred over `all`. CR-046's `all` platform targeting therefore did not sync with Desktop after earlier per-platform rows existed.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002
+  Slices and tasks: Adds `TASK-125`
+  Contracts and ADRs: no contract/OpenAPI/schema change; refines resolver ordering semantics referenced in TASK-115 context
+  Tests: backend API test: older exact-platform published page + newer `all` published page -> bootstrap and admin GET return the newer `all` page; newer exact publish afterwards still overrides `all`; in-memory and Postgres ordering aligned
+  Effort / schedule / risk: ~1h, low risk
+Options: A (rank exact + `all` candidates by latest publish/edit timestamp, exact tie-break) | B (always prefer exact platform - status quo bug) | C (delete platform-specific rows on `all` publish)
+Recommended: A - preserves intentional platform-specific overrides while fixing stale shadowing; B reproduces the bug; C destructively drops overrides/history.
+Decision: Human project owner reported the sync bug on 2026-12-30; Option A applied as the minimal fix.
+Outcome: Implemented under `TASK-125`.
+
+## CR-053: Offline Media Asset Caching Across All Clients (`TASK-126`–`TASK-129`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20261230-105052   Date: 2026-12-30   Raised from: human ("Offline caching of Media files for all Clients: Lets implement offline caching of downloaded media files such as backdrops, posters images etc")
+Decisions confirmed by human owner 2026-12-30:
+- Scope: All clients — Flutter Mobile & Desktop, Consumer Web & Admin Web, Android TV & LG webOS.
+- Flutter architecture: Custom Dio + disk LRU cache in shared Flutter packages (`tongdon_networking` / `tongdon_design_system`), working uniformly across Android, iOS, Windows, macOS, and Linux without SQLite FFI.
+- Eviction & revalidation policy: Bounded LRU disk cache (250 MB Flutter, 500 entries Web SW, 100 MB Android TV, 250 entries webOS) with ETag / stale-while-revalidate when online and offline fallback from cached media.
+Change:
+1. `TASK-126`: Implement shared `MediaCacheManager` (Dio + SHA-256 disk store + bounded 250 MB LRU eviction + ETag/`If-None-Match` revalidation + offline fallback) in `packages/flutter/networking` and `CachedMediaImage` / `CachedMediaImageProvider` in `packages/flutter/design_system`.
+2. `TASK-127`: Replace `Image.network` / `NetworkImage` artwork calls (posters, backdrops, thumbnails, logos, avatars) in `applications/flutter/mobile` and `applications/flutter/desktop` with `CachedMediaImage` / `CachedMediaImageProvider`.
+3. `TASK-128`: Add Service Worker media cache (`/media-cache-sw.js`) with bounded 500-entry LRU/FIFO `CacheStorage` eviction and stale-while-revalidate / offline fallback for `applications/web/frontend` and `applications/web/admin`, plus registration and cache helper utilities in `packages/react/design_system`.
+4. `TASK-129`: Add bounded 100 MB Coil disk cache configuration (`MediaImageCache.kt`) in `applications/tv/android-tv` and bounded 250-entry `MediaCache` helper in `applications/tv/webos/webos-client.mjs` with unit tests.
+Why: Previously, Flutter clients used in-memory-only `Image.network`/`NetworkImage`, Web clients had no Service Worker cache for artwork, and TV clients had no offline media cache layer, causing posters and backdrops to fail or re-download when offline or restarting.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, NFR-PERF-001
+  Slices and tasks: Adds `TASK-126`–`TASK-129`
+  Contracts and ADRs: Client-side media caching only; zero backend, API, OpenAPI, or DB schema changes; preserves `A-004` (offline DRM video downloads remain out of scope)
+  Tests: Flutter unit/widget tests (`tongdon_networking`, `tongdon_design_system`, `mobile`, `desktop`), Web Vitest tests (`packages/react/design_system`, `frontend`, `admin`), Android TV JUnit (`TvAppHardeningTest.kt`), and webOS Node tests (`webos-client.test.mjs`)
+  Effort / schedule / risk: ~4–6h across 4 tasks, low risk
+Options: A (All clients with shared Flutter Dio disk LRU + Web SW CacheStorage + Android TV Coil + webOS CacheStorage) | B (Flutter + Consumer Web only) | C (Flutter only)
+Recommended: A
+Decision: Human project owner approved Option A (All clients, Custom Dio + disk LRU, bounded LRU + ETag/stale-while-revalidate + offline fallback) on 2026-12-30.
+Outcome: Approved; implementing `TASK-126`–`TASK-129`.
+
+## CR-055: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-130`)
+
+Status: approved
+Class: technical
+Proposed by: builder/ag-20261228-091116   Date: 2026-12-30   Raised from: human request ("Fix all icons that are having the same icons but different identity labels")
+Change:
+1. Expand `AdminIconName` and `AdminIcon` in `applications/web/admin/src/components/admin-icons.tsx` so every distinct Level-2 and Level-3 module identity renders a unique SVG glyph.
+2. Export `getLevel2Icon` and `getLevel3Icon` in `applications/web/admin/src/components/admin-shell.tsx` so every Level-2 and Level-3 item in `ADMIN_NAVIGATION_TREE` maps to its own distinct icon.
+3. Update `WidgetThumbIcon` in `applications/web/admin/src/app/experience/studio/page.tsx` so distinct widget types (`collection_rail` vs `main_card_slider`, `vertical_thumbnail_banner` vs `persons_card_rail`, `category_filter_bar` vs `genre_tag_widget`, `tvshow_tab` vs `tvshow_season`, `continue_watching`, etc.) have unique glyphs.
+4. Add `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2/Level-3 icon assignments.
+Why: Previously `getLevel2Icon` and `getLevel3Icon` fell back to shared icons for items with different identity labels, and several `WidgetThumbIcon` branches shared identical SVGs.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-130` (depends on `TASK-124`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; no API, OpenAPI, or DB contract changes
+  Tests: `admin-cr052-unique-icons.test.tsx` + Admin typecheck/lint/build
+  Effort / schedule / risk: ~0.5h, low risk
+Options: A (unique SVG per identity across AdminIcon and WidgetThumbIcon) | B (sidebar-only)
+Recommended: A — eliminates all duplicate icons across navigation and Widget Studio.
+Decision: Human project owner directed on 2026-12-30.
+Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
+
+
 
 
 

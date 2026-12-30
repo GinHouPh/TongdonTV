@@ -480,7 +480,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
             ),
           ),
           if (realUrl != null)
-            Image.network(
+            CachedMediaImage(
               realUrl,
               key: const Key('desktop-detail-banner-artwork'),
               fit: BoxFit.cover,
@@ -491,15 +491,13 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                if (bannerAsset == null) return const SizedBox.shrink();
-                return Image.asset(
-                  bannerAsset,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                );
-              },
+              placeholder: bannerAsset == null
+                  ? null
+                  : Image.asset(
+                      bannerAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
             )
           else if (bannerAsset != null)
             Image.asset(
@@ -1180,15 +1178,11 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                       ),
                       if (members[i].avatarUrl case final avatarUrl?)
                         Positioned.fill(
-                          child: Image.network(
+                          child: CachedMediaImage(
                             avatarUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
-                            loadingBuilder: (context, child, progress) =>
-                                progress == null
-                                    ? child
-                                    : const SizedBox.shrink(),
                           ),
                         )
                       else if (DesktopMockArtwork.castPortraitFor(
@@ -1307,15 +1301,11 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
                         ),
                         if (_realThumbUrl(context, items[i])
                             case final realUrl?)
-                          Image.network(
+                          CachedMediaImage(
                             realUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
-                            loadingBuilder: (context, child, progress) =>
-                                progress == null
-                                    ? child
-                                    : const SizedBox.shrink(),
                           )
                         else if (DesktopMockArtwork.listThumbFor(items[i])
                             case final thumb?)

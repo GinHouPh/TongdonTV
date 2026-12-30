@@ -343,7 +343,7 @@ class _DesktopLogoMark extends StatelessWidget {
     if (logoUrl == null || logoUrl!.isEmpty) return fallback;
     return ClipOval(
       key: const Key('desktop-header-logo-mark'),
-      child: Image.network(
+      child: CachedMediaImage(
         logoUrl!,
         width: size,
         height: size,
