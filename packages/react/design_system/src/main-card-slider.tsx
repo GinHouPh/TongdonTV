@@ -107,29 +107,51 @@ export function MainCardSlider({
     >
       <div className="main-card-slider__head">
         <h2 className="main-card-slider__title">{section.title}</h2>
-        {slides.length > 1 ? (
-          <div className="main-card-slider__nav">
-            <button
-              type="button"
-              className="main-card-slider__nav-btn"
-              aria-label="Previous slide"
-              onClick={() => goTo(safeIndex - 1)}
-            >
-              ‹
-            </button>
-            <span className="main-card-slider__counter" aria-live="polite">
-              {(safeIndex + 1).toString()} / {slides.length.toString()}
-            </span>
-            <button
-              type="button"
-              className="main-card-slider__nav-btn"
-              aria-label="Next slide"
-              onClick={() => goTo(safeIndex + 1)}
-            >
-              ›
-            </button>
-          </div>
-        ) : null}
+        <div className="main-card-slider__head-actions" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          {section.showViewAll ? (
+            onCtaSelected ? (
+              <button
+                type="button"
+                className="main-card-slider__view-all"
+                data-testid="main-card-slider-view-all"
+                onClick={() => onCtaSelected(section.viewAllHref?.trim() || "/browse")}
+              >
+                {section.viewAllLabel?.trim() || "View all"}
+              </button>
+            ) : (
+              <a
+                className="main-card-slider__view-all"
+                data-testid="main-card-slider-view-all"
+                href={section.viewAllHref?.trim() || "/browse"}
+              >
+                {section.viewAllLabel?.trim() || "View all"}
+              </a>
+            )
+          ) : null}
+          {slides.length > 1 ? (
+            <div className="main-card-slider__nav">
+              <button
+                type="button"
+                className="main-card-slider__nav-btn"
+                aria-label="Previous slide"
+                onClick={() => goTo(safeIndex - 1)}
+              >
+                ‹
+              </button>
+              <span className="main-card-slider__counter" aria-live="polite">
+                {(safeIndex + 1).toString()} / {slides.length.toString()}
+              </span>
+              <button
+                type="button"
+                className="main-card-slider__nav-btn"
+                aria-label="Next slide"
+                onClick={() => goTo(safeIndex + 1)}
+              >
+                ›
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div

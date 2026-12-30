@@ -96,6 +96,9 @@ interface ParsedSectionConfig {
   persons?: Array<{ name: string; role?: string; avatarUrl?: string }> | undefined;
   showRankNumbers?: boolean | undefined;
   autoForSignedIn?: boolean | undefined;
+  showViewAll?: boolean | undefined;
+  viewAllLabel?: string | undefined;
+  viewAllHref?: string | undefined;
   maxItems?: number | undefined;
   displayMode?: "slider" | "grid" | "tabs" | "list" | undefined;
   headline?: string | undefined;
@@ -551,6 +554,9 @@ function parseExperienceLayout(layoutJson: Record<string, unknown>): {
         ...(persons && persons.length > 0 ? { persons } : {}),
         ...(typeof rec.showRankNumbers === "boolean" ? { showRankNumbers: rec.showRankNumbers } : {}),
         ...(typeof rec.autoForSignedIn === "boolean" ? { autoForSignedIn: rec.autoForSignedIn } : {}),
+        ...(typeof rec.showViewAll === "boolean" ? { showViewAll: rec.showViewAll } : {}),
+        ...(typeof rec.viewAllLabel === "string" ? { viewAllLabel: rec.viewAllLabel } : {}),
+        ...(typeof rec.viewAllHref === "string" ? { viewAllHref: rec.viewAllHref } : {}),
         ...(typeof rec.maxItems === "number" ? { maxItems: rec.maxItems } : {}),
         ...(displayMode ? { displayMode } : {}),
         ...(typeof rec.headline === "string" ? { headline: rec.headline } : {}),
@@ -1747,10 +1753,23 @@ export class ContentService {
     }
 
     // Resolve bound TV series (`parentTitleId`) for tvshow_season / tvshow_tab
-    // (or any section using parentTitleId without explicit collectionId/titleIds).
+    // (or any section using parentTitleId without explicit collectionId/titleIds),
+    // as well as series items inside tvshow_season collections/titleIds.
+    const tvSeasonExplicitParentIds = new Set<string>();
+    for (const s of parsed.sections) {
+      if (s.type !== "tvshow_season") continue;
+      const col = s.collectionId ? collectionsMap.get(s.collectionId) : undefined;
+      const ids = s.collectionId
+        ? col && (options.includeDrafts || col.isActive)
+          ? col.titleIds
+          : []
+        : s.titleIds ?? [];
+      for (const id of ids) tvSeasonExplicitParentIds.add(id);
+    }
+
     const boundParentIds = Array.from(
-      new Set(
-        parsed.sections
+      new Set([
+        ...parsed.sections
           .filter(
             (s) =>
               typeof s.parentTitleId === "string" &&
@@ -1759,7 +1778,8 @@ export class ContentService {
               (s.titleIds ?? []).length === 0,
           )
           .map((s) => s.parentTitleId as string),
-      ),
+        ...tvSeasonExplicitParentIds,
+      ]),
     );
     const childRecordById = new Map<string, ContentTitleRecord>();
     const directChildrenByParent = new Map<string, ContentTitleRecord[]>();
@@ -1808,13 +1828,22 @@ export class ContentService {
     const resolveItem = (id: string) => {
       const t = titlesMap.get(id);
       if (!t) return undefined;
-      if (
-        !options.includeDrafts &&
-        !isConsumerVisible(t, options.countryCode ?? "US", options.maxMaturityRating ?? "adult", nowMs)
-      ) {
-        return undefined;
-      }
       const childRec = childRecordById.get(id);
+      const isChildHierarchy =
+        childRec !== undefined && (t.type === "season" || t.type === "episode");
+      if (!options.includeDrafts) {
+        if (isChildHierarchy && t.allowedCountries.size === 0) {
+          if (t.editorialStatus !== "published") return undefined;
+          if (t.publishAt && t.publishAt.getTime() > nowMs) return undefined;
+          if (maturityRank(t.maturityRating) > maturityRank(options.maxMaturityRating ?? "adult")) {
+            return undefined;
+          }
+        } else if (
+          !isConsumerVisible(t, options.countryCode ?? "US", options.maxMaturityRating ?? "adult", nowMs)
+        ) {
+          return undefined;
+        }
+      }
       return {
         ...toTitleSummaryDto(t),
         ...(childRec
@@ -1867,9 +1896,25 @@ export class ContentService {
           ? col.titleIds
           : []
         : section.titleIds ?? [];
+      const explicitHierarchyIds =
+        section.type === "tvshow_season" && explicitIds.length > 0
+          ? explicitIds.flatMap((id) => {
+              const direct = [...(directChildrenByParent.get(id) ?? [])].sort(sortByEpisodeOrder);
+              const seasons = direct.filter((c) => c.type === "season");
+              const directEpisodes = direct.filter((c) => c.type !== "season");
+              const seasonEpisodes = seasons.flatMap((s) =>
+                [...(episodesBySeason.get(s.id) ?? [])].sort(sortByEpisodeOrder),
+              );
+              return [
+                ...seasons.map((s) => s.id),
+                ...seasonEpisodes.map((e) => e.id),
+                ...directEpisodes.map((e) => e.id),
+              ];
+            })
+          : [];
       const sourceIds =
         explicitIds.length > 0
-          ? explicitIds
+          ? Array.from(new Set([...explicitIds, ...explicitHierarchyIds]))
           : section.parentTitleId
             ? resolveParentSectionIds(section.parentTitleId, section.type)
             : [];

@@ -744,7 +744,10 @@ class _DesktopShellState extends ConsumerState<_DesktopShell> {
         _liveTvChannels = liveTvChannels;
         _loadingFlow = false;
       });
-      unawaited(_ensureArtworkFor(_bootstrapItemSlugs(bootstrap)));
+      unawaited(_ensureArtworkFor([
+        ..._bootstrapItemSlugs(bootstrap),
+        for (final item in cw) item.title.slug,
+      ]));
       _maybeShowPopup(bootstrap);
     } on ApiException catch (err) {
       if (!mounted || seq != _pageRequestSeq) return;

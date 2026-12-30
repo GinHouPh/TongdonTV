@@ -52,19 +52,25 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(inactiveContentDock).toHaveAttribute("aria-pressed", "false");
     expect(inactiveContentDock).toHaveAttribute("data-show-label", "false");
 
-    // 2. Sidebar (Level 2) with Logo acting as collapse toggle button
+    // 2. Sidebar (Level 2) starts in Liquid Notch mode (collapsed) with Logo acting as expand/collapse toggle
     const sidebar = screen.getByRole("complementary", { name: "Level 2 module sidebar" });
-    const logoToggle = within(sidebar).getByRole("button", { name: /Collapse sidebar/i });
-    expect(logoToggle).toHaveAttribute("aria-expanded", "true");
-    expect(within(logoToggle).getByText("TongdonTV")).toBeInTheDocument();
+    const expandLogo = within(sidebar).getByRole("button", { name: /Expand sidebar/i });
+    expect(expandLogo).toHaveAttribute("aria-expanded", "false");
+    expect(within(expandLogo).queryByText("TongdonTV")).not.toBeInTheDocument();
 
     expect(within(sidebar).getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
 
-    // Collapse Sidebar via Logo button -> icon-only (brand name hidden)
-    fireEvent.click(logoToggle);
-    const collapsedLogo = within(sidebar).getByRole("button", { name: /Expand sidebar/i });
-    expect(collapsedLogo).toHaveAttribute("aria-expanded", "false");
-    expect(within(collapsedLogo).queryByText("TongdonTV")).not.toBeInTheDocument();
+    // Expand Sidebar via Logo button -> shows brand name ("TongdonTV"), then collapse back
+    fireEvent.click(expandLogo);
+    const expandedLogo = within(sidebar).getByRole("button", { name: /Collapse sidebar/i });
+    expect(expandedLogo).toHaveAttribute("aria-expanded", "true");
+    expect(within(expandedLogo).getByText("TongdonTV")).toBeInTheDocument();
+
+    fireEvent.click(expandedLogo);
+    expect(within(sidebar).getByRole("button", { name: /Expand sidebar/i })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
 
     // Switch Dock Level 1 -> Content Studio updates Sidebar Level 2 items
     fireEvent.click(inactiveContentDock);
@@ -141,12 +147,13 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(container.querySelector(".admin-page-heading")).toBeNull();
 
     const css = readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8");
-    // 1. Unified Sidebar + Sub-Sidebar with 20px outer rounded corners & flush 0px adjoining seam
+    // 1. Stacked Liquid Notch Sidebar + Sub-Sidebar on continuous pure-black left bezel
     expect(css).toContain("column-gap: 0");
-    expect(css).toMatch(/\.admin-sidebar\s*\{[\s\S]*?border-radius:\s*var\(--radius-largecards,\s*20px\)/);
-    expect(css).toMatch(/\[data-subsidebar-open="true"\]\s+\.admin-sidebar/);
-    expect(css).toMatch(/border-top-right-radius:\s*0/);
-    expect(css).toMatch(/border-top-left-radius:\s*0/);
+    expect(css).toContain(".admin-workspace::before");
+    expect(css).toMatch(/grid-template-rows:\s*1fr auto auto 1fr/);
+    expect(css).toMatch(/\.admin-sidebar\s*\{[\s\S]*?border-radius:\s*0 26px 26px 0/);
+    expect(css).toMatch(/\.admin-subsidebar\s*\{[\s\S]*?margin-top:\s*28px[\s\S]*?border-radius:\s*0 26px 26px 0/);
+    expect(css).toContain(".admin-notch-float-label");
     // 2. 20% compacted collapsed sidebar (64px) & 20% compacted header (60px)
     expect(css).toMatch(/\[data-sidebar-collapsed="true"\]\s*\{\s*grid-template-columns:\s*64px/);
     expect(css).toMatch(/\.admin-header\s*\{[\s\S]*?min-height:\s*60px/);
@@ -162,9 +169,8 @@ describe("TASK-042 CR-009 Admin 3-Level Workspace Shell (Dock, Sidebar, Sub-Side
     expect(css).toContain("@keyframes adminDockLabelIn");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none/);
 
-    // 5. TASK-072 Global compact Admin UI scale: 13px root rem base, 184px twin sidebars, compact controls
+    // 5. TASK-072 Global compact Admin UI scale: 13px root rem base, compact controls
     expect(css).toMatch(/html\s*\{[\s\S]*?font-size:\s*13px/);
-    expect(css).toMatch(/\.admin-workspace\[data-subsidebar-open="true"\]\s*\{\s*grid-template-columns:\s*184px\s+184px/);
     expect(css).toMatch(/\.admin-workspace\s+\.td-btn\s*\{[\s\S]*?min-height:\s*28px/);
     expect(css).toMatch(/\.admin-workspace\s+\.td-card\s*\{[\s\S]*?padding:\s*10px\s+12px/);
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type FilterRecord = Record<string, string>;
 
@@ -47,30 +47,27 @@ export function useBookmarkableFilters<T extends FilterRecord>(
   resetFilters: () => void;
 } {
   const [filters, setFiltersState] = useState<T>(() => readUrlFilterParams(defaults));
+  const pendingUrlSyncRef = useRef(false);
 
-  const setFilters = useCallback(
-    (next: T) => {
-      setFiltersState(next);
-      writeUrlFilterParams(next, defaults);
-    },
-    [defaults],
-  );
+  useEffect(() => {
+    if (!pendingUrlSyncRef.current) return;
+    pendingUrlSyncRef.current = false;
+    writeUrlFilterParams(filters, defaults);
+  }, [filters, defaults]);
 
-  const setFilter = useCallback(
-    <K extends keyof T>(key: K, value: T[K]) => {
-      setFiltersState((prev) => {
-        const next = { ...prev, [key]: value };
-        writeUrlFilterParams(next, defaults);
-        return next;
-      });
-    },
-    [defaults],
-  );
+  const setFilters = useCallback((next: T) => {
+    pendingUrlSyncRef.current = true;
+    setFiltersState(next);
+  }, []);
+
+  const setFilter = useCallback(<K extends keyof T>(key: K, value: T[K]) => {
+    pendingUrlSyncRef.current = true;
+    setFiltersState((prev) => ({ ...prev, [key]: value }));
+  }, []);
 
   const resetFilters = useCallback(() => {
-    const clean = { ...defaults };
-    setFiltersState(clean);
-    writeUrlFilterParams(clean, defaults);
+    pendingUrlSyncRef.current = true;
+    setFiltersState({ ...defaults });
   }, [defaults]);
 
   return { filters, setFilter, setFilters, resetFilters };

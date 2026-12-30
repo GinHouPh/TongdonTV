@@ -287,6 +287,63 @@ void main() {
       expect(featured.url, featuredBackdrop);
     });
 
+    testWidgets(
+        'hero slider cards and subsequent slide backdrops use real artwork',
+        (tester) async {
+      const poster1 = 'https://image.tmdb.org/t/p/w500/p1.jpg';
+      const poster2 = 'https://image.tmdb.org/t/p/w500/p2.jpg';
+      const backdrop1 = 'https://image.tmdb.org/t/p/w1280/b1.jpg';
+      const backdrop2 = 'https://image.tmdb.org/t/p/w1280/b2.jpg';
+      final section = ExperienceSectionDto(
+        id: 's-hero',
+        type: 'main_banner',
+        title: 'Featured Hero',
+        items: [
+          _title('t1', 'First Movie'),
+          _title('t2', 'Second Movie'),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DesktopArtworkScope(
+                artworkBySlug: const {
+                  'slug-t1': DesktopArtwork(
+                    posterUrl: poster1,
+                    backdropUrl: backdrop1,
+                  ),
+                  'slug-t2': DesktopArtwork(
+                    posterUrl: poster2,
+                    backdropUrl: backdrop2,
+                  ),
+                },
+                child: DesktopExperienceRenderer(sections: [section]),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card1 = tester.widget<Image>(
+        find.byKey(const ValueKey('desktop-hero-slider-artwork-s-hero-t1')),
+      );
+      final card2 = tester.widget<Image>(
+        find.byKey(const ValueKey('desktop-hero-slider-artwork-s-hero-t2')),
+      );
+      expect((card1.image as NetworkImage).url, poster1);
+      expect((card2.image as NetworkImage).url, poster2);
+
+      // Advance to the second slide and verify its backdrop uses real artwork.
+      await tester.tap(find.byKey(const ValueKey('desktop-hero-next-s-hero')));
+      await tester.pumpAndSettle();
+      final slide2Backdrop = tester.widget<Image>(
+        find.byKey(const ValueKey('desktop-hero-artwork-s-hero')),
+      );
+      expect((slide2Backdrop.image as NetworkImage).url, backdrop2);
+    });
+
     testWidgets('title detail banner and cast use real artwork when available',
         (tester) async {
       const backdrop = 'https://image.tmdb.org/t/p/w1280/backdrop.jpg';

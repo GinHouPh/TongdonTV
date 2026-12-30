@@ -263,7 +263,7 @@ export function AdminShell({
     }
   }
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [subSidebarOpen, setSubSidebarOpen] = useState(true);
   const [dockOverrideId, setDockOverrideId] = useState<string | null>(null);
   const [selectedLevel3Id, setSelectedLevel3Id] = useState<string | null>(null);
@@ -460,6 +460,7 @@ export function AdminShell({
               <Link
                 key={item.id}
                 href={item.href}
+                aria-label={sidebarCollapsed ? item.label : undefined}
                 aria-current={isItemActive ? "page" : undefined}
                 className="admin-sidebar-link"
                 data-active={isItemActive ? "true" : "false"}
@@ -480,7 +481,13 @@ export function AdminShell({
                     ) : null}
                   </>
                 ) : (
-                  <span className="sr-only">{item.label}</span>
+                  <span
+                    className="admin-notch-float-label"
+                    aria-hidden="true"
+                    data-active={isItemActive ? "true" : "false"}
+                  >
+                    {item.label}
+                  </span>
                 )}
               </Link>
             );
@@ -501,20 +508,26 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Level 3: Full-Height Twin Sub-Sidebar directly after Main Sidebar */}
+      {/* Level 3: Stacked Liquid Notch Sub-Sidebar just below Main Sidebar */}
       {showSubSidebar ? (
-        <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
+        <aside
+          aria-label="Level 3 sub-sidebar"
+          className="admin-subsidebar"
+          data-collapsed={sidebarCollapsed ? "true" : "false"}
+        >
           <div className="admin-subsidebar-head">
-            <div>
-              <p className="admin-subsidebar-title">{activeLevel2.label}</p>
-            </div>
+            {!sidebarCollapsed ? (
+              <div>
+                <p className="admin-subsidebar-title">{activeLevel2.label}</p>
+              </div>
+            ) : null}
             <button
               type="button"
               className="admin-close-btn"
               aria-label="Close sub-sidebar"
               title="Close sub-sidebar"
               data-hint="Close sub-sidebar"
-              data-hint-pos="bottom"
+              data-hint-pos="right"
               onClick={() => setSubSidebarOpen(false)}
             >
               ×
@@ -528,14 +541,26 @@ export function AdminShell({
                 <Link
                   key={item.id}
                   href={item.href}
+                  aria-label={sidebarCollapsed ? item.label : undefined}
                   className="admin-subsidebar-item"
                   data-active={isL3Active ? "true" : "false"}
+                  title={sidebarCollapsed ? item.label : undefined}
                   onClick={() => handleSelectLevel3(item)}
                 >
                   <span className="admin-subsidebar-item-icon" aria-hidden="true">
                     <AdminIcon name={l3Icon} />
                   </span>
-                  <span className="admin-subsidebar-item-title">{item.label}</span>
+                  {!sidebarCollapsed ? (
+                    <span className="admin-subsidebar-item-title">{item.label}</span>
+                  ) : (
+                    <span
+                      className="admin-notch-float-label"
+                      aria-hidden="true"
+                      data-active={isL3Active ? "true" : "false"}
+                    >
+                      {item.label}
+                    </span>
+                  )}
                 </Link>
               );
             })}

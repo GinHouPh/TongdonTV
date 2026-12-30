@@ -359,6 +359,9 @@ class ExperienceSectionDto {
     this.persons = const [],
     this.showRankNumbers,
     this.autoForSignedIn,
+    this.showViewAll,
+    this.viewAllLabel,
+    this.viewAllHref,
     this.maxItems,
     this.displayMode,
     this.headline,
@@ -383,6 +386,9 @@ class ExperienceSectionDto {
   final List<ExperienceSectionPersonDto> persons;
   final bool? showRankNumbers;
   final bool? autoForSignedIn;
+  final bool? showViewAll;
+  final String? viewAllLabel;
+  final String? viewAllHref;
   final int? maxItems;
   final String? displayMode;
   final String? headline;
@@ -410,6 +416,9 @@ class ExperienceSectionDto {
             .toList(),
         showRankNumbers: json['showRankNumbers'] as bool?,
         autoForSignedIn: json['autoForSignedIn'] as bool?,
+        showViewAll: json['showViewAll'] as bool?,
+        viewAllLabel: json['viewAllLabel'] as String?,
+        viewAllHref: json['viewAllHref'] as String?,
         maxItems: (json['maxItems'] as num?)?.toInt(),
         displayMode: json['displayMode'] as String?,
         headline: json['headline'] as String?,

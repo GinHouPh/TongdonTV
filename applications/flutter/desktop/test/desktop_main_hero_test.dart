@@ -390,5 +390,44 @@ void main() {
               matching: find.byType(CustomPaint)),
           findsOneWidget);
     });
+
+    testWidgets(
+        'wires layoutVariant (split_card, vertical_switcher), genre+tag merge, and persons maxItems',
+        (tester) async {
+      final splitHero = ExperienceSectionDto(
+        id: 's-split',
+        type: 'main_banner',
+        title: 'Split Hero',
+        layoutVariant: 'split_card',
+        items: [_title('t1', 'Split Title')],
+      );
+      final genreTag = ExperienceSectionDto(
+        id: 's-gt',
+        type: 'genre_tag_widget',
+        title: 'Browse',
+        genres: const ['Action'],
+        tags: const ['Trending'],
+        items: const [],
+      );
+      final persons = ExperienceSectionDto(
+        id: 's-persons',
+        type: 'persons_card_rail',
+        title: 'Cast',
+        maxItems: 1,
+        persons: const [
+          ExperienceSectionPersonDto(name: 'Person One', role: 'Director'),
+          ExperienceSectionPersonDto(name: 'Person Two', role: 'Actor'),
+        ],
+        items: const [],
+      );
+      await _pumpHero(tester, [splitHero, genreTag, persons]);
+
+      expect(find.byKey(const ValueKey('desktop-card-s-split-split-t1')),
+          findsOneWidget);
+      expect(find.text('Action'), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('Person One'), findsOneWidget);
+      expect(find.text('Person Two'), findsNothing);
+    });
   });
 }
