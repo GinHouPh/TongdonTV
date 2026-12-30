@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_desktop/src/desktop_artwork.dart';
 import 'package:tongdon_desktop/src/desktop_renderer.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
@@ -197,7 +198,8 @@ void main() {
       final networkImage = find.descendant(
         of: find.byKey(const ValueKey('desktop-hero-s-hero')),
         matching: find
-            .byWidgetPredicate((w) => w is Image && w.image is NetworkImage),
+            .byWidgetPredicate(
+                (w) => w is Image && w.image is CachedMediaImageProvider),
       );
       expect(networkImage, findsOneWidget);
     });

@@ -1119,6 +1119,33 @@ Recommended: A - preserves intentional platform-specific overrides while fixing 
 Decision: Human project owner reported the sync bug on 2026-12-30; Option A applied as the minimal fix.
 Outcome: Implemented under `TASK-125`.
 
+## CR-053: Offline Media Asset Caching Across All Clients (`TASK-126`–`TASK-129`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20261230-105052   Date: 2026-12-30   Raised from: human ("Offline caching of Media files for all Clients: Lets implement offline caching of downloaded media files such as backdrops, posters images etc")
+Decisions confirmed by human owner 2026-12-30:
+- Scope: All clients — Flutter Mobile & Desktop, Consumer Web & Admin Web, Android TV & LG webOS.
+- Flutter architecture: Custom Dio + disk LRU cache in shared Flutter packages (`tongdon_networking` / `tongdon_design_system`), working uniformly across Android, iOS, Windows, macOS, and Linux without SQLite FFI.
+- Eviction & revalidation policy: Bounded LRU disk cache (250 MB Flutter, 500 entries Web SW, 100 MB Android TV, 250 entries webOS) with ETag / stale-while-revalidate when online and offline fallback from cached media.
+Change:
+1. `TASK-126`: Implement shared `MediaCacheManager` (Dio + SHA-256 disk store + bounded 250 MB LRU eviction + ETag/`If-None-Match` revalidation + offline fallback) in `packages/flutter/networking` and `CachedMediaImage` / `CachedMediaImageProvider` in `packages/flutter/design_system`.
+2. `TASK-127`: Replace `Image.network` / `NetworkImage` artwork calls (posters, backdrops, thumbnails, logos, avatars) in `applications/flutter/mobile` and `applications/flutter/desktop` with `CachedMediaImage` / `CachedMediaImageProvider`.
+3. `TASK-128`: Add Service Worker media cache (`/media-cache-sw.js`) with bounded 500-entry LRU/FIFO `CacheStorage` eviction and stale-while-revalidate / offline fallback for `applications/web/frontend` and `applications/web/admin`, plus registration and cache helper utilities in `packages/react/design_system`.
+4. `TASK-129`: Add bounded 100 MB Coil disk cache configuration (`MediaImageCache.kt`) in `applications/tv/android-tv` and bounded 250-entry `MediaCache` helper in `applications/tv/webos/webos-client.mjs` with unit tests.
+Why: Previously, Flutter clients used in-memory-only `Image.network`/`NetworkImage`, Web clients had no Service Worker cache for artwork, and TV clients had no offline media cache layer, causing posters and backdrops to fail or re-download when offline or restarting.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-006, US-001, NFR-PERF-001
+  Slices and tasks: Adds `TASK-126`–`TASK-129`
+  Contracts and ADRs: Client-side media caching only; zero backend, API, OpenAPI, or DB schema changes; preserves `A-004` (offline DRM video downloads remain out of scope)
+  Tests: Flutter unit/widget tests (`tongdon_networking`, `tongdon_design_system`, `mobile`, `desktop`), Web Vitest tests (`packages/react/design_system`, `frontend`, `admin`), Android TV JUnit (`TvAppHardeningTest.kt`), and webOS Node tests (`webos-client.test.mjs`)
+  Effort / schedule / risk: ~4–6h across 4 tasks, low risk
+Options: A (All clients with shared Flutter Dio disk LRU + Web SW CacheStorage + Android TV Coil + webOS CacheStorage) | B (Flutter + Consumer Web only) | C (Flutter only)
+Recommended: A
+Decision: Human project owner approved Option A (All clients, Custom Dio + disk LRU, bounded LRU + ETag/stale-while-revalidate + offline fallback) on 2026-12-30.
+Outcome: Approved; implementing `TASK-126`–`TASK-129`.
+
+
 
 
 

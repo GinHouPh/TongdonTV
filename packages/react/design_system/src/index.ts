@@ -56,3 +56,12 @@ export {
   type StudioThemeMode,
   type ThemeSwatch,
 } from "./theme-engine.js";
+export {
+  clearMediaCache,
+  getMediaCacheStats,
+  isMediaAssetRequest,
+  MEDIA_CACHE_MAX_ENTRIES,
+  MEDIA_CACHE_NAME,
+  registerMediaCacheServiceWorker,
+  type MediaCacheStats,
+} from "./media-cache.js";

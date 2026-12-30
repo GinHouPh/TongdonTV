@@ -1371,7 +1371,7 @@ class _LoginStageBackdrop extends StatelessWidget {
             ),
           ),
           if (remote != null)
-            Image.network(
+            CachedMediaImage(
               remote,
               key: const Key('desktop-login-background-remote'),
               fit: BoxFit.cover,
@@ -1610,7 +1610,7 @@ class _LoginMovieCard extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (remote != null)
-                        Image.network(
+                        CachedMediaImage(
                           remote,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => _cardFallback(asset),

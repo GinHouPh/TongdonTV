@@ -210,3 +210,86 @@ export function createWebOsTvAppController({
     },
   };
 }
+
+/**
+ * Bounded LRU/FIFO media cache for LG webOS posters, backdrops, and thumbnails.
+ * Uses CacheStorage when available on webOS Chromium and falls back to an
+ * in-memory bounded Map for headless/Node environments.
+ */
+export function createWebOsMediaCache({
+  cacheName = "tongdon-webos-media-v1",
+  maxEntries = 250,
+  fetchImpl = globalThis.fetch,
+  cachesImpl = globalThis.caches,
+} = {}) {
+  const memoryFallback = new Map();
+
+  function touchMemory(url, response) {
+    if (memoryFallback.has(url)) {
+      memoryFallback.delete(url);
+    }
+    memoryFallback.set(url, response);
+    while (memoryFallback.size > maxEntries) {
+      const oldestKey = memoryFallback.keys().next().value;
+      memoryFallback.delete(oldestKey);
+    }
+  }
+
+  return {
+    cacheName,
+    maxEntries,
+
+    async get(url) {
+      if (!url || typeof url !== "string") return null;
+
+      if (cachesImpl && typeof cachesImpl.open === "function") {
+        const cache = await cachesImpl.open(cacheName);
+        const cached = await cache.match(url);
+        try {
+          const networkRes = await fetchImpl(url);
+          if (networkRes && networkRes.ok) {
+            await cache.put(url, networkRes.clone());
+            const keys = await cache.keys();
+            const excess = keys.length - maxEntries;
+            for (let i = 0; i < excess; i += 1) {
+              await cache.delete(keys[i]);
+            }
+            return networkRes;
+          }
+        } catch {
+          if (cached) return cached;
+          return null;
+        }
+        return cached ?? null;
+      }
+
+      const cachedMem = memoryFallback.get(url) ?? null;
+      try {
+        const networkRes = await fetchImpl(url);
+        if (networkRes && networkRes.ok) {
+          touchMemory(url, networkRes.clone ? networkRes.clone() : networkRes);
+          return networkRes;
+        }
+      } catch {
+        if (cachedMem) {
+          touchMemory(url, cachedMem);
+          return cachedMem;
+        }
+        return null;
+      }
+      return cachedMem;
+    },
+
+    async clear() {
+      memoryFallback.clear();
+      if (cachesImpl && typeof cachesImpl.delete === "function") {
+        return cachesImpl.delete(cacheName);
+      }
+      return true;
+    },
+
+    size() {
+      return memoryFallback.size;
+    },
+  };
+}

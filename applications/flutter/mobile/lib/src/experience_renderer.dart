@@ -114,7 +114,7 @@ class _ExperienceSectionRenderer extends StatelessWidget {
           image: artwork == null || artwork.isEmpty
               ? null
               : DecorationImage(
-                  image: NetworkImage(artwork),
+                  image: CachedMediaImageProvider(artwork),
                   fit: BoxFit.cover,
                   onError: (_, __) {},
                   colorFilter: ColorFilter.mode(
@@ -306,7 +306,7 @@ class _ExperienceSectionRenderer extends StatelessWidget {
                       foregroundImage:
                           person.avatarUrl == null || person.avatarUrl!.isEmpty
                               ? null
-                              : NetworkImage(person.avatarUrl!),
+                              : CachedMediaImageProvider(person.avatarUrl!),
                       child: Text(_initials(person.name)),
                     ),
                     const SizedBox(height: TongdonDesignTokens.space1),

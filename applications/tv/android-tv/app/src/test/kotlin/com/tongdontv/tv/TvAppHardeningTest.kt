@@ -58,4 +58,13 @@ class TvAppHardeningTest {
         val sandboxCap = Media3SandboxDrmAdapter.resolveCapabilities(widevineSupported = false)
         assertEquals("clear-mediamtx-sandbox", sandboxCap.drmMode)
     }
+
+    @Test
+    fun mediaImageCachePolicyConfigures100MbDiskQuota() {
+        val policy = MediaImageCache.defaultPolicy
+        assertEquals(100L * 1024L * 1024L, policy.maxDiskBytes)
+        assertEquals("media_cache", policy.directoryName)
+        val resolved = MediaImageCache.resolveDiskCacheDir(java.io.File("/tmp/tv"), policy)
+        assertEquals("media_cache", resolved.name)
+    }
 }
