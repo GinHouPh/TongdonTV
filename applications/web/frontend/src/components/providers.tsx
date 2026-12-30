@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { initStudioTheme, registerMediaCacheServiceWorker } from "@tongdontv/react-design-system";
+import { DesktopArtworkProvider } from "@/components/desktop-artwork-provider";
 import { subscribeCrossTabSignOut } from "@/lib/cross-tab-auth";
 import { useSessionStore } from "@/stores/session-store";
 
@@ -31,5 +32,9 @@ export function Providers({ children }: { children: ReactNode }): JSX.Element {
     });
   }, [queryClient]);
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <DesktopArtworkProvider>{children}</DesktopArtworkProvider>
+    </QueryClientProvider>
+  );
 }

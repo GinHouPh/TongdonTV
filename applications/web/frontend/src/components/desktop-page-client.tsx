@@ -222,20 +222,6 @@ export function DesktopPageClient({ rawSlug, region }: DesktopPageClientProps): 
           </div>
         ) : null}
 
-        {!linked && authoredSections.length === 0 && legacyRails.length > 0 ? (
-          <div style={{ padding: "0 32px", display: "grid", gap: "20px" }}>
-            {legacyRails.map((rail) => (
-              <MediaRail
-                key={rail.id}
-                title={rail.title}
-                state="populated"
-                items={rail.items}
-                renderItem={(title) => <TitleCard key={title.id} title={title} />}
-              />
-            ))}
-          </div>
-        ) : null}
-
         {!linked && catalog.length > 0 ? (
           <section style={{ padding: "0 32px 32px", display: "grid", gap: "14px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
