@@ -17,6 +17,7 @@ import type {
 import { Button, Card, Input, MainCardSlider, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import {
+  AdminIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   DragHandleIcon,
@@ -57,8 +58,9 @@ const TOOLBOX_CATEGORIES: readonly WidgetCategory[] = [
   "TV Shows & Resume",
 ];
 
-/** Page-chip icons: known slugs get a page-type glyph, custom pages fall back to a document glyph. */
+/** Page-chip icons: known slugs match their AdminIcon identity, custom pages fall back to a clean page glyph. */
 function PageTabIcon({ slug }: { slug: string }): JSX.Element {
+  const normalized = slug.trim().toLowerCase();
   const common = {
     width: 18,
     height: 18,
@@ -70,7 +72,7 @@ function PageTabIcon({ slug }: { slug: string }): JSX.Element {
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
   };
-  if (slug === "home") {
+  if (normalized === "home" || normalized === "mix") {
     return (
       <svg {...common}>
         <path d="M3 10.5L12 3L21 10.5" />
@@ -79,45 +81,22 @@ function PageTabIcon({ slug }: { slug: string }): JSX.Element {
       </svg>
     );
   }
-  if (slug === "movies") {
-    return (
-      <svg {...common}>
-        <rect x="3" y="4" width="18" height="16" rx="2.5" />
-        <path d="M3 9H21M3 15H21M8 4V20M16 4V20" />
-      </svg>
-    );
-  }
-  if (slug === "tv-shows" || slug === "series") {
-    return (
-      <svg {...common}>
-        <rect x="3" y="7" width="18" height="13" rx="2" />
-        <path d="M8 3L12 7L16 3" />
-        <path d="M10.5 11L15 13.5L10.5 16V11Z" />
-      </svg>
-    );
-  }
-  if (slug === "videos") {
-    return (
-      <svg {...common}>
-        <rect x="3" y="5" width="18" height="14" rx="3" />
-        <path d="M10 9.5L15.5 12L10 14.5V9.5Z" />
-      </svg>
-    );
-  }
-  if (slug === "live-tv") {
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="2.2" />
-        <path d="M7.8 16.2A6 6 0 0 1 7.8 7.8M16.2 7.8A6 6 0 0 1 16.2 16.2M4.9 19.1A10 10 0 0 1 4.9 4.9M19.1 4.9A10 10 0 0 1 19.1 19.1" />
-      </svg>
-    );
-  }
+  if (normalized === "movies" || normalized === "movie") return <AdminIcon name="movies" />;
+  if (normalized === "tv-shows" || normalized === "series" || normalized === "tv") return <AdminIcon name="tv" />;
+  if (normalized === "videos" || normalized === "video") return <AdminIcon name="videos" />;
+  if (normalized === "live-tv" || normalized === "live") return <AdminIcon name="live" />;
+  if (normalized === "shorts" || normalized === "short") return <AdminIcon name="shorts" />;
+  if (normalized === "persons" || normalized === "person" || normalized === "cast") return <AdminIcon name="persons" />;
+  if (normalized === "collections" || normalized === "collection") return <AdminIcon name="collections" />;
+  if (normalized === "genres" || normalized === "genre") return <AdminIcon name="genres" />;
+  if (normalized === "tags" || normalized === "tag") return <AdminIcon name="tags" />;
+  if (normalized === "categories" || normalized === "category") return <AdminIcon name="categories" />;
+  if (normalized === "search" || normalized === "discover") return <AdminIcon name="discovery" />;
   return (
     <svg {...common}>
-      <path d="M6 2.5H15L19 6.5V21.5H6V2.5Z" />
-      <path d="M14.5 2.5V7H19" />
-      <circle cx="12.5" cy="14" r="2.6" />
-      <path d="M9.8 18.6c.7-1.4 1.6-2 2.7-2s2 .6 2.7 2" />
+      <path d="M6 3H14.5L19 7.5V21H6V3Z" />
+      <path d="M14.5 3V7.5H19" />
+      <path d="M9.5 12H15.5M9.5 16H13.5" />
     </svg>
   );
 }
