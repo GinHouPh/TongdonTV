@@ -2236,6 +2236,23 @@
 **Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
+### TASK-124: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`CR-051`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Align `applications/web/admin` CSS tokens, radii, button/input heights, and layout rules with `contracts/design_system.md` (`CR-023`/`CR-045`) and fix all toolbar, header, studio-pane, and tooltip overflows.
+**Depends on:** TASK-114
+**Required capabilities:** react, css, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-051`)
+**Context pack:** `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/tests/admin-cr045-spacing.test.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-124.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Admin Vitest tests (`admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts`) verifying studio token/radius alignment, unified button/control heights, toolbar/header wrap behavior, viewport-locked studio dock clearance, and tooltip edge safety.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr051-design-audit.test.ts tests/admin-cr045-spacing.test.ts && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Admin design-audit & spacing tests, typecheck, lint, and build pass and `TASK-124.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
 ### TASK-125: Fix App Experience resolver so newer Admin `all`-platform pages are not shadowed by stale exact-platform rows (`CR-052`)
 **Slice:** S-010   **Lane:** backend-api   **Complexity:** S
 **Governs:** CAP-006 - US-008 - DR-002
@@ -2252,6 +2269,23 @@
 **Verification target:** `pnpm --filter @tongdontv/api test -- src/modules/content/content.test.ts`, `pnpm --filter @tongdontv/api typecheck`, and `pnpm --filter @tongdontv/api lint` exit 0; `specs.sh check` clean; `specs.sh scope TASK-125` OK.
 **Done when:** Regression tests and API checks pass, `.specs/state/completed/TASK-125.md` records evidence, and live `platform=desktop&pageSlug=movies` returns the newer `all` page (or DB/query proof recorded).
 **Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-130: Unique Identity Icons Across Admin Navigation & Widget Studio (`CR-055`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Ensure every Admin navigation item and Widget Studio widget type with a distinct identity label renders a unique, semantically accurate SVG icon.
+**Depends on:** TASK-124
+**Required capabilities:** react, svg, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-055`)
+**Context pack:** `applications/web/admin/src/components/admin-icons.tsx`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/app/experience/studio/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-130.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2/Level-3 icon assignments.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Icon uniqueness test, typecheck, lint, and build pass and `TASK-130.md` evidence is recorded.
+**Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
 
 

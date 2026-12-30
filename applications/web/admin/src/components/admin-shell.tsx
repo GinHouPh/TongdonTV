@@ -39,19 +39,132 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
-function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
+const LEVEL2_ICON_BY_ID: Record<string, AdminIconName> = {
+  // Dashboard
+  "dash-overview": "dashboard",
+  "dash-business": "finance",
+  "dash-streaming": "reports",
+  // Content Studio
+  "cnt-movies": "movies",
+  "cnt-tv": "tv",
+  "cnt-live": "live",
+  "cnt-videos": "videos",
+  "cnt-shorts": "shorts",
+  "cnt-import": "import",
+  "cnt-person": "persons",
+  "cnt-assets": "assets",
+  "cnt-publishing": "publishing",
+  // App Experience
+  "exp-builder": "builder",
+  "exp-nav": "navigation",
+  "exp-themes": "appearance",
+  "exp-fonts": "fonts",
+  // Streaming Infra
+  "inf-jobs": "jobs",
+  "inf-providers": "providers",
+  "inf-health": "health",
+  // Customers
+  "cus-lookup": "customers",
+  "cus-support": "support",
+  // Subscriptions
+  "sub-active": "entitlements",
+  "sub-plans": "subscriptions",
+  "sub-entitlements": "entitlements",
+  // Finance
+  "fin-refunds": "finance",
+  "fin-invoices": "invoices",
+  // Rights & Geo
+  "rgt-geo": "geo",
+  "rgt-licensing": "licensing",
+  // Administration
+  "adm-users": "admin",
+  "adm-rbac": "rbac",
+  "adm-security": "security",
+  "adm-audit": "audit",
+  // Live Streaming
+  "liv-dashboard": "live",
+  "liv-epg": "epg",
+  // Monetization
+  "mon-models": "monetization",
+  "mon-ads": "ads",
+  // Marketing
+  "mkt-campaigns": "marketing",
+  "mkt-comms": "notifications",
+  // Discovery
+  "dsc-search": "discovery",
+  "dsc-moderation": "moderation",
+  // Reports & BI
+  "rep-standard": "reports",
+  "rep-custom": "custom_reports",
+  // System Settings
+  "sys-general": "settings",
+  "sys-ops": "backups",
+};
+
+export function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
+  if (LEVEL2_ICON_BY_ID[itemId]) return LEVEL2_ICON_BY_ID[itemId]!;
   if (itemId.includes("business") || itemId.includes("invoices") || itemId.includes("fin")) return "finance";
   if (itemId.includes("streaming") || itemId.includes("rep")) return "reports";
   if (itemId.includes("collections")) return "discovery";
-  if (itemId.includes("assets") || itemId.includes("library")) return "content";
+  if (itemId.includes("assets") || itemId.includes("library")) return "assets";
   if (itemId.includes("jobs") || itemId.includes("health")) return "infra";
   if (itemId.includes("providers") || itemId.includes("general") || itemId.includes("ops")) return "settings";
   if (itemId.includes("users") || itemId.includes("admins")) return "admin";
   if (itemId.includes("rbac") || itemId.includes("security") || itemId.includes("rgt")) return "rights";
-  if (itemId.includes("audit")) return "reports";
+  if (itemId.includes("audit")) return "audit";
   if (itemId.includes("exp")) return "experience";
   if (itemId.includes("sub")) return "subscriptions";
   if (itemId.includes("cus")) return "customers";
+  return fallback;
+}
+
+export function getLevel3Icon(item: Level3NavItem, fallback: AdminIconName): AdminIconName {
+  const id = item.id.toLowerCase();
+  const label = item.label.toLowerCase();
+  if (id.endsWith("-collections") || label === "collections") return "collections";
+  if (id.endsWith("-genres") || label === "genres") return "genres";
+  if (id.endsWith("-tags") || label === "tags" || label === "tag") return "tags";
+  if (id.endsWith("-categories") || label === "category" || label === "categories") return "categories";
+  if (id.endsWith("-create") || id.endsWith("-hierarchy") || id.endsWith("-channels") || label.startsWith("create ")) {
+    return "create_draft";
+  }
+  if (id.endsWith("-seasons") || label === "seasons") return "seasons";
+  if (id.endsWith("-episodes") || label === "episodes") return "episodes";
+  if (id.endsWith("-schedule") || label.includes("epg")) return "epg";
+  if (id === "cnt-imp-movies") return "movies";
+  if (id === "cnt-imp-tv") return "tv";
+  if (id === "cnt-imp-live") return "live";
+  if (id === "cnt-imp-videos") return "videos";
+  if (id === "cnt-imp-shorts") return "shorts";
+  if (id === "cnt-pub-review") return "review";
+  if (id === "cnt-pub-approve") return "approve";
+  if (id === "cnt-pub-published") return "published";
+  if (id === "cnt-ast-status") return "jobs";
+  if (id.endsWith("-list") || id.endsWith("-overview")) return fallback;
+  const key = `${id} ${label}`;
+  if (key.includes("health")) return "health";
+  if (key.includes("job")) return "jobs";
+  if (key.includes("revenue") || key.includes("invoice") || key.includes("fin")) return "finance";
+  if (key.includes("csv") || key.includes("report") || key.includes("kpi")) return "reports";
+  if (key.includes("audit")) return "audit";
+  if (key.includes("telemetry") || key.includes("session")) return "live";
+  if (key.includes("logo") || key.includes("style")) return "appearance";
+  if (key.includes("footer")) return "builder";
+  if (key.includes("menu")) return "categories";
+  if (key.includes("history") || key.includes("rollback")) return "audit";
+  if (key.includes("preview")) return "review";
+  if (key.includes("studio") || key.includes("builder")) return "builder";
+  if (key.includes("page")) return "navigation";
+  if (key.includes("theme") || key.includes("appearance")) return "appearance";
+  if (key.includes("font")) return "fonts";
+  if (key.includes("sub") || key.includes("plan")) return "subscriptions";
+  if (key.includes("customer") || key.includes("user") || key.includes("person")) return "persons";
+  if (key.includes("admin") || key.includes("operator") || key.includes("role")) return "admin";
+  if (key.includes("rbac")) return "rbac";
+  if (key.includes("security")) return "security";
+  if (key.includes("geo") || key.includes("right")) return "geo";
+  if (key.includes("provider")) return "providers";
+  if (key.includes("setting") || key.includes("config")) return "settings";
   return fallback;
 }
 
@@ -410,6 +523,7 @@ export function AdminShell({
           <nav aria-label="Section sub-navigation" className="admin-subsidebar-nav">
             {activeLevel2.level3.map((item) => {
               const isL3Active = activeLevel3?.id === item.id;
+              const l3Icon = getLevel3Icon(item, getLevel2Icon(activeLevel2.id, activeDock.icon));
               return (
                 <Link
                   key={item.id}
@@ -418,6 +532,9 @@ export function AdminShell({
                   data-active={isL3Active ? "true" : "false"}
                   onClick={() => handleSelectLevel3(item)}
                 >
+                  <span className="admin-subsidebar-item-icon" aria-hidden="true">
+                    <AdminIcon name={l3Icon} />
+                  </span>
                   <span className="admin-subsidebar-item-title">{item.label}</span>
                 </Link>
               );

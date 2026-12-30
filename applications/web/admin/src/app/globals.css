@@ -13,13 +13,17 @@
   --theme-ambient: var(--td-color-theme-ambient, rgba(225, 29, 72, 0.16));
   --theme-ambient-mid: var(--td-color-theme-ambient-mid, rgba(225, 29, 72, 0.06));
   --studio-radius-shell: var(--td-radius-studio-shell, 28px);
-  --studio-radius-card: var(--td-radius-studio-card, 20px);
+  --studio-radius-card: var(--td-radius-studio-shell, 28px);
+  --studio-radius-cover: var(--td-radius-studio-card, 20px);
   --studio-radius-control: var(--td-radius-studio-control, 12px);
   --studio-radius-pill: var(--td-radius-studio-pill, 9999px);
 
   --surface: var(--studio-surface, #121216);
   --surface-raised: var(--studio-surface-elevated, #17171d);
   --surface-elevated: #1e1e26;
+  --bg-elevated: var(--studio-surface-elevated, #17171d);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --shadow-dock: 0 18px 42px rgba(0, 0, 0, 0.55);
   --surface-badge: var(--studio-surface-elevated, #17171d);
   --surface-glass: var(--studio-glass-bg, rgba(13, 13, 17, 0.82));
   --surface-input-well: rgba(255, 255, 255, 0.04);
@@ -38,7 +42,7 @@
   --success: var(--td-color-semantic-dark-success, #34d399);
   --warning: var(--td-color-semantic-dark-warning, #fbbf24);
   --danger: var(--td-color-semantic-dark-danger, #fb7185);
-  --radius-cards: var(--studio-radius-card, 20px);
+  --radius-cards: var(--studio-radius-cover, 20px);
   --radius-largecards: var(--studio-radius-shell, 28px);
   --radius-buttons: var(--studio-radius-control, 12px);
   --radius-inputs: var(--studio-radius-control, 12px);
@@ -244,6 +248,17 @@ body {
   display: block;
   opacity: 1;
   transform: translateY(-50%) scale(1);
+}
+
+.admin-header-actions [data-hint]::after {
+  left: auto;
+  right: 0;
+  transform: translateX(0) scale(0.96);
+}
+
+.admin-header-actions [data-hint]:hover::after,
+.admin-header-actions [data-hint]:focus-visible::after {
+  transform: translateX(0) scale(1);
 }
 
 [data-tooltip]:not([data-active="true"])::after {
@@ -597,7 +612,6 @@ body {
   line-height: 1.15;
   text-transform: uppercase;
   flex-wrap: wrap;
-  overflow: hidden;
 }
 
 .admin-header-title {
@@ -643,7 +657,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 9px;
+  min-height: 32px;
+  padding: 4px 10px;
   border-radius: var(--radius-buttons, 0px);
   border: 1px solid var(--border);
   background: transparent;
@@ -684,7 +699,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  min-height: 32px;
+  padding: 6px 14px;
   border-radius: var(--studio-radius-control, 12px);
   background: linear-gradient(135deg, var(--theme-accent-soft, #ff2d55), var(--theme-accent, #e11d48));
   color: var(--on-theme-accent, #ffffff);
@@ -1004,8 +1020,9 @@ body {
   background: transparent;
   color: var(--text-body);
   cursor: pointer;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   transform-origin: left center;
   transition:
     background var(--duration-fast) var(--ease-cockpit),
@@ -1025,6 +1042,17 @@ body {
   border-color: var(--border);
   border-left: 2px solid var(--accent);
   color: var(--text);
+}
+
+.admin-subsidebar-item[data-active="true"] .admin-subsidebar-item-icon {
+  color: var(--accent-text);
+}
+
+.admin-subsidebar-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .admin-subsidebar-item-title {
@@ -2245,6 +2273,12 @@ dd {
   }
 }
 
+@media (max-width: 1360px) {
+  .admin-header-actions {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 1080px) {
   .admin-header,
   .admin-header-actions {
@@ -2948,10 +2982,10 @@ dd {
 }
 
 .admin-workspace .td-btn {
-  min-height: 28px;
-  padding: 4px 9px;
-  font-size: 11px;
-  letter-spacing: 0.1em;
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
 }
 
 .admin-workspace .td-field {
@@ -2967,8 +3001,8 @@ dd {
 .admin-workspace input:not([type="checkbox"]):not([type="radio"]):not(.admin-otp-digit),
 .admin-workspace select,
 .admin-workspace textarea {
-  min-height: 28px;
-  padding: 4px 8px;
+  min-height: 32px;
+  padding: 5px 10px;
   font-size: 12px;
 }
 
@@ -2993,12 +3027,14 @@ dd {
 }
 
 .admin-workspace .admin-tab {
-  padding: 5px 10px;
+  min-height: 32px;
+  padding: 5px 11px;
   font-size: 11px;
 }
 
 .admin-workspace .admin-header-chip-btn {
-  padding: 4px 8px;
+  min-height: 32px;
+  padding: 4px 10px;
   font-size: 11px;
 }
 
@@ -3127,10 +3163,10 @@ html[data-studio-mode="light"] .exp-dr002-badge {
 .admin-subsidebar-item { padding: 11px 14px; }
 .admin-sidebar-nav, .admin-subsidebar-nav { gap: 6px; padding-left: 2px; padding-right: 2px; }
 .admin-studio-toolbar { flex-wrap: wrap; align-items: center; }
-.admin-studio-toolbar .admin-toolbar-cluster { flex-wrap: nowrap; }
+.admin-studio-toolbar .admin-toolbar-cluster { flex-wrap: wrap; }
 .admin-icon-action {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 38px; height: 38px; flex: 0 0 auto; padding: 0;
+  width: 32px; height: 32px; flex: 0 0 auto; padding: 0;
   border: 1px solid var(--border); border-radius: var(--radius-buttons, 0px);
   background: transparent; color: var(--text-muted); cursor: pointer; text-decoration: none;
   transition: border-color var(--duration-fast) var(--ease-cockpit), color var(--duration-fast) var(--ease-cockpit), transform var(--duration-fast) var(--ease-cockpit);
@@ -3233,8 +3269,8 @@ html[data-studio-mode="light"] .exp-dr002-badge {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    height: calc(100vh - 58px);
-    height: calc(100dvh - 58px);
+    height: calc(100vh - 148px);
+    height: calc(100dvh - 148px);
     min-height: 0;
   }
   .exp-studio-page > * { flex: 0 0 auto; min-height: 0; }
@@ -3320,7 +3356,7 @@ html[data-studio-mode="light"] .exp-dr002-badge {
 .exp-studio-page .exp-core-page-tabs { flex: 1 1 auto; min-width: 0; }
 .exp-studio-page .exp-page-chip {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; padding: 0; flex: 0 0 auto;
+  width: 32px; height: 32px; padding: 0; flex: 0 0 auto;
 }
 .exp-studio-page .exp-studio-quicklinks { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -3638,8 +3674,8 @@ html[data-studio-mode="light"] .exp-dr002-badge {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    height: calc(100vh - 58px);
-    height: calc(100dvh - 58px);
+    height: calc(100vh - 148px);
+    height: calc(100dvh - 148px);
     min-height: 0;
     padding-bottom: 0;
   }
