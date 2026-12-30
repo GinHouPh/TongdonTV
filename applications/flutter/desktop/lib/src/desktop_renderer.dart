@@ -229,22 +229,74 @@ class _DesktopSection extends StatelessWidget {
     }
   }
 
-  Widget _title(BuildContext context, String text) {
+  Widget _title(
+    BuildContext context,
+    String text, {
+    bool showSeeMore = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(top: 30, bottom: 14),
       child: SizedBox(
         width: double.infinity,
-        child: Text(
-          text,
-          key: ValueKey('desktop-section-title-${section.id}'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: TongdonDesignTokens.headline,
-            fontSize: compact ? 20 : 24,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                text,
+                key: ValueKey('desktop-section-title-${section.id}'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TongdonDesignTokens.headline,
+                  fontSize: compact ? 20 : 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+            if (showSeeMore)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: TextButton(
+                    key: ValueKey('desktop-section-see-more-${section.id}'),
+                    onPressed: () => _openSeeMore(context),
+                    style: TextButton.styleFrom(
+                      foregroundColor: TongdonDesignTokens.body,
+                      overlayColor: accentColor.withValues(alpha: 0.18),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: TextStyle(
+                        fontSize: compact ? 12 : 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    child: const Text('See More'),
+                  ),
+                ),
+              ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _openSeeMore(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: TongdonDesignTokens.ink.withValues(alpha: 0.82),
+      builder: (dialogContext) => _DesktopSeeMoreDialog(
+        section: section,
+        accentColor: accentColor,
+        onTitleSelected: onTitleSelected,
       ),
     );
   }
@@ -263,6 +315,8 @@ class _DesktopSection extends StatelessWidget {
     double? posterWidth,
   }) {
     final items = _limitedItems;
+    // Card sliders offer the full section listing from the title bar.
+    final showSeeMore = section.items.isNotEmpty;
     final content = items.isEmpty
         ? const _DesktopEmptyMessage(message: 'No titles available yet.')
         : _DesktopCardRail(
@@ -277,12 +331,18 @@ class _DesktopSection extends StatelessWidget {
     if (landscape && section.type == 'main_card_slider') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [_title(context, section.title), content],
+        children: [
+          _title(context, section.title, showSeeMore: showSeeMore),
+          content,
+        ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [_title(context, section.title), content],
+      children: [
+        _title(context, section.title, showSeeMore: showSeeMore),
+        content,
+      ],
     );
   }
 
@@ -533,6 +593,126 @@ class _DesktopSection extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+
+/// Full listing of every title bound to a card slider section, opened from the
+/// "See More" action at the end of the section's title bar.
+class _DesktopSeeMoreDialog extends StatelessWidget {
+  const _DesktopSeeMoreDialog({
+    required this.section,
+    required this.accentColor,
+    this.onTitleSelected,
+  });
+
+  final ExperienceSectionDto section;
+  final Color accentColor;
+  final ValueChanged<TitleSummaryDto>? onTitleSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = section.items;
+    final landscape = section.cardStyle == 'landscape_16_9' ||
+        section.type == 'main_card_slider' ||
+        section.type == 'hero_carousel';
+    final ranked = section.type == 'top_ten_slider' ||
+        section.cardStyle == 'top_10_ranked';
+    final showRanks = ranked && section.showRankNumbers != false;
+    return Dialog(
+      key: ValueKey('desktop-see-more-${section.id}'),
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: TongdonDesignTokens.surfaceDarkCanvas,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: TongdonDesignTokens.line),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 1120,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 18, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      section.title,
+                      key: ValueKey('desktop-see-more-title-${section.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: TongdonDesignTokens.headline,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: ValueKey('desktop-see-more-close-${section.id}'),
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: TongdonDesignTokens.body,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: items.isEmpty
+                    ? const _DesktopEmptyMessage(
+                        message: 'No titles available yet.')
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.only(
+                            right: 8, top: 6, bottom: 6),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final targetWidth = landscape ? 288.0 : 176.0;
+                            final gap = landscape ? 18.0 : 16.0;
+                            final columns =
+                                (constraints.maxWidth / targetWidth).floor();
+                            final count = columns.clamp(1, 8);
+                            final width = ((constraints.maxWidth -
+                                        gap * (count - 1)) /
+                                    count)
+                                .clamp(132.0, landscape ? 320.0 : 208.0);
+                            return Wrap(
+                              spacing: gap,
+                              runSpacing: 22,
+                              children: [
+                                for (var i = 0; i < items.length; i++)
+                                  DesktopTitleCard(
+                                    sectionId: '${section.id}-see-more',
+                                    item: items[i],
+                                    width: width,
+                                    landscape: landscape,
+                                    rank: showRanks ? i + 1 : null,
+                                    accentColor: accentColor,
+                                    onTap: onTitleSelected == null
+                                        ? null
+                                        : () {
+                                            Navigator.of(context).pop();
+                                            onTitleSelected!(items[i]);
+                                          },
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

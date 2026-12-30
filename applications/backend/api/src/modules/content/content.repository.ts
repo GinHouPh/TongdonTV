@@ -994,7 +994,15 @@ export class InMemoryContentRepository implements ContentRepository {
       const statusMatch = includeDrafts ? true : e.status === "published";
       return pageMatch && platformMatch && statusMatch;
     });
+    // CR-052: a newer `all`-platform publish must not be shadowed by an older
+    // exact-platform row; exact platform only wins when it is at least as fresh.
+    // Mirrors the Postgres ORDER BY COALESCE(published_at, created_at) DESC.
+    const effectiveTime = (e: ExperienceConfigRecord) =>
+      (e.publishedAt ?? e.createdAt).getTime();
     candidates.sort((a, b) => {
+      const aTime = effectiveTime(a);
+      const bTime = effectiveTime(b);
+      if (aTime !== bTime) return bTime - aTime;
       const aExact = a.platform === platform ? 0 : 1;
       const bExact = b.platform === platform ? 0 : 1;
       if (aExact !== bExact) return aExact - bExact;
@@ -2103,7 +2111,10 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         FROM experience_configs
         WHERE page_slug = $2
           AND (platform = $1 OR platform = 'all') ${statusClause}
-        ORDER BY CASE WHEN platform = $1 THEN 0 ELSE 1 END, version DESC, published_at DESC NULLS LAST, created_at DESC
+        ORDER BY COALESCE(published_at, created_at) DESC,
+          CASE WHEN platform = $1 THEN 0 ELSE 1 END,
+          version DESC,
+          created_at DESC
         LIMIT 1
         `,
         [platform, pageSlug],

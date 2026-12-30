@@ -1100,6 +1100,7 @@ Recommended: A — works uniformly across all SDUI pages, title details, playlis
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
+<<<<<<< HEAD
 ## CR-051: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`TASK-124`)
 
 Status: approved
@@ -1122,28 +1123,46 @@ Recommended: A — resolves all uneven sizing and overflow issues consistently w
 Decision: Human project owner approved Option A on 2026-12-28.
 Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
 
-## CR-052: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-125`)
+## CR-052: Freshest platform page wins in App Experience resolver (`TASK-125`)
+
+Status: approved
+Class: technical
+Proposed by: builder/xx-20261229-034802   Date: 2026-12-30   Raised from: human ("The movie page seem to not sync with the admin page builder created pages")
+Change:
+1. Backend (`applications/backend/api/src/modules/content/content.repository.ts`): `getExperienceConfig` (both in-memory and Postgres implementations) ranks candidates (exact platform + `all`) by the most recent effective timestamp (`COALESCE(published_at, created_at)`) before the exact-platform tie-break, instead of always preferring an exact-platform row. Applies to public bootstrap/page reads (published only) and Admin Studio reads (drafts included), so a newer Admin Page Builder publish under `all` is no longer shadowed by older stale `web`/`desktop` starter rows, while an explicit platform-specific publish saved afterwards still overrides `all`. No API, DTO, schema, or OpenAPI change.
+Why: Local DB shows Movies published from Admin Widget Studio under `all` at v11 (2026-12-29) but Desktop bootstrap kept returning a stale `desktop` v1 placeholder (`Movies` rail, 0 items) from 2026-12-28 because exact platform was unconditionally preferred over `all`. CR-046's `all` platform targeting therefore did not sync with Desktop after earlier per-platform rows existed.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, DR-002
+  Slices and tasks: Adds `TASK-125`
+  Contracts and ADRs: no contract/OpenAPI/schema change; refines resolver ordering semantics referenced in TASK-115 context
+  Tests: backend API test: older exact-platform published page + newer `all` published page -> bootstrap and admin GET return the newer `all` page; newer exact publish afterwards still overrides `all`; in-memory and Postgres ordering aligned
+  Effort / schedule / risk: ~1h, low risk
+Options: A (rank exact + `all` candidates by latest publish/edit timestamp, exact tie-break) | B (always prefer exact platform - status quo bug) | C (delete platform-specific rows on `all` publish)
+Recommended: A - preserves intentional platform-specific overrides while fixing stale shadowing; B reproduces the bug; C destructively drops overrides/history.
+Decision: Human project owner reported the sync bug on 2026-12-30; Option A applied as the minimal fix.
+Outcome: Implemented under `TASK-125`.
+
+## CR-055: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-130`)
 
 Status: approved
 Class: technical
 Proposed by: builder/ag-20261228-091116   Date: 2026-12-30   Raised from: human request ("Fix all icons that are having the same icons but different identity labels")
 Change:
-1. Expand `AdminIconName` and `AdminIcon` in `applications/web/admin/src/components/admin-icons.tsx` so every distinct Level-2 module identity (`movies`, `tv`, `videos`, `shorts`, `import`, `persons`, `assets`, `publishing`, `builder`, `navigation`, `appearance`, `fonts`, `jobs`, `providers`, `health`, `support`, `entitlements`, `invoices`, `geo`, `licensing`, `rbac`, `security`, `audit`, `epg`, `ads`, `notifications`, `moderation`, `custom_reports`, `backups`, etc.) renders a unique SVG glyph.
-2. Update `getLevel2Icon` in `applications/web/admin/src/components/admin-shell.tsx` so every Level-2 item in `ADMIN_NAVIGATION_TREE` maps to its own distinct icon.
+1. Expand `AdminIconName` and `AdminIcon` in `applications/web/admin/src/components/admin-icons.tsx` so every distinct Level-2 and Level-3 module identity renders a unique SVG glyph.
+2. Export `getLevel2Icon` and `getLevel3Icon` in `applications/web/admin/src/components/admin-shell.tsx` so every Level-2 and Level-3 item in `ADMIN_NAVIGATION_TREE` maps to its own distinct icon.
 3. Update `WidgetThumbIcon` in `applications/web/admin/src/app/experience/studio/page.tsx` so distinct widget types (`collection_rail` vs `main_card_slider`, `vertical_thumbnail_banner` vs `persons_card_rail`, `category_filter_bar` vs `genre_tag_widget`, `tvshow_tab` vs `tvshow_season`, `continue_watching`, etc.) have unique glyphs.
-4. Add `applications/web/admin/tests/admin-cr052-unique-icons.test.ts` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2 icon resolution per module.
-Why: Previously `getLevel2Icon` fell back to the parent module icon for almost all Level-2 items (e.g., all 9 Content Studio items shared `"content"`, all 4 App Experience items shared `"experience"`), and several `WidgetThumbIcon` branches shared identical SVGs across distinct widget identities.
+4. Add `applications/web/admin/tests/admin-cr052-unique-icons.test.tsx` verifying unique `AdminIcon` SVG markup per `AdminIconName` and unique Level-2/Level-3 icon assignments.
+Why: Previously `getLevel2Icon` and `getLevel3Icon` fell back to shared icons for items with different identity labels, and several `WidgetThumbIcon` branches shared identical SVGs.
 Impact analysis:
   Requirements/stories: CAP-006, US-004, NFR-A11Y-001
-  Slices and tasks: Adds `TASK-125` (depends on `TASK-124`)
+  Slices and tasks: Adds `TASK-130` (depends on `TASK-124`)
   Contracts and ADRs: UI-only inside `applications/web/admin`; no API, OpenAPI, or DB contract changes
-  Tests: `admin-cr052-unique-icons.test.ts` + Admin typecheck/lint/build
+  Tests: `admin-cr052-unique-icons.test.tsx` + Admin typecheck/lint/build
   Effort / schedule / risk: ~0.5h, low risk
 Options: A (unique SVG per identity across AdminIcon and WidgetThumbIcon) | B (sidebar-only)
 Recommended: A — eliminates all duplicate icons across navigation and Widget Studio.
 Decision: Human project owner directed on 2026-12-30.
-Outcome: Applied (`TASK-125` completed in `agent/ag-20261228-091116`).
-
+Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
 
 
