@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -133,8 +133,12 @@ describe("@tongdontv/react-design-system CR-023 Crimson-Obsidian Studio & WCAG 2
     expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#3b82f6");
     expect(initStudioTheme().id).toBe("midnight-ocean");
 
-    const applied = applyStudioSwatch("royal-amethyst");
+    let applied!: ReturnType<typeof applyStudioSwatch>;
+    act(() => {
+      applied = applyStudioSwatch("royal-amethyst");
+    });
     expect(applied.accent).toBe("#9333ea");
+    expect(screen.getByRole("button", { name: "Royal Amethyst" })).toHaveAttribute("aria-pressed", "true");
 
     const css = fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8");
     expect(css).toContain("#e11d48");
@@ -152,7 +156,7 @@ describe("@tongdontv/react-design-system CR-023 Crimson-Obsidian Studio & WCAG 2
     expect(results.violations).toEqual([]);
   });
 
-  it("supports Dark/Light appearance toggle, white Pure Contrast auto-light activation, all 15 accents in Light mode, and 0 axe-core violations", async () => {
+  it("supports Dark/Light appearance toggle independently from all 15 color swatches (including black/white) and 0 axe-core violations", async () => {
     const { container } = render(
       <main className="studio-backdrop">
         <Card title="Appearance">
@@ -165,11 +169,21 @@ describe("@tongdontv/react-design-system CR-023 Crimson-Obsidian Studio & WCAG 2
     const modeTabs = screen.getByRole("tablist", { name: "Appearance mode" });
     expect(modeTabs).toBeInTheDocument();
 
-    // Clicking the white Pure Contrast swatch activates Light mode cleanly
+    // Clicking Pure Contrast (white) in Dark mode preserves Dark mode
     fireEvent.click(screen.getByRole("button", { name: "Pure Contrast" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("dark");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#f43f5e");
+
+    // Explicit Light mode toggle switches to Light mode and applies Pure Contrast light accent
+    fireEvent.click(screen.getByRole("tab", { name: "Light" }));
     expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
     expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#0f172a");
     expect(document.documentElement.style.getPropertyValue("--on-theme-accent")).toBe("#ffffff");
+
+    // Clicking Obsidian Noir (black) in Light mode preserves Light mode
+    fireEvent.click(screen.getByRole("button", { name: "Obsidian Noir" }));
+    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
+    expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#18181b");
 
     // Switching any vibrant theme inside Light mode preserves Light mode
     fireEvent.click(screen.getByRole("button", { name: "Emerald Spotlight" }));
@@ -180,10 +194,6 @@ describe("@tongdontv/react-design-system CR-023 Crimson-Obsidian Studio & WCAG 2
     fireEvent.click(screen.getByRole("tab", { name: "Dark" }));
     expect(document.documentElement.getAttribute("data-studio-mode")).toBe("dark");
     expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#10b981");
-
-    // Explicit Light mode toggle works on any active theme
-    fireEvent.click(screen.getByRole("tab", { name: "Light" }));
-    expect(document.documentElement.getAttribute("data-studio-mode")).toBe("light");
 
     const css = fs.readFileSync(path.resolve(import.meta.dirname, "styles.css"), "utf8");
     expect(css).toContain('html[data-studio-mode="light"]');

@@ -56,4 +56,13 @@ describe("CR-051 Admin Design Schema alignment, unified sizing & overflow fixes"
     expect(rightHint).toContain("right: 0");
     expect(rightHint).toContain("left: auto");
   });
+
+  it("keeps theme accent tint, on-accent foreground, light-mode sidebars, and wide popover responsive", () => {
+    const root = lastBlock(":root");
+    expect(root).toContain("--action-fg: var(--on-theme-accent, #ffffff)");
+    expect(root).toContain("--accent-tint: color-mix(in srgb, var(--theme-accent, #e11d48) 14%, transparent)");
+    expect(lastBlock(".admin-popover--wide")).toContain("min(320px, calc(100vw - 24px))");
+    const lightSidebar = lastBlock("html[data-studio-mode=\"light\"] .admin-sidebar,\nhtml[data-studio-mode=\"light\"] .admin-subsidebar");
+    expect(lightSidebar).toContain("rgba(255, 255, 255, 0.88)");
+  });
 });

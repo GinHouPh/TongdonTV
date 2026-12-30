@@ -289,10 +289,22 @@ export function AdminShell({
       if (event.key === "Escape") {
         setQuickJumpOpen(false);
         setNotificationsOpen(false);
+        setThemePickerOpen(false);
+      }
+    }
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && !target.closest(".admin-popover-anchor")) {
+        setNotificationsOpen(false);
+        setThemePickerOpen(false);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
   }, []);
 
   const visibleDockModules = useMemo<readonly Level1DockModule[]>(() => {

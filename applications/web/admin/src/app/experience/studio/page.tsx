@@ -279,6 +279,7 @@ export default function ExperienceStudioPage(): JSX.Element {
   const [widgetSearch, setWidgetSearch] = useState("");
   const [draggedWidgetType, setDraggedWidgetType] = useState<ExperienceSectionType | null>(null);
   const [draggedSectionIdx, setDraggedSectionIdx] = useState<number | null>(null);
+  const [edgeInsertIndex, setEdgeInsertIndex] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [dragOverAfter, setDragOverAfter] = useState(false);
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
@@ -1015,32 +1016,73 @@ export default function ExperienceStudioPage(): JSX.Element {
                       const dropBefore = isDropTarget && !dragOverAfter;
                       const dropAfter = isDropTarget && dragOverAfter;
                       return (
-                        <div
-                          key={section.id}
-                          draggable
-                          onDragStart={(e) => {
-                            e.stopPropagation();
-                            setDraggedWidgetType(null);
-                            setDraggedSectionIdx(index);
-                            setDragOverIdx(null);
-                            setDragOverAfter(false);
-                            if (e.dataTransfer) {
-                              e.dataTransfer.effectAllowed = "move";
-                              e.dataTransfer.setData(
-                                "application/x-tongdon-widget-index",
-                                String(index),
-                              );
-                              e.dataTransfer.setData("text/plain", section.id);
-                            }
-                          }}
-                          onDragEnd={() => resetDragState()}
-                          onDragOver={(e) => handleCardDragOver(e, index)}
-                          onDrop={(e) => {
-                            e.stopPropagation();
-                            handleCanvasDrop(e, index);
-                          }}
-                          className={`exp-section-card${isSelected ? " exp-section-card--selected" : ""}${isDragging ? " exp-stack-dragging" : ""}${dropBefore ? " exp-stack-drop-before" : ""}${dropAfter ? " exp-stack-drop-after" : ""}`}
-                        >
+                        <div key={section.id} style={{ display: "grid", gap: "8px" }}>
+                          {edgeInsertIndex === index ? (
+                            <div className="exp-edge-picker" data-testid="exp-edge-picker">
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <strong style={{ fontSize: "0.78rem" }}>Insert widget above #{index + 1}</strong>
+                                <button
+                                  type="button"
+                                  className="admin-header-chip-btn"
+                                  onClick={() => setEdgeInsertIndex(null)}
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              <div className="exp-edge-picker-grid">
+                                {WIDGET_TOOLBOX.map((w) => (
+                                  <button
+                                    key={w.type}
+                                    type="button"
+                                    className="exp-edge-picker-item"
+                                    onClick={() => {
+                                      addSection(w.type, index);
+                                      setEdgeInsertIndex(null);
+                                    }}
+                                  >
+                                    <span>+ {w.label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+                          <div
+                            draggable
+                            onDragStart={(e) => {
+                              e.stopPropagation();
+                              setDraggedWidgetType(null);
+                              setDraggedSectionIdx(index);
+                              setDragOverIdx(null);
+                              setDragOverAfter(false);
+                              if (e.dataTransfer) {
+                                e.dataTransfer.effectAllowed = "move";
+                                e.dataTransfer.setData(
+                                  "application/x-tongdon-widget-index",
+                                  String(index),
+                                );
+                                e.dataTransfer.setData("text/plain", section.id);
+                              }
+                            }}
+                            onDragEnd={() => resetDragState()}
+                            onDragOver={(e) => handleCardDragOver(e, index)}
+                            onDrop={(e) => {
+                              e.stopPropagation();
+                              handleCanvasDrop(e, index);
+                            }}
+                            className={`exp-section-card${isSelected ? " exp-section-card--selected" : ""}${isDragging ? " exp-stack-dragging" : ""}${dropBefore ? " exp-stack-drop-before" : ""}${dropAfter ? " exp-stack-drop-after" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              className="exp-edge-add-btn exp-edge-add-btn--top"
+                              aria-label={`Add widget above section ${index + 1}`}
+                              title="Add widget above"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEdgeInsertIndex((prev) => (prev === index ? null : index));
+                              }}
+                            >
+                              +
+                            </button>
                           <div className="exp-section-card-head">
                             <button
                               type="button"
@@ -1156,6 +1198,50 @@ export default function ExperienceStudioPage(): JSX.Element {
                                   ) : null}
                                 </span>
                               ))}
+                            </div>
+                          ) : null}
+                            <button
+                              type="button"
+                              className="exp-edge-add-btn exp-edge-add-btn--bottom"
+                              aria-label={`Add widget below section ${index + 1}`}
+                              title="Add widget below"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEdgeInsertIndex((prev) =>
+                                  prev === index + 1 ? null : index + 1,
+                                );
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                          {index === sections.length - 1 && edgeInsertIndex === sections.length ? (
+                            <div className="exp-edge-picker" data-testid="exp-edge-picker">
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <strong style={{ fontSize: "0.78rem" }}>Insert widget at end</strong>
+                                <button
+                                  type="button"
+                                  className="admin-header-chip-btn"
+                                  onClick={() => setEdgeInsertIndex(null)}
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              <div className="exp-edge-picker-grid">
+                                {WIDGET_TOOLBOX.map((w) => (
+                                  <button
+                                    key={w.type}
+                                    type="button"
+                                    className="exp-edge-picker-item"
+                                    onClick={() => {
+                                      addSection(w.type, sections.length);
+                                      setEdgeInsertIndex(null);
+                                    }}
+                                  >
+                                    <span>+ {w.label}</span>
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           ) : null}
                         </div>
