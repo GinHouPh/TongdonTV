@@ -2154,8 +2154,138 @@ void main() {
         find.byKey(const ValueKey('desktop-tab-episode-authored-tv-tabs-ep-2')),
         findsOneWidget);
 
-    // tvshow_season renders S1 · E1 · pg13 metadata.
-    expect(find.text('S1 · E1 · pg13'), findsOneWidget);
+    // tvshow_season renders S01 E01 and PG13 metadata with EPISODES (1) header.
+    expect(find.text('S01 E01'), findsOneWidget);
+    expect(find.text('PG13'), findsOneWidget);
+    expect(find.text('EPISODES (1)'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'tvshow_season renders featured show explorer strip, hero spotlight, season tabs, and episode carousel',
+      (tester) async {
+    final adapter = _ExperienceStubAdapter(
+      bootstrapBuilder: (pageSlug) {
+        if (pageSlug == 'tv-shows') {
+          return bootstrapJson(
+            pageSlug: 'tv-shows',
+            sections: [
+              {
+                'id': 'featured-season-explorer',
+                'type': 'tvshow_season',
+                'title': 'Featured Show Explorer',
+                'headline': 'TRENDING #1',
+                'items': [
+                  {
+                    'id': 'show-1',
+                    'slug': 'the-grid',
+                    'type': 'series',
+                    'title': 'The Grid',
+                    'synopsis': 'A rogue architect discovers the flaw.',
+                    'maturityRating': 'TV-MA',
+                  },
+                  {
+                    'id': 'show-2',
+                    'slug': 'neon-silence',
+                    'type': 'series',
+                    'title': 'Neon Silence',
+                    'synopsis': 'Quiet city, loud secrets.',
+                    'maturityRating': 'TV-14',
+                  },
+                  {
+                    'id': 's1',
+                    'slug': 'the-grid-s1',
+                    'type': 'season',
+                    'parentTitleId': 'show-1',
+                    'seasonNumber': 1,
+                    'title': 'Season 1',
+                    'maturityRating': 'TV-MA',
+                  },
+                  {
+                    'id': 's2',
+                    'slug': 'the-grid-s2',
+                    'type': 'season',
+                    'parentTitleId': 'show-1',
+                    'seasonNumber': 2,
+                    'title': 'Season 2',
+                    'maturityRating': 'TV-MA',
+                  },
+                  {
+                    'id': 'ep-1',
+                    'slug': 'the-grid-s1e1',
+                    'type': 'episode',
+                    'parentTitleId': 's1',
+                    'seasonNumber': 1,
+                    'episodeNumber': 1,
+                    'title': 'The First Angle',
+                    'maturityRating': '52m',
+                  },
+                  {
+                    'id': 'ep-2',
+                    'slug': 'the-grid-s2e1',
+                    'type': 'episode',
+                    'parentTitleId': 's2',
+                    'seasonNumber': 2,
+                    'episodeNumber': 1,
+                    'title': 'Second Layer',
+                    'maturityRating': '48m',
+                  },
+                ],
+              },
+            ],
+          );
+        }
+        return bootstrapJson(pageSlug: pageSlug);
+      },
+    );
+    await _pumpAndSignIn(tester, adapter);
+
+    await tester
+        .tap(find.byKey(const ValueKey('desktop-nav-item-builtin-tv-shows')));
+    await tester.pumpAndSettle();
+
+    // Top show strip & hero spotlight
+    expect(find.text('Featured Show Explorer'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey(
+            'desktop-season-show-featured-season-explorer-show-1')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey(
+            'desktop-season-show-featured-season-explorer-show-2')),
+        findsOneWidget);
+    expect(find.text('TRENDING #1'), findsOneWidget);
+    expect(find.text('THE GRID'), findsWidgets);
+    expect(find.text('WATCH S1 E01'), findsOneWidget);
+
+    // Season 1 is selected by default and shows EPISODES (1)
+    expect(find.text('EPISODES (1)'), findsOneWidget);
+    expect(find.text('S01 E01'), findsOneWidget);
+    expect(find.text('The First Angle'), findsOneWidget);
+    expect(find.text('Second Layer'), findsNothing);
+
+    // Carousel navigation buttons exist
+    expect(
+        find.byKey(const ValueKey(
+            'desktop-season-prev-featured-season-explorer')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey(
+            'desktop-season-next-featured-season-explorer')),
+        findsOneWidget);
+
+    // Switching to Season 2 updates the episode strip
+    final season2Tab = find.byKey(
+        const ValueKey('desktop-season-tab-featured-season-explorer-1'));
+    await tester.ensureVisible(season2Tab);
+    await tester.pumpAndSettle();
+    await tester.tap(season2Tab);
+    await tester.pumpAndSettle();
+    expect(find.text('S02 E01'), findsOneWidget);
+    expect(find.text('Second Layer'), findsOneWidget);
+    expect(find.text('The First Angle'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

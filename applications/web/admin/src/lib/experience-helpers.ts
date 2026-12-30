@@ -171,7 +171,7 @@ export const WIDGET_TOOLBOX: readonly WidgetToolboxItem[] = [
     label: "TV Show Season Selector",
     badge: "Season",
     defaultTitle: "Seasons & Episodes",
-    description: "Interactive season switcher and episode strip for TV series.",
+    description: "Featured show spotlight, season tabs, and horizontal episode strip for TV series.",
   },
   {
     type: "tvshow_tab",
@@ -198,6 +198,16 @@ export const HERO_WIDGET_TYPES: ReadonlySet<ExperienceSectionType> = new Set([
   "simple_banner",
   "hero_banner",
   "hero_carousel",
+]);
+
+export const VIEW_ALL_WIDGET_TYPES: ReadonlySet<ExperienceSectionType> = new Set([
+  "main_card_slider",
+  "hero_carousel",
+  "top_ten_slider",
+  "collection_rail",
+  "collection_grid",
+  "continue_watching",
+  "persons_card_rail",
 ]);
 
 export const SECTION_TYPE_META: Record<

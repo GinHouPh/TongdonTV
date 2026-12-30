@@ -151,6 +151,8 @@ void main() {
         {'role': 'Actor'},
         {'name': '  ', 'role': 'Actor'},
         {'name': 'Solo', 'role': ''},
+        {'name': 'Keanu Reeves', 'role': 'Neo'},
+        {'name': 'David Benioff', 'role': 'Creator'},
       ],
     });
     expect(partial.genres, ['Sci-Fi']);
@@ -158,8 +160,10 @@ void main() {
     expect(partial.viewCount, isNull);
     expect(partial.rating, isNull);
     expect(partial.publishAt, isNull);
-    expect(partial.cast.map((c) => c.name), ['Solo']);
-    expect(partial.castMembers.map((c) => c.name), ['Solo']);
+    expect(partial.cast.map((c) => c.name),
+        ['Solo', 'Keanu Reeves', 'David Benioff']);
+    expect(partial.castMembers.map((c) => c.name), ['Solo', 'Keanu Reeves']);
+    expect(partial.crewMembers.map((c) => c.name), ['David Benioff']);
     expect(partial.spokenLanguages, isEmpty);
   });
 
@@ -227,9 +231,9 @@ void main() {
       'assets/mock/banner_horizon_signal.webp',
     );
 
-    // Banner title block (reference numbered layout: light-weight title,
-    // ghost numeral behind it, small meta caption, credit rule, fact strip).
-    expect(find.byKey(const Key('desktop-detail-number')), findsOneWidget);
+    // Banner title block: light-weight title without ghost numbering,
+    // small meta caption, credit rule, fact strip.
+    expect(find.byKey(const Key('desktop-detail-number')), findsNothing);
     expect(find.byKey(const Key('desktop-detail-genres')), findsOneWidget);
     expect(
         find.textContaining('Science Fiction'), findsWidgets);
@@ -388,6 +392,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No reviews yet.'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-overview')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-detail-tagline')), findsOneWidget);
+
+    // Tapping an already-expanded section collapses it; tapping again expands it.
+    await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-overview')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('desktop-detail-tagline')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('desktop-detail-tab-overview')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('desktop-detail-tagline')), findsOneWidget);

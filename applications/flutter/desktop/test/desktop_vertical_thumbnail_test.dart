@@ -167,4 +167,68 @@ void main() {
     expect(find.text('No titles available yet.'), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-vertical-banner-s-vtb')), findsNothing);
   });
+
+  testWidgets('up and down navigation buttons cycle cards, wrap, and scroll rail', (tester) async {
+    final section = ExperienceSectionDto(
+      id: 's-vtb',
+      type: 'vertical_thumbnail_banner',
+      title: 'Vertical Thumbnails',
+      items: [
+        _title('t1', 'First Title', synopsis: 'First synopsis'),
+        _title('t2', 'Second Title', synopsis: 'Second synopsis'),
+        _title('t3', 'Third Title', synopsis: 'Third synopsis'),
+        _title('t4', 'Fourth Title', synopsis: 'Fourth synopsis'),
+      ],
+    );
+    await _pumpBanner(tester, section);
+
+    final prevBtn = find.byKey(const ValueKey('desktop-vertical-prev-s-vtb'));
+    final nextBtn = find.byKey(const ValueKey('desktop-vertical-next-s-vtb'));
+    expect(prevBtn, findsOneWidget);
+    expect(nextBtn, findsOneWidget);
+
+    // Smooth ease animation wrappers are wired on both the main banner and cards.
+    expect(find.byType(AnimatedSwitcher), findsNWidgets(2));
+    expect(find.byType(AnimatedScale), findsWidgets);
+
+    // Navigate down -> Second Title
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+    expect(_headline(tester, 's-vtb'), 'Second Title');
+
+    // Navigate down twice more -> Fourth Title (and rail scrolls)
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+    expect(_headline(tester, 's-vtb'), 'Fourth Title');
+
+    final rail = tester.widget<ListView>(
+      find.byKey(const ValueKey('desktop-vertical-rail-s-vtb')),
+    );
+    expect(rail.controller?.offset, greaterThan(0));
+
+    // Navigate down from last wraps to First Title
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+    expect(_headline(tester, 's-vtb'), 'First Title');
+
+    // Navigate up from first wraps to Fourth Title
+    await tester.tap(prevBtn);
+    await tester.pumpAndSettle();
+    expect(_headline(tester, 's-vtb'), 'Fourth Title');
+  });
+
+  testWidgets('single-item section hides up and down navigation buttons', (tester) async {
+    final section = ExperienceSectionDto(
+      id: 's-vtb',
+      type: 'vertical_thumbnail_banner',
+      title: 'Vertical Thumbnails',
+      items: [_title('t1', 'Only Title')],
+    );
+    await _pumpBanner(tester, section);
+
+    expect(find.byKey(const ValueKey('desktop-vertical-prev-s-vtb')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-vertical-next-s-vtb')), findsNothing);
+  });
 }

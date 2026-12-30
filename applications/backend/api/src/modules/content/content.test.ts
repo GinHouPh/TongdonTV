@@ -644,6 +644,9 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
               title: "Top 10 IMDB Movies",
               cardStyle: "top_10_ranked",
               showRankNumbers: true,
+              showViewAll: true,
+              viewAllLabel: "See all 10",
+              viewAllHref: "/p/top-10",
               titleIds: [pubTitle.id],
             },
             {
@@ -683,6 +686,9 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
     // DR-002 enforced on widget items in bootstrap
     expect(boot.page.sections[0].items.map((i: { slug: string }) => i.slug)).toEqual(["crimson-horizon"]);
     expect(boot.page.sections[1].showRankNumbers).toBe(true);
+    expect(boot.page.sections[1].showViewAll).toBe(true);
+    expect(boot.page.sections[1].viewAllLabel).toBe("See all 10");
+    expect(boot.page.sections[1].viewAllHref).toBe("/p/top-10");
     expect(boot.page.sections[2].autoForSignedIn).toBe(true);
     expect(boot.page.sections[3].persons[0].name).toBe("Maya Lin");
 

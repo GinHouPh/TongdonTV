@@ -238,4 +238,147 @@ describe("TASK-065 CR-018 Remodeled 3-Pane Page Builder, WP Header/Menu Studio &
     const results = await axe.run(container);
     expect(results.violations).toEqual([]);
   });
+
+  it("exposes Main Hero Banner properties, Episode media type filter, and paginated TV series", async () => {
+    signInEditor();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/admin/experience/history")) return jsonOk({ data: [] });
+      if (url.includes("/admin/experience/pages")) return jsonOk({ data: [] });
+      if (url.includes("/admin/experience")) {
+        return jsonOk({
+          id: "exp-hero",
+          pageSlug: "home",
+          platform: "all",
+          status: "published",
+          version: 1,
+          hero: null,
+          sections: [
+            {
+              id: "sec-hero-1",
+              type: "main_banner",
+              title: "Featured Hero Banner",
+              layoutVariant: "showcase",
+              headline: "Hero Headline",
+              subheadline: "Hero Subheadline",
+              ctaLabel: "Watch Now",
+              ctaHref: "/watch/1",
+              items: [],
+            },
+          ],
+          rails: [],
+        });
+      }
+      if (url.includes("/admin/titles") && url.includes("type=series")) {
+        return jsonOk({
+          data: [
+            {
+              id: "series-recent",
+              slug: "recent-show",
+              type: "series",
+              title: "Recent TV Show",
+              maturityRating: "tv14",
+              editorialStatus: "published",
+            },
+          ],
+          pagination: { total: 1, page: 1, limit: 100, pages: 1 },
+        });
+      }
+      if (url.includes("/admin/titles")) {
+        return jsonOk({
+          data: [
+            {
+              id: "ep-1",
+              slug: "pilot-episode",
+              type: "episode",
+              title: "Pilot Episode",
+              maturityRating: "tv14",
+              editorialStatus: "published",
+            },
+          ],
+          pagination: { total: 1, page: 1, limit: 100, pages: 1 },
+        });
+      }
+      if (url.includes("/admin/collections")) return jsonOk({ data: [] });
+      return jsonOk({});
+    });
+
+    render(
+      <AdminProviders>
+        <ExperienceBuilderPage />
+      </AdminProviders>,
+    );
+
+    const inspector = await screen.findByTestId("exp-properties-inspector");
+    expect(within(inspector).getByLabelText(/Subheadline \/ Synopsis/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/CTA link \/ route/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/Custom artwork URL/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/Fallback genres/i)).toBeInTheDocument();
+
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Layout" }));
+    expect(within(inspector).getByLabelText(/Max items/i)).toBeInTheDocument();
+
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Media" }));
+    const typeSelect = within(inspector).getByLabelText(/Filter by type/i) as HTMLSelectElement;
+    const optionValues = Array.from(typeSelect.options).map((o) => o.value);
+    expect(optionValues).toContain("episode");
+    expect(optionValues).toContain("series");
+
+    fireEvent.change(typeSelect, { target: { value: "episode" } });
+    expect(within(inspector).getByText("Pilot Episode")).toBeInTheDocument();
+
+    fireEvent.change(typeSelect, { target: { value: "series" } });
+    expect(within(inspector).getByText("Recent TV Show")).toBeInTheDocument();
+  });
+
+  it("exposes spotlight and series binding properties for tvshow_season in inspector", async () => {
+    signInEditor();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/admin/experience/history")) return jsonOk({ data: [] });
+      if (url.includes("/admin/experience/pages")) return jsonOk({ data: [] });
+      if (url.includes("/admin/experience")) {
+        return jsonOk({
+          id: "exp-season",
+          pageSlug: "home",
+          platform: "all",
+          status: "published",
+          version: 1,
+          hero: null,
+          sections: [
+            {
+              id: "sec-season-1",
+              type: "tvshow_season",
+              title: "Featured Show Explorer",
+              headline: "TRENDING #1",
+              subheadline: "A rogue architect discovers the flaw.",
+              ctaLabel: "WATCH S1 E01",
+              ctaHref: "/watch/s1e1",
+              artworkUrl: "https://cdn.example.com/grid.jpg",
+              items: [],
+            },
+          ],
+          rails: [],
+        });
+      }
+      if (url.includes("/admin/titles")) {
+        return jsonOk({ data: [], pagination: { total: 0, page: 1, limit: 100, pages: 1 } });
+      }
+      if (url.includes("/admin/collections")) return jsonOk({ data: [] });
+      return jsonOk({});
+    });
+
+    render(
+      <AdminProviders>
+        <ExperienceBuilderPage />
+      </AdminProviders>,
+    );
+
+    const inspector = await screen.findByTestId("exp-properties-inspector");
+    expect(within(inspector).getByLabelText(/^Headline$/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/Subheadline \/ Synopsis/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/CTA label/i)).toBeInTheDocument();
+    expect(within(inspector).getByLabelText(/Custom artwork URL/i)).toBeInTheDocument();
+    expect(within(inspector).getByText(/Bind TV Series/i)).toBeInTheDocument();
+  });
 });

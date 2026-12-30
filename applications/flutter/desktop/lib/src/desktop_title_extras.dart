@@ -72,20 +72,20 @@ class DesktopTitleExtras {
 
   static const empty = DesktopTitleExtras();
 
-  static const _castRoleHints = [
-    'actor',
-    'actress',
-    'cast',
-    'performer',
-    'voice',
-    'lead',
-    'supporting',
-  ];
+  static final _crewRolePattern = RegExp(
+    r'\b('
+    r'director|creator|writer|producer|screenplay|screenwriter|story|'
+    r'showrunner|cinematographer|photography|composer|music|editor|editing|'
+    r'casting|costume|makeup|hair|sound|audio|vfx|effects|stunt|animator|'
+    r'animation|art\s+direct\w*|production\s+design\w*|gaffer|grip|camera|crew'
+    r')\b',
+    caseSensitive: false,
+  );
 
   static bool _isCastRole(String role) {
-    final lower = role.toLowerCase();
-    if (lower.trim().isEmpty) return true;
-    return _castRoleHints.any(lower.contains);
+    final trimmed = role.trim();
+    if (trimmed.isEmpty) return true;
+    return !_crewRolePattern.hasMatch(trimmed);
   }
 
   /// Credits whose role reads as on-screen cast (or is unspecified).

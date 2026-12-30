@@ -31,6 +31,7 @@ import {
   CORE_PAGE_TABS,
   DEFAULT_PAGE_SLUGS,
   HERO_WIDGET_TYPES,
+  VIEW_ALL_WIDGET_TYPES,
   SECTION_TYPE_META,
   WIDGET_TOOLBOX,
   asPlatformTarget,
@@ -250,6 +251,7 @@ export default function ExperienceStudioPage(): JSX.Element {
   const [titleTypeFilter, setTitleTypeFilter] = useState("all");
   const [newPersonName, setNewPersonName] = useState("");
   const [newPersonRole, setNewPersonRole] = useState("Actor");
+  const [newPersonAvatarUrl, setNewPersonAvatarUrl] = useState("");
 
   const [loadingExperience, setLoadingExperience] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -274,7 +276,7 @@ export default function ExperienceStudioPage(): JSX.Element {
         if (!q) return true;
         return t.title.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q);
       })
-      .slice(0, 12);
+      .slice(0, 60);
   }, [catalogTitles, titleQuery, titleTypeFilter]);
 
   const seriesTitles = useMemo(
@@ -364,14 +366,50 @@ export default function ExperienceStudioPage(): JSX.Element {
         setLoadingExperience(false);
       }
 
+      const loadAllTitles = async (): Promise<TitleDetailDto[]> => {
+        const byId = new Map<string, TitleDetailDto>();
+        const firstPage = await client.adminListTitles({ page: 1, limit: 100 });
+        for (const item of firstPage?.data ?? []) byId.set(item.id, item);
+        const totalPages = Math.min(firstPage?.pagination?.pages ?? 1, 10);
+        if (totalPages > 1) {
+          const rest = await Promise.allSettled(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              client.adminListTitles({ page: i + 2, limit: 100 }),
+            ),
+          );
+          for (const res of rest) {
+            if (res.status === "fulfilled") {
+              for (const item of res.value?.data ?? []) byId.set(item.id, item);
+            }
+          }
+        }
+        // Always ensure all TV series are loaded even if the catalog has many episodes.
+        const seriesPage = await client.adminListTitles({ type: "series", page: 1, limit: 100 });
+        for (const item of seriesPage?.data ?? []) byId.set(item.id, item);
+        const seriesTotalPages = Math.min(seriesPage?.pagination?.pages ?? 1, 5);
+        if (seriesTotalPages > 1) {
+          const restSeries = await Promise.allSettled(
+            Array.from({ length: seriesTotalPages - 1 }, (_, i) =>
+              client.adminListTitles({ type: "series", page: i + 2, limit: 100 }),
+            ),
+          );
+          for (const res of restSeries) {
+            if (res.status === "fulfilled") {
+              for (const item of res.value?.data ?? []) byId.set(item.id, item);
+            }
+          }
+        }
+        return Array.from(byId.values());
+      };
+
       const settled = await Promise.allSettled([
-        client.adminListTitles({ limit: 50 }),
+        loadAllTitles(),
         client.adminListCollections(),
         client.adminListExperiencePages(platform),
         client.adminGetExperienceHistory({ platform, pageSlug }),
       ]);
-      if (settled[0].status === "fulfilled" && Array.isArray(settled[0].value?.data)) {
-        setCatalogTitles(settled[0].value.data);
+      if (settled[0].status === "fulfilled" && Array.isArray(settled[0].value)) {
+        setCatalogTitles(settled[0].value);
       }
       if (settled[1].status === "fulfilled" && Array.isArray(settled[1].value?.data)) {
         setCollections(settled[1].value.data);
@@ -1030,6 +1068,12 @@ export default function ExperienceStudioPage(): JSX.Element {
                             ) : null}
                             {section.showRankNumbers ? <span>Ranked #1-10</span> : null}
                             {section.autoForSignedIn ? <span>Auto when signed in</span> : null}
+                            {section.showViewAll ? (
+                              <span>
+                                View all: {section.viewAllLabel?.trim() || "View all"}
+                                {section.viewAllHref?.trim() ? ` (${section.viewAllHref.trim()})` : ""}
+                              </span>
+                            ) : null}
                             {section.type === "live_tv_guide" ? (
                               <>
                                 <span>
@@ -1168,6 +1212,67 @@ export default function ExperienceStudioPage(): JSX.Element {
                       value={selectedSection.title}
                       onChange={(e) => updateSection(selectedSection.id, { title: e.target.value })}
                     />
+                    {HERO_WIDGET_TYPES.has(selectedSection.type) ||
+                    selectedSection.type === "promo_banner" ||
+                    selectedSection.type === "tvshow_season" ? (
+                      <div style={{ display: "grid", gap: "8px", marginTop: "8px" }}>
+                        <Input
+                          label="Headline"
+                          name="inspectorHeadline"
+                          value={selectedSection.headline ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, { headline: e.target.value })
+                          }
+                        />
+                        <Input
+                          label="Subheadline / Synopsis"
+                          name="inspectorSubheadline"
+                          value={selectedSection.subheadline ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, { subheadline: e.target.value })
+                          }
+                        />
+                        <Input
+                          label="CTA label"
+                          name="inspectorCta"
+                          value={selectedSection.ctaLabel ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, { ctaLabel: e.target.value })
+                          }
+                        />
+                        <Input
+                          label="CTA link / route"
+                          name="inspectorCtaHref"
+                          placeholder="/watch/... or /browse"
+                          value={selectedSection.ctaHref ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, { ctaHref: e.target.value })
+                          }
+                        />
+                        <Input
+                          label="Custom artwork URL"
+                          name="inspectorArtworkUrl"
+                          placeholder="https://..."
+                          value={selectedSection.artworkUrl ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, { artworkUrl: e.target.value })
+                          }
+                        />
+                        {selectedSection.type === "main_banner" || selectedSection.type === "hero_banner" ? (
+                          <Input
+                            label="Fallback genres (comma-separated)"
+                            name="inspectorHeroGenres"
+                            placeholder="Action, Drama"
+                            value={(selectedSection.genres ?? []).join(", ")}
+                            onChange={(e) =>
+                              updateSection(selectedSection.id, {
+                                genres: e.target.value.split(",").map((v) => v.trim()).filter(Boolean),
+                              })
+                            }
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
                     </div>
 
                     <div className="exp-props-panel" hidden={propsTab !== "layout"}>
@@ -1271,7 +1376,9 @@ export default function ExperienceStudioPage(): JSX.Element {
                     </div>
                     )}
 
-                    {HERO_WIDGET_TYPES.has(selectedSection.type) || selectedSection.type === "promo_banner" ? (
+                    {HERO_WIDGET_TYPES.has(selectedSection.type) ||
+                    selectedSection.type === "promo_banner" ||
+                    selectedSection.type === "tvshow_season" ? (
                       <div style={{ display: "grid", gap: "8px" }}>
                         <label style={{ display: "grid", gap: "4px" }}>
                           <span>Hero / Banner layout variant</span>
@@ -1287,23 +1394,29 @@ export default function ExperienceStudioPage(): JSX.Element {
                             <option value="vertical_switcher">Vertical Thumbnail Switcher</option>
                           </select>
                         </label>
-                        <Input
-                          label="Headline"
-                          name="inspectorHeadline"
-                          value={selectedSection.headline ?? ""}
-                          onChange={(e) =>
-                            updateSection(selectedSection.id, { headline: e.target.value })
-                          }
-                        />
-                        <Input
-                          label="CTA label"
-                          name="inspectorCta"
-                          value={selectedSection.ctaLabel ?? ""}
-                          onChange={(e) =>
-                            updateSection(selectedSection.id, { ctaLabel: e.target.value })
-                          }
-                        />
                       </div>
+                    ) : null}
+                    {selectedSection.type !== "live_tv_guide" &&
+                    selectedSection.type !== "genre_tag_widget" &&
+                    selectedSection.type !== "category_filter_bar" ? (
+                      <label style={{ display: "grid", gap: "4px", marginTop: "8px" }}>
+                        <span>Max items</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          aria-label="Max items"
+                          placeholder="Default (all)"
+                          value={selectedSection.maxItems ?? ""}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+                            updateSection(selectedSection.id, {
+                              maxItems: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+                            });
+                          }}
+                        />
+                      </label>
                     ) : null}
                     </div>
 
@@ -1319,6 +1432,44 @@ export default function ExperienceStudioPage(): JSX.Element {
                         />
                         <span>Show 1-10 Rank Overlay Numbers</span>
                       </label>
+                    ) : null}
+
+                    {VIEW_ALL_WIDGET_TYPES.has(selectedSection.type) ? (
+                      <div style={{ display: "grid", gap: "8px", marginTop: "8px" }} data-testid="exp-view-all-props">
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <input
+                            type="checkbox"
+                            aria-label="Show View all action"
+                            checked={Boolean(selectedSection.showViewAll)}
+                            onChange={(e) =>
+                              updateSection(selectedSection.id, { showViewAll: e.target.checked })
+                            }
+                          />
+                          <span>Show &ldquo;View all&rdquo; action</span>
+                        </label>
+                        {selectedSection.showViewAll ? (
+                          <div style={{ display: "grid", gap: "8px" }}>
+                            <Input
+                              label="View all label"
+                              name="inspectorViewAllLabel"
+                              placeholder="View all"
+                              value={selectedSection.viewAllLabel ?? ""}
+                              onChange={(e) =>
+                                updateSection(selectedSection.id, { viewAllLabel: e.target.value })
+                              }
+                            />
+                            <Input
+                              label="View all link / route"
+                              name="inspectorViewAllHref"
+                              placeholder="/p/movies or /browse"
+                              value={selectedSection.viewAllHref ?? ""}
+                              onChange={(e) =>
+                                updateSection(selectedSection.id, { viewAllHref: e.target.value })
+                              }
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                     ) : null}
 
                     {selectedSection.type === "continue_watching" ? (
@@ -1396,18 +1547,30 @@ export default function ExperienceStudioPage(): JSX.Element {
                             value={newPersonRole}
                             onChange={(e) => setNewPersonRole(e.target.value)}
                           />
+                          <input
+                            aria-label="Person avatar URL"
+                            placeholder="Avatar URL (optional)"
+                            value={newPersonAvatarUrl}
+                            onChange={(e) => setNewPersonAvatarUrl(e.target.value)}
+                          />
                           <Button
                             type="button"
                             variant="secondary"
                             onClick={() => {
                               if (!newPersonName.trim()) return;
+                              const avatar = newPersonAvatarUrl.trim();
                               updateSection(selectedSection.id, {
                                 persons: [
                                   ...(selectedSection.persons ?? []),
-                                  { name: newPersonName.trim(), role: newPersonRole.trim() || "Actor" },
+                                  {
+                                    name: newPersonName.trim(),
+                                    role: newPersonRole.trim() || "Actor",
+                                    ...(avatar ? { avatarUrl: avatar } : {}),
+                                  },
                                 ],
                               });
                               setNewPersonName("");
+                              setNewPersonAvatarUrl("");
                             }}
                           >
                             Add Person
@@ -1523,8 +1686,11 @@ export default function ExperienceStudioPage(): JSX.Element {
                         <option value="all">All Media Types</option>
                         <option value="movie">Movie</option>
                         <option value="series">TV Series</option>
+                        <option value="season">Season</option>
                         <option value="episode">Episode</option>
                         <option value="short">Short / Video</option>
+                        <option value="trailer">Trailer</option>
+                        <option value="audio">Audio</option>
                         <option value="live_tv">Live TV</option>
                       </select>
                     </label>
@@ -1555,7 +1721,16 @@ export default function ExperienceStudioPage(): JSX.Element {
                               <Button
                                 type="button"
                                 variant="secondary"
-                                onClick={() => setHeroTitleId(t.id)}
+                                onClick={() => {
+                                  setHeroTitleId(t.id);
+                                  if (
+                                    selectedSection &&
+                                    (HERO_WIDGET_TYPES.has(selectedSection.type) ||
+                                      selectedSection.type === "promo_banner")
+                                  ) {
+                                    assignTitleToActiveSection(t.id);
+                                  }
+                                }}
                               >
                                 Set Hero
                               </Button>

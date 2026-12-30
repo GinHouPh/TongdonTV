@@ -297,6 +297,9 @@ export interface ExperienceSectionDto {
   persons?: ExperienceSectionPersonDto[];
   showRankNumbers?: boolean;
   autoForSignedIn?: boolean;
+  showViewAll?: boolean;
+  viewAllLabel?: string;
+  viewAllHref?: string;
   maxItems?: number;
   displayMode?: "slider" | "grid" | "tabs" | "list";
   headline?: string;

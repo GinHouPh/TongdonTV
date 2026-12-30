@@ -13,9 +13,19 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let historyPatched = false;
+let notifyScheduled = false;
 
 function notify(): void {
   for (const listener of Array.from(listeners)) listener();
+}
+
+function scheduleNotify(): void {
+  if (notifyScheduled) return;
+  notifyScheduled = true;
+  queueMicrotask(() => {
+    notifyScheduled = false;
+    notify();
+  });
 }
 
 function patchHistory(): void {
@@ -32,7 +42,7 @@ function patchHistory(): void {
     url?: string | URL | null,
   ): void {
     originalPushState(data, unused, url);
-    notify();
+    scheduleNotify();
   };
   history.replaceState = function patchedReplaceState(
     data: unknown,
@@ -40,11 +50,11 @@ function patchHistory(): void {
     url?: string | URL | null,
   ): void {
     originalReplaceState(data, unused, url);
-    notify();
+    scheduleNotify();
   };
 
-  window.addEventListener("popstate", notify);
-  window.addEventListener("hashchange", notify);
+  window.addEventListener("popstate", scheduleNotify);
+  window.addEventListener("hashchange", scheduleNotify);
 }
 
 function subscribe(callback: Listener): () => void {

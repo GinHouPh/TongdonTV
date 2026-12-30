@@ -206,7 +206,7 @@ class DesktopTitleDetailPage extends StatefulWidget {
 }
 
 class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
-  DesktopDetailTab _tab = DesktopDetailTab.overview;
+  DesktopDetailTab? _tab = DesktopDetailTab.overview;
   bool _saved = false;
   bool _favorite = false;
   bool _synopsisExpanded = false;
@@ -544,17 +544,6 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
     );
   }
 
-  /// Oversized ghost numeral behind the title block, mirroring the numbered
-  /// headings of the reference layout. Uses the caller-supplied collection
-  /// index when available; otherwise derives a stable position from the id.
-  String get _ghostNumber {
-    final index = widget.indexInCollection;
-    final value = (index != null && index > 0)
-        ? index
-        : 1 + (widget.title.id.hashCode.abs() % 99);
-    return value.toString().padLeft(2, '0');
-  }
-
   Widget _buildBannerContent({required bool compact}) {
     final title = widget.title;
     final extras = widget.extras;
@@ -570,47 +559,23 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
         : desktopFormatRuntime(extras.runtimeMinutes)
             .replaceAll('min', 'mins');
 
-    return Stack(
-      clipBehavior: Clip.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // Oversized ghost numeral (reference layout: huge 01/02/03 heading
-        // cropped by the frame edge), sitting behind the title block.
-        Positioned(
-          left: -6,
-          top: compact ? -118 : -148,
-          child: IgnorePointer(
-            child: Text(
-              _ghostNumber,
-              key: const Key('desktop-detail-number'),
-              style: TextStyle(
-                color: TongdonDesignTokens.pureWhite.withValues(alpha: 0.16),
-                fontSize: compact ? 150 : 190,
-                fontWeight: FontWeight.w800,
-                height: 0.95,
-                letterSpacing: -2,
-                shadows: _textShadow,
-              ),
-            ),
+        Text(
+          title.title,
+          key: const Key('desktop-detail-title'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: TongdonDesignTokens.pureWhite,
+            fontSize: compact ? 34 : 52,
+            fontWeight: FontWeight.w300,
+            height: 1.04,
+            shadows: _textShadow,
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: compact ? 54 : 74),
-            Text(
-              title.title,
-              key: const Key('desktop-detail-title'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: TongdonDesignTokens.pureWhite,
-                fontSize: compact ? 34 : 52,
-                fontWeight: FontWeight.w300,
-                height: 1.04,
-                shadows: _textShadow,
-              ),
-            ),
             const SizedBox(height: 12),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
@@ -880,9 +845,7 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
               ],
             ),
           ],
-        ),
-      ],
-    );
+        );
   }
 
   /// Subtitle/meta line under the title: type, release year, genres and
@@ -948,21 +911,44 @@ class _DesktopTitleDetailPageState extends State<DesktopTitleDetailPage> {
           key: ValueKey('desktop-detail-tab-${tab.name}'),
           borderRadius: BorderRadius.circular(6),
           onTap: () {
-            if (_tab != tab) setState(() => _tab = tab);
+            setState(() {
+              _tab = _tab == tab ? null : tab;
+            });
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
-            child: Text(
-              desktopDetailTabLabel(tab),
-              style: TextStyle(
-                color: active
-                    ? TongdonDesignTokens.pureWhite
-                    : TongdonDesignTokens.pureWhite.withValues(alpha: 0.62),
-                fontSize: 15,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                letterSpacing: 0.2,
-                shadows: _textShadow,
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    desktopDetailTabLabel(tab),
+                    style: TextStyle(
+                      color: active
+                          ? TongdonDesignTokens.pureWhite
+                          : TongdonDesignTokens.pureWhite
+                              .withValues(alpha: 0.62),
+                      fontSize: 15,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      letterSpacing: 0.2,
+                      shadows: _textShadow,
+                    ),
+                  ),
+                ),
+                AnimatedRotation(
+                  turns: active ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeInOutCubic,
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: active
+                        ? TongdonDesignTokens.pureWhite
+                        : TongdonDesignTokens.pureWhite
+                            .withValues(alpha: 0.48),
+                    shadows: _textShadow,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

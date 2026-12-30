@@ -55,6 +55,23 @@ function getLevel2Icon(itemId: string, fallback: AdminIconName): AdminIconName {
   return fallback;
 }
 
+function getLevel3Icon(item: Level3NavItem, fallback: AdminIconName): AdminIconName {
+  const key = `${item.id} ${item.label}`.toLowerCase();
+  if (key.includes("health") || key.includes("job") || key.includes("infra")) return "infra";
+  if (key.includes("revenue") || key.includes("invoice") || key.includes("csv") || key.includes("fin")) return "finance";
+  if (key.includes("telemetry") || key.includes("session") || key.includes("kpi") || key.includes("report") || key.includes("audit")) return "reports";
+  if (key.includes("collection") || key.includes("genre") || key.includes("tag") || key.includes("discover")) return "discovery";
+  if (key.includes("live") || key.includes("schedule") || key.includes("channel")) return "live";
+  if (key.includes("create") || key.includes("import") || key.includes("movie") || key.includes("series") || key.includes("episode") || key.includes("title")) return "content";
+  if (key.includes("preview") || key.includes("studio") || key.includes("page") || key.includes("theme") || key.includes("font")) return "experience";
+  if (key.includes("sub") || key.includes("plan")) return "subscriptions";
+  if (key.includes("customer") || key.includes("user") || key.includes("person")) return "customers";
+  if (key.includes("admin") || key.includes("operator") || key.includes("role")) return "admin";
+  if (key.includes("right") || key.includes("rbac") || key.includes("security") || key.includes("geo")) return "rights";
+  if (key.includes("setting") || key.includes("provider") || key.includes("config")) return "settings";
+  return fallback;
+}
+
 function getContextAction(
   dockId: string,
   activeLevel2Id?: string,
@@ -150,7 +167,7 @@ export function AdminShell({
     }
   }
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [subSidebarOpen, setSubSidebarOpen] = useState(true);
   const [dockOverrideId, setDockOverrideId] = useState<string | null>(null);
   const [selectedLevel3Id, setSelectedLevel3Id] = useState<string | null>(null);
@@ -347,6 +364,7 @@ export function AdminShell({
               <Link
                 key={item.id}
                 href={item.href}
+                aria-label={sidebarCollapsed ? item.label : undefined}
                 aria-current={isItemActive ? "page" : undefined}
                 className="admin-sidebar-link"
                 data-active={isItemActive ? "true" : "false"}
@@ -367,7 +385,13 @@ export function AdminShell({
                     ) : null}
                   </>
                 ) : (
-                  <span className="sr-only">{item.label}</span>
+                  <span
+                    className="admin-notch-float-label"
+                    aria-hidden="true"
+                    data-active={isItemActive ? "true" : "false"}
+                  >
+                    {item.label}
+                  </span>
                 )}
               </Link>
             );
@@ -388,20 +412,26 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Level 3: Full-Height Twin Sub-Sidebar directly after Main Sidebar */}
+      {/* Level 3: Stacked Liquid Notch Sub-Sidebar just below Main Sidebar */}
       {showSubSidebar ? (
-        <aside aria-label="Level 3 sub-sidebar" className="admin-subsidebar">
+        <aside
+          aria-label="Level 3 sub-sidebar"
+          className="admin-subsidebar"
+          data-collapsed={sidebarCollapsed ? "true" : "false"}
+        >
           <div className="admin-subsidebar-head">
-            <div>
-              <p className="admin-subsidebar-title">{activeLevel2.label}</p>
-            </div>
+            {!sidebarCollapsed ? (
+              <div>
+                <p className="admin-subsidebar-title">{activeLevel2.label}</p>
+              </div>
+            ) : null}
             <button
               type="button"
               className="admin-close-btn"
               aria-label="Close sub-sidebar"
               title="Close sub-sidebar"
               data-hint="Close sub-sidebar"
-              data-hint-pos="bottom"
+              data-hint-pos="right"
               onClick={() => setSubSidebarOpen(false)}
             >
               ×
@@ -410,15 +440,31 @@ export function AdminShell({
           <nav aria-label="Section sub-navigation" className="admin-subsidebar-nav">
             {activeLevel2.level3.map((item) => {
               const isL3Active = activeLevel3?.id === item.id;
+              const l3Icon = getLevel3Icon(item, getLevel2Icon(activeLevel2.id, activeDock.icon));
               return (
                 <Link
                   key={item.id}
                   href={item.href}
+                  aria-label={sidebarCollapsed ? item.label : undefined}
                   className="admin-subsidebar-item"
                   data-active={isL3Active ? "true" : "false"}
+                  title={sidebarCollapsed ? item.label : undefined}
                   onClick={() => handleSelectLevel3(item)}
                 >
-                  <span className="admin-subsidebar-item-title">{item.label}</span>
+                  <span className="admin-subsidebar-item-icon" aria-hidden="true">
+                    <AdminIcon name={l3Icon} />
+                  </span>
+                  {!sidebarCollapsed ? (
+                    <span className="admin-subsidebar-item-title">{item.label}</span>
+                  ) : (
+                    <span
+                      className="admin-notch-float-label"
+                      aria-hidden="true"
+                      data-active={isL3Active ? "true" : "false"}
+                    >
+                      {item.label}
+                    </span>
+                  )}
                 </Link>
               );
             })}

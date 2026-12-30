@@ -311,7 +311,7 @@ describe("CR-043 Content Studio routing & taxonomy scoping", () => {
 
     // Same pathname, different ?from=: shell must switch library context.
     navState.search = "from=shorts";
-    act(() => {
+    await act(async () => {
       window.history.replaceState(null, "", "/content/collections?from=shorts");
     });
     expect(within(breadcrumb).getByText("Shorts")).toBeInTheDocument();
@@ -328,7 +328,7 @@ describe("CR-043 Content Studio routing & taxonomy scoping", () => {
     // Person Tag scope resolves to Person, not a media library.
     navState.pathname = "/content/tags";
     navState.search = "from=persons";
-    act(() => {
+    await act(async () => {
       window.history.replaceState(null, "", "/content/tags?from=persons");
     });
     expect(within(breadcrumb).getByText("Person")).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe("CR-043 Content Studio routing & taxonomy scoping", () => {
     // ?library= selects the library level-2 and the matching Create level-3.
     navState.pathname = "/content/new";
     navState.search = "library=tv";
-    act(() => {
+    await act(async () => {
       window.history.replaceState(null, "", "/content/new?library=tv");
     });
     expect(within(breadcrumb).getByText("TV Shows")).toBeInTheDocument();
