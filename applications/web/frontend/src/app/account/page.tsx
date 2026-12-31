@@ -15,6 +15,7 @@ import {
 } from "@tongdontv/react-design-system";
 import type { DeviceDto } from "@tongdontv/react-shared-models";
 import { createBrowserApiClient } from "@/lib/api";
+import { detectPlaybackCapabilities } from "@/lib/playback-capabilities";
 import { useSessionStore } from "@/stores/session-store";
 
 export default function AccountPage(): JSX.Element {
@@ -24,6 +25,7 @@ export default function AccountPage(): JSX.Element {
 
   const [displayName, setDisplayName] = useState("");
   const [deviceError, setDeviceError] = useState<string | null>(null);
+  const playbackCaps = detectPlaybackCapabilities();
 
   const devicesQuery = useQuery({
     queryKey: ["devices", accessToken],
@@ -124,6 +126,14 @@ export default function AccountPage(): JSX.Element {
             Register this device
           </Button>
         </form>
+      </Card>
+
+      <Card title="Media & Codec Matrix">
+        <div data-testid="desktop-codec-matrix-banner" style={{ display: "grid", gap: "6px", fontSize: "13px" }}>
+          <div>Preferred protocol: <strong>{playbackCaps.preferredProtocol.toUpperCase()}</strong></div>
+          <div>MSE: {playbackCaps.mseSupported ? "Supported" : "Fallback"} · Native HLS: {playbackCaps.hlsNative ? "Supported" : "No"}</div>
+          <div>EME DRM: {playbackCaps.emeSupported ? "Available" : "Standard"}</div>
+        </div>
       </Card>
 
       <Card title="Studio Appearance">

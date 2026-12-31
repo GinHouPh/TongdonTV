@@ -2074,3 +2074,139 @@ html[data-studio-mode="light"] .status-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* Desktop Login Media Showcase (TASK-138) */
+.desktop-login-view {
+  position: relative;
+  min-height: 100vh;
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  grid-template-columns: 1fr clamp(300px, 30vw, 430px);
+  color: #fff;
+}
+
+.desktop-login-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 8, 12, 0.72) 0%, rgba(8, 8, 12, 0.5) 55%, rgba(8, 8, 12, 0.94) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 45%, rgba(0, 0, 0, 0.9) 100%);
+}
+
+.desktop-login-stage,
+.desktop-login-pane {
+  position: relative;
+  z-index: 1;
+}
+
+.desktop-login-stage {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.desktop-login-carousel {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.desktop-login-card {
+  position: relative;
+  width: 168px;
+  height: 94px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.desktop-login-card.is-selected {
+  border-color: var(--accent, #e11d48);
+}
+
+.desktop-login-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.desktop-login-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.desktop-login-progress > div {
+  height: 100%;
+  background: var(--accent, #e11d48);
+}
+
+.desktop-login-now-playing span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--accent, #e11d48);
+}
+
+.desktop-login-now-playing h2 {
+  margin: 4px 0;
+  font-size: clamp(24px, 3vw, 38px);
+}
+
+.desktop-login-pane {
+  padding: 36px 28px;
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  background: rgba(10, 10, 14, 0.65);
+  backdrop-filter: blur(20px);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.desktop-login-brand {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+.desktop-login-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.desktop-login-form {
+  display: grid;
+  gap: 12px;
+}
+
+.desktop-login-form h1 {
+  margin: 0;
+}
+
+.desktop-login-links {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.desktop-login-links a {
+  color: inherit;
+  opacity: 0.8;
+}
+
+@media (max-width: 900px) {
+  .desktop-login-view {
+    grid-template-columns: 1fr;
+  }
+  .desktop-login-stage {
+    display: none;
+  }
+}

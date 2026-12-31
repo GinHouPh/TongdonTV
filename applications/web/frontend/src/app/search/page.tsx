@@ -73,6 +73,10 @@ export default function SearchPage(): JSX.Element {
           </div>
         </section>
       ) : null}
+
+      <p className="desktop-title-card-sub" data-testid="desktop-search-shortcut-hint">
+        Shortcuts: Ctrl+K Search · Ctrl+1 Home · Ctrl+3 Account · Ctrl+5 Playlists · Esc Close
+      </p>
     </main>
   );
 }
