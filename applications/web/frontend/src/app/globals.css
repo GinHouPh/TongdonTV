@@ -1872,3 +1872,205 @@ html[data-studio-mode="light"] .status-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* Desktop Title Detail & Accordion Inspector (TASK-137) */
+.desktop-detail-root {
+  min-height: 100vh;
+}
+
+.desktop-detail-stage {
+  position: relative;
+  min-height: 100vh;
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  grid-template-columns: 1fr clamp(300px, 30vw, 430px);
+  gap: 24px;
+  padding: 84px 32px 48px;
+  color: #fff;
+}
+
+.desktop-detail-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 8, 12, 0.94) 0%, rgba(8, 8, 12, 0.72) 60%, rgba(8, 8, 12, 0.9) 100%),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.45) 0%, transparent 35%, rgba(8, 8, 12, 0.96) 100%);
+}
+
+.desktop-detail-main,
+.desktop-detail-panel {
+  position: relative;
+  z-index: 1;
+}
+
+.desktop-detail-main {
+  display: grid;
+  gap: 14px;
+  align-content: end;
+}
+
+.desktop-detail-main h1 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 52px);
+}
+
+.desktop-detail-genres {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.desktop-detail-synopsis-wrap p {
+  margin: 0;
+  max-width: 640px;
+  line-height: 1.55;
+}
+
+.desktop-detail-synopsis-wrap p.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.desktop-read-more-btn {
+  background: transparent;
+  border: 0;
+  color: var(--accent, #e11d48);
+  padding: 4px 0 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.desktop-detail-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.desktop-imdb-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f5c518;
+  color: #000;
+  font-weight: 800;
+}
+
+.desktop-rating-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-weight: 700;
+}
+
+.desktop-detail-banner,
+.desktop-detail-notice {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+
+.desktop-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.desktop-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.desktop-detail-facts > div {
+  display: grid;
+  gap: 2px;
+}
+
+.desktop-detail-facts span {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.desktop-detail-seasons {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.desktop-detail-episodes-list {
+  display: grid;
+  gap: 8px;
+}
+
+.desktop-detail-ep-row {
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  text-decoration: none;
+}
+
+.desktop-detail-panel {
+  align-self: start;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(14, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.desktop-detail-accordion-trigger {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.desktop-detail-accordion-body {
+  padding: 10px 4px;
+  font-size: 13px;
+  display: grid;
+  gap: 8px;
+}
+
+.desktop-credit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.desktop-credit-row img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+
+.desktop-credit-row div {
+  display: grid;
+}
+
+.desktop-credit-row span {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+@media (max-width: 900px) {
+  .desktop-detail-stage {
+    grid-template-columns: 1fr;
+  }
+}
