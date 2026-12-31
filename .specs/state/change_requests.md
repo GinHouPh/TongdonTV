@@ -1194,3 +1194,29 @@ Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
 
 
+
+## CR-058: Web Client Full Desktop App Parity (`TASK-133`–`TASK-139`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20261231-050846   Date: 2026-12-31   Raised from: human request ("Web Client: Analyze the Desktop App and start cloning the exactly how it is implemented nothing should be missed")
+Change:
+1. Clone the entire Desktop App (`applications/flutter/desktop/lib/src/*`) architecture, UX, and feature set into `applications/web/frontend` (with supporting DTO/client additions in `packages/react/shared_models` and `packages/react/api_client`):
+   - **Shell & Chrome (`TASK-133`):** Full-bleed viewport behind 3-capsule floating header (logo pill, screen-centered Admin-driven nav pill with active expand-to-label + multi-column Mega Menu with region watermarks, right actions pill), auto-hide on scroll, announcement bar, popup modal deduplication, `ExperienceFooterConfigDto` footer, `getExperienceBootstrap` (`platform: 'web'` with `defaultDesktopNavigation()` fallback), `/p/[slug]` & `dramas-<region>` routing, authoritative linked-page handling, right-edge hover/pin Section Map rail with scroll-spy & smooth scroll-to-section, keyboard shortcuts (`Ctrl+1..5`, `Ctrl+K`, `Esc`, `Space/K/Left/Right/C/A`), and persisted Web session + 401 token refresh.
+   - **Artwork, Extras & All SDUI Renderers (`TASK-134`):** Batched (6-at-a-time) title extras hydration, deterministic FNV-1a bundled `.webp` mock artwork fallbacks in `public/mock/`, and all Desktop SDUI renderers (`main_banner`/`hero_banner`, `simple_banner`/`promo_banner`, `vertical_thumbnail_banner`, `main_card_slider`/`hero_carousel`, `collection_rail`, `top_ten_slider`, `continue_watching`, `collection_grid`, `genre_tag_widget`/`category_filter_bar`, `persons_card_rail`, `tvshow_season`, `tvshow_tab`), neighbor-push hover cards with Play/Add-to-Playlist/Info actions, rank badges, and `"See More"` modal grid.
+   - **Live TV & EPG Guide (`TASK-135`):** Consumer `getLiveTvSchedule()` in `@tongdontv/react-api-client`, `/live-tv` & `live_tv_guide` renderer with hero preview + live progress bar + Next Programme, `Now on Live TV`/`Movies` tabs, channel filter, 4-hour EPG timeline (`-1h`/`+1h`), proportional cells, floating preview card, and 29-hour deterministic mock schedule fallback.
+   - **Playlists & Queue (`TASK-136`):** `/playlists` & Add-to-Playlist modal/context with `localStorage` persistence (schema v1 + seed playlists), grid view (search, filter, sort, create tile, 2×2 collage cards), detail view (Play All, Shuffle, Add Movies, Favorite, Clear, reorderable queue).
+   - **Title Detail & Inline Playback (`TASK-137`):** Full-bleed backdrop + gradient scrims, metadata, synopsis toggle, IMDb/maturity badges, season selector, action bar (`Start Watching`, `Watch List`, `Favourite`, `Share`, `Add to Playlist`, `Download` notice), bottom fact strip, right accordion panel (`Overview`, `Episodes`, `Casts`, `Crew`, `Recommended Menu`, `Related Movies`, `Reviews`), `localStorage` resume store, and inline player + `/watch/[titleId]`.
+   - **Login Media Showcase, Search & Account/Plans (`TASK-138`):** Full-bleed trailer backdrop switcher, 7s auto-advancing top trailer carousel, Now Playing block, Sign In / Create Account accordion on `/auth/login` & `/auth/register`, Search page/modal, and Account/Profiles/Devices/Codec-Matrix/Subscription Plans/Entitlements views.
+   - **Verification & E2E (`TASK-139`):** Comprehensive Vitest + Playwright E2E suite, typecheck, lint, and `next build`.
+Why: Brings Consumer Web (`applications/web/frontend`) to exact 1:1 feature, layout, and behavioral parity with the Desktop App (`applications/flutter/desktop`).
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, CAP-006, US-001, US-002, US-003
+  Slices and tasks: Adds `TASK-133`–`TASK-139`
+  Contracts and ADRs: Additive consumer Live TV schedule method in `packages/react/api_client` / `packages/react/shared_models`; zero backend DB schema changes
+  Tests: Vitest unit/component tests + Playwright E2E + `typecheck`, `lint`, `build`
+  Effort / schedule / risk: ~12h across 7 tasks, medium risk
+Options: A (`platform: "web"` with Desktop fallback nav + `localStorage` for Playlists/Resume + full-bleed `/auth/login` & `/browse` home) | B (backend playlist endpoints + separate `/` marketing page)
+Recommended: A
+Decision: Human project owner approved Option A ("Approved to change the request, go ahead with the recommended", 2026-12-31).
+Outcome: Approved; implementing `TASK-133`–`TASK-139`.

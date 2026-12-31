@@ -441,6 +441,11 @@ export class TongdonApiClient {
     return this.request("GET", `/api/v1/admin/titles/${id}/hierarchy`);
   }
 
+  /** CR-040: consumer read of all published Live TV channel schedules. */
+  getLiveTvSchedule(): Promise<{ data: LiveTvChannelScheduleDto[] }> {
+    return this.request("GET", "/api/v1/live-tv/schedule");
+  }
+
   /** CR-041: admin read of one Live TV channel's full programme schedule. */
   adminGetLiveTvSchedule(channelId: string): Promise<{ data: LiveTvChannelScheduleDto }> {
     return this.request("GET", "/api/v1/admin/live-tv/schedule", {
