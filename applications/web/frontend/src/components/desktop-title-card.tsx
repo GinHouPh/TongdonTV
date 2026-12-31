@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import type { TitleSummaryDto } from "@tongdontv/react-shared-models";
 import { resolveDesktopBackdrop, resolveDesktopPoster } from "@/lib/desktop-artwork";
 import { useDesktopArtwork } from "@/components/desktop-artwork-provider";
+import { useDesktopPlaylists } from "@/components/desktop-playlist-provider";
 
 export interface DesktopTitleCardProps {
   item: TitleSummaryDto;
@@ -30,6 +31,10 @@ export function DesktopTitleCard({
   onOpenTitle,
 }: DesktopTitleCardProps): JSX.Element {
   const { extrasBySlug } = useDesktopArtwork([item.slug]);
+  const playlistCtx = useDesktopPlaylists();
+  const effectiveInPlaylist =
+    inPlaylist || Boolean(playlistCtx?.savedSlugs.has(item.slug.trim().toLowerCase()));
+  const handleAdd = onAddToPlaylist ?? playlistCtx?.openAddToPlaylist;
   const extras = extrasBySlug[item.slug.trim().toLowerCase()];
   const imageSrc = landscape
     ? resolveDesktopBackdrop(item, extras)
@@ -80,15 +85,15 @@ export function DesktopTitleCard({
           <button
             type="button"
             className="desktop-poster-action"
-            aria-label={inPlaylist ? `Saved ${item.title}` : `Add ${item.title} to playlist`}
+            aria-label={effectiveInPlaylist ? `Saved ${item.title}` : `Add ${item.title} to playlist`}
             data-testid={`desktop-card-add-${sectionId}-${item.id}`}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              onAddToPlaylist?.(item);
+              handleAdd?.(item);
             }}
           >
-            {inPlaylist ? (
+            {effectiveInPlaylist ? (
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <path d="M5 13l4 4L19 7" />
               </svg>
