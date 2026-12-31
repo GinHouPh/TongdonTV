@@ -26,7 +26,7 @@ function formatClock(date: Date): string {
 }
 
 function formatEyebrowDate(date: Date): string {
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",
