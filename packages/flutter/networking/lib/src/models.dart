@@ -528,12 +528,14 @@ class ExperienceNavItemDto {
     required this.platforms,
     required this.children,
     this.parentId,
+    this.icon,
   });
 
   final String id;
   final String? parentId;
   final String label;
   final String targetPageSlug;
+  final String? icon;
   final int sortOrder;
   final bool isActive;
   final List<String> platforms;
@@ -548,6 +550,7 @@ class ExperienceNavItemDto {
         parentId: json['parentId'] as String?,
         label: json['label'] as String,
         targetPageSlug: json['targetPageSlug'] as String,
+        icon: json['icon'] as String?,
         sortOrder: (json['sortOrder'] as num).toInt(),
         isActive: json['isActive'] as bool,
         platforms: (json['platforms'] as List<dynamic>).cast<String>(),

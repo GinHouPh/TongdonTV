@@ -22,6 +22,29 @@ import {
 } from "@/lib/experience-helpers";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
 
+const NAV_ICON_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "", label: "Auto (from page / label)" },
+  { value: "home", label: "Home / Mix" },
+  { value: "movies", label: "Movies" },
+  { value: "tv", label: "TV Shows" },
+  { value: "videos", label: "Videos" },
+  { value: "shorts", label: "Shorts" },
+  { value: "live", label: "Live TV" },
+  { value: "genres", label: "Genres / Categories" },
+  { value: "dramas", label: "Dramas" },
+  { value: "kids", label: "Kids" },
+  { value: "sports", label: "Sports" },
+  { value: "news", label: "News" },
+  { value: "music", label: "Music" },
+  { value: "trending", label: "Trending / Popular" },
+  { value: "playlist", label: "Playlist / Watchlist" },
+  { value: "documentary", label: "Documentary" },
+  { value: "anime", label: "Anime" },
+  { value: "search", label: "Search" },
+  { value: "profile", label: "Profile / Account" },
+  { value: "apps", label: "Apps / Custom" },
+];
+
 export default function ExperiencePagesManagerPage(): JSX.Element {
   const accessToken = useAdminSessionStore((s) => s.accessToken);
   const [platform, setPlatform] = useState<ExperiencePlatform>("all");
@@ -230,6 +253,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
           ...item,
           parentId: item.parentId ?? null,
           targetPageSlug: sanitizePageSlug(item.targetPageSlug),
+          icon: item.icon && item.icon.trim().length > 0 ? item.icon.trim() : null,
           sortOrder: idx,
         })),
         header,
@@ -479,6 +503,24 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                                 value={item.targetPageSlug}
                                 onChange={(e) => updateNavItem(idx, { targetPageSlug: e.target.value })}
                               />
+                            </label>
+                            <label style={{ display: "grid", gap: "4px" }}>
+                              <span>Menu Icon</span>
+                              <select
+                                aria-label={`Menu icon for ${item.label}`}
+                                value={item.icon ?? ""}
+                                onChange={(e) =>
+                                  updateNavItem(idx, {
+                                    icon: e.target.value.length > 0 ? e.target.value : null,
+                                  })
+                                }
+                              >
+                                {NAV_ICON_OPTIONS.map((opt) => (
+                                  <option key={opt.value || "auto"} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
                             </label>
                           </div>
 

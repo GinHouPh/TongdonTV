@@ -1194,3 +1194,26 @@ Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
 
 
+
+## CR-065: Admin-Controlled Navigation Menu Icons (`TASK-140`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20270101-063300   Date: 2027-01-01   Raised from: human direction ("proceed with the Full Admin controlled fix" for Desktop App header menu icon mismatches)
+Decisions confirmed by human owner 2027-01-01:
+- Add optional nullable `icon` field (`string | null`) to `ExperienceNavItem` across OpenAPI (`packages/shared/api_contracts/openapi.json`), backend validation/repository (`content.schema.ts`, `content.repository.ts`), React shared models (`ExperienceNavItemDto`), Admin Menu Builder (`applications/web/admin/src/app/experience/pages/page.tsx`), Flutter networking (`ExperienceNavItemDto`), and Flutter Desktop (`DesktopNavEntry`, `desktopNavIconFor`).
+- No DB DDL migration needed because `experience_navigation.items_json` is JSONB.
+- When `icon` is set in Admin, Desktop uses it directly; when `icon` is unset/null (`Auto`), Desktop falls back to improved `targetPageSlug` + `label` matching.
+Change:
+1. `TASK-140`: Update OpenAPI `ExperienceNavItem`, backend Zod schema & record type, React `ExperienceNavItemDto`, Admin `/experience/pages` Menu Builder icon selector, Flutter `ExperienceNavItemDto`, and Flutter Desktop `desktopNavIconFor` + `buildDesktopNavigation` + tests.
+Why: Previously `ExperienceNavItem` had no `icon` field, forcing Desktop to guess icons from `targetPageSlug` and a minimal 6-keyword label list, causing icon/label mismatches for custom slugs or renamed labels.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-140` in worktree `agent/ag-20270101-063300`
+  Contracts and ADRs: additive nullable `icon` property on `ExperienceNavItem` in `openapi.json` (backward compatible)
+  Tests: OpenAPI/backend tests, Admin unit tests, Flutter networking & Desktop widget tests
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Full Admin-controlled `icon` field + improved Auto fallback) | B (Client-only heuristic)
+Recommended: A — approved by human owner.
+Decision: Human project owner approved ("proceed with the Full Admiin controlled fix") on 2027-01-01.
+Outcome: In progress (`TASK-140`).

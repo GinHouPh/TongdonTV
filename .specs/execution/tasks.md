@@ -2357,3 +2357,20 @@
 
 
 
+
+### TASK-140: Admin-Controlled Navigation Menu Icons Across API, Admin Builder & Flutter Desktop (`CR-065`)
+**Slice:** S-010   **Lane:** fullstack   **Complexity:** M
+**Governs:** CAP-006 · US-008 · NFR-A11Y-001
+**Objective:** Add optional `icon` field to `ExperienceNavItem` across OpenAPI, backend Experience navigation schema/repository, React shared models, Admin `/experience/pages` Menu Builder (icon selector), Flutter networking DTO, and Flutter Desktop `desktopNavIconFor` (explicit icon first, improved slug/label fallback when Auto/null).
+**Depends on:** TASK-077, TASK-070
+**Required capabilities:** backend, frontend, flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-065`)
+**Context pack:** `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/content.schema.ts`, `packages/react/shared_models/src/index.ts`, `applications/web/admin/src/app/experience/pages/page.tsx`, `packages/flutter/networking/lib/src/models.dart`, `applications/flutter/desktop/lib/src/desktop_chrome.dart`
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/**`, `packages/react/shared_models/**`, `applications/web/admin/**`, `packages/flutter/networking/**`, `applications/flutter/desktop/**`, `.specs/state/completed/TASK-140.md`
+  - EXCLUDED: `applications/web/consumer/**`, `applications/flutter/mobile/**`
+**Tests first:** Backend schema/OpenAPI tests, Admin Menu Builder test for icon selection & save, Flutter networking DTO test, and Desktop widget/unit tests for explicit `icon` + improved Auto fallback.
+**Verification target:** Backend tests, Admin tests/typecheck, Flutter networking tests, and Flutter Desktop analyze/tests exit 0.
+**Done when:** All targeted suites pass and `TASK-140.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
