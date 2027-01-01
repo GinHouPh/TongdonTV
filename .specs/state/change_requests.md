@@ -1,4 +1,4 @@
-## CR-NNN: [Title]
+﻿## CR-NNN: [Title]
 Status: proposed | approved | rejected | applied
 Class: bug | technical | scope | plan
 Proposed by: [role/session]   Date: YYYY-MM-DD   Raised from: [TASK-NNN | phase | human]
@@ -6,7 +6,7 @@ Change: [Exact change to the exact file/section]
 Why: [Reason]
 Impact analysis:
   Requirements/stories: [IDs]
-  Slices and tasks: [IDs — in flight / not started / done]
+  Slices and tasks: [IDs â€” in flight / not started / done]
   Contracts and ADRs: [files, ADR IDs]
   Tests: [affected]
   Effort / schedule / risk: [estimate with confidence]
@@ -26,62 +26,62 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 Status: approved
 Class: plan
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: M1 exit
-Change: Update `state/current_state.md`, `execution/milestones.md`, `execution/sprint_plan.md`, `execution/tasks.md` (`TASK-024`–`TASK-029`), `execution/dependency_graph.md`, `state/known_issues.md` (close `ISSUE-001`), and `state/traceability.md` to mark `M0`/`M1` complete and detail rolling-wave `M2` (`S-004`) tasks per `execution/milestones.md`.
-Why: All `M0`–`M1` tasks (`TASK-001`–`TASK-023`) are complete with verified evidence in `.specs/state/completed/`; `execution/milestones.md` schedules `S-004` rolling-wave detailing at M1 exit.
+Change: Update `state/current_state.md`, `execution/milestones.md`, `execution/sprint_plan.md`, `execution/tasks.md` (`TASK-024`â€“`TASK-029`), `execution/dependency_graph.md`, `state/known_issues.md` (close `ISSUE-001`), and `state/traceability.md` to mark `M0`/`M1` complete and detail rolling-wave `M2` (`S-004`) tasks per `execution/milestones.md`.
+Why: All `M0`â€“`M1` tasks (`TASK-001`â€“`TASK-023`) are complete with verified evidence in `.specs/state/completed/`; `execution/milestones.md` schedules `S-004` rolling-wave detailing at M1 exit.
 Impact analysis:
   Requirements/stories: CAP-006, CAP-007, CAP-011, US-002, US-003, US-005, US-006, US-007, US-008 (zero contract or requirement additions)
-  Slices and tasks: S-000..S-003 (`TASK-001`–`TASK-023` done); adds `S-004` (`TASK-024`–`TASK-029`)
-  Contracts and ADRs: none (`module_map.md` boundaries and `ADR-005`–`008` preserved)
+  Slices and tasks: S-000..S-003 (`TASK-001`â€“`TASK-023` done); adds `S-004` (`TASK-024`â€“`TASK-029`)
+  Contracts and ADRs: none (`module_map.md` boundaries and `ADR-005`â€“`008` preserved)
   Tests: Adds M2 platform hardening and `TASK-029` cross-platform E2E suite
-  Effort / schedule / risk: ~37–49 active hrs across 5 parallel client lanes; `TASK-028` (`PLAT-TV`) carries high external SDK/target risk pending `M2-TV-TARGETS`
+  Effort / schedule / risk: ~37â€“49 active hrs across 5 parallel client lanes; `TASK-028` (`PLAT-TV`) carries high external SDK/target risk pending `M2-TV-TARGETS`
 Options: A (detail `S-004` tasks now and surface `M2-TV-TARGETS` / `M2-PROVIDERS` as explicit open decisions) | B (leave M2 at slice level until TV targets & cloud vendors are finalized)
 Recommended: A
-Decision: Human project owner (`proceed`, 2026-12-13), Option A approved; sync M1 completion ledgers and detail `S-004` rolling-wave tasks (`TASK-024`–`TASK-027` ready to claim; `TASK-028` gated on `M2-TV-TARGETS`).
+Decision: Human project owner (`proceed`, 2026-12-13), Option A approved; sync M1 completion ledgers and detail `S-004` rolling-wave tasks (`TASK-024`â€“`TASK-027` ready to claim; `TASK-028` gated on `M2-TV-TARGETS`).
 Outcome: Applied on `main`; `specs.sh check --strict` and `specs.sh status --write` refreshed (`baseline/v3` tag optional at human discretion).
 
-## CR-006: Complete Admin Panel operational contracts, backend endpoints, and live verification (`TASK-030`–`TASK-034`)
+## CR-006: Complete Admin Panel operational contracts, backend endpoints, and live verification (`TASK-030`â€“`TASK-034`)
 Status: applied
 Class: technical
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human `/goal` Admin Panel focus
-Change: Document existing `POST /api/v1/admin/titles/:id/territories` and add module-isolated Admin operational endpoints (`GET /api/v1/admin/providers`, `GET /api/v1/admin/users/:id`, `GET /api/v1/admin/users/:id/billing`, `GET /api/v1/admin/commerce/summary`, `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry`, `GET /api/v1/admin/titles/summary`) to `contracts/api_contracts.md`, `contracts/ui_contracts.md` (`/jobs`), `packages/shared/api_contracts/openapi.json`, and add `TASK-030`–`TASK-034` to `execution/tasks.md` and `execution/dependency_graph.md`.
+Change: Document existing `POST /api/v1/admin/titles/:id/territories` and add module-isolated Admin operational endpoints (`GET /api/v1/admin/providers`, `GET /api/v1/admin/users/:id`, `GET /api/v1/admin/users/:id/billing`, `GET /api/v1/admin/commerce/summary`, `GET /api/v1/admin/jobs`, `POST /api/v1/admin/jobs/:id/retry`, `GET /api/v1/admin/titles/summary`) to `contracts/api_contracts.md`, `contracts/ui_contracts.md` (`/jobs`), `packages/shared/api_contracts/openapi.json`, and add `TASK-030`â€“`TASK-034` to `execution/tasks.md` and `execution/dependency_graph.md`.
 Why: User directed via `/goal` to focus exclusively on completing Admin Panel workflows (`PLAT-ADMIN` depth: metadata edit, territory rights, multi-kind asset uploads, media processing queue/retry, customer billing/profile/device detail, RBAC role permission edit, live provider listing, dashboard summaries, and live Docker/Fastify/Next.js browser verification).
 Impact analysis:
   Requirements/stories: CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
-  Slices and tasks: Adds `S-004A` Admin Panel Completion (`TASK-030`–`TASK-034`) alongside paused `TASK-025`–`TASK-028`
-  Contracts and ADRs: `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json` (zero database DDL changes; respects `module_map.md` & `ADR-001`–`009`)
+  Slices and tasks: Adds `S-004A` Admin Panel Completion (`TASK-030`â€“`TASK-034`) alongside paused `TASK-025`â€“`TASK-028`
+  Contracts and ADRs: `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json` (zero database DDL changes; respects `module_map.md` & `ADR-001`â€“`009`)
   Tests: Contract validation, backend unit + PG/Redis integration tests, React API client unit tests, Admin unit/Playwright/`axe-core` tests, and live-stack Playwright E2E
-  Effort / schedule / risk: ~16–22 active hrs across 5 sequential tasks (`TASK-030`→`TASK-034`), low risk
+  Effort / schedule / risk: ~16â€“22 active hrs across 5 sequential tasks (`TASK-030`â†’`TASK-034`), low risk
 Options: A (add module-scoped admin operational endpoints + React client + full Admin Panel UI + live-stack verification) | B (keep Admin Panel on M1/M2 stub endpoints only)
 Recommended: A
 Decision: Human project owner (`/goal` Admin Panel focus, 2026-12-13), Option A approved.
-Outcome: Applied & merged (`6f380fc`); `TASK-030`–`TASK-034` verified and complete.
+Outcome: Applied & merged (`6f380fc`); `TASK-030`â€“`TASK-034` verified and complete.
 
-## CR-007: Expand Admin Panel Modules 14 (Administration), 1 (Dashboard Analytics), and 2 (Content Studio Depth) (`TASK-035`–`TASK-041`)
+## CR-007: Expand Admin Panel Modules 14 (Administration), 1 (Dashboard Analytics), and 2 (Content Studio Depth) (`TASK-035`â€“`TASK-041`)
 Status: approved
 Class: scope
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human `/goal From Admin Panel Features. Complete the features in order - 14, 1, 2`
-Change: Add forward Drizzle migration `20261213110000_admin_modules_14_1_2.sql` (`security_policies` table + `titles.genres`, `titles.cast_crew`, `titles.related_title_ids` columns), add module-isolated endpoints & OpenAPI contracts for Admin Users (`/api/v1/admin/admins*`), Security Policies (`/api/v1/admin/security/policy`), Business & Streaming Analytics (`/api/v1/admin/analytics/{business,streaming}`), Extended Titles (`audio` type, hierarchy, taxonomy/cast/related), Collections (`/api/v1/admin/collections*`), and Title Assets listing (`/api/v1/admin/titles/:id/assets`), extend React models/client, implement Admin UI strictly in order **14 → 1 → 2** (`/settings/admins`, `/settings/security`, `/dashboard` analytics, `/content` hierarchy/collections/assets), and run live-stack E2E (`TASK-041`).
-Why: User explicitly directed `/goal` completion of Admin Panel proposed features in exact sequence **14 (Administration) → 1 (Dashboard) → 2 (Content Studio)** while keeping Consumer M2 (`TASK-025`–`TASK-029`) paused.
+Change: Add forward Drizzle migration `20261213110000_admin_modules_14_1_2.sql` (`security_policies` table + `titles.genres`, `titles.cast_crew`, `titles.related_title_ids` columns), add module-isolated endpoints & OpenAPI contracts for Admin Users (`/api/v1/admin/admins*`), Security Policies (`/api/v1/admin/security/policy`), Business & Streaming Analytics (`/api/v1/admin/analytics/{business,streaming}`), Extended Titles (`audio` type, hierarchy, taxonomy/cast/related), Collections (`/api/v1/admin/collections*`), and Title Assets listing (`/api/v1/admin/titles/:id/assets`), extend React models/client, implement Admin UI strictly in order **14 â†’ 1 â†’ 2** (`/settings/admins`, `/settings/security`, `/dashboard` analytics, `/content` hierarchy/collections/assets), and run live-stack E2E (`TASK-041`).
+Why: User explicitly directed `/goal` completion of Admin Panel proposed features in exact sequence **14 (Administration) â†’ 1 (Dashboard) â†’ 2 (Content Studio)** while keeping Consumer M2 (`TASK-025`â€“`TASK-029`) paused.
 Impact analysis:
   Requirements/stories: CAP-002, CAP-003, CAP-004, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
-  Slices and tasks: Adds `S-004B` (`TASK-035`–`TASK-041`) with ordered UI dependency chain (`TASK-038` Module 14 → `TASK-039` Module 1 → `TASK-040` Module 2 → `TASK-041` Live E2E)
+  Slices and tasks: Adds `S-004B` (`TASK-035`â€“`TASK-041`) with ordered UI dependency chain (`TASK-038` Module 14 â†’ `TASK-039` Module 1 â†’ `TASK-040` Module 2 â†’ `TASK-041` Live E2E)
   Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json` (forward Drizzle migration only; preserves baseline `20261212040000_baseline.sql` and `module_map.md` isolation)
   Tests: Migration apply/rollback integration test, module unit & PG/Redis integration suites, React API client tests, Admin Vitest/`axe-core`/Playwright specs per module, and zero-mock live Docker/Fastify/Admin E2E
-  Effort / schedule / risk: ~22–30 active hrs across 7 sequential tasks (`TASK-035`–`TASK-041`), low risk
-Options: A (forward Drizzle migration + module-isolated API + React SDK + sequential UI 14→1→2 + live E2E) | B (keep M3/M4 Admin features deferred until Consumer M2 finishes)
+  Effort / schedule / risk: ~22â€“30 active hrs across 7 sequential tasks (`TASK-035`â€“`TASK-041`), low risk
+Options: A (forward Drizzle migration + module-isolated API + React SDK + sequential UI 14â†’1â†’2 + live E2E) | B (keep M3/M4 Admin features deferred until Consumer M2 finishes)
 Recommended: A
 Decision: Human project owner (`/goal From Admin Panel Features. Complete the features in order - 14, 1, 2`, 2026-12-13), Option A approved.
-Outcome: Approved on `main`; executing `TASK-035`–`TASK-041` sequentially with `"Merge always"`.
+Outcome: Approved on `main`; executing `TASK-035`â€“`TASK-041` sequentially with `"Merge always"`.
 
 ## CR-008: Adopt Unified SDUI Architecture (`ADR-010`) and Focus on Admin UI Design & Layout
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human architecture direction (`SDUI Option 1 + Option 2`, Admin UI focus)
-Change: Record `ADR-010` (`state/decisions_log.md`) and update `architecture/system_design.md`, `contracts/ui_contracts.md`, `contracts/design_system.md`, and `state/current_state.md` so all Admin-built content pages and layouts use a unified typed Server-Driven UI schema (`ExperiencePageSchema` — typed Hero, Section Rails, Promo Blocks, Page Slugs, and Navigation Menu items rendered natively by React Web and Flutter Mobile/Desktop/TV). Explicitly prioritize **Admin UI design and layout** now while deferring Consumer Client UI development (`TASK-025`–`TASK-029` and client SDUI renderers) until Admin UI design is finalized.
+Change: Record `ADR-010` (`state/decisions_log.md`) and update `architecture/system_design.md`, `contracts/ui_contracts.md`, `contracts/design_system.md`, and `state/current_state.md` so all Admin-built content pages and layouts use a unified typed Server-Driven UI schema (`ExperiencePageSchema` â€” typed Hero, Section Rails, Promo Blocks, Page Slugs, and Navigation Menu items rendered natively by React Web and Flutter Mobile/Desktop/TV). Explicitly prioritize **Admin UI design and layout** now while deferring Consumer Client UI development (`TASK-025`â€“`TASK-029` and client SDUI renderers) until Admin UI design is finalized.
 Why: Prevents client-vs-Admin layout drift and avoids unrenderable freeform HTML inside Flutter Desktop/Mobile while keeping Admin `/experience` the authoritative visual page & navigation designer across all client surfaces.
 Impact analysis:
   Requirements/stories: CAP-003, CAP-006, US-004, US-005, US-008
-  Slices and tasks: `S-004` (`TASK-025`–`TASK-029` remain paused); sets architectural contract for upcoming Admin UI Design & Layout tasks
+  Slices and tasks: `S-004` (`TASK-025`â€“`TASK-029` remain paused); sets architectural contract for upcoming Admin UI Design & Layout tasks
   Contracts and ADRs: `state/decisions_log.md` (`ADR-010`), `architecture/system_design.md`, `contracts/ui_contracts.md`, `contracts/design_system.md`, `state/current_state.md`
   Tests: `specs.sh check --strict`
   Effort / schedule / risk: Spec update immediate; separates Admin Console UX/SDUI authoring from downstream Client UI rollout (`low risk`)
@@ -90,18 +90,18 @@ Recommended: A
 Decision: Human project owner (`"Looks great, update the Recommended Path in our specs. we will deal with Client UI development later. lets focus on Admin UI design and layout for now."`, 2026-12-13), Option A approved.
 Outcome: Applied on `main`.
 
-## CR-009: Admin Panel 3-Level Workspace Navigation & Layout Redesign (`S-004C`: `TASK-042`–`TASK-043`)
+## CR-009: Admin Panel 3-Level Workspace Navigation & Layout Redesign (`S-004C`: `TASK-042`â€“`TASK-043`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261213   Date: 2026-12-13   Raised from: human Design Preference (Admin Panel Layout & Design)
-Change: Add `S-004C` (`TASK-042` Admin Console 3-level shell & visual redesign in `applications/web/admin/**`; `TASK-043` live Admin E2E update in `e2e/tests/admin-live.spec.ts`) and update `contracts/design_system.md` with the user-specified 3-level workspace shell: (1) middle-bottom rounded **Dock** for Level 1 modules (icon-only inactive, icon + label active, circular hover highlight), (2) full-height full-rounded collapsible left **Sidebar** for Level 2 items whose **Logo acts as collapse toggle** (icon-only collapsed, logo + name expanded), (3) rounded **Sub-Sidebar** for Level 3 items with a **close (`×`) button** (+ header reopen control), and (4) rounded top **Header** starting strictly **after the Sidebar** with breadcrumb path (`L1 › L2 › L3`), contextual action buttons, notifications, and operator profile menu.
+Change: Add `S-004C` (`TASK-042` Admin Console 3-level shell & visual redesign in `applications/web/admin/**`; `TASK-043` live Admin E2E update in `e2e/tests/admin-live.spec.ts`) and update `contracts/design_system.md` with the user-specified 3-level workspace shell: (1) middle-bottom rounded **Dock** for Level 1 modules (icon-only inactive, icon + label active, circular hover highlight), (2) full-height full-rounded collapsible left **Sidebar** for Level 2 items whose **Logo acts as collapse toggle** (icon-only collapsed, logo + name expanded), (3) rounded **Sub-Sidebar** for Level 3 items with a **close (`Ã—`) button** (+ header reopen control), and (4) rounded top **Header** starting strictly **after the Sidebar** with breadcrumb path (`L1 â€º L2 â€º L3`), contextual action buttons, notifications, and operator profile menu.
 Why: User specified a dedicated 3-level Dock + Sidebar + Sub-Sidebar + floating Header layout and modern visual system for the Admin Console prior to downstream Consumer Client UI work.
 Impact analysis:
   Requirements/stories: CAP-002, CAP-003, CAP-005, CAP-006, US-003, US-004, US-005, US-007, US-008
-  Slices and tasks: Adds `S-004C` (`TASK-042` → `TASK-043`); updates Admin navigation specs & Playwright selectors without changing backend contracts
+  Slices and tasks: Adds `S-004C` (`TASK-042` â†’ `TASK-043`); updates Admin navigation specs & Playwright selectors without changing backend contracts
   Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`
   Tests: Admin Vitest + `axe-core` + Playwright suites + live-stack `e2e/tests/admin-live.spec.ts`
-  Effort / schedule / risk: ~6–10 active hrs across 2 sequential tasks (`TASK-042` → `TASK-043`), low risk
+  Effort / schedule / risk: ~6â€“10 active hrs across 2 sequential tasks (`TASK-042` â†’ `TASK-043`), low risk
 Options: A (implement full 3-level Dock/Sidebar/Sub-Sidebar/Header shell + visual polish across all Admin routes + `/roadmap` view for planned modules) | B (keep flat top header bar)
 Recommended: A
 Decision: Human project owner (`"Lets work on the Admin Panel Layout and Design now"`, 2026-12-13), Option A approved.
@@ -115,10 +115,10 @@ Change: Update `contracts/design_system.md` and `foundation/research.md` to adop
 Why: Aligns the TongdonTV design system specification with the user's updated `design-evidence/design-schema/` artifacts so `TASK-042` and downstream React/Flutter packages can implement the unified visual system cleanly without violating `DR-006` or `NFR-A11Y-001`.
 Impact analysis:
   Requirements/stories: CAP-001, CAP-006, US-001, US-008, DR-006, NFR-A11Y-001, NFR-A11Y-002
-  Slices and tasks: `TASK-042` (claimed; consumes updated `contracts/design_system.md` tokens inside `applications/web/admin/**`); adds `TASK-044` (independent in `S-004C`, depends on `TASK-007, TASK-009, TASK-011, TASK-041`) to sync shared packages prior to resuming paused consumer `M2` tasks `TASK-025`–`TASK-029`
+  Slices and tasks: `TASK-042` (claimed; consumes updated `contracts/design_system.md` tokens inside `applications/web/admin/**`); adds `TASK-044` (independent in `S-004C`, depends on `TASK-007, TASK-009, TASK-011, TASK-041`) to sync shared packages prior to resuming paused consumer `M2` tasks `TASK-025`â€“`TASK-029`
   Contracts and ADRs: `contracts/design_system.md`, `foundation/research.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB contract changes)
   Tests: `specs.sh check --strict`; `TASK-044` will update `packages/shared/design_tokens/test/design-tokens.test.mjs`, `packages/react/design_system` (`axe-core`), and `packages/flutter/design_system` tests
-  Effort / schedule / risk: Spec update immediate; `TASK-044` ~3–5h (low risk; backward-compatible legacy `--td-*` aliases or coordinated package test updates prevent consumer breakage)
+  Effort / schedule / risk: Spec update immediate; `TASK-044` ~3â€“5h (low risk; backward-compatible legacy `--td-*` aliases or coordinated package test updates prevent consumer breakage)
 Options: A (update `contracts/design_system.md` clean-room + queue `TASK-044` for shared packages without blocking `TASK-042`) | B (block `TASK-042` and force package edits directly into `TASK-042` scope)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved per explicit instruction to update the specs design schema so the design system can be used.
@@ -135,7 +135,7 @@ Impact analysis:
   Slices and tasks: Adds `TASK-045` to `S-004C` (depends on `TASK-042`, `TASK-044`; preserves `CR-009` 3-level layout geometry and `TASK-043` live E2E selectors)
   Contracts and ADRs: `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB/contract changes)
   Tests: Failing-first Vitest theme token checks (`admin-cr010-theme.test.tsx`), full `@tongdontv/admin` Vitest/`axe-core`, `typecheck`, `lint`, `build`, and Playwright `test:e2e`
-  Effort / schedule / risk: ~1.5–2.5h, low risk
+  Effort / schedule / risk: ~1.5â€“2.5h, low risk
 Options: A (add `TASK-045` scoped to `applications/web/admin/**` to adopt `CR-010` tokens while preserving `CR-009` geometry) | B (defer Admin styling update until M2 Consumer tasks resume)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved per direct feedback that the Admin Panel does not yet reflect the updated design schema.
@@ -152,13 +152,13 @@ Impact analysis:
   Slices and tasks: Adds `TASK-046` to `S-004C` (depends on `TASK-045`; preserves `CR-009` shell and all `CR-006`/`CR-007` E2E selectors)
   Contracts and ADRs: `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md` (zero backend/API/DB/contract changes)
   Tests: Failing-first Vitest specs (`admin-cr012-layout.test.tsx`), full `@tongdontv/admin` Vitest (`axe-core` `0` violations), `typecheck`, `lint`, `build`, and Playwright `test:e2e`
-  Effort / schedule / risk: ~3–4h, low risk
+  Effort / schedule / risk: ~3â€“4h, low risk
 Options: A (add `TASK-046` in `applications/web/admin/**` adopting StreamIt OTT layout takeaways + `CR-010` primitives while preserving `CR-009` shell and existing selectors) | B (keep plain `<dl>`/`<ul>` dashboard & content layouts)
 Recommended: A
 Decision: Human project owner (`2026-12-13`), Option A approved (`Leave the Navigation shell but adopt the best parts of the layout` + `approved the take aways and streamit UI`).
 Outcome: Approved on `main`; `TASK-046` completed and merged (`c61d474`).
 
-## CR-013: Admin Shell Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Temporary MFA Disable (`TASK-047`–`TASK-049`)
+## CR-013: Admin Shell Unified Sidebar/Sub-Sidebar, Smooth Animations, Centered Dock & Temporary MFA Disable (`TASK-047`â€“`TASK-049`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261213-2340   Date: 2026-12-13   Raised from: human review (`- remove space between the main sidebar and the sub sidebar. they are being separated by they should be like one; - apply smooth animations to state changes; - disable MFA for now; - the Dock should always remain at the center of the screen even if the sidebar changes`)
@@ -173,18 +173,18 @@ Impact analysis:
   Slices and tasks: Adds `TASK-047` (`applications/backend/api/**`), `TASK-048` (`applications/web/admin/**`), and `TASK-049` (`e2e/tests/admin-live.spec.ts`) to `S-004C`
   Contracts and ADRs: `architecture/security_model.md`, `domain/nfr.md`, `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `state/current_state.md` (no OpenAPI wire schema changes; `LoginResponse` already supports `mfaRequired: false` + `tokens`)
   Tests: Failing-first API unit/RBAC tests (`identity.test.ts` testing default MFA-off + explicit `mfaRequired: true` mode), failing-first Admin shell/theme/motion/centering Vitest (`0` `axe-core` violations) & Playwright geometry tests (`admin-cr009-shell.spec.ts`), updated Admin & live E2E specs
-  Effort / schedule / risk: ~3–4h across 3 sequential tasks, low risk (MFA toggleable back on cleanly via env flags)
-Options: A (add `TASK-047`–`TASK-049` with env-flagged MFA disablement + unified twin sidebar + viewport-centered dock + reduced-motion-safe animations) | B (delete MFA backend code permanently)
+  Effort / schedule / risk: ~3â€“4h across 3 sequential tasks, low risk (MFA toggleable back on cleanly via env flags)
+Options: A (add `TASK-047`â€“`TASK-049` with env-flagged MFA disablement + unified twin sidebar + viewport-centered dock + reduced-motion-safe animations) | B (delete MFA backend code permanently)
 Recommended: A
 Decision: Human project owner (`2026-12-13`, `"remove space between the main sidebar and the sub sidebar... apply smooth animations to state changes; disable MFA for now; the Dock should always remain at the center of the screen even if the sidebar changes"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-047` -> `TASK-048` -> `TASK-049`.
 
-## CR-014: Adopt `agapeinfosys` Editorial Crimson Dark Design Schema Across Shared Tokens, UI Kits & Admin Console (`TASK-050`–`TASK-051`)
+## CR-014: Adopt `agapeinfosys` Editorial Crimson Dark Design Schema Across Shared Tokens, UI Kits & Admin Console (`TASK-050`â€“`TASK-051`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261214-0115   Date: 2026-12-14   Raised from: human direction (`i change my mind, lets adopt the design schema from D:\PROJECTS\agapeinfosys`)
 Change:
-1. Update `contracts/design_system.md` to replace the `CR-010` Midnight Cockpit (`#040506` / `#ff6363` / `Inter` / `GeistMono` / `16px`–`20px` rounded cards) schema with the clean-room `D:\PROJECTS\agapeinfosys` Editorial Crimson Dark design schema (`#0c0c0c` Ink, `#141414` Surface, `#2c2c2c` Box, `#383838` Line `1px` borders, `#828282` Muted, `#d8d8d8` Body, `#ffffff` Headline, `#d90429` Crimson Accent, `rgba(217, 4, 41, 0.14)` Accent Soft, `#ffffff` On-Accent, `#ff4d63` AA-safe crimson text, plus `html.light` token overrides; `Akshar` display + `Roboto` body typography; `0px` sharp architectural geometry across cards/inputs/buttons/tags/sidebars/header; `9999px` pill reserved for the screen-centered bottom Dock and circular icon containers).
+1. Update `contracts/design_system.md` to replace the `CR-010` Midnight Cockpit (`#040506` / `#ff6363` / `Inter` / `GeistMono` / `16px`â€“`20px` rounded cards) schema with the clean-room `D:\PROJECTS\agapeinfosys` Editorial Crimson Dark design schema (`#0c0c0c` Ink, `#141414` Surface, `#2c2c2c` Box, `#383838` Line `1px` borders, `#828282` Muted, `#d8d8d8` Body, `#ffffff` Headline, `#d90429` Crimson Accent, `rgba(217, 4, 41, 0.14)` Accent Soft, `#ffffff` On-Accent, `#ff4d63` AA-safe crimson text, plus `html.light` token overrides; `Akshar` display + `Roboto` body typography; `0px` sharp architectural geometry across cards/inputs/buttons/tags/sidebars/header; `9999px` pill reserved for the screen-centered bottom Dock and circular icon containers).
 2. Add `TASK-050` (`packages/shared/design_tokens/**`, `packages/react/design_system/**`, `packages/flutter/design_system/**`) and `TASK-051` (`applications/web/admin/**`) to `S-004C` while keeping all `CR-009`/`CR-012`/`CR-013` Admin interactions intact (zero-gap Sidebar+Sub-Sidebar seam, screen-centered bottom Dock, smooth `cubic-bezier(0.22, 1, 0.36, 1)` animations + reduced-motion fallback, password-only Admin login).
 Why: User explicitly pivoted the visual design schema to match `D:\PROJECTS\agapeinfosys`.
 Impact analysis:
@@ -192,13 +192,13 @@ Impact analysis:
   Slices and tasks: Adds `TASK-050` (depends on `TASK-044`) -> `TASK-051` (depends on `TASK-048`, `TASK-050`) in `S-004C`
   Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `state/current_state.md`
   Tests: Failing-first design-tokens, React `axe-core`, Flutter `design_system_test`, Admin theme/layout/a11y tests (`admin-cr010-theme.test.tsx`, `admin-cr009-shell.*`), and full Playwright + `scan:cleanroom` checks
-  Effort / schedule / risk: ~2–3h across 2 sequential tasks, low risk (clean-room tokens only; zero third-party brand assets or strings)
+  Effort / schedule / risk: ~2â€“3h across 2 sequential tasks, low risk (clean-room tokens only; zero third-party brand assets or strings)
 Options: A (update `contracts/design_system.md` cleanly and implement across shared packages `TASK-050` then Admin Console `TASK-051`) | B (override Admin CSS locally without updating shared packages)
 Recommended: A
 Decision: Human project owner (`2026-12-14`, `"i change my mind, lets adopt the design schema from D:\PROJECTS\agapeinfosys"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-050` -> `TASK-051`.
 
-## CR-015: Admin UX Polish — Direct Dashboard Redirect, 6-Box MFA OTP, Hover Zoom, Button Hints, Compact Components, Rounded Sidebars & Compact Header (`TASK-052`–`TASK-054`)
+## CR-015: Admin UX Polish â€” Direct Dashboard Redirect, 6-Box MFA OTP, Hover Zoom, Button Hints, Compact Components, Rounded Sidebars & Compact Header (`TASK-052`â€“`TASK-054`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261214-0205   Date: 2026-12-14   Raised from: human review (`- When signing in it must route directly to the Dashboard; - MFA authentication input needs to be design in a way that 1 digit for 1 box each of 6 digits; - When hovering items/button, it elevates to the top, instead make it zoom abit or enlarge.; - implement Hints while hovering on a button items.; - compact the collapsed sidebar by decreasing the width 20%; - compact the header by decreating the height 20%; - remove "Sub menu" buttton from headder; - minimize size of UI components throught out the project a little bit, they are too large. ignore the navigation items; - use icon buttons for "sign out"; - remove first row for all screens that has the Titile of the Page; - keep the previous sidebar layout desing about the rounded corner`)
@@ -207,7 +207,7 @@ Change:
 2. Admin Console (`TASK-053`, `applications/web/admin/**`):
    - Direct `router.push("/dashboard")` navigation immediately after sign-in (password or MFA).
    - 6-box single-digit MFA OTP input (`MfaOtpInput`, 1 digit per box, paste/backspace/arrows) when MFA is shown.
-   - Zoom/enlarge hover micro-interactions (`scale(1.015)`–`scale(1.1)`) instead of upward translation (`translateY(-2px)`), respecting `prefers-reduced-motion`.
+   - Zoom/enlarge hover micro-interactions (`scale(1.015)`â€“`scale(1.1)`) instead of upward translation (`translateY(-2px)`), respecting `prefers-reduced-motion`.
    - Crisp CSS hover/focus hints (`[data-hint]` / `[data-tooltip]`) on shell buttons, Dock items (`overflow: visible`), and action controls.
    - Restore rounded outer corner geometry (`20px`) on `.admin-sidebar` & `.admin-subsidebar` (`top: 16px; height: calc(100vh - 32px);` with flush `0px` seam between them) and rounded `.admin-header` while retaining `CR-014` `#0c0c0c`/`#141414`/`#383838`/`#d90429` palette & `Akshar`/`Roboto` typography.
    - Decrease collapsed Sidebar width by 20% (`80px` -> `64px`) and Header height by 20% (`76px` -> `60px`).
@@ -222,18 +222,18 @@ Impact analysis:
   Slices and tasks: `TASK-052` (Shared React UI Kit), `TASK-053` (Admin Console), `TASK-054` (Live E2E) in `S-004C`
   Contracts and ADRs: `contracts/design_system.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `coordination/task_board.md`, `state/current_state.md`
   Tests: Failing-first design system, auth/OTP, shell/zoom/hint/sidebar/header unit + `axe-core` tests and updated Playwright + live E2E specs
-  Effort / schedule / risk: ~2–3h across 3 sequential tasks, low risk
+  Effort / schedule / risk: ~2â€“3h across 3 sequential tasks, low risk
 Options: A (update shared React UI kit sizing `TASK-052`, Admin Console `TASK-053`, and live E2E `TASK-054`) | B (patch only Admin locally)
 Recommended: A
 Decision: Human project owner (`2026-12-14`), Option A approved.
 Outcome: Applied on `main`; completed as `TASK-052` -> `TASK-053` -> `TASK-054`.
 
-## CR-016: StreamIt-Inspired Content Library Filter Toolbar, Media DataTable & Dedicated `/content/[id]` Edit Page (`TASK-055`–`TASK-056`)
+## CR-016: StreamIt-Inspired Content Library Filter Toolbar, Media DataTable & Dedicated `/content/[id]` Edit Page (`TASK-055`â€“`TASK-056`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261214-0625   Date: 2026-12-14   Raised from: human review (`The Content Studio > Content Library Filter is so messed up, adopt the streamit layout of how medias are listed and a new page for each media editing is proposed.`)
 Change:
-1. Content Studio Toolbar & `Advanced Filter` Drawer (`applications/web/admin/src/app/content/page.tsx`): restructure `.admin-studio-toolbar` into two opposed, non-colliding clusters inspired by StreamIt (`/app/movies`) — left cluster (bulk selection counter + `Submit Selected for Review`) and right cluster (`Editorial Status` quick filter, compact `Search titles`, `Advanced Filter` toggle button, `+ New Draft` CTA). Move secondary filters (`Filter by type`, `Filter by maturity`, `Upload asset kind`, `Schedule publishAt`, and `Clear filters`) into a slide-over `Advanced Filter` drawer so the top filter bar never wraps unevenly.
+1. Content Studio Toolbar & `Advanced Filter` Drawer (`applications/web/admin/src/app/content/page.tsx`): restructure `.admin-studio-toolbar` into two opposed, non-colliding clusters inspired by StreamIt (`/app/movies`) â€” left cluster (bulk selection counter + `Submit Selected for Review`) and right cluster (`Editorial Status` quick filter, compact `Search titles`, `Advanced Filter` toggle button, `+ New Draft` CTA). Move secondary filters (`Filter by type`, `Filter by maturity`, `Upload asset kind`, `Schedule publishAt`, and `Clear filters`) into a slide-over `Advanced Filter` drawer so the top filter bar never wraps unevenly.
 2. Media Listing DataTable (`/content`): replace the tall 10-button-per-row card list with a clean horizontally scrollable DataTable (`<table className="admin-media-table">`) featuring Checkbox, composite **Media** cell (thumbnail/initials + clickable link `<Link href="/content/${item.id}">` + genres + slug/version metadata), **Type**, **Maturity**, **Version**, **Status** badge, and compact icon **Action** buttons (`Edit` link to `/content/${item.id}`, `Preview`, `Publish`, `Archive`) with `[data-hint]` tooltips & accessible `aria-label`s. Preserve `Create Editorial Draft` and `Categories & Collections` panels below `/content`.
 3. Dedicated Media Edit Page (`applications/web/admin/src/app/content/[id]/page.tsx`): implement `/content/:id` (already reserved in `contracts/ui_contracts.md`) inside `AdminShell` with breadcrumb + `<< Back to Content Studio` navigation and 4 clean tabs (`Metadata & Cast`, `Media Assets & Quality`, `Territory Rights`, `Publishing & WF-001`) strictly styled in `CR-014`/`CR-015` Editorial Crimson Dark tokens (`DR-006` clean-room compliance, `0` `axe-core` violations).
 4. Live E2E Update (`TASK-056`, `e2e/tests/admin-live.spec.ts`): update Content Studio assertions to use the DataTable, `Advanced Filter` drawer, and `/content/[id]` tabs against live PostgreSQL + Redis.
@@ -243,13 +243,13 @@ Impact analysis:
   Slices and tasks: `TASK-055` (Admin `/content` + `/content/[id]` UI & tests), `TASK-056` (Live Stack E2E) in `S-004C`
   Contracts and ADRs: `contracts/ui_contracts.md`, `execution/milestones.md`, `execution/tasks.md`, `execution/dependency_graph.md`, `state/traceability.md`, `coordination/task_board.md`, `state/current_state.md` (zero backend/OpenAPI DDL changes)
   Tests: Admin unit + `axe-core` tests, Playwright `/content` + `/content/[id]` specs, and live PG/Redis E2E
-  Effort / schedule / risk: ~2–3h across 2 sequential tasks, low risk (backend APIs unchanged; existing Content Studio tests updated in lockstep)
+  Effort / schedule / risk: ~2â€“3h across 2 sequential tasks, low risk (backend APIs unchanged; existing Content Studio tests updated in lockstep)
 Options: A (StreamIt-inspired opposed toolbar + `Advanced Filter` drawer + DataTable on `/content` paired with dedicated 4-tab `/content/[id]` edit page) | B (keep all editing/assets/territories inline below `/content`)
 Recommended: A
 Decision: Human project owner (`2026-12-14`, `"continue"`), Option A approved.
 Outcome: Approved on `main`; queued as `TASK-055` -> `TASK-056`.
 
-## CR-017: App Experience SDUI Module — Pages, Section Builder, Navigation, Appearance & Rollback (`TASK-057`–`TASK-061`)
+## CR-017: App Experience SDUI Module â€” Pages, Section Builder, Navigation, Appearance & Rollback (`TASK-057`â€“`TASK-061`)
 Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261214-1015   Date: 2026-12-14   Raised from: human direction (`"Lets start with the App Experience Module... proceed"`)
@@ -259,19 +259,19 @@ Change:
 3. React SDK (`packages/react/shared_models`, `packages/react/api_client`): add typed SDUI DTOs (`ExperienceSectionDto`, `ExperiencePageDto`, `ExperienceVersionDto`, `ExperienceNavItemDto`, `ExperienceAppearanceDto`) and client methods while keeping `HomeExperienceDto` backward-compatible.
 4. Admin Console (`applications/web/admin/**`, `contracts/ui_contracts.md`): upgrade `/experience` with a visual Title/Collection picker, Page Slug manager, Ordered Typed Section Stack editor (`hero_banner`, `hero_carousel`, `collection_rail`, `continue_watching`, `promo_banner`, `category_filter_bar`, `collection_grid`), `DR-002` unpublished badges, Version History & Rollback, and multi-device frames (`web`, `desktop`, `mobile`, `tv`); add `/experience/pages` and `/experience/appearance` and flip `App Experience` to `live` in `admin-navigation.ts`.
 5. Live Stack E2E (`e2e/tests/admin-live.spec.ts`): verify `/experience`, `/experience/pages`, `/experience/appearance`, draft isolation (`DR-002`), publish, and rollback against live PG16/Redis7.
-Why: Completes the App Experience module (`ADR-010`, `CR-008`) as the first remaining Admin Panel module batch (`EXECUTION_PLAN.md` §3D).
+Why: Completes the App Experience module (`ADR-010`, `CR-008`) as the first remaining Admin Panel module batch (`EXECUTION_PLAN.md` Â§3D).
 Impact analysis:
   Requirements/stories: CAP-003, CAP-006, US-004, US-005, US-008, DR-001, DR-002, DR-004, ADR-010
   Slices and tasks: Adds `S-004D` (`TASK-057` -> `TASK-058` & `TASK-059` -> `TASK-060` -> `TASK-061`)
   Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json`
   Tests: Drizzle migration apply/rollback test, OpenAPI contract checks, backend unit + PG/Redis integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright specs, and live PG/Redis E2E
-  Effort / schedule / risk: ~8–12h across 5 tasks, low risk (additive forward migration + backward-compatible `HomeExperienceDto`)
+  Effort / schedule / risk: ~8â€“12h across 5 tasks, low risk (additive forward migration + backward-compatible `HomeExperienceDto`)
 Options: A (full 5-task `S-004D` App Experience SDUI implementation across schema, API, SDK, Admin UI, and live E2E) | B (UI-only static JSON editor without version history, navigation, or appearance tables)
 Recommended: A
 Decision: Human project owner (`2026-12-14`, `"proceed"`), Option A approved.
 Outcome: Applied on `main`; completed as `TASK-057` -> `TASK-061`.
 
-## CR-018: App Experience Remodel — 3-Pane Elementor-Style Page Builder, WordPress-Style Header & Menu Builder, Footer Builder & 12 OTT Widgets (`TASK-062`–`TASK-066`)
+## CR-018: App Experience Remodel â€” 3-Pane Elementor-Style Page Builder, WordPress-Style Header & Menu Builder, Footer Builder & 12 OTT Widgets (`TASK-062`â€“`TASK-066`)
 Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261215-1255   Date: 2026-12-15   Raised from: human review (`"The App Experience Admin Module still requires a lot of works and remodeling... Header 3 parts (Logo, Navigation menus, Action menus)... Hero/Banner, Movie Card list, Continue to Watch... Footer... WordPress menu builder... Section Browser on left, Section list middle, Section properties right... approved"`)
@@ -294,13 +294,13 @@ Impact analysis:
   Slices and tasks: Adds `S-004E` (`TASK-062` -> `TASK-063` & `TASK-064` -> `TASK-065` -> `TASK-066`)
   Contracts and ADRs: `contracts/database_schema.md`, `contracts/api_contracts.md`, `contracts/ui_contracts.md`, `packages/shared/api_contracts/openapi.json`
   Tests: Drizzle migration apply/rollback test, OpenAPI contract checks, backend unit + PG integration tests, React client unit tests, Admin Vitest/`axe-core`/Playwright specs, and live PG/Redis E2E
-  Effort / schedule / risk: ~8–12h across 5 sequential tasks, low risk (additive JSONB columns + backward-compatible APIs)
+  Effort / schedule / risk: ~8â€“12h across 5 sequential tasks, low risk (additive JSONB columns + backward-compatible APIs)
 Options: A (full 5-task `S-004E` remodel across schema, API, SDK, Admin 3-pane/WP/Footer UI, and live E2E) | B (UI-only layout changes without Header/Footer/bootstrap contracts)
 Recommended: A
 Decision: Human project owner (`2026-12-15`, `"approved"`), Option A approved.
-Outcome: Applied & merged on `main` (`823aa00`, `a2d3996`, `47bdbc2`, `8ac3762`, `47e35ad`); `TASK-062`–`TASK-066` verified and complete.
+Outcome: Applied & merged on `main` (`823aa00`, `a2d3996`, `47bdbc2`, `8ac3762`, `47e35ad`); `TASK-062`â€“`TASK-066` verified and complete.
 
-## CR-019: App Experience Pages Directory, New Page Creation Modal & Studio Routing (`TASK-067`–`TASK-071`)
+## CR-019: App Experience Pages Directory, New Page Creation Modal & Studio Routing (`TASK-067`â€“`TASK-071`)
 Status: applied
 Class: scope
 Proposed by: orchestrator/ag-20261215-0830   Date: 2026-12-15   Raised from: human review (`"no option to add new pages... App Experience > Pages Builder > Pages > search, filter, sort, view mode, list with edit/delete, new page window (name, slug, thumbnails, parameters) -> opens 3-Pane Widget Studio"`)
@@ -310,7 +310,7 @@ Change:
 3. React SDK (`packages/react/shared_models`, `packages/react/api_client`): add `ExperiencePageMetaDto`, extended `ExperiencePageSummaryDto`, `adminCreateExperiencePage`, `adminDeleteExperiencePage`.
 4. Admin Console (`applications/web/admin/**`, `contracts/ui_contracts.md`):
    - Make `/experience` the **Pages** directory (`App Experience > Page Builder > Pages`) featuring search, status/platform filters, sort (`updated`, `name`, `slug`, `version`), `Grid` / `List` view mode, **`+ New Page`** modal (`Page Name`, auto-slug, Thumbnail URL + preview, Description, Target Platform, Starter Hero Layout, Initial Status), **`Edit`** button, and **`Delete`** confirmation.
-   - Move the **3-Pane Widget Studio** to `/experience/studio` (opened with `?pageSlug=<slug>&platform=<platform>` upon Page Create or Edit), displaying `← Back to Pages` breadcrumb navigation, editable page metadata, Section Toolbox, Section Stack, Properties Inspector, Multi-Device & 10-Foot TV Preview, and Version History & Rollback.
+   - Move the **3-Pane Widget Studio** to `/experience/studio` (opened with `?pageSlug=<slug>&platform=<platform>` upon Page Create or Edit), displaying `â† Back to Pages` breadcrumb navigation, editable page metadata, Section Toolbox, Section Stack, Properties Inspector, Multi-Device & 10-Foot TV Preview, and Version History & Rollback.
    - Update Level 3 Sub-Sidebar in `admin-navigation.ts` (`Pages` -> `/experience`, `3-Pane Widget Studio` -> `/experience/studio`, `Multi-Device & 10-Foot TV Preview` -> `/experience/studio?section=preview`, `Version History & Rollback` -> `/experience/studio?section=history`).
 5. Live E2E (`e2e/tests/admin-live.spec.ts`): verify Pages search/filter/sort/view toggle, New Page modal creation opening `/experience/studio`, section edits & rollback, and page deletion on live PG16/Redis7.
 Why: Gives content operators full multi-page lifecycle CRUD and dedicated discovery before entering the 3-Pane Widget Studio cleanly.
@@ -323,7 +323,7 @@ Impact analysis:
 Options: A (full `S-004F` with `/experience` Pages Screen, New Page modal, `/experience/studio` route & `POST`/`DELETE` endpoints) | B (client-only modal without backend create/delete APIs)
 Recommended: A
 Decision: Human project owner (`2026-12-15`, `"Approved"`), Option A approved.
-Outcome: Applied & merged on `main` (`e7fceb1`, `13265fb`, `661322f`, `3cc93ac`, `ed91dd4`); `TASK-067`–`TASK-071` verified and complete.
+Outcome: Applied & merged on `main` (`e7fceb1`, `13265fb`, `661322f`, `3cc93ac`, `ed91dd4`); `TASK-067`â€“`TASK-071` verified and complete.
 
 ---
 
@@ -369,7 +369,7 @@ Recommended: A
 Decision: Human project owner requested the Desktop UI/UX redesign in chat on 2026-12-17, Option A approved.
 Outcome: Scope and task registered on `agent/xx-20261217-001916`; no contract or shared-package changes included.
 
-## CR-023: Adopt Crimson-Obsidian Studio Design Schema Across Web Tokens, React UI Kit, Admin Console & Consumer Web (`TASK-078`–`TASK-082`)
+## CR-023: Adopt Crimson-Obsidian Studio Design Schema Across Web Tokens, React UI Kit, Admin Console & Consumer Web (`TASK-078`â€“`TASK-082`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261219-0045   Date: 2026-12-19   Raised from: human direction (`"I am still not satisfied with the design system, lets change once more time; review D:\PROJECTS\TongdonTV\design-evidence\design-schema and apply"` + confirmed Web Only scope & preserved 3-level Admin shell)
@@ -377,13 +377,13 @@ Change:
 1. Update `contracts/design_system.md` to replace `CR-014` Editorial Crimson Dark sharp `0px` architectural tokens with the clean-room `DR-006` **Crimson-Obsidian Studio** design system from `design-evidence/design-schema`:
    - Deep obsidian canvas (`#060608` base, `#050507` pitch auth canvas) lit by ambient radial glow stages (`--theme-ambient` -> `--theme-ambient-mid`), frosted obsidian glass (`rgba(13, 13, 17, 0.82)` + `backdrop-filter: blur(24px)`), `#121216` / `#17171d` surfaces, and `1px solid rgba(255, 255, 255, 0.075)` hairlines.
    - Default `Crimson Velvet` accent (`#e11d48` / `#ff2d55` / glow `rgba(225, 29, 72, 0.44)`) + all 15 runtime selectable theme swatches persisted via `localStorage`, 8 full-bleed cover gradients (`COVER_PALETTES`), and 5 jewel badge gradients.
-   - `Plus Jakarta Sans` UI sans (`400`–`800`) + `JetBrains Mono` technical metadata mono (`400`, `500`).
+   - `Plus Jakarta Sans` UI sans (`400`â€“`800`) + `JetBrains Mono` technical metadata mono (`400`, `500`).
    - Rounded studio geometry (`28px` studio cards, `20px` borderless full-bleed cover cards with `inset 0 -1px 0 rgba(255, 255, 255, 0.18)` rim highlight & foreground centered titles, `12px` inputs/controls, `9999px` pills) and auto-fill portrait (`3:4`, `minmax(170px, 1fr)`) / landscape (`16:10`, `minmax(250px, 1fr)`) grids.
-2. Add Slice `S-010` (`TASK-078`–`TASK-082`) scoped strictly to Web packages & apps (leaving Flutter packages/apps untouched per owner decision; preserving Dart `TongdonDesignTokens` backward compatibility):
+2. Add Slice `S-010` (`TASK-078`â€“`TASK-082`) scoped strictly to Web packages & apps (leaving Flutter packages/apps untouched per owner decision; preserving Dart `TongdonDesignTokens` backward compatibility):
    - `TASK-078`: Shared Design Tokens (`packages/shared/design_tokens/**`)
-   - `TASK-079`: React Design System (`packages/react/design_system/**`) — add clean-room `theme-engine`, `CoverCard`, `ViewModeToggle`, `ThemeSwatchPicker`, studio CSS utilities
-   - `TASK-080`: Admin Console (`applications/web/admin/**`) — keep the 3-level Dock/Sidebar/Sub-Sidebar shell while applying Crimson-Obsidian glass/glow surfaces, `28px`/`20px`/`12px` radii, live `ThemeSwatchPicker`, and `ViewModeToggle` + `CoverCard` Content Library modes
-   - `TASK-081`: Consumer Web (`applications/web/frontend/**`) — migrate `--night`/`#7b6bff` legacy tokens to Crimson-Obsidian Studio backdrop, cards, accent buttons, `CoverCard` browse grids, `ViewModeToggle`, and `ThemeSwatchPicker`
+   - `TASK-079`: React Design System (`packages/react/design_system/**`) â€” add clean-room `theme-engine`, `CoverCard`, `ViewModeToggle`, `ThemeSwatchPicker`, studio CSS utilities
+   - `TASK-080`: Admin Console (`applications/web/admin/**`) â€” keep the 3-level Dock/Sidebar/Sub-Sidebar shell while applying Crimson-Obsidian glass/glow surfaces, `28px`/`20px`/`12px` radii, live `ThemeSwatchPicker`, and `ViewModeToggle` + `CoverCard` Content Library modes
+   - `TASK-081`: Consumer Web (`applications/web/frontend/**`) â€” migrate `--night`/`#7b6bff` legacy tokens to Crimson-Obsidian Studio backdrop, cards, accent buttons, `CoverCard` browse grids, `ViewModeToggle`, and `ThemeSwatchPicker`
    - `TASK-082`: Live Stack E2E Verification (`e2e/**`)
 Why: Owner replaced `design-evidence/design-schema` with Crimson-Obsidian Studio and approved rolling it out across Web tokens, React UI kit, Admin Console (preserving 3-level nav shell), and Consumer Web.
 Impact analysis:
@@ -391,8 +391,8 @@ Impact analysis:
   Slices and tasks: Adds `TASK-078` -> `TASK-079` -> (`TASK-080`, `TASK-081`) -> `TASK-082`
   Contracts and ADRs: `contracts/design_system.md`, `execution/tasks.md`, `state/traceability.md`, `state/current_state.md`
   Tests: Design-token unit suite, React `axe-core` UI kit tests, Admin & Consumer Web unit tests, live Docker PG/Redis Playwright E2E suite, `scan:secrets`, `scan:cleanroom`
-  Effort / schedule / risk: ~3–4h across 5 tasks; low/medium risk (Dart tokens preserved compatible; zero backend/API changes)
-Options: A (update `design_system.md` + `TASK-078`–`TASK-082` Web Only with preserved 3-level Admin shell) | B (replace Admin 3-level shell with single rail or include Flutter)
+  Effort / schedule / risk: ~3â€“4h across 5 tasks; low/medium risk (Dart tokens preserved compatible; zero backend/API changes)
+Options: A (update `design_system.md` + `TASK-078`â€“`TASK-082` Web Only with preserved 3-level Admin shell) | B (replace Admin 3-level shell with single rail or include Flutter)
 Recommended: A
 Decision: Human project owner approved Web Only + preserved 3-level Admin shell on 2026-12-19 (`CR-023`).
 Outcome: Approved on `main`; queued for sequential worktree execution.
@@ -416,7 +416,7 @@ Recommended: A
 Decision: Human project owner requested direct Dashboard routing on 2026-12-19.
 Outcome: Approved on `main`; queued as `TASK-083`.
 
-## CR-025: Light Appearance Mode Across All 15 Themes & White "Pure Contrast" Fix (`TASK-084`–`TASK-087`)
+## CR-025: Light Appearance Mode Across All 15 Themes & White "Pure Contrast" Fix (`TASK-084`â€“`TASK-087`)
 Status: approved
 Class: technical
 Proposed by: orchestrator/ag-20261219-0330   Date: 2026-12-19   Raised from: human direction (`"also the themes white item is seems to not work. can we add Light mode with different themes or the existing themes too?"`)
@@ -455,7 +455,7 @@ Recommended: A
 Decision: Human project owner requested routing to Profile page on profile click on 2026-12-19.
 Outcome: Approved on `main`; queued as `TASK-088`.
 
-## CR-027: Reusable App Experience Widget Components for Web — Main Hero Banner First (`TASK-089`)
+## CR-027: Reusable App Experience Widget Components for Web â€” Main Hero Banner First (`TASK-089`)
 
 Status: approved
 Class: technical
@@ -481,7 +481,7 @@ Outcome: Approved on `main`; queued as `TASK-089`.
 
 Status: approved
 Class: technical
-Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"proceed"` after TASK-089 Main Hero Banner delivery — next App Experience widget in toolbox order)
+Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"proceed"` after TASK-089 Main Hero Banner delivery â€” next App Experience widget in toolbox order)
 Change:
 1. Add a reusable `MainCardSlider` React component in `packages/react/design_system/**` rendering a typed `main_card_slider`/`hero_carousel` `ExperienceSectionDto` as an interactive landscape card carousel (active slide headline/subheadline/CTA + thumbnail strip with roving selection, keyboard arrows, `maxItems` cap) following the Crimson-Obsidian Studio design system and the Flutter Desktop landscape rail pattern.
 2. Extend the Consumer Web SDUI renderer in `applications/web/frontend/**` to map `main_card_slider`/`hero_carousel` sections to `MainCardSlider`, rendered in authored section order on `/browse`.
@@ -499,7 +499,7 @@ Recommended: A
 Decision: Human project owner said `"proceed"` to the next widget after TASK-089 (`Main Card Slider` named as the natural follow-up on 2026-12-19).
 Outcome: Approved; queued as `TASK-090`, stacked on `agent/xx-20261219-120000` (TASK-089) until its PR merges.
 
-## CR-029: Desktop-Only App Experience Widget Components — Vertical Thumbnail Banner First (`TASK-091`)
+## CR-029: Desktop-Only App Experience Widget Components â€” Vertical Thumbnail Banner First (`TASK-091`)
 
 Status: approved
 Class: technical
@@ -528,8 +528,8 @@ Class: technical
 Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-19   Raised from: human direction (`"Now Main Hero Banner for Desktop"`)
 Change:
 1. Complete the Desktop `_DesktopHeroBanner` (`main_banner`/`hero_banner`) in `applications/flutter/desktop/**` to the canonical Admin-widget fallback rules already implemented by the parked Web `MainHeroBanner` (TASK-089): Admin `headline`/`subheadline`/`ctaLabel`/`ctaHref`/`artworkUrl` overrides win; otherwise the first bound title drives copy (headline = title, subheadline = synopsis, type/maturity pills) with a contextual `Watch {title}` CTA (href `/watch/{titleId}` when no Admin href) and a `More Info` action bound to that title.
-2. Decouple the actions row from the Admin CTA label: render the CTA whenever a label resolves (Admin label or contextual fallback), and render `More Info` whenever a bound title exists and a title callback is wired — including when no Admin CTA is authored (currently both actions disappear without `ctaLabel`).
-3. Keep leading-banner full-viewport behavior (`fillViewport`: full window height/width behind the floating header) and non-leading framing (clamped half-viewport height, bottom-rounded clip), the `artworkUrl` → mock section banner → gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, and all other Desktop renderers/flows untouched. No DTO, shared-package, backend, Admin, or Web changes.
+2. Decouple the actions row from the Admin CTA label: render the CTA whenever a label resolves (Admin label or contextual fallback), and render `More Info` whenever a bound title exists and a title callback is wired â€” including when no Admin CTA is authored (currently both actions disappear without `ctaLabel`).
+3. Keep leading-banner full-viewport behavior (`fillViewport`: full window height/width behind the floating header) and non-leading framing (clamped half-viewport height, bottom-rounded clip), the `artworkUrl` â†’ mock section banner â†’ gradient/initials placeholder backdrop chain, eyebrow/pill/scrim presentation, and all other Desktop renderers/flows untouched. No DTO, shared-package, backend, Admin, or Web changes.
 4. Add a focused Desktop widget test file covering: first-title copy/pills with contextual Watch CTA + More Info routing; Admin overrides (headline/subheadline/label/href) winning; leading fill-viewport sizing vs non-leading framed sizing; artwork fallback chain (Admin artwork keyed image vs mock asset vs placeholder); no-items banner (title-only copy, no pills/actions).
 Why: Owner requested the Main Hero Banner for Desktop. Desktop already has a hero renderer, but unlike the canonical widget it renders no CTA at all when Admin leaves `ctaLabel` unset (leaving bound-title heroes unactionable) and hides `More Info` in that case too. The Admin toolbox describes `main_banner` as the "Primary spotlight hero for Mix, Movies, TV Shows, Videos or Live TV."
 Impact analysis:
@@ -549,17 +549,17 @@ Status: approved
 Class: technical
 Proposed by: orchestrator/xx-20261219-120000   Date: 2026-12-24   Raised from: human design reference (attached cinema-hero screenshot: big outlined index number + bold two-line title, star/genre meta line, Watch + More actions, numbered portrait poster slider with prev/next pagination)
 Change:
-1. Restyle `_DesktopHeroBanner` (`main_banner`/`hero_banner`) details area to the reference: large outlined two-digit index number beside a bold headline (two-digit = active item index + 1, e.g. `01`; falls back to `01` for the single-title hero), then a meta line with maturity pill(s) and — when the bound title carries real genres — `Genre: A, B, C` text. Star icons render only when a real score exists (the frozen DTO has no score field today, so the line shows pills + genres only; no invented ratings). Keep exactly two actions: the contextual/Admin Watch CTA (`desktop-cta-*`) and More Info (`desktop-hero-info-*`). Explicitly NO session schedule chips and NO book/session button.
+1. Restyle `_DesktopHeroBanner` (`main_banner`/`hero_banner`) details area to the reference: large outlined two-digit index number beside a bold headline (two-digit = active item index + 1, e.g. `01`; falls back to `01` for the single-title hero), then a meta line with maturity pill(s) and â€” when the bound title carries real genres â€” `Genre: A, B, C` text. Star icons render only when a real score exists (the frozen DTO has no score field today, so the line shows pills + genres only; no invented ratings). Keep exactly two actions: the contextual/Admin Watch CTA (`desktop-cta-*`) and More Info (`desktop-hero-info-*`). Explicitly NO session schedule chips and NO book/session button.
 2. Turn the hero into a slider over the section's bound items (capped by `maxItems`): selecting a numbered portrait poster card (number above card + title label below, reference card layout) or the prev/next pagination buttons re-targets the backdrop, number, copy and actions to that item. Prev/next wrap around; arrow keys on a focused card also move. No `Today`/`Tomorrow` headers and no section-title top header inside the hero.
 3. Promote the section's `genres` list, when present, as the hero genre line when the active title carries none. Backend experience hydration currently drops per-title `genres` (`toTitleSummaryDto` in `content.service.ts`); adding them there is a separate backend change surfaced as a follow-up, out of scope here.
-4. Preserve: leading full-viewport sizing vs non-leading framed sizing, `artworkUrl` → mock banner → placeholder backdrop chain (now per active item), Admin override rules from CR-030 (Admin headline/subheadline/label/href/artwork win when authored; note the number/slider still follow the active bound item), all other Desktop renderers/flows, DTO and contracts. Slider is hidden when fewer than 2 items are bound.
+4. Preserve: leading full-viewport sizing vs non-leading framed sizing, `artworkUrl` â†’ mock banner â†’ placeholder backdrop chain (now per active item), Admin override rules from CR-030 (Admin headline/subheadline/label/href/artwork win when authored; note the number/slider still follow the active bound item), all other Desktop renderers/flows, DTO and contracts. Slider is hidden when fewer than 2 items are bound.
 Why: Owner supplied the reference and asked for its design preferences on the Desktop Main Hero Banner: font/title layout with the number marker, ratings/genres line, Watch kept, More kept, no session schedule, no book-session; slider exactly as the numbered card layout with the pagination buttons, without the `Tomorrow` text or top headers.
 Impact analysis:
   Requirements/stories: CAP-001, CAP-006, US-008, DR-002, DR-006, NFR-A11Y-001
   Slices and tasks: Adds `TASK-093` in `S-010` (Desktop widget series, stacked after TASK-092)
   Contracts and ADRs: none; renderer-internal over the frozen DTO. Known data gap (follow-up, not this task): experience hydration + `TitleSummaryDto` carry no per-title `genres`/score.
   Tests: Extend `desktop_main_hero_test.dart` (number marker, genre line from section genres, slider card selection + prev/next wrap, no schedule/book strings, single-item hides slider) + full Desktop suite regression (leading-hero rect assertions, fallback heroes)
-  Effort / schedule / risk: 1–2h in 1 task, low-medium risk (hero becomes stateful; fallback-page builders bind single/few items so layout must degrade gracefully)
+  Effort / schedule / risk: 1â€“2h in 1 task, low-medium risk (hero becomes stateful; fallback-page builders bind single/few items so layout must degrade gracefully)
 Options: A (stateful Astral-style hero + numbered card slider + pagination in `desktop_renderer.dart`) | B (static details-area restyle only, slider stays a separate rail)
 Recommended: A
 Decision: Human project owner supplied the reference with explicit preferences on 2026-12-24.
@@ -576,7 +576,7 @@ Proposed by: builder/cx-20261212-031500   Date: 2026-12-12   Raised from: TASK-0
 Change: Extend .specs/execution/tasks.md TASK-006 INCLUDED scope with applications/backend/api/package.json.
 Why: TASK-006 requires Drizzle PostgreSQL migrations and the infrastructure contract requires API db:migrate and db:rollback commands; the package manifest must declare the required tooling and scripts.
 Impact analysis:
-  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, US-002–US-007 (packaging only)
+  Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, US-002â€“US-007 (packaging only)
   Slices and tasks: TASK-006 (in flight); no downstream dependencies change
   Contracts and ADRs: none; respects ADR-006/ADR-008 and current API/database contracts
   Tests: TASK-006 migration and API contract validation; frozen-lockfile install
@@ -590,12 +590,12 @@ Outcome: Applied to TASK-006 scope in this change commit; baseline/v2 records th
 Status: applied
 Class: technical
 Proposed by: builder/ag-20261211-213743   Date: 2026-12-12   Raised from: TASK-003
-Change: Update `.specs/tools/specs.sh` (`cmd_scope`) and `.specs/coordination/protocol.md` §4 so `pnpm-lock.yaml` is an implicit allowed path when a task's `INCLUDED` scope includes a `package.json` (or a workspace package directory under `applications/`, `packages/`, or `e2e/`).
+Change: Update `.specs/tools/specs.sh` (`cmd_scope`) and `.specs/coordination/protocol.md` Â§4 so `pnpm-lock.yaml` is an implicit allowed path when a task's `INCLUDED` scope includes a `package.json` (or a workspace package directory under `applications/`, `packages/`, or `e2e/`).
 Why: `implementation/infrastructure.md` and CI require `pnpm install --frozen-lockfile`, which fails unless `pnpm-lock.yaml` is updated whenever workspace tasks add or update package manifests/dependencies.
 Impact analysis:
   Requirements/stories: CAP-001, US-001
   Slices and tasks: TASK-003 (in review), plus upcoming workspace tasks (`TASK-004`, `TASK-005`, `TASK-006`, `TASK-009`, `TASK-014`, `TASK-018`, `TASK-022`, `TASK-023`)
-  Contracts and ADRs: `.specs/coordination/protocol.md` §4, `.specs/tools/specs.sh`
+  Contracts and ADRs: `.specs/coordination/protocol.md` Â§4, `.specs/tools/specs.sh`
   Tests: `specs.sh scope` and `pnpm install --frozen-lockfile` in CI
   Effort / schedule / risk: negligible (< 15 min), low risk (only unblocks frozen-lockfile determinism)
 Options: A (allow `pnpm-lock.yaml` in `cmd_scope` when `INCLUDED` covers `package.json`/workspace dirs) | B (patch `INCLUDED` of every workspace task in `tasks.md`) | C (split lockfile commits into separate `TASK-001` follow-ups)
@@ -610,7 +610,7 @@ Proposed by: builder/cx-20261212-031500   Date: 2026-12-12   Raised from: TASK-0
 Change: Add llowBuilds: esbuild: true to pnpm-workspace.yaml and include pnpm-workspace.yaml in TASK-006 INCLUDED scope.
 Why: With strict dependency build checks enabled, pnpm install --frozen-lockfile fails on the approved Drizzle Kit dependency graph because esbuild's install script is unapproved. Allowing only esbuild lets the locked install complete without permitting other dependency scripts.
 Impact analysis:
-  Requirements/stories: CAP-001, US-002–US-007 (tooling reproducibility only)
+  Requirements/stories: CAP-001, US-002â€“US-007 (tooling reproducibility only)
   Slices and tasks: TASK-006 (in flight); no downstream dependencies change
   Contracts and ADRs: none; respects the approved Drizzle ORM/toolchain decision in ADR-008
   Tests: frozen-lockfile install, API build/lint/typecheck/test, migration integration
@@ -634,10 +634,10 @@ Impact analysis:
   Effort / schedule / risk: negligible (< 10 min), low risk
 Options: A (wire domain subpaths in `@tongdontv/services` and `@tongdontv/api` configs) | B (duplicate service code inside `api/src/modules/*`)
 Recommended: A
-Decision: Auto-approved local technical wiring (zero contract/scope/budget change per `change_requests.md` §1)
+Decision: Auto-approved local technical wiring (zero contract/scope/budget change per `change_requests.md` Â§1)
 Outcome: Applied on `main` prior to `TASK-008` implementation commits.
 
-## CR-033: Restore green trunk — spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup
+## CR-033: Restore green trunk â€” spec scope ordering, dead code, dependency advisories, and claim-artifact cleanup
 Status: approved
 Class: technical
 Proposed by: builder (`xx-20261219-184639`)   Date: 2026-12-19   Raised from: trunk verification of `main` at `a523b8b`
@@ -645,30 +645,30 @@ Approved by: human owner (directive "proceed" on the 2026-12-19 analysis, A2 aut
 
 **Change:**
 1. `.specs/execution/tasks.md`: add the missing ordering edges so no two tasks share an identical `INCLUDED`
-   scope without a dependency path — `TASK-077` depends on `TASK-027`; `TASK-080` depends on `TASK-060`,
-   `TASK-065`, `TASK-070`, `TASK-072` (its dependants `TASK-083` → `TASK-086` → `TASK-088` inherit the order).
+   scope without a dependency path â€” `TASK-077` depends on `TASK-027`; `TASK-080` depends on `TASK-060`,
+   `TASK-065`, `TASK-070`, `TASK-072` (its dependants `TASK-083` â†’ `TASK-086` â†’ `TASK-088` inherit the order).
 2. `applications/backend/api/src/modules/content/content.repository.ts`: delete the unused `TITLE_COLUMNS`
    constant (`@typescript-eslint/no-unused-vars`).
 3. `package.json` + `pnpm-lock.yaml`: add `pnpm.overrides.postcss: ">=8.5.23"` so all four open `postcss`
    advisories (GHSA via `next`) resolve.
 4. Delete the 13 `.specs/coordination/claims/*.claim.md` files that were merged into `main`
-   (`TASK-004`, `-005`, `-006`, `-044`, `-076`, `-088`, `-089`..`-092`, `-094`..`-096`). Protocol §3.3 states a
+   (`TASK-004`, `-005`, `-006`, `-044`, `-076`, `-088`, `-089`..`-092`, `-094`..`-096`). Protocol Â§3.3 states a
    claim file lives only on its claim branch and is never merged into `main`.
 5. Add `TASK-100` (this repair). IDs `TASK-098` and `TASK-099` are already taken by concurrent sessions
    (a direct-to-main admin fix and a live `claim/TASK-099`), so this change uses the next free range.
 
-**Why:** `main` has not had a green CI run since 2026-12-12T18:52Z — 283 failures / 14 successes in the last
-300 runs — while 80+ task PRs merged. CI now fails at its first step, so lint, tests, build and audit have been
-unverified on trunk for a week, and the protocol §7 "green CI" merge precondition is de facto unenforced.
+**Why:** `main` has not had a green CI run since 2026-12-12T18:52Z â€” 283 failures / 14 successes in the last
+300 runs â€” while 80+ task PRs merged. CI now fails at its first step, so lint, tests, build and audit have been
+unverified on trunk for a week, and the protocol Â§7 "green CI" merge precondition is de facto unenforced.
 
 **Impact analysis:**
-  Requirements/stories: none — no user-visible behaviour changes.
-  Slices and tasks: `TASK-100` (new, in flight) · `TASK-088` gains `TASK-100` as a dependency; ordering edits touch
+  Requirements/stories: none â€” no user-visible behaviour changes.
+  Slices and tasks: `TASK-100` (new, in flight) Â· `TASK-088` gains `TASK-100` as a dependency; ordering edits touch
     done tasks `TASK-027`, `-060`, `-065`, `-070`, `-072`, `-077`, `-080` (description only, no rework).
   Contracts and ADRs: none. `ADR-007`/`ADR-008` (Next/Drizzle) unaffected by a transitive `postcss` pin.
   Tests: none weakened or removed. The `@tongdontv/admin` suites are being repaired by a concurrent
     session (`claim/TASK-099`), so this change does not touch them.
-  Effort / schedule / risk: ~1–2h (confidence: high). Risk: low — `postcss` override must keep `next build`
+  Effort / schedule / risk: ~1â€“2h (confidence: high). Risk: low â€” `postcss` override must keep `next build`
     green, verified in this task; a postcss major beyond 8.x would be a separate CR.
 
 ## CR-036: Per-item Category/Collections/Genres/Tags on every Content Studio item; remove standalone Categories & Collections surface (`TASK-101`)
@@ -677,9 +677,9 @@ Class: scope
 Proposed by: builder (xx session, 2026-12-21)  Raised from: human owner directive ("remove Categories and Collections; add Categories, Collections, Genres, Tags on all Content studio item - Movies, Tv Shows, Live Tv, Videos, Shorts; copy the implementation from Person > Category/Tag")
 
 **Change:**
-1. Remove the standalone "Categories & Collections" Admin surface: delete `applications/web/admin/src/app/content/collections/page.tsx` and the `cnt-collections` level-2 nav group (Collections CRUD / Title Assignment & Order) from `admin-navigation.ts`; legacy `/content?section=collections` deep-links redirect to the Movies library (`/content`, stripped of the section param) instead of the removed route. The backend collections CRUD API (`/admin/collections`) and its repository stay — collection curation moves onto the item edit page.
+1. Remove the standalone "Categories & Collections" Admin surface: delete `applications/web/admin/src/app/content/collections/page.tsx` and the `cnt-collections` level-2 nav group (Collections CRUD / Title Assignment & Order) from `admin-navigation.ts`; legacy `/content?section=collections` deep-links redirect to the Movies library (`/content`, stripped of the section param) instead of the removed route. The backend collections CRUD API (`/admin/collections`) and its repository stay â€” collection curation moves onto the item edit page.
 2. Titles gain `metadata.categoryId` (single Category, copied from Person > Category in `content/persons/[id]/page.tsx`: `adminListCategories()` dropdown with "None" + link to the Category page) and `metadata.collectionIds` (multi-select Collections checkboxes with search, copied from the Person Tags pattern). Genres (`editGenres`) and Tags (`metadata.tagIds`) already exist on the shared `/content/[id]` editor and keep working unchanged.
-3. Backend: new migration adds `titles.category_id` (FK to `categories`, ON DELETE SET NULL) — collection membership stays canonical in `collection_items`, serialized read-side as `metadata.collectionIds` via a repository lookup so the two representations never diverge. `TitleWriteSchema` (strict) gains `categoryId: uuid|null` and `collectionIds: uuid[]`; the service validates referenced category/collections exist (`404`-style validation error via `ApiError` BAD_REQUEST/422 contract) and syncs `collection_items` on title create/update; `serializeTitleSummary` exposes both fields. Shared models (`TitleMetadataDto`) gain `categoryId`/`collectionIds`.
+3. Backend: new migration adds `titles.category_id` (FK to `categories`, ON DELETE SET NULL) â€” collection membership stays canonical in `collection_items`, serialized read-side as `metadata.collectionIds` via a repository lookup so the two representations never diverge. `TitleWriteSchema` (strict) gains `categoryId: uuid|null` and `collectionIds: uuid[]`; the service validates referenced category/collections exist (`404`-style validation error via `ApiError` BAD_REQUEST/422 contract) and syncs `collection_items` on title create/update; `serializeTitleSummary` exposes both fields. Shared models (`TitleMetadataDto`) gain `categoryId`/`collectionIds`.
 4. The shared `/content/[id]` editor serves all five libraries (Movies/TV Shows/Live TV/Videos/Shorts) plus create-draft entry, so the four fields appear on every Content Studio item with no per-library duplication.
 
 **Why:** Operators assign taxonomy at the item, not on a separate page; the standalone page lists raw title UUIDs and forces context-switching. Person edit already proves the dropdown + searchable-checkbox pattern.
@@ -690,7 +690,7 @@ Proposed by: builder (xx session, 2026-12-21)  Raised from: human owner directiv
   Tests: failing-first API tests (category/collections round-trip on create+update, unknown ids rejected, collection_items sync both directions), admin tests (fields present + save payload on edit page for a non-movie type, nav group gone, legacy redirect), updated CR-007 module-2/cr009 shell/cr032 navigation + E2E specs that referenced the removed surface
   Effort / schedule / risk: ~2h, low-medium risk (repository SQL touches every title read path; mitigated by memory-repo parity tests + typecheck)
 Options: A (canonical `collection_items` + service sync, category FK column) | B (denormalized `collection_ids` jsonb on titles, collections API becomes derived) | C (UI-only quick toggles writing via collections API, no title fields)
-Recommended: A — single source of truth stays `collection_items` (experience widgets already resolve it); B duplicates membership and drifts.
+Recommended: A â€” single source of truth stays `collection_items` (experience widgets already resolve it); B duplicates membership and drifts.
 Decision: Human owner directive 2026-12-21 (this request adopts it verbatim).
 Outcome: Approved; queued as `TASK-101`.
 
@@ -700,21 +700,21 @@ Class: scope
 Proposed by: builder (xx session, 2026-12-21)  Raised from: human owner directive ("Implementation of genres, tags, collections is different from Media edit mode to Main Menu items... Collections, Genres, Tags should be available on each Menu items - Movies, TV Shows, Live TV, shorts, Videos... they are mean to create a custom collections, genres, and tags while editing media only choose the create items to assigned that particular media a collection and genre and tag items"; scope confirmed: shared sets reachable from every menu, not per-library silos)
 
 **Change:**
-1. Each of the five library menus (Movies, TV Shows, Live TV, Videos, Shorts) gains level-3 management entries: Collections, Genres, Tags — linking to the shared management pages scoped by the originating library (`?from=<libraryId>`), so operators create/rename/delete taxonomy items from any menu. Management is shared (not per-library silos): items created once can be assigned to any media type.
+1. Each of the five library menus (Movies, TV Shows, Live TV, Videos, Shorts) gains level-3 management entries: Collections, Genres, Tags â€” linking to the shared management pages scoped by the originating library (`?from=<libraryId>`), so operators create/rename/delete taxonomy items from any menu. Management is shared (not per-library silos): items created once can be assigned to any media type.
 2. Restored Collections management page (`/content/collections`) with per-library usage counts (titles in this library vs total), CRUD (rename, slug, kind, sort order, active flag, title assignment), replacing the removed CR-036 standalone surface as a *management* page (assignment to a specific media still happens on `/content/[id]`).
 3. New Genres management: first-class `genres` table (migration) + CRUD API (`/admin/genres`) mirroring the tags/categories taxonomy module; `titles.genres` jsonb stays the canonical assignment storage but is now assignment-only (validated against the genres table on title write, unknown names rejected with `ERR_VALIDATION`).
-4. Media edit (`/content/[id]`) becomes assignment-only for Genres and Tags: the free-text "type a new genre/tag and press Enter" affordances are removed — editors pick from existing managed items (search + checkbox/chip pickers), with links to the management pages. Categories/Collections sections (CR-036) already follow this pattern and stay.
-5. Tags management page gains a "Library" chip row (All libraries + the five menus) showing per-library usage counts, mirroring Collections; Categories management stays under Person (unchanged — out of this CR's directive which names Collections, Genres, Tags).
+4. Media edit (`/content/[id]`) becomes assignment-only for Genres and Tags: the free-text "type a new genre/tag and press Enter" affordances are removed â€” editors pick from existing managed items (search + checkbox/chip pickers), with links to the management pages. Categories/Collections sections (CR-036) already follow this pattern and stay.
+5. Tags management page gains a "Library" chip row (All libraries + the five menus) showing per-library usage counts, mirroring Collections; Categories management stays under Person (unchanged â€” out of this CR's directive which names Collections, Genres, Tags).
 
 **Why:** CR-036 made edit-mode the only taxonomy surface, which conflates creating taxonomy items with assigning them. Operators expect to curate Collections/Genres/Tags from the library menus and only pick existing items while editing a media.
 **Impact analysis:**
   Requirements/stories: CAP-003, US-004, US-005
   Slices and tasks: adds `TASK-102`; `TASK-101` history kept (its nav-absence assertions are repointed to the new per-library level-3 entries, coverage not deleted)
-  Contracts and ADRs: additive — new `/admin/genres` CRUD endpoints + `GenreDto`; title write now validates `genres[]` against the genres table (behaviour change: previously free-form strings). OpenAPI updated.
+  Contracts and ADRs: additive â€” new `/admin/genres` CRUD endpoints + `GenreDto`; title write now validates `genres[]` against the genres table (behaviour change: previously free-form strings). OpenAPI updated.
   Tests: failing-first API tests (genre CRUD, unknown-genre rejection on title write); admin tests (level-3 entries under all five libraries, assign-only editor with no free-text genre entry, management pages reachable via `?from=` chip); updated CR-007/CR-009/CR-016/CR-032 suites + live E2E where they asserted assign-only or absent surfaces
   Effort / schedule / risk: ~3h, low-medium risk (genres table + validation touches every title write path; mitigated by memory-repo parity tests)
 Options: A (shared taxonomy, per-menu entry points, assign-only editor) | B (per-library siloed taxonomy tables) | C (keep CR-036 edit-mode creation)
-Recommended: A — matches the directive and the confirmed "shared per menu" scope decision; B fragments assignments across types.
+Recommended: A â€” matches the directive and the confirmed "shared per menu" scope decision; B fragments assignments across types.
 Decision: Human owner directive 2026-12-21; shared-vs-silo question answered "Shared per menu" by the owner.
 Outcome: Approved; queued as `TASK-102`.
 
@@ -727,11 +727,11 @@ Why: The Admin Console dev script runs on port 3101, but the spec example, the A
 Impact analysis:
   Requirements/stories: CAP-001 (local development tooling only)
   Slices and tasks: no task scope change; TASK-004/TASK-005 artifacts corrected in place
-  Contracts and ADRs: none — example row correction only, no behavior contract change
+  Contracts and ADRs: none â€” example row correction only, no behavior contract change
   Tests: `pnpm --filter @tongdontv/api typecheck` (config default change); no test pins the old default
   Effort / schedule / risk: negligible (< 10 min), low risk
 Options: A (align all references to port 3101) | B (move Admin dev server to port 3001)
-Recommended: A — `current_state.md` and completed TASK-034+ E2E evidence already reference 3101
+Recommended: A â€” `current_state.md` and completed TASK-034+ E2E evidence already reference 3101
 Decision:
 Outcome:
 
@@ -743,17 +743,17 @@ Proposed by: integrator session, 2026-12-21  Raised from: human owner directive 
 **Change:**
 1. Global shell: remove "Admin Studio" logo sub-label; remove Level-3 menu descriptions (and the `description` field) from all menu items; remove "Level 3 Sections" kicker from the 2nd sidebar; header shows breadcrumbs only (drop the duplicated H1 title row); more left/right padding on sidebar + sub-sidebar; improved spacing/padding throughout.
 2. Content Studio: all library action buttons (Submit for review, Bulk Approve/Publish, Send to Draft, Territorial Rights, Delete Selected, Advanced Filter, Import, New Draft) become icon-only with hover tooltips (`aria-label`+`title`+`data-hint`), enabling one-row toolbar; remove duplicated in-page breadcrumbs (header breadcrumbs are canonical); Person > Collections/Category/Tags and New Title/New Draft creation become library-independent (Person route resolves to Person, not Movies; shell "+ New Title" is scoped to the active library); implement a real Global "Media & Assets Manager" page at `/content/assets` (presigned multi-kind upload + asset processing drawer) replacing the dead `/content?section=assets` link.
-3. App Experience: Pages list view fullwidth; rename Section -> Widget in the 3-Pane Widget Studio (toolbox, stack, properties); toolbox + properties panes sticky/static while the stack scrolls; widget categories expand/collapse; widgets as square thumbnails in two columns (icon + add button + name); draggable widget stack (existing HTML5 DnD formalised with drop indicators + up/down fallback retained); Widget Properties controls grouped into tabs; Device Layout Preview removed from inline position — combined desktop/mobile/tablet/TV icon group in the page header opens a dimmed/blurred modal preview.
+3. App Experience: Pages list view fullwidth; rename Section -> Widget in the 3-Pane Widget Studio (toolbox, stack, properties); toolbox + properties panes sticky/static while the stack scrolls; widget categories expand/collapse; widgets as square thumbnails in two columns (icon + add button + name); draggable widget stack (existing HTML5 DnD formalised with drop indicators + up/down fallback retained); Widget Properties controls grouped into tabs; Device Layout Preview removed from inline position â€” combined desktop/mobile/tablet/TV icon group in the page header opens a dimmed/blurred modal preview.
 
 **Why:** duplication and verbose labels waste vertical space; icon toolbar fits one row; Person/library routing collisions send operators to Movies; Assets Manager menu points at a non-existent section; Widget Studio needs focusable sticky panes and a modal device preview.
 **Impact analysis:**
   Requirements/stories: CAP-003, US-004, CAP-006
   Slices and tasks: adds `TASK-104`; no contract/API change except the new `/content/assets` Admin page reusing existing presigned-upload endpoints
-  Contracts: `contracts/ui_contracts.md` reviewed; Level3 `description` field removed (roadmap page renders it — updated)
+  Contracts: `contracts/ui_contracts.md` reviewed; Level3 `description` field removed (roadmap page renders it â€” updated)
   Tests: new `admin-ui-cleanup` suite; repoint CR-009 shell / CR-016 / CR-019 / bulk-actions / navigation suites that asserted removed labels/descriptions (coverage repointed, not deleted)
   Effort / schedule / risk: ~4h, low-medium risk (toolbar Button API is text-based; icon-only uses native buttons with the existing `data-hint` tooltip system)
 Options: A (this CR) | B (keep labels, CSS-only compaction)
-Recommended: A — matches directive verbatim.
+Recommended: A â€” matches directive verbatim.
 Decision: Human owner directive 2026-12-21.
 Outcome: Approved; queued as `TASK-104`.
 
@@ -768,7 +768,7 @@ Impact analysis:
   Slices and tasks: TASK-103 (renumbered from the draft TASK-099 because TASK-099 was already assigned on main to the CR-032 Content Studio follow-up); depends on TASK-014.
   Contracts and ADRs: none.
   Tests: failing-first worker sweep tests for due/not-due, blocker recheck, rights validity, idempotency, races, and redacted audit metadata.
-  Effort / schedule / risk: ~1.5–2h, low risk.
+  Effort / schedule / risk: ~1.5â€“2h, low risk.
 Options: A (dedicated scheduler worker; expired rights return to draft) | B (read-side hiding only) | C (new unpublished status and migration)
 Recommended: A; a new unpublished status is a separate schema change.
 Decision: Human project owner said "proceed" on 2026-12-20; task ID renumbering to TASK-103 is a collision-avoidance correction, with behavior unchanged.
@@ -854,7 +854,7 @@ Class: technical
 Proposed by: builder (2026-12-22)  Raised from: human owner directive ("The Create Channel and Stream page module is not implemented yet / determine requirements of Collections, Genres and tags for LiveTV whether to keep or remove, if to keep, implement").
 
 **Change:**
-1. Live TV taxonomy decision — **keep** Collections, Genres and Tags for Live TV, consistent with the shared CR-036/CR-037 taxonomy across all five libraries including \live_tv\:
+1. Live TV taxonomy decision â€” **keep** Collections, Genres and Tags for Live TV, consistent with the shared CR-036/CR-037 taxonomy across all five libraries including \live_tv\:
    - Genres are operationally meaningful: genres are managed, assign-only names, and the public \GET /api/v1/live-tv/schedule\ response derives each channel's \category\ from its first genre (falling back to \Live\) and returns the full ordered \genres\ list for clients.
    - Collections and Tags remain editorial/Admin catalog metadata attached through the existing per-title metadata fields (\categoryId\, \collectionIds\, \	agIds\); they are not part of the public Live TV schedule contract.
    - The per-library \/content/collections?from=live\, \/content/genres?from=live\ and \/content/tags?from=live\ management pages and Live TV level-3 navigation entries stay as-is.
@@ -931,11 +931,11 @@ Proposed by: agent/ag-20261222   Date: 2026-12-22   Raised from: human requireme
   Slices and tasks: Follow-up to `S-004` / `SPK-002`; new client/backend DRM implementation tasks to be scheduled upon approval and `SPK-002B` completion.
   Contracts and ADRs: `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json`, `state/decisions_log.md` (`ADR-011`)
   Tests: Adapter contract tests, Shaka EME mock/integration tests, Flutter `PlaybackEngineAdapter` tests, `DR-005` license-URL/header redaction tests, and `SPK-002B` desktop spike verification.
-  Effort / schedule / risk: ~16–24h across backend contract + Web/Flutter/TV clients; medium risk on Desktop/TV hardware CDM & `cenc`/`cbcs` matrix (mitigated by `SPK-002B`).
+  Effort / schedule / risk: ~16â€“24h across backend contract + Web/Flutter/TV clients; medium risk on Desktop/TV hardware CDM & `cenc`/`cbcs` matrix (mitigated by `SPK-002B`).
 Options: A (Shaka Player across Web/webOS/Desktop-WebView + `better_player_plus` Mobile + Media3 Android TV) | B (Custom C++/WinRT PlayReady + Swift FairPlay native desktop plugins) | C (`media_kit` clear-only without DRM)
-Recommended: A — satisfies Widevine/FairPlay/PlayReady across all targets with Apache 2.0 / MIT-compatible licensing and maximum code reuse.
+Recommended: A â€” satisfies Widevine/FairPlay/PlayReady across all targets with Apache 2.0 / MIT-compatible licensing and maximum code reuse.
 Decision: Human project owner ("Approved", 2026-12-23), Option A approved.
-Outcome: Applied `ADR-011` (`state/decisions_log.md`), updated `contracts/api_contracts.md` and `packages/shared/api_contracts/openapi.json`, and scheduled `TASK-110`–`TASK-113` in `execution/tasks.md`.
+Outcome: Applied `ADR-011` (`state/decisions_log.md`), updated `contracts/api_contracts.md` and `packages/shared/api_contracts/openapi.json`, and scheduled `TASK-110`â€“`TASK-113` in `execution/tasks.md`.
 
 ## CR-045: Admin Console spacing scale and layout polish (`TASK-114`)
 Status: approved
@@ -954,26 +954,26 @@ Recommended: A - fixes the cramped/overflow issues while preserving the approved
 Decision: Human project owner (2026-12-23, "Admin only"), Option A approved.
 Outcome: Implemented under `TASK-114`.
 
-## CR-046: Desktop Page Layout Sync — Widget Studio pages linked to Desktop pages, blank included (`TASK-115`)
+## CR-046: Desktop Page Layout Sync â€” Widget Studio pages linked to Desktop pages, blank included (`TASK-115`)
 Status: approved
 Class: technical
-Proposed by: builder/xx-20261223-210837   Date: 2026-12-23   Raised from: human ("Synchronization of Desktop Page Layouts from Admin Panel Page Builder — implement the Layout sync design from App Experience > Widget Studio to Respective Desktop Pages, even if blank start linking")
+Proposed by: builder/xx-20261223-210837   Date: 2026-12-23   Raised from: human ("Synchronization of Desktop Page Layouts from Admin Panel Page Builder â€” implement the Layout sync design from App Experience > Widget Studio to Respective Desktop Pages, even if blank start linking")
 Change:
-1. Desktop (`applications/flutter/desktop/**`): a page is **linked** when bootstrap returns a published config for `platform=desktop` (exact or `all`) — identified by `page.id`/`status == "published"` already present in the DTO, no contract change. Linked pages render **exactly** the Admin sections, including zero sections (blank linked page shows a calm empty state keyed `desktop-linked-blank-page`, never the native template). Draft/unpublished or missing pages keep the native template fallback. Publishing a blank Admin page therefore starts linking immediately; adding widgets in Widget Studio + Publish flows to Desktop on next load (no app restart; cache keyed by slug already revalidates on navigate).
-2. Admin (`applications/web/admin/src/lib/experience-helpers.ts`): the `DEFAULT_STARTER_PAGES` for Movies/TV Shows/Videos change platform `web` → `all` so the starter layouts published from App Experience are visible to Desktop (`all` matches `platform=desktop` in the backend resolver); the Studio page-platform picker already offers Desktop. No new endpoints, DTOs, or schema.
-Why: Today `_resolveSections` treats "published but blank" identically to "not published" (both have no sections), silently substituting the native template — so a blank Widget Studio page never links, and starter pages seeded as `web` are invisible to Desktop bootstrap. The owner direction is to start linking even when blank.
+1. Desktop (`applications/flutter/desktop/**`): a page is **linked** when bootstrap returns a published config for `platform=desktop` (exact or `all`) â€” identified by `page.id`/`status == "published"` already present in the DTO, no contract change. Linked pages render **exactly** the Admin sections, including zero sections (blank linked page shows a calm empty state keyed `desktop-linked-blank-page`, never the native template). Draft/unpublished or missing pages keep the native template fallback. Publishing a blank Admin page therefore starts linking immediately; adding widgets in Widget Studio + Publish flows to Desktop on next load (no app restart; cache keyed by slug already revalidates on navigate).
+2. Admin (`applications/web/admin/src/lib/experience-helpers.ts`): the `DEFAULT_STARTER_PAGES` for Movies/TV Shows/Videos change platform `web` â†’ `all` so the starter layouts published from App Experience are visible to Desktop (`all` matches `platform=desktop` in the backend resolver); the Studio page-platform picker already offers Desktop. No new endpoints, DTOs, or schema.
+Why: Today `_resolveSections` treats "published but blank" identically to "not published" (both have no sections), silently substituting the native template â€” so a blank Widget Studio page never links, and starter pages seeded as `web` are invisible to Desktop bootstrap. The owner direction is to start linking even when blank.
 Impact analysis:
   Requirements/stories: CAP-006, US-008, DR-002, DR-006
   Slices and tasks: adds `TASK-115` (S-010, depends on TASK-077, TASK-091, TASK-092, TASK-104, TASK-105); no existing callbacks/routes change
-  Contracts and ADRs: none — `page.id`/`status` already in `HomeExperienceDto`/`ExperiencePageDto`; no OpenAPI/schema change
-  Tests: Desktop widget tests (published-blank linked → empty state, no template heroes; published-with-widgets → exactly authored; draft/missing → template fallback retained; Live TV guide opt-in unchanged); Admin helper assertion that every starter page targets a platform matching desktop (`all`/`desktop`)
+  Contracts and ADRs: none â€” `page.id`/`status` already in `HomeExperienceDto`/`ExperiencePageDto`; no OpenAPI/schema change
+  Tests: Desktop widget tests (published-blank linked â†’ empty state, no template heroes; published-with-widgets â†’ exactly authored; draft/missing â†’ template fallback retained; Live TV guide opt-in unchanged); Admin helper assertion that every starter page targets a platform matching desktop (`all`/`desktop`)
   Effort / schedule / risk: ~2h, low risk (resolution predicate + empty state; template fallback preserved for unlinked pages)
-Options: A (link on published identity, blank included; template only when unlinked) | B (link only when sections non-empty — status quo) | C (new `isLinked` bootstrap field)
-Recommended: A — uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
+Options: A (link on published identity, blank included; template only when unlinked) | B (link only when sections non-empty â€” status quo) | C (new `isLinked` bootstrap field)
+Recommended: A â€” uses existing DTO identity, no contract churn; B is the reported bug; C is unnecessary.
 Decision: Human project owner (2026-12-23, request above), Option A approved.
-<Outcome: Implemented under `TASK-115` — Desktop links on published identity (blank included, linked-blank empty state, template fallback only when unlinked); Admin Movies/TV Shows/Videos starters now publish at platform `all`. Live `platform=desktop&pageSlug=shorts` bootstrap returns published `sections: []`; see `.specs/state/completed/TASK-115.md`.
+<Outcome: Implemented under `TASK-115` â€” Desktop links on published identity (blank included, linked-blank empty state, template fallback only when unlinked); Admin Movies/TV Shows/Videos starters now publish at platform `all`. Live `platform=desktop&pageSlug=shorts` bootstrap returns published `sections: []`; see `.specs/state/completed/TASK-115.md`.
 
-## CR-032: Content Studio Restructure — Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`–`TASK-097`)
+## CR-032: Content Studio Restructure â€” Per-Media Libraries, Delete Actions, Import Wizards (`TASK-094`â€“`TASK-097`)
 
 Status: approved
 Class: technical
@@ -982,25 +982,25 @@ Decisions confirmed by human owner 2026-12-19:
 - Library mapping reuses existing `TitleType` values plus one new `live_tv` type: Movies=`movie`, TV Shows=`series|season|episode`, Live TV=`live_tv`, Videos=`trailer|audio` (+ any unmapped types), Shorts=`short`.
 - Delete = hard delete of the title row (assets/territory-right links removed), guarded: published titles must be unpublished first (`409 ERR_CONFLICT`); UI confirm dialog. Archive action/transition is removed from the Admin UI (backend `archived` enum value retained for one release to avoid breaking stored rows; no UI affordance).
 - One parameterized library/edit page implementation driven by a per-media config (columns/fields per media), not ten duplicated pages.
-- CSV import is server-side: wizard uploads CSV → server validates rows → creates drafts → per-row results.
+- CSV import is server-side: wizard uploads CSV â†’ server validates rows â†’ creates drafts â†’ per-row results.
 Change:
 1. Backend (`TASK-094`, Content module + services + shared models/client + OpenAPI): add `live_tv` to `TitleType` (shared models, OpenAPI enum, DB check constraint via migration if one exists); `GET /admin/titles` gains a `type` query filter (repeatable/comma-separated, OR semantics) so libraries can be server-filtered; add `DELETE /admin/titles/:id` (hard delete, published-guard `409`, audited) and `POST /admin/titles/bulk-delete` (`{ ids: uuid[] }`, per-id results, audited as one action); add `POST /admin/titles/import/csv` accepting `{ rows: TitleWrite[] }` (max 500 rows) that reuses the create path and returns per-row `{ index, slug, status: "created" | "error", error? }` without aborting the batch. DTOs + client methods + OpenAPI operations (`adminDeleteTitle`, `adminBulkDeleteTitles`, `adminImportTitlesCsv`) covered in `openapi.test.ts`.
-2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each → its library route) and Import (→ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
-3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` — `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
-4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source → search → results → confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker → parse/preview (client-side parse of the file only; no keys involved) → column sanity check → submit rows to `adminImportTitlesCsv` → per-row results panel. The CR-031 card is removed from `/content`.
+2. Admin navigation (`TASK-095`, `admin-navigation.ts`): under root `Content Studio`, replace `Content Library & Filters` with level-2 entries Movies, TV Shows, Live TV, Videos, Shorts (each â†’ its library route) and Import (â†’ `/content/import`); keep Categories & Collections and Media Assets Manager level-2 groups.
+3. Admin libraries (`TASK-096`): five library routes (`/content`, `/content/tv`, `/content/live`, `/content/videos`, `/content/shorts` â€” `/content` = Movies) rendering one parameterized library component (per-media columns, create-draft defaults, server-side type filter, existing search/status/maturity filters + Advanced Filter drawer); row Delete action replaces Archive; toolbar gains selection-aware Bulk Delete with confirm dialog (blocked published ids reported); `/content/[id]` edit page shows type-specific sections (e.g. parent-series picker for season/episode, channel/stream fields for `live_tv`) from the same per-media config. `0` axe-core violations.
+4. Admin import (`TASK-097`): new `/content/import` page with an Import menu (TMDb / OMDb / CSV). TMDb and OMDb wizards rework the CR-031 card into stepped flows (source â†’ search â†’ results â†’ confirm import as draft; IMDb-id direct lookup kept for OMDb). CSV wizard: file picker â†’ parse/preview (client-side parse of the file only; no keys involved) â†’ column sanity check â†’ submit rows to `adminImportTitlesCsv` â†’ per-row results panel. The CR-031 card is removed from `/content`.
 Why: the single mixed Content Library forces tedious manual type filtering for every media workflow; operators think in Movies/TV/Live/Videos/Shorts. Archive is unused (unpublish + delete covers the lifecycle), and bulk CSV/metadata import is the standard catalog-seeding workflow.
 Impact analysis:
   Requirements/stories: CAP-003, US-004, US-005, DR-001, DR-004, DR-005, NFR-A11Y-001
-  Slices and tasks: Adds `TASK-094` (backend) → `TASK-095` (nav) → `TASK-096` (libraries) → `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
+  Slices and tasks: Adds `TASK-094` (backend) â†’ `TASK-095` (nav) â†’ `TASK-096` (libraries) â†’ `TASK-097` (wizards), stacked on `TASK-093` branch until its PR merges
   Contracts and ADRs: additive OpenAPI ops; `live_tv` added to `TitleType` enum (additive); `contracts/api_contracts.md` + `contracts/ui_contracts.md` updated in the same PRs
   Tests: failing-first backend tests (type filter, delete guard/audit, bulk-delete partial results, CSV row results + cap), Admin nav tests, library tests (per-media filter/delete/bulk/axe), wizard tests (TMDb/OMDb/CSV flows, axe)
   Effort / schedule / risk: ~6-8h across 4 tasks, medium risk (route restructure touches many existing Admin links/tests; mitigated by keeping `/content` and `/content/[id]` URLs stable)
 Options: A (parameterized pages + server-side CSV + hard delete with guard) | B (fully separate pages per media, client-side CSV, soft delete)
 Recommended: A - B duplicates ten pages, weakens CSV validation/audit, and keeps dead archived rows.
 Decision: Human project owner confirmed library mapping, hard-delete-with-guard, parameterized pages, and server-side CSV wizard on 2026-12-19.
-Outcome: Approved; queued as `TASK-094`–`TASK-097`, claimed by `xx-20261219-151605`.
+Outcome: Approved; queued as `TASK-094`â€“`TASK-097`, claimed by `xx-20261219-151605`.
 
-## CR-047: Full TV Shows, Seasons & Episodes Import, Hierarchy CRUD, Admin Management & Consumer Views (`TASK-116`–`TASK-120`)
+## CR-047: Full TV Shows, Seasons & Episodes Import, Hierarchy CRUD, Admin Management & Consumer Views (`TASK-116`â€“`TASK-120`)
 
 Status: approved
 Class: feature
@@ -1014,7 +1014,7 @@ Change:
 1. `TASK-116`: Migration `20261224000000_tv_season_episode_numbers.sql` (`season_number`, `episode_number`, indexes) + OpenAPI contracts (`GET /admin/titles/:id/hierarchy`, `seasonNumber`/`episodeNumber`, `includeSeasonsAndEpisodes`, `seasons` tree on `CatalogTitleDetail`).
 2. `TASK-117`: Backend parent-type hierarchy validation (`season` -> `series`, `episode` -> `season`), `adminGetTitleHierarchy`, recursive TMDb `/tv/{id}/season/{n}` and OMDb `&Season={n}` import, CSV `parentSlug`/`seasonNumber`/`episodeNumber` support, and `getCatalogTitle` nested seasons/episodes.
 3. `TASK-118`: Shared React models & API client updates (`TitleDetailDto`, `TitleHierarchyDto`, `adminGetTitleHierarchy`, `includeSeasonsAndEpisodes`).
-4. `TASK-119`: Admin UI — Import Wizard toggle & counts, `/content/tv` series-first default with flat toggle, `/content/[id]` Seasons & Episodes management panel + inline Add/Edit/Delete Season & Episode + parent selector.
+4. `TASK-119`: Admin UI â€” Import Wizard toggle & counts, `/content/tv` series-first default with flat toggle, `/content/[id]` Seasons & Episodes management panel + inline Add/Edit/Delete Season & Episode + parent selector.
 5. `TASK-120`: Consumer Web `/title/[slug]` Season selector & Episode list.
 Why: Pre-check showed TV import only created a single `series` row without seasons/episodes, and neither Admin nor Consumer Web had a Season/Episode hierarchy UI.
 Impact analysis:
@@ -1024,7 +1024,7 @@ Impact analysis:
   Tests: backend unit/integration tests for recursive import, parent validation, hierarchy endpoint; admin unit tests for wizard & Season/Episode manager; consumer web unit test for Season/Episode rendering
   Effort / schedule / risk: ~4-6h, low-medium risk (additive schema and endpoints)
 Options: A (extend `titles` with `season_number`/`episode_number` + hierarchy endpoints) | B (separate `seasons`/`episodes` tables)
-Recommended: A — reuses existing `titles` FK, assets, territory rights, and publishing workflow without breaking existing endpoints.
+Recommended: A â€” reuses existing `titles` FK, assets, territory rights, and publishing workflow without breaking existing endpoints.
 Decision: Human project owner approved Option A plan on 2026-12-24.
 Outcome: In progress on `feat/tv-seasons-episodes`.
 
@@ -1048,7 +1048,7 @@ Impact analysis:
   Tests: Admin Vitest + `axe-core` tests for `AdminShell` redirect, `?next=` return routing, password toggle, MFA 6-box OTP, and login accessibility
   Effort / schedule / risk: ~1.5h, low risk
 Options: A (Admin Console `/login` + `AdminShell` redirect) | B (Admin Console + Consumer Web `/auth/login`)
-Recommended: A — directly addresses the Admin dashboard unauthorized landing; Consumer Web `/auth/login` can follow separately if needed.
+Recommended: A â€” directly addresses the Admin dashboard unauthorized landing; Consumer Web `/auth/login` can follow separately if needed.
 Decision: Human project owner approved Option A on 2026-12-28.
 Outcome: In progress (`TASK-121`).
 
@@ -1059,9 +1059,9 @@ Class: feature
 Proposed by: Antigravity   Date: 2026-12-28   Raised from: human direction (Publishing Workflow: separate Review, Approve & Schedule, Published Catalog pages + filter mode, search, and bulk actions)
 Decisions confirmed by human owner 2026-12-28:
 - Split the monolithic `/content/publishing` page into three dedicated routes matching the Level-3 navigation items under Content Studio > Publishing Workflow:
-  - `/content/publishing/review` — **Review Queue** (`draft` & `review` stages)
-  - `/content/publishing/approve` — **Approve & Schedule** (`approved` & `scheduled` stages, with `publishAt` scheduling)
-  - `/content/publishing/published` — **Published Catalog** (`published` stage)
+  - `/content/publishing/review` â€” **Review Queue** (`draft` & `review` stages)
+  - `/content/publishing/approve` â€” **Approve & Schedule** (`approved` & `scheduled` stages, with `publishAt` scheduling)
+  - `/content/publishing/published` â€” **Published Catalog** (`published` stage)
 - Keep `/content/publishing` as a client redirect to `/content/publishing/review` for backward compatibility.
 - Build a shared parameterized `PublishingQueueScreen` component providing live search (title/slug), Filter Mode (stage sub-filter, media type, maturity rating, reset filters), and bulk selection + stage-appropriate bulk transitions via `adminBulkTransitionTitles` (including bulk `publishAt` scheduling on `/content/publishing/approve`).
 Change:
@@ -1074,7 +1074,7 @@ Impact analysis:
   Tests: Admin Vitest + `axe-core` tests for all three separated routes, search, filter mode, bulk transitions, and navigation resolution
   Effort / schedule / risk: ~1.5h, low risk
 Options: A (3 separated routes + shared parameterized screen + search/filters/bulk) | B (tabbed single page)
-Recommended: A — matches the existing 3-item Level-3 navigation structure and user request for separate pages.
+Recommended: A â€” matches the existing 3-item Level-3 navigation structure and user request for separate pages.
 Decision: Human project owner approved (`proceed, also commit, push, pr and merge to main`) on 2026-12-28.
 Outcome: Applied (`TASK-122` completed in `feat/publishing-workflow-pages`).
 
@@ -1082,7 +1082,7 @@ Outcome: Applied (`TASK-122` completed in `feat/publishing-workflow-pages`).
 
 Status: approved
 Class: feature
-Proposed by: builder/ag-20261228-033800   Date: 2026-12-28   Raised from: human direction (Desktop App Header Menu Improvements — smooth hide/show on scroll)
+Proposed by: builder/ag-20261228-033800   Date: 2026-12-28   Raised from: human direction (Desktop App Header Menu Improvements â€” smooth hide/show on scroll)
 Decisions confirmed by human owner 2026-12-28:
 - Standard reading behavior: hide the top chrome when scrolling down the page (content moves up, `scrollDelta > 0`), and show it when scrolling back up toward the top (`scrollDelta < 0`).
 - Slide the entire top chrome (`DesktopHeader` + `DesktopAnnouncementBar` when visible) smoothly by easing out to the top of the screen (`Curves.easeOutCubic` / `AnimatedSlide`), and always reveal when at the top (`pixels <= 0`) or when navigating/switching pages or panels.
@@ -1096,11 +1096,10 @@ Impact analysis:
   Tests: Flutter Desktop widget tests verifying hide on scroll down, show on scroll up, top-edge reveal, and navigation reset
   Effort / schedule / risk: ~0.5h, low risk
 Options: A (AnimatedSlide + AnimatedOpacity on top chrome driven by vertical ScrollUpdateNotification) | B (SliverAppBar refactor across all pages)
-Recommended: A — works uniformly across all SDUI pages, title details, playlists, and panels without refactoring every scrollable view.
+Recommended: A â€” works uniformly across all SDUI pages, title details, playlists, and panels without refactoring every scrollable view.
 Decision: Human project owner confirmed standard reading behavior and whole-top-chrome slide on 2026-12-28.
 Outcome: In progress (`TASK-123`).
 
-<<<<<<< HEAD
 ## CR-051: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`TASK-124`)
 
 Status: approved
@@ -1111,7 +1110,7 @@ Change:
 2. Unify button, input, icon-button, and tab heights across Admin (`32px` compact control minimum inside `.admin-workspace` / `--touch-min: 36px` standard, consistent `.td-btn`, `.admin-header-cta`, `.admin-header-chip-btn`, `.admin-icon-btn`, `.admin-icon-action`, `.admin-tab`, and `.fs-btn` geometry).
 3. Fix layout overflows and clipping: restore `.admin-studio-toolbar .admin-toolbar-cluster` wrapping (removing the `CR-038` `flex-wrap: nowrap` regression), allow `.admin-header-actions` to wrap cleanly before overflow, fix `.exp-studio-page` and `.fs-editor-page` desktop viewport-locked heights so they account for the sticky header and bottom dock clearance without colliding with `.admin-dock`, and prevent right-edge `[data-hint]` tooltip clipping on header action buttons.
 4. Normalize off-scale inline styles in Admin components/pages to use `--space-*` and studio token classes where applicable, and add/update Vitest CSS & layout regression tests in `applications/web/admin/tests/admin-cr051-design-audit.test.ts` (and keep `admin-cr045-spacing.test.ts` green).
-Why: Audit of `design_system.md`, `@tongdontv/design-tokens`, `@tongdontv/react-design-system`, and `applications/web/admin` found `--studio-radius-card` overridden to `20px`, 7+ competing button/control heights (`20px`–`38px`), toolbar `flex-wrap: nowrap` clipping, viewport-locked studio panes colliding with `.admin-dock`, and right-edge tooltip clipping.
+Why: Audit of `design_system.md`, `@tongdontv/design-tokens`, `@tongdontv/react-design-system`, and `applications/web/admin` found `--studio-radius-card` overridden to `20px`, 7+ competing button/control heights (`20px`â€“`38px`), toolbar `flex-wrap: nowrap` clipping, viewport-locked studio panes colliding with `.admin-dock`, and right-edge tooltip clipping.
 Impact analysis:
   Requirements/stories: CAP-006, US-004, NFR-A11Y-001
   Slices and tasks: Adds `TASK-124` (depends on `TASK-114`)
@@ -1119,7 +1118,7 @@ Impact analysis:
   Tests: `admin-cr051-design-audit.test.ts` + `admin-cr045-spacing.test.ts` + Admin typecheck/lint/build
   Effort / schedule / risk: ~1.5h, low risk
 Options: A (full token alignment, unified button/control sizing, and overflow/clipping fixes in Admin) | B (overflow fixes only) | C (audit only)
-Recommended: A — resolves all uneven sizing and overflow issues consistently with Crimson-Obsidian Studio.
+Recommended: A â€” resolves all uneven sizing and overflow issues consistently with Crimson-Obsidian Studio.
 Decision: Human project owner approved Option A on 2026-12-28.
 Outcome: Applied (`TASK-124` completed in `agent/ag-20261228-091116`).
 
@@ -1142,13 +1141,13 @@ Recommended: A - preserves intentional platform-specific overrides while fixing 
 Decision: Human project owner reported the sync bug on 2026-12-30; Option A applied as the minimal fix.
 Outcome: Implemented under `TASK-125`.
 
-## CR-053: Offline Media Asset Caching Across All Clients (`TASK-126`–`TASK-129`)
+## CR-053: Offline Media Asset Caching Across All Clients (`TASK-126`â€“`TASK-129`)
 
 Status: approved
 Class: feature
 Proposed by: builder/ag-20261230-105052   Date: 2026-12-30   Raised from: human ("Offline caching of Media files for all Clients: Lets implement offline caching of downloaded media files such as backdrops, posters images etc")
 Decisions confirmed by human owner 2026-12-30:
-- Scope: All clients — Flutter Mobile & Desktop, Consumer Web & Admin Web, Android TV & LG webOS.
+- Scope: All clients â€” Flutter Mobile & Desktop, Consumer Web & Admin Web, Android TV & LG webOS.
 - Flutter architecture: Custom Dio + disk LRU cache in shared Flutter packages (`tongdon_networking` / `tongdon_design_system`), working uniformly across Android, iOS, Windows, macOS, and Linux without SQLite FFI.
 - Eviction & revalidation policy: Bounded LRU disk cache (250 MB Flutter, 500 entries Web SW, 100 MB Android TV, 250 entries webOS) with ETag / stale-while-revalidate when online and offline fallback from cached media.
 Change:
@@ -1159,14 +1158,14 @@ Change:
 Why: Previously, Flutter clients used in-memory-only `Image.network`/`NetworkImage`, Web clients had no Service Worker cache for artwork, and TV clients had no offline media cache layer, causing posters and backdrops to fail or re-download when offline or restarting.
 Impact analysis:
   Requirements/stories: CAP-001, CAP-006, US-001, NFR-PERF-001
-  Slices and tasks: Adds `TASK-126`–`TASK-129`
+  Slices and tasks: Adds `TASK-126`â€“`TASK-129`
   Contracts and ADRs: Client-side media caching only; zero backend, API, OpenAPI, or DB schema changes; preserves `A-004` (offline DRM video downloads remain out of scope)
   Tests: Flutter unit/widget tests (`tongdon_networking`, `tongdon_design_system`, `mobile`, `desktop`), Web Vitest tests (`packages/react/design_system`, `frontend`, `admin`), Android TV JUnit (`TvAppHardeningTest.kt`), and webOS Node tests (`webos-client.test.mjs`)
-  Effort / schedule / risk: ~4–6h across 4 tasks, low risk
+  Effort / schedule / risk: ~4â€“6h across 4 tasks, low risk
 Options: A (All clients with shared Flutter Dio disk LRU + Web SW CacheStorage + Android TV Coil + webOS CacheStorage) | B (Flutter + Consumer Web only) | C (Flutter only)
 Recommended: A
 Decision: Human project owner approved Option A (All clients, Custom Dio + disk LRU, bounded LRU + ETag/stale-while-revalidate + offline fallback) on 2026-12-30.
-Outcome: Approved; implementing `TASK-126`–`TASK-129`.
+Outcome: Approved; implementing `TASK-126`â€“`TASK-129`.
 
 ## CR-055: Unique Identity Icons Across Admin Navigation & Widget Studio (`TASK-130`)
 
@@ -1186,16 +1185,267 @@ Impact analysis:
   Tests: `admin-cr052-unique-icons.test.tsx` + Admin typecheck/lint/build
   Effort / schedule / risk: ~0.5h, low risk
 Options: A (unique SVG per identity across AdminIcon and WidgetThumbIcon) | B (sidebar-only)
-Recommended: A — eliminates all duplicate icons across navigation and Widget Studio.
+Recommended: A â€” eliminates all duplicate icons across navigation and Widget Studio.
 Decision: Human project owner directed on 2026-12-30.
 Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
+## CR-056: Media Data Preparation Panel under Content â†’ Import (`TASK-131`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("Media Data Preparation Panel: fetch movies or tv shows from tmdb, categorize, tag, make collections, export or directly import")
+Change:
+1. Add `/content/import-prep` (**Data Preparation**) as the first Level-3 item under `Content â†’ Import` (`cnt-import`) in `applications/web/admin/src/lib/admin-navigation.ts`, with a unique `import_prep` icon in `applications/web/admin/src/components/admin-icons.tsx` and `applications/web/admin/src/components/admin-shell.tsx`.
+2. Update `contracts/ui_contracts.md` to document `/content/import-prep` under Admin Console Routes.
+3. Build `applications/web/admin/src/app/content/import-prep/page.tsx` and modular staging components in `applications/web/admin/src/components/import/prep/`:
+   - Search TMDb/OMDb via `adminSearchMetadataImport` (Movies & TV Shows) or quick-add rows and stage them in a persistent local Prep Queue (`localStorage`).
+   - Bulk-edit and inline-edit `title`, `slug` (with auto-generation & duplicate-slug detection), `type`, `maturityRating`, `genres`, `categoryId`, `tagIds`, and `collectionIds`/`collectionName` (including inline New Category / New Tag / New Collection creation via existing admin taxonomy endpoints).
+   - Pre-flight validation badges (`Ready`, `Missing fields`, `Duplicate slug`).
+   - Dual output: **Direct Import** into drafts via `adminImportTitlesCsv` (forwarding `categoryId`, `tagIds`, `collectionIds`, `genres`, `collectionName`) with progress & draft links, or **Export** as TongdonTV-compatible CSV or JSON.
+4. Add unit/component tests in `applications/web/admin/tests/admin-cr056-import-prep.test.tsx`.
+Why: Eliminates manual Excel/CSV editing before import by giving editors an in-app staging workbench to fetch from TMDb/OMDb, categorize, tag, group into collections, and either export or directly import.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-131` (depends on `TASK-130`)
+  Contracts and ADRs: `contracts/ui_contracts.md` (`/content/import-prep`); zero backend API, OpenAPI, or DB schema changes (reuses `POST /api/v1/admin/titles/import/search`, `POST /api/v1/admin/titles/import/csv`, and existing taxonomy/collection endpoints)
+  Tests: `admin-cr056-import-prep.test.tsx`, `admin-cr052-unique-icons.test.tsx`, and Admin typecheck/lint/build
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Option A sidebar placement under Content -> Import + client-side staging workbench using existing APIs) | B (Top-level Content -> Data Preparation)
+Recommended: A
+Decision: Human project owner selected Option A on 2026-12-31.
+Outcome: Applied (`TASK-131` verified and complete).
+
+## CR-057: tinyMediaManager-Style Master-Detail Media Manager (`TASK-132`, Phase A)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("could we replan the media manager same as tinymanager https://www.tinymediamanager.org/")
+Change:
+1. Add `/content/media-manager` (**Media Manager**) as a Level-2 item under `Content` (`cnt-media-manager`) in `applications/web/admin/src/lib/admin-navigation.ts`, with a unique `media_manager` icon in `applications/web/admin/src/components/admin-icons.tsx` and `applications/web/admin/src/components/admin-shell.tsx`.
+2. Update `contracts/ui_contracts.md` to document `/content/media-manager`.
+3. Build Phase A of the tinyMediaManager-style workspace in `applications/web/admin/src/app/content/media-manager/page.tsx` and `applications/web/admin/src/components/media-manager/`:
+   - Top mode tabs: **Movies** Â· **TV Shows** Â· **Movie Sets (Collections)**.
+   - Master-detail split pane: left catalog table with **M / A / T / S / V** completeness indicators (Metadata, Artwork, Trailer, Subtitles, Video/Stream), search, missing-asset quick filters, and multi-select bulk taxonomy/maturity actions; right tabbed inspector (`Details`, `Artwork`, `Media & Streams`, `Cast & Sets`) with inline editing via `adminUpdateTitle`.
+4. Add unit/component tests in `applications/web/admin/tests/admin-cr057-media-manager.test.tsx`.
+Why: Unifies movie, TV show, and collection management into a tinyMediaManager-style master-detail workbench with at-a-glance completeness auditing without disturbing the existing library pages.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-132` (depends on `TASK-131`)
+  Contracts and ADRs: `contracts/ui_contracts.md` (`/content/media-manager`); zero backend API, OpenAPI, or DB schema changes
+  Tests: `admin-cr057-media-manager.test.tsx`, `admin-cr052-unique-icons.test.tsx`, Admin typecheck/lint/build
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Unified `/content/media-manager` alongside existing libraries) | B (Replace `/content` and `/content/tv` directly)
+Recommended: A
+Decision: Human project owner approved Option A ("Proceed", 2026-12-31).
+Outcome: Applied (`TASK-132` verified and complete).
+
+## CR-058: Remove Standalone Media Assets Manager (`/content/assets`) (`TASK-133`)
+
+Status: applied
+Class: scope
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("i think we can completely remove the \"Media Assets manager\" and its associated pages")
+Change:
+1. Remove `applications/web/admin/src/app/content/assets/page.tsx`.
+2. Remove `cnt-assets` (`Media Assets Manager`) and its Level-3 entries (`cnt-ast-upload`, `cnt-ast-status`) from `applications/web/admin/src/lib/admin-navigation.ts`, plus its icon mappings in `applications/web/admin/src/components/admin-shell.tsx`.
+3. Update `applications/web/admin/tests/admin-cr032-navigation.test.ts` and `applications/web/admin/tests/admin-ui-cleanup.test.tsx` to reflect the removal (per-title asset upload remains on `/content/[id]?section=assets`).
+Why: Superseded by `/content/media-manager` (`CR-057`) and per-title `/content/[id]?section=assets`.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004
+  Slices and tasks: Adds `TASK-133`
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr032-navigation.test.ts`, `admin-ui-cleanup.test.tsx`, `admin-cr052-unique-icons.test.tsx`, Admin typecheck/lint/build
+  Effort / schedule / risk: ~0.25h, low risk
+Options: A (Remove standalone `/content/assets` page and sidebar entry while keeping `/content/[id]?section=assets`) | B (Keep `/content/assets`)
+Recommended: A
+Decision: Human project owner directed removal on 2026-12-31.
+Outcome: Applied (`TASK-133`).
+
+## CR-059: Media Manager Phase 1 â€” Movies v5 Core Suite (`TASK-134`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("dig deeper into the tinymediamanager screenshots of only the Movies -v5 only and draft an implementation plan ... proceed")
+Change:
+Upgrade `/content/media-manager` (`applications/web/admin/src/components/media-manager/`) to match the tinyMediaManager v5 Movies workflow:
+1. Top Action Toolbar (`+ New Draft`, `Fetch & Prepare`, `Edit`, `Bulk Edit`, `Delete`, `Extended Filter`, `Export CSV/JSON`) and footer status bar (`Showing X of Y Â· N selected`).
+2. 5-tab Live Inspector (`Details` with Rating + MediaInfo codec badges + Poster/Fanart click-to-zoom lightbox, `Cast`, `Media files`, `Artwork`, `Trailer`).
+3. 6-tab **Edit Movie** modal (`Details`, `Details 2` with Movie Set/Genres/Tags/IDs, `Cast & Crew`, `Extra Artwork`, `Artwork/Trailer URLs`, `Media Files`).
+4. Multi-tab **Extended Filter** modal with `localStorage` saved Filter Presets, plus **Bulk Edit** modal and **Create Draft / Bulk Delete**.
+Why: Implements Phase 1 of the Unified Media Manager Suite based on tinyMediaManager v5 Movies UX.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-134` (depends on `TASK-133`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr059-movies-v5.test.tsx`, `admin-cr057-media-manager.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Incremental Phase 1 on `/content/media-manager`) | B (All 5 phases at once)
+Recommended: A
+Decision: Human project owner approved ("proceed", 2027-01-01).
+Outcome: Applied (`TASK-134` verified and complete).
+
+## CR-060: Media Manager Phase 2 â€” TV Hierarchy Tree & Movie Sets Tree (`TASK-135`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed phase 2")
+Change:
+1. Add expandable **`Series â†’ Season â†’ Episode`** tree (`applications/web/admin/src/components/media-manager/tv-hierarchy-tree.tsx`) to the `TV Shows` tab in `/content/media-manager` using `adminGetTitleHierarchy`, with inline `+ Season` / `+ Episode` creation via `adminCreateTitle` and node selection into `MediaManagerInspector`.
+2. Add master-detail **`Collection â†’ Member Movies`** tree & inspector (`applications/web/admin/src/components/media-manager/movie-sets-panel.tsx`) to the `Movie Sets` tab using `adminListCollections`, `adminCreateCollection`, `adminUpdateCollection`, and `adminDeleteCollection`, supporting member add/remove and up/down ordering.
+3. Wire both into `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx` and add `applications/web/admin/tests/admin-cr060-phase2-trees.test.tsx`.
+Why: Implements Phase 2 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-135` (depends on `TASK-134`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr060-phase2-trees.test.tsx`, `admin-cr059-movies-v5.test.tsx`, `admin-cr057-media-manager.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Phase 2 TV Tree + Movie Sets Tree in `/content/media-manager`) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed phase 2", 2027-01-01).
+Outcome: Applied (`TASK-135` verified and complete).
+
+## CR-061: Media Manager Phase 3 â€” OTT Modules (`Live TV & EPG`, `Videos & Shorts`, `Persons`, `Publishing`) (`TASK-136`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed next phase 3")
+Change:
+Expand `/content/media-manager` (`applications/web/admin/src/components/media-manager/`) with 4 OTT mode tabs:
+1. **Live TV & EPG** (`live-tv-epg-panel.tsx`): Channel list (`live_tv`) + right-pane EPG Programme Schedule editor (`adminGetLiveTvSchedule` / `adminReplaceLiveTvSchedule`).
+2. **Videos & Shorts** (`tab === "videos"`): Unified `trailer | audio | short` list reusing the master-detail inspector, Edit modal, and Bulk Editor.
+3. **Persons** (`persons-panel.tsx`): Cast & Crew directory + inline create/edit/delete inspector (`adminListPersons`, `adminCreatePerson`, `adminUpdatePerson`, `adminDeletePerson`).
+4. **Publishing** (`publishing-panel.tsx`): Editorial stage filter (`draft`, `review`, `approved`, `scheduled`, `published`), `publishAt` scheduler, and bulk transitions (`adminBulkTransitionTitles`).
+Why: Implements Phase 3 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-136` (depends on `TASK-135`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr061-phase3-ott.test.tsx`, `admin-cr060-phase2-trees.test.tsx`, `admin-cr059-movies-v5.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Phase 3 OTT tabs inside `/content/media-manager`) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed next phase 3", 2027-01-01).
+Outcome: Applied (`TASK-136` verified and complete).
+
+## CR-062: Media Manager Phase 4 â€” Search & Scrape Merge & Visual Image Chooser (`TASK-137`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed phase 4")
+Change:
+1. Add **Search & Scrape** merge modal (`applications/web/admin/src/components/media-manager/search-scrape-modal.tsx`) matching tinyMediaManager v5 (`movies14`): search TMDb/OMDb via `adminSearchMetadataImport`, select fields to scrape (`Title`, `Synopsis`, `Year`, `Poster`), toggle `Do not overwrite existing data`, and apply via `adminUpdateTitle`.
+2. Add **Visual Image Chooser** modal (`applications/web/admin/src/components/media-manager/image-chooser-modal.tsx`) matching tinyMediaManager v5 (`movies15`/`movies16`): visual candidate grid from TMDb/OMDb + custom image URL input, saving `posterUrl` or `backdropUrl` via `adminUpdateTitle`.
+3. Wire both into `media-manager-workbench.tsx` and `media-manager-inspector.tsx`, and add `applications/web/admin/tests/admin-cr062-phase4-scraper.test.tsx`.
+Why: Implements Phase 4 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-137` (depends on `TASK-136`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr062-phase4-scraper.test.tsx` + all Media Manager tests, typecheck, and lint
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (Phase 4 modals using existing provider search & title update APIs) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed phase 4", 2027-01-01).
+Outcome: Applied (`TASK-137` verified and complete).
+
+## CR-063: Media Manager UI Polish â€” Compact, Spacious & Modern Studio Cockpit (`TASK-138`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("before we proceed to Phase 5 lets work on the UI of the Media manager for a professional look, compact, spacy and modern look and feel")
+Change:
+1. Add dedicated `.mm-*` layout, sticky split-pane, compact `MÂ·AÂ·TÂ·SÂ·V` status pill, glassmorphic command bar, metadata key-value grid, and modal classes (dark + light mode) to `applications/web/admin/src/app/globals.css`.
+2. Update `applications/web/admin/src/app/content/media-manager/page.tsx` and `applications/web/admin/src/components/media-manager/*.tsx` to use the new layout classes while preserving all `data-testid`s and accessibility attributes.
+Why: Elevates `/content/media-manager` from generic admin cards to a compact, spacious, modern desktop-grade Media Manager cockpit.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-138` (depends on `TASK-137`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`
+  Tests: All existing Media Manager tests (`CR-057`, `CR-059`, `CR-060`, `CR-061`, `CR-062`), Admin typecheck & lint
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Dedicated `.mm-*` Crimson-Obsidian Studio CSS + component polish) | B (Keep generic cards)
+Recommended: A
+Decision: Human project owner requested UI polish on 2027-01-01.
+Outcome: Applied (`TASK-138` verified and complete).
+
+## CR-064: Person Page Review â€” Bug Fixes, Pagination, Bulk Status & UI Enhancements (`TASK-139`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("review the person page, fix bugs, pendings, UI enhancements")
+Change:
+1. Fix & enhance `applications/web/admin/src/app/content/persons/page.tsx`:
+   - Add 250ms debounced search `q` to prevent per-keystroke API spam.
+   - Add server pagination controls (`Previous` / `Next`, `page` / `totalPages` / `total` count).
+   - Move `Quick View` into a centered studio modal (`.mm-modal-backdrop` + `.mm-modal-dialog`) instead of rendering below the directory grid.
+   - Add Bulk `Publish` / `Set Draft` actions alongside `Bulk delete`.
+   - Apply `.mm-shell`, `.mm-command-bar`, `.mm-filter-bar`, `.mm-table`, `.mm-footer-bar` studio styling.
+2. Upgrade `applications/web/admin/src/components/media-manager/persons-panel.tsx`:
+   - Add 250ms debounced search, status filter, multi-select `Bulk Delete`, avatar thumbnails, and full inspector fields (`thumbnailUrl` preview, `categoryId`, `tagIds`, `knownAs`, `placeOfBirth`, `birthDate`, `deathDate`, `officialSite`, `biography`) using `.mm-*` studio classes.
+Why: Resolves per-keystroke search spam, missing pagination, off-screen Quick View, missing bulk status actions, and incomplete inspector fields on Person pages.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-139` (depends on `TASK-138`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-person-taxonomy.test.tsx`, `admin-cr061-phase3-ott.test.tsx`, `admin-cr043-routing.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Fix & polish both `/content/persons` and `PersonsPanel`) | B (`/content/persons` only)
+Recommended: A
+Decision: Human project owner requested Person page review on 2027-01-01.
+Outcome: Applied (`TASK-139` verified and complete).
 
 
 
 
 
-## CR-058: Web Client Full Desktop App Parity (`TASK-133`–`TASK-139`)
+
+## CR-065: Admin-Controlled Navigation Menu Icons (`TASK-140`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20270101-063300   Date: 2027-01-01   Raised from: human direction ("proceed with the Full Admin controlled fix" for Desktop App header menu icon mismatches)
+Decisions confirmed by human owner 2027-01-01:
+- Add optional nullable `icon` field (`string | null`) to `ExperienceNavItem` across OpenAPI (`packages/shared/api_contracts/openapi.json`), backend validation/repository (`content.schema.ts`, `content.repository.ts`), React shared models (`ExperienceNavItemDto`), Admin Menu Builder (`applications/web/admin/src/app/experience/pages/page.tsx`), Flutter networking (`ExperienceNavItemDto`), and Flutter Desktop (`DesktopNavEntry`, `desktopNavIconFor`).
+- No DB DDL migration needed because `experience_navigation.items_json` is JSONB.
+- When `icon` is set in Admin, Desktop uses it directly; when `icon` is unset/null (`Auto`), Desktop falls back to improved `targetPageSlug` + `label` matching.
+Change:
+1. `TASK-140`: Update OpenAPI `ExperienceNavItem`, backend Zod schema & record type, React `ExperienceNavItemDto`, Admin `/experience/pages` Menu Builder icon selector, Flutter `ExperienceNavItemDto`, and Flutter Desktop `desktopNavIconFor` + `buildDesktopNavigation` + tests.
+Why: Previously `ExperienceNavItem` had no `icon` field, forcing Desktop to guess icons from `targetPageSlug` and a minimal 6-keyword label list, causing icon/label mismatches for custom slugs or renamed labels.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-140` in worktree `agent/ag-20270101-063300`
+  Contracts and ADRs: additive nullable `icon` property on `ExperienceNavItem` in `openapi.json` (backward compatible)
+  Tests: OpenAPI/backend tests, Admin unit tests, Flutter networking & Desktop widget tests
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Full Admin-controlled `icon` field + improved Auto fallback) | B (Client-only heuristic)
+Recommended: A â€” approved by human owner.
+Decision: Human project owner approved ("proceed with the Full Admiin controlled fix") on 2027-01-01.
+Outcome: In progress (`TASK-140`).
+
+## CR-066: Visual Material Icon Picker & Custom Icon URL Support (`TASK-141`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20270101-064300   Date: 2027-01-01   Raised from: human direction ("Lets expand it so it is customizable" â€” Visual Material Icon Picker + Custom Icon URL support)
+Decisions confirmed by human owner 2027-01-01:
+- Expand `ExperienceNavItem.icon` max length from 64 to 500 chars (`openapi.json`, `content.schema.ts`) to support both Material icon keys and `http(s)://` custom icon URLs.
+- Build a searchable visual `NavIconPicker` component in Admin (`applications/web/admin/src/components/nav-icon-picker.tsx`) with ~48 Material icons + Custom Icon URL tab + Auto reset, wired into `applications/web/admin/src/app/experience/pages/page.tsx`.
+- Update Flutter Desktop (`applications/flutter/desktop/lib/src/desktop_chrome.dart`) with `desktopNavIconWidget` (renders `CachedMediaImage` for `http(s)://` URLs with graceful Material icon fallback, and maps all ~48 Material icon keys).
+Change:
+1. `TASK-141`: Update `openapi.json`, `content.schema.ts`, add `NavIconPicker` in Admin, update `desktop_chrome.dart`, and add Admin + Desktop tests.
+Why: Gives Admins a visual searchable Material icon picker plus custom image/SVG URL support for header menu items.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-141` in worktree `agent/ag-20270101-064300`
+  Contracts and ADRs: increases `ExperienceNavItem.icon` `maxLength` from 64 to 500 (backward compatible)
+  Tests: Admin typecheck/tests, Desktop analyze & widget tests
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Visual Material Icon Picker + Custom Icon URL) | B (Material Picker only) | C (Custom URL only)
+Recommended: A â€” approved by human owner.
+Decision: Human project owner approved Option A on 2027-01-01.
+Outcome: In progress (`TASK-141`).
+
+## CR-058: Web Client Full Desktop App Parity (`TASK-133`â€“`TASK-139`)
 
 Status: approved
 Class: feature
@@ -1205,18 +1455,18 @@ Change:
    - **Shell & Chrome (`TASK-133`):** Full-bleed viewport behind 3-capsule floating header (logo pill, screen-centered Admin-driven nav pill with active expand-to-label + multi-column Mega Menu with region watermarks, right actions pill), auto-hide on scroll, announcement bar, popup modal deduplication, `ExperienceFooterConfigDto` footer, `getExperienceBootstrap` (`platform: 'web'` with `defaultDesktopNavigation()` fallback), `/p/[slug]` & `dramas-<region>` routing, authoritative linked-page handling, right-edge hover/pin Section Map rail with scroll-spy & smooth scroll-to-section, keyboard shortcuts (`Ctrl+1..5`, `Ctrl+K`, `Esc`, `Space/K/Left/Right/C/A`), and persisted Web session + 401 token refresh.
    - **Artwork, Extras & All SDUI Renderers (`TASK-134`):** Batched (6-at-a-time) title extras hydration, deterministic FNV-1a bundled `.webp` mock artwork fallbacks in `public/mock/`, and all Desktop SDUI renderers (`main_banner`/`hero_banner`, `simple_banner`/`promo_banner`, `vertical_thumbnail_banner`, `main_card_slider`/`hero_carousel`, `collection_rail`, `top_ten_slider`, `continue_watching`, `collection_grid`, `genre_tag_widget`/`category_filter_bar`, `persons_card_rail`, `tvshow_season`, `tvshow_tab`), neighbor-push hover cards with Play/Add-to-Playlist/Info actions, rank badges, and `"See More"` modal grid.
    - **Live TV & EPG Guide (`TASK-135`):** Consumer `getLiveTvSchedule()` in `@tongdontv/react-api-client`, `/live-tv` & `live_tv_guide` renderer with hero preview + live progress bar + Next Programme, `Now on Live TV`/`Movies` tabs, channel filter, 4-hour EPG timeline (`-1h`/`+1h`), proportional cells, floating preview card, and 29-hour deterministic mock schedule fallback.
-   - **Playlists & Queue (`TASK-136`):** `/playlists` & Add-to-Playlist modal/context with `localStorage` persistence (schema v1 + seed playlists), grid view (search, filter, sort, create tile, 2×2 collage cards), detail view (Play All, Shuffle, Add Movies, Favorite, Clear, reorderable queue).
+   - **Playlists & Queue (`TASK-136`):** `/playlists` & Add-to-Playlist modal/context with `localStorage` persistence (schema v1 + seed playlists), grid view (search, filter, sort, create tile, 2Ã—2 collage cards), detail view (Play All, Shuffle, Add Movies, Favorite, Clear, reorderable queue).
    - **Title Detail & Inline Playback (`TASK-137`):** Full-bleed backdrop + gradient scrims, metadata, synopsis toggle, IMDb/maturity badges, season selector, action bar (`Start Watching`, `Watch List`, `Favourite`, `Share`, `Add to Playlist`, `Download` notice), bottom fact strip, right accordion panel (`Overview`, `Episodes`, `Casts`, `Crew`, `Recommended Menu`, `Related Movies`, `Reviews`), `localStorage` resume store, and inline player + `/watch/[titleId]`.
    - **Login Media Showcase, Search & Account/Plans (`TASK-138`):** Full-bleed trailer backdrop switcher, 7s auto-advancing top trailer carousel, Now Playing block, Sign In / Create Account accordion on `/auth/login` & `/auth/register`, Search page/modal, and Account/Profiles/Devices/Codec-Matrix/Subscription Plans/Entitlements views.
    - **Verification & E2E (`TASK-139`):** Comprehensive Vitest + Playwright E2E suite, typecheck, lint, and `next build`.
 Why: Brings Consumer Web (`applications/web/frontend`) to exact 1:1 feature, layout, and behavioral parity with the Desktop App (`applications/flutter/desktop`).
 Impact analysis:
   Requirements/stories: CAP-001, CAP-002, CAP-003, CAP-004, CAP-005, CAP-006, US-001, US-002, US-003
-  Slices and tasks: Adds `TASK-133`–`TASK-139`
+  Slices and tasks: Adds `TASK-133`â€“`TASK-139`
   Contracts and ADRs: Additive consumer Live TV schedule method in `packages/react/api_client` / `packages/react/shared_models`; zero backend DB schema changes
   Tests: Vitest unit/component tests + Playwright E2E + `typecheck`, `lint`, `build`
   Effort / schedule / risk: ~12h across 7 tasks, medium risk
 Options: A (`platform: "web"` with Desktop fallback nav + `localStorage` for Playlists/Resume + full-bleed `/auth/login` & `/browse` home) | B (backend playlist endpoints + separate `/` marketing page)
 Recommended: A
 Decision: Human project owner approved Option A ("Approved to change the request, go ahead with the recommended", 2026-12-31).
-Outcome: Approved; implementing `TASK-133`–`TASK-139`.
+Outcome: Approved; implementing `TASK-133`â€“`TASK-139`.

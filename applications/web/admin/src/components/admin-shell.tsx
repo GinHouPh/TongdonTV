@@ -52,13 +52,13 @@ const LEVEL2_ICON_BY_ID: Record<string, AdminIconName> = {
   "cnt-shorts": "shorts",
   "cnt-import": "import",
   "cnt-person": "persons",
-  "cnt-assets": "assets",
   "cnt-publishing": "publishing",
   // App Experience
   "exp-builder": "builder",
   "exp-nav": "navigation",
   "exp-themes": "appearance",
   "exp-fonts": "fonts",
+  "cnt-media-manager": "media_manager",
   // Streaming Infra
   "inf-jobs": "jobs",
   "inf-providers": "providers",
@@ -131,6 +131,10 @@ export function getLevel3Icon(item: Level3NavItem, fallback: AdminIconName): Adm
   if (id.endsWith("-seasons") || label === "seasons") return "seasons";
   if (id.endsWith("-episodes") || label === "episodes") return "episodes";
   if (id.endsWith("-schedule") || label.includes("epg")) return "epg";
+  if (id === "cnt-imp-prep") return "import_prep";
+  if (id === "cnt-mm-movies") return "movies";
+  if (id === "cnt-mm-tv") return "tv";
+  if (id === "cnt-mm-sets") return "collections";
   if (id === "cnt-imp-movies") return "movies";
   if (id === "cnt-imp-tv") return "tv";
   if (id === "cnt-imp-live") return "live";
@@ -139,7 +143,6 @@ export function getLevel3Icon(item: Level3NavItem, fallback: AdminIconName): Adm
   if (id === "cnt-pub-review") return "review";
   if (id === "cnt-pub-approve") return "approve";
   if (id === "cnt-pub-published") return "published";
-  if (id === "cnt-ast-status") return "jobs";
   if (id.endsWith("-list") || id.endsWith("-overview")) return fallback;
   const key = `${id} ${label}`;
   if (key.includes("health")) return "health";

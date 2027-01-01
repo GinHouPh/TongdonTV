@@ -12,6 +12,7 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import { NavIconPicker } from "@/components/nav-icon-picker";
 import { createAdminApiClient } from "@/lib/api";
 import {
   CORE_PAGE_TABS,
@@ -227,10 +228,14 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
         platform,
         publish,
         items: navItems.map((item, idx) => ({
-          ...item,
+          id: item.id,
           parentId: item.parentId ?? null,
+          label: item.label,
           targetPageSlug: sanitizePageSlug(item.targetPageSlug),
+          icon: item.icon && item.icon.trim().length > 0 ? item.icon.trim() : null,
           sortOrder: idx,
+          isActive: item.isActive,
+          platforms: item.platforms,
         })),
         header,
       });
@@ -480,6 +485,14 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                                 onChange={(e) => updateNavItem(idx, { targetPageSlug: e.target.value })}
                               />
                             </label>
+                            <div style={{ display: "grid", gap: "4px" }}>
+                              <span>Menu Icon</span>
+                              <NavIconPicker
+                                value={item.icon}
+                                itemLabel={item.label}
+                                onChange={(nextIcon) => updateNavItem(idx, { icon: nextIcon })}
+                              />
+                            </div>
                           </div>
 
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>

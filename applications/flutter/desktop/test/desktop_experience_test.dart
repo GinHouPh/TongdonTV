@@ -2406,4 +2406,90 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+
+  test(
+      'desktopNavIconFor prefers Admin-configured icon and improves Auto label fallback',
+      () {
+    // Explicit Admin icon overrides slug/label inference.
+    final authored = buildDesktopNavigation(
+      ExperienceNavigationDto.fromJson({
+        'platform': 'desktop',
+        'status': 'published',
+        'version': 2,
+        'items': [
+          {
+            'id': 'nav-1',
+            'label': 'Spotlight',
+            'targetPageSlug': 'home',
+            'icon': 'trending',
+            'sortOrder': 0,
+            'isActive': true,
+            'platforms': ['desktop'],
+          },
+          {
+            'id': 'nav-2',
+            'label': 'Anime Hub',
+            'targetPageSlug': 'custom-anime',
+            'icon': null,
+            'sortOrder': 1,
+            'isActive': true,
+            'platforms': ['desktop'],
+          },
+          {
+            'id': 'nav-3',
+            'label': 'Featured Movies',
+            'targetPageSlug': 'featured-films',
+            'sortOrder': 2,
+            'isActive': true,
+            'platforms': ['desktop'],
+          },
+        ],
+      }),
+    );
+
+    expect(authored, hasLength(3));
+    expect(authored[0].icon, 'trending');
+    expect(desktopNavIconFor(authored[0]), Icons.local_fire_department_rounded);
+    expect(desktopNavIconFor(authored[1]), Icons.auto_awesome_rounded);
+    expect(desktopNavIconFor(authored[2]), Icons.movie_creation_outlined);
+    expect(
+      desktopNavIconFor(const DesktopNavEntry(
+        id: 'vip',
+        label: 'VIP',
+        targetPageSlug: 'vip',
+        icon: 'crown',
+      )),
+      Icons.workspace_premium_rounded,
+    );
+    expect(
+      desktopNavIconFor(const DesktopNavEntry(
+        id: 'esports',
+        label: 'Gaming',
+        targetPageSlug: 'gaming',
+        icon: 'gamepad',
+      )),
+      Icons.sports_esports_rounded,
+    );
+  });
+
+  testWidgets('desktopNavIconWidget renders CachedMediaImage for https icon URL',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: desktopNavIconWidget(
+            const DesktopNavEntry(
+              id: 'custom-url',
+              label: 'Originals',
+              targetPageSlug: 'originals',
+              icon: 'https://cdn.example.com/icons/originals.png',
+            ),
+            size: 18,
+            color: TongdonDesignTokens.headline,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(CachedMediaImage), findsOneWidget);
+  });
 }

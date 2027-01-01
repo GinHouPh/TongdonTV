@@ -371,9 +371,165 @@ bool _isEntryActive(DesktopNavEntry entry, DesktopPageTarget activeTarget) {
   return entryRegion.toLowerCase() == (activeTarget.region ?? '').toLowerCase();
 }
 
-/// Client-owned icon design mapped from the Admin page target/label, because
-/// the frozen navigation DTO carries no icon field.
+IconData? _explicitNavIcon(String? rawIcon) {
+  final key = rawIcon?.trim().toLowerCase();
+  if (key == null || key.isEmpty) return null;
+  switch (key) {
+    case 'home':
+    case 'mix':
+      return Icons.home_rounded;
+    case 'movies':
+    case 'movie':
+      return Icons.movie_creation_outlined;
+    case 'tv':
+    case 'tv-shows':
+    case 'tv_shows':
+    case 'series':
+      return Icons.tv_rounded;
+    case 'videos':
+    case 'video':
+      return Icons.smart_display_outlined;
+    case 'shorts':
+    case 'short':
+      return Icons.bolt_rounded;
+    case 'live':
+    case 'live-tv':
+    case 'live_tv':
+      return Icons.live_tv_rounded;
+    case 'genres':
+    case 'genre':
+      return Icons.category_rounded;
+    case 'dramas':
+    case 'drama':
+      return Icons.theater_comedy_rounded;
+    case 'kids':
+      return Icons.child_care_rounded;
+    case 'sports':
+      return Icons.sports_soccer_rounded;
+    case 'news':
+      return Icons.newspaper_rounded;
+    case 'music':
+      return Icons.music_note_rounded;
+    case 'trending':
+      return Icons.local_fire_department_rounded;
+    case 'playlist':
+      return Icons.playlist_play_rounded;
+    case 'documentary':
+      return Icons.public_rounded;
+    case 'anime':
+      return Icons.auto_awesome_rounded;
+    case 'search':
+      return Icons.search_rounded;
+    case 'profile':
+    case 'account':
+      return Icons.person_rounded;
+    case 'apps':
+      return Icons.apps_rounded;
+    case 'star':
+      return Icons.star_rounded;
+    case 'heart':
+      return Icons.favorite_rounded;
+    case 'bookmark':
+      return Icons.bookmark_rounded;
+    case 'bolt':
+      return Icons.bolt_rounded;
+    case 'fire':
+      return Icons.whatshot_rounded;
+    case 'trophy':
+      return Icons.emoji_events_rounded;
+    case 'gamepad':
+      return Icons.sports_esports_rounded;
+    case 'podcasts':
+      return Icons.podcasts_rounded;
+    case 'radio':
+      return Icons.radio_rounded;
+    case 'camera':
+      return Icons.videocam_rounded;
+    case 'ticket':
+      return Icons.confirmation_number_rounded;
+    case 'clock':
+      return Icons.schedule_rounded;
+    case 'history':
+      return Icons.history_rounded;
+    case 'download':
+      return Icons.download_rounded;
+    case 'globe':
+      return Icons.language_rounded;
+    case 'compass':
+      return Icons.explore_rounded;
+    case 'sparkles':
+      return Icons.auto_awesome_rounded;
+    case 'crown':
+      return Icons.workspace_premium_rounded;
+    case 'gift':
+      return Icons.card_giftcard_rounded;
+    case 'shop':
+      return Icons.storefront_rounded;
+    case 'bell':
+      return Icons.notifications_rounded;
+    case 'settings':
+      return Icons.settings_rounded;
+    case 'info':
+      return Icons.info_outline_rounded;
+    case 'help':
+      return Icons.help_outline_rounded;
+    case 'lock':
+      return Icons.lock_rounded;
+    case 'shield':
+      return Icons.verified_user_rounded;
+    case 'users':
+      return Icons.groups_rounded;
+    case 'layers':
+      return Icons.layers_rounded;
+    case 'grid':
+      return Icons.grid_view_rounded;
+    default:
+      return null;
+  }
+}
+
+/// Renders either a custom `http(s)://` icon URL or the resolved Material [Icon].
+Widget desktopNavIconWidget(
+  DesktopNavEntry entry, {
+  required double size,
+  required Color color,
+}) {
+  final raw = entry.icon?.trim();
+  if (raw != null && raw.isNotEmpty) {
+    final uri = Uri.tryParse(raw);
+    if (uri != null &&
+        uri.hasScheme &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: CachedMediaImage(
+          raw,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(
+            desktopNavIconFor(entry),
+            size: size,
+            color: color,
+          ),
+        ),
+      );
+    }
+  }
+  return Icon(
+    desktopNavIconFor(entry),
+    size: size,
+    color: color,
+  );
+}
+
+/// Resolves the Desktop navigation icon: uses the Admin-selected [entry.icon]
+/// when provided, and otherwise infers from [entry.targetPageSlug] and [entry.label].
 IconData desktopNavIconFor(DesktopNavEntry entry) {
+  final explicit = _explicitNavIcon(entry.icon);
+  if (explicit != null) return explicit;
+
   final target = DesktopPageTarget.parse(entry.targetPageSlug);
   switch (desktopPageKindFor(target.pageSlug)) {
     case DesktopPageKind.mix:
@@ -394,10 +550,44 @@ IconData desktopNavIconFor(DesktopNavEntry entry) {
       return Icons.theater_comedy_rounded;
     case DesktopPageKind.custom:
       final label = entry.label.toLowerCase();
+      if (label.contains('home') || label.contains('mix')) {
+        return Icons.home_rounded;
+      }
+      if (label.contains('movie') || label.contains('film')) {
+        return Icons.movie_creation_outlined;
+      }
+      if (label.contains('tv') ||
+          label.contains('series') ||
+          label.contains('show')) {
+        return Icons.tv_rounded;
+      }
+      if (label.contains('short') || label.contains('reel')) {
+        return Icons.bolt_rounded;
+      }
+      if (label.contains('live') || label.contains('channel')) {
+        return Icons.live_tv_rounded;
+      }
+      if (label.contains('video') || label.contains('clip')) {
+        return Icons.smart_display_outlined;
+      }
+      if (label.contains('genre') || label.contains('categor')) {
+        return Icons.category_rounded;
+      }
+      if (label.contains('drama')) return Icons.theater_comedy_rounded;
       if (label.contains('kid')) return Icons.child_care_rounded;
       if (label.contains('sport')) return Icons.sports_soccer_rounded;
       if (label.contains('news')) return Icons.newspaper_rounded;
       if (label.contains('music')) return Icons.music_note_rounded;
+      if (label.contains('trend') || label.contains('popular')) {
+        return Icons.local_fire_department_rounded;
+      }
+      if (label.contains('playlist') ||
+          label.contains('watchlist') ||
+          label.contains('favorite')) {
+        return Icons.playlist_play_rounded;
+      }
+      if (label.contains('doc')) return Icons.public_rounded;
+      if (label.contains('anime')) return Icons.auto_awesome_rounded;
       if (label.contains('search')) return Icons.search_rounded;
       if (label.contains('profile') || label.contains('account')) {
         return Icons.person_rounded;
@@ -439,8 +629,8 @@ class _DesktopNavButtonState extends State<_DesktopNavButton> {
     final active = _isEntryActive(entry, widget.activeTarget);
     final accent = widget.accentColor;
     final compact = widget.compact;
-    final icon = Icon(
-      desktopNavIconFor(entry),
+    final icon = desktopNavIconWidget(
+      entry,
       size: compact ? 17 : 19,
       color: active
           ? accent

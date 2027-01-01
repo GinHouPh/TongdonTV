@@ -184,6 +184,7 @@ export const ExperienceNavItemSchema = z
     parentId: z.string().min(1).max(80).nullable().optional(),
     label: z.string().min(1).max(100),
     targetPageSlug: ExperiencePageSlugSchema,
+    icon: z.string().trim().min(1).max(500).nullable().optional(),
     sortOrder: z.number().int(),
     isActive: z.boolean(),
     platforms: z.array(ExperiencePlatformSchema),

@@ -11,7 +11,10 @@ import type {
   ExperienceSectionDto,
   ExperienceSectionType,
   ExperienceVersionSummaryDto,
+  GenreDto,
   HomeExperienceDto,
+  PersonDto,
+  TagDto,
   TitleDetailDto,
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, MainCardSlider, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
@@ -268,9 +271,14 @@ export default function ExperienceStudioPage(): JSX.Element {
 
   const [catalogTitles, setCatalogTitles] = useState<TitleDetailDto[]>([]);
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
+  const [personsCatalog, setPersonsCatalog] = useState<PersonDto[]>([]);
+  const [genresCatalog, setGenresCatalog] = useState<GenreDto[]>([]);
+  const [tagsCatalog, setTagsCatalog] = useState<TagDto[]>([]);
   const [configuredPages, setConfiguredPages] = useState<ExperiencePageSummaryDto[]>([]);
   const [historyVersions, setHistoryVersions] = useState<ExperienceVersionSummaryDto[]>([]);
   const [titleQuery, setTitleQuery] = useState("");
+  const [personQuery, setPersonQuery] = useState("");
+  const [taxonomyQuery, setTaxonomyQuery] = useState("");
   const [titleTypeFilter, setTitleTypeFilter] = useState("all");
   const [newPersonName, setNewPersonName] = useState("");
   const [newPersonRole, setNewPersonRole] = useState("Actor");
@@ -291,16 +299,59 @@ export default function ExperienceStudioPage(): JSX.Element {
     [collections],
   );
 
+  const selectedSection = useMemo(
+    () => sections.find((s) => s.id === selectedSectionId) ?? sections[0] ?? null,
+    [sections, selectedSectionId],
+  );
+
   const filteredCatalogTitles = useMemo(() => {
     const q = titleQuery.trim().toLowerCase();
+    const sectionType = selectedSection?.type;
     return catalogTitles
       .filter((t) => {
+        if (sectionType === "live_tv_guide" && t.type !== "live_tv") return false;
+        if (
+          (sectionType === "tvshow_season" || sectionType === "tvshow_tab") &&
+          t.type !== "series" &&
+          t.type !== "season" &&
+          t.type !== "episode"
+        ) {
+          return false;
+        }
         if (titleTypeFilter !== "all" && t.type !== titleTypeFilter) return false;
         if (!q) return true;
         return t.title.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q);
       })
       .slice(0, 60);
-  }, [catalogTitles, titleQuery, titleTypeFilter]);
+  }, [catalogTitles, selectedSection?.type, titleQuery, titleTypeFilter]);
+
+  const filteredPersonsCatalog = useMemo(() => {
+    const q = personQuery.trim().toLowerCase();
+    return personsCatalog
+      .filter((p) => {
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.knownAs ?? "").toLowerCase().includes(q) ||
+          p.slug.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 60);
+  }, [personsCatalog, personQuery]);
+
+  const filteredGenresCatalog = useMemo(() => {
+    const q = taxonomyQuery.trim().toLowerCase();
+    return genresCatalog.filter(
+      (g) => !q || g.name.toLowerCase().includes(q) || g.slug.toLowerCase().includes(q),
+    );
+  }, [genresCatalog, taxonomyQuery]);
+
+  const filteredTagsCatalog = useMemo(() => {
+    const q = taxonomyQuery.trim().toLowerCase();
+    return tagsCatalog.filter(
+      (t) => !q || t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q),
+    );
+  }, [tagsCatalog, taxonomyQuery]);
 
   const seriesTitles = useMemo(
     () => catalogTitles.filter((t) => t.type === "series"),
@@ -338,11 +389,6 @@ export default function ExperienceStudioPage(): JSX.Element {
     }
     return tabs;
   }, [configuredPages, pageSlug, pageMeta.pageName]);
-
-  const selectedSection = useMemo(
-    () => sections.find((s) => s.id === selectedSectionId) ?? sections[0] ?? null,
-    [sections, selectedSectionId],
-  );
 
   const hasHeroAtTop = sections.length > 0 && HERO_WIDGET_TYPES.has(sections[0]!.type);
   const requiresLeadingHero = pageRequiresLeadingHero(pageSlug);
@@ -430,6 +476,15 @@ export default function ExperienceStudioPage(): JSX.Element {
         client.adminListCollections(),
         client.adminListExperiencePages(platform),
         client.adminGetExperienceHistory({ platform, pageSlug }),
+        typeof client.adminListPersons === "function"
+          ? client.adminListPersons({ limit: 100 })
+          : Promise.resolve({ data: [] as PersonDto[] }),
+        typeof client.adminListGenres === "function"
+          ? client.adminListGenres()
+          : Promise.resolve({ data: [] as GenreDto[] }),
+        typeof client.adminListTags === "function"
+          ? client.adminListTags()
+          : Promise.resolve({ data: [] as TagDto[] }),
       ]);
       if (settled[0].status === "fulfilled" && Array.isArray(settled[0].value)) {
         setCatalogTitles(settled[0].value);
@@ -442,6 +497,15 @@ export default function ExperienceStudioPage(): JSX.Element {
       }
       if (settled[3].status === "fulfilled" && Array.isArray(settled[3].value?.data)) {
         setHistoryVersions(settled[3].value.data);
+      }
+      if (settled[4].status === "fulfilled" && Array.isArray(settled[4].value?.data)) {
+        setPersonsCatalog(settled[4].value.data);
+      }
+      if (settled[5].status === "fulfilled" && Array.isArray(settled[5].value?.data)) {
+        setGenresCatalog(settled[5].value.data);
+      }
+      if (settled[6].status === "fulfilled" && Array.isArray(settled[6].value?.data)) {
+        setTagsCatalog(settled[6].value.data);
       }
     },
     [applyLoadedExperience, pageSlug, platform],
@@ -1705,32 +1769,47 @@ export default function ExperienceStudioPage(): JSX.Element {
                     </div>
 
                     <div className="exp-props-panel" hidden={propsTab !== "data"}>
-                    <label style={{ display: "grid", gap: "4px" }}>
-                      <span>
-                        {selectedSection.type === "live_tv_guide"
-                          ? "Channel source collection (optional; empty = all channels)"
-                          : "Bind Catalog Collection (optional)"}
-                      </span>
-                      <select
-                        value={selectedSection.collectionId ?? ""}
-                        onChange={(e) =>
-                          updateSection(selectedSection.id, {
-                            collectionId: e.target.value || null,
-                          })
-                        }
-                      >
-                        <option value="">
+                    {selectedSection.type === "persons_card_rail" ? (
+                      <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                        This widget is populated from Cast &amp; Crew cards. Add or remove people in
+                        the <strong>Content</strong> or <strong>Media</strong> tab.
+                      </p>
+                    ) : selectedSection.type === "genre_tag_widget" ||
+                      selectedSection.type === "category_filter_bar" ? (
+                      <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                        This widget is populated from Genres &amp; Tags. Configure them in the{" "}
+                        <strong>Content</strong> or <strong>Media</strong> tab.
+                      </p>
+                    ) : (
+                      <label style={{ display: "grid", gap: "4px" }}>
+                        <span>
                           {selectedSection.type === "live_tv_guide"
-                            ? "All Live TV channels"
-                            : "Manual Title Placement"}
-                        </option>
-                        {collections.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.title} ({c.titleIds.length} titles)
+                            ? "Channel source collection (optional; empty = all channels)"
+                            : selectedSection.type === "continue_watching"
+                              ? "Fallback collection (optional; auto-populated when signed in)"
+                              : "Bind Catalog Collection (optional)"}
+                        </span>
+                        <select
+                          value={selectedSection.collectionId ?? ""}
+                          onChange={(e) =>
+                            updateSection(selectedSection.id, {
+                              collectionId: e.target.value || null,
+                            })
+                          }
+                        >
+                          <option value="">
+                            {selectedSection.type === "live_tv_guide"
+                              ? "All Live TV channels"
+                              : "Manual Title Placement"}
                           </option>
-                        ))}
-                      </select>
-                    </label>
+                          {collections.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.title} ({c.titleIds.length} titles)
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {selectedSection.type === "live_tv_guide" ? (
                       <div style={{ display: "grid", gap: "8px", marginTop: "10px" }}>
                         <strong>Channel selection (optional)</strong>
@@ -1773,10 +1852,174 @@ export default function ExperienceStudioPage(): JSX.Element {
                   </>
                 )}
 
-                {/* Visual Media & Metadata Link Picker */}
+                {/* Visual Media & Metadata Link Picker (scoped to the active widget type) */}
                 {propsTab === "media" ? (
+                selectedSection?.type === "persons_card_rail" ? (
+                <div
+                  data-testid="exp-persons-media-picker"
+                  style={{ borderTop: "1px solid var(--border)", paddingTop: "10px", display: "grid", gap: "8px" }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <strong>Person / Cast &amp; Crew Library</strong>
+                    <Link href="/content/persons" className="admin-header-chip-btn">
+                      Manage Persons
+                    </Link>
+                  </div>
+                  <Input
+                    label="Search persons"
+                    name="pickerPersonQuery"
+                    value={personQuery}
+                    onChange={(e) => setPersonQuery(e.target.value)}
+                    placeholder="Filter by name or known as..."
+                  />
+                  {filteredPersonsCatalog.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                      No matching persons found — add people in Content → Persons or manually in the
+                      Content tab.
+                    </p>
+                  ) : (
+                    <div className="exp-picker-list">
+                      {filteredPersonsCatalog.map((person) => {
+                        const existing = selectedSection.persons ?? [];
+                        const added = existing.some(
+                          (entry) => entry.name.toLowerCase() === person.name.toLowerCase(),
+                        );
+                        return (
+                          <div key={person.id} className="exp-picker-row">
+                            <div>
+                              <strong>{person.name}</strong>{" "}
+                              {person.knownAs ? (
+                                <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                                  ({person.knownAs})
+                                </span>
+                              ) : null}
+                            </div>
+                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => {
+                                  if (added) {
+                                    updateSection(selectedSection.id, {
+                                      persons: existing.filter(
+                                        (entry) => entry.name.toLowerCase() !== person.name.toLowerCase(),
+                                      ),
+                                    });
+                                    return;
+                                  }
+                                  updateSection(selectedSection.id, {
+                                    persons: [
+                                      ...existing,
+                                      {
+                                        name: person.name,
+                                        role: person.knownAs?.trim() || "Actor",
+                                        ...(person.thumbnailUrl ? { avatarUrl: person.thumbnailUrl } : {}),
+                                      },
+                                    ],
+                                  });
+                                }}
+                              >
+                                {added ? "Remove" : "+ Person"}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                ) : selectedSection?.type === "genre_tag_widget" ||
+                  selectedSection?.type === "category_filter_bar" ? (
+                <div
+                  data-testid="exp-taxonomy-media-picker"
+                  style={{ borderTop: "1px solid var(--border)", paddingTop: "10px", display: "grid", gap: "8px" }}
+                >
+                  <strong>Genres &amp; Tags Library</strong>
+                  <Input
+                    label="Filter genres & tags"
+                    name="pickerTaxonomyQuery"
+                    value={taxonomyQuery}
+                    onChange={(e) => setTaxonomyQuery(e.target.value)}
+                    placeholder="Search genres or tags..."
+                  />
+                  {filteredGenresCatalog.length === 0 && filteredTagsCatalog.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                      No matching genres or tags loaded — enter comma-separated values in the Content
+                      tab.
+                    </p>
+                  ) : (
+                    <div className="exp-picker-list">
+                      {filteredGenresCatalog.map((genre) => {
+                        const current = selectedSection.genres ?? [];
+                        const active = current.some(
+                          (g) => g.toLowerCase() === genre.name.toLowerCase(),
+                        );
+                        return (
+                          <div key={`genre-${genre.id}`} className="exp-picker-row">
+                            <div>
+                              <strong>{genre.name}</strong>{" "}
+                              <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                                (Genre)
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() =>
+                                updateSection(selectedSection.id, {
+                                  genres: active
+                                    ? current.filter((g) => g.toLowerCase() !== genre.name.toLowerCase())
+                                    : [...current, genre.name],
+                                })
+                              }
+                            >
+                              {active ? "Remove" : "+ Genre"}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                      {filteredTagsCatalog.map((tag) => {
+                        const current = selectedSection.tags ?? [];
+                        const active = current.some(
+                          (t) => t.toLowerCase() === tag.name.toLowerCase(),
+                        );
+                        return (
+                          <div key={`tag-${tag.id}`} className="exp-picker-row">
+                            <div>
+                              <strong>{tag.name}</strong>{" "}
+                              <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                                (Tag)
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() =>
+                                updateSection(selectedSection.id, {
+                                  tags: active
+                                    ? current.filter((t) => t.toLowerCase() !== tag.name.toLowerCase())
+                                    : [...current, tag.name],
+                                })
+                              }
+                            >
+                              {active ? "Remove" : "+ Tag"}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                ) : (
                 <div style={{ borderTop: "1px solid var(--border)", paddingTop: "10px", display: "grid", gap: "8px" }}>
-                  <strong>Media Library Picker &amp; Metadata</strong>
+                  <strong>
+                    {selectedSection?.type === "live_tv_guide"
+                      ? "Live TV Channel Picker"
+                      : selectedSection?.type === "tvshow_season" ||
+                          selectedSection?.type === "tvshow_tab"
+                        ? "TV Series & Episode Picker"
+                        : "Media Library Picker & Metadata"}
+                  </strong>
                   <div style={{ display: "grid", gap: "6px" }}>
                     <Input
                       label="Search catalog titles to place"
@@ -1785,23 +2028,41 @@ export default function ExperienceStudioPage(): JSX.Element {
                       onChange={(e) => setTitleQuery(e.target.value)}
                       placeholder="Filter by title or slug..."
                     />
+                    {selectedSection?.type !== "live_tv_guide" ? (
                     <label style={{ display: "grid", gap: "4px" }}>
                       <span>Filter by type</span>
                       <select
                         value={titleTypeFilter}
                         onChange={(e) => setTitleTypeFilter(e.target.value)}
                       >
-                        <option value="all">All Media Types</option>
-                        <option value="movie">Movie</option>
-                        <option value="series">TV Series</option>
-                        <option value="season">Season</option>
-                        <option value="episode">Episode</option>
-                        <option value="short">Short / Video</option>
-                        <option value="trailer">Trailer</option>
-                        <option value="audio">Audio</option>
-                        <option value="live_tv">Live TV</option>
+                        <option value="all">
+                          {selectedSection?.type === "tvshow_season" ||
+                          selectedSection?.type === "tvshow_tab"
+                            ? "All TV Types"
+                            : "All Media Types"}
+                        </option>
+                        {selectedSection?.type === "tvshow_season" ||
+                        selectedSection?.type === "tvshow_tab" ? (
+                          <>
+                            <option value="series">TV Series</option>
+                            <option value="season">Season</option>
+                            <option value="episode">Episode</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="movie">Movie</option>
+                            <option value="series">TV Series</option>
+                            <option value="season">Season</option>
+                            <option value="episode">Episode</option>
+                            <option value="short">Short / Video</option>
+                            <option value="trailer">Trailer</option>
+                            <option value="audio">Audio</option>
+                            <option value="live_tv">Live TV</option>
+                          </>
+                        )}
                       </select>
                     </label>
+                    ) : null}
                   </div>
 
                   {filteredCatalogTitles.length === 0 ? (
@@ -1859,42 +2120,51 @@ export default function ExperienceStudioPage(): JSX.Element {
                     </div>
                   )}
                 </div>
+                )
                 ) : null}
               </div>
             </Card>
 
             <div id="history">
-              <Card title="Version History &amp; Rollback">
-              {historyVersions.length === 0 ? (
-                <p style={{ margin: 0, color: "var(--text-muted)" }}>
-                  No saved snapshots for /{pageSlug} ({platform}) yet.
-                </p>
-              ) : (
-                <div style={{ display: "grid", gap: "8px" }}>
-                  {historyVersions.map((ver) => (
-                    <div key={ver.id} className="exp-history-row">
-                      <div>
-                        <strong>v{ver.version}</strong>{" "}
-                        <span className={`admin-status-pill admin-status-pill--${ver.status === "published" ? "live" : "partial"}`}>
-                          {ver.status}
-                        </span>
-                        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                          {ver.platform} · {new Date(ver.createdAt).toLocaleString()}
+              <details className="exp-history-details">
+                <summary className="exp-history-summary">
+                  <span>Version History &amp; Rollback</span>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {historyVersions.length} snapshot{historyVersions.length === 1 ? "" : "s"}
+                  </span>
+                </summary>
+                <div className="exp-history-body">
+                  {historyVersions.length === 0 ? (
+                    <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                      No saved snapshots for /{pageSlug} ({platform}) yet.
+                    </p>
+                  ) : (
+                    <div style={{ display: "grid", gap: "8px" }}>
+                      {historyVersions.map((ver) => (
+                        <div key={ver.id} className="exp-history-row">
+                          <div>
+                            <strong>v{ver.version}</strong>{" "}
+                            <span className={`admin-status-pill admin-status-pill--${ver.status === "published" ? "live" : "partial"}`}>
+                              {ver.status}
+                            </span>
+                            <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                              {ver.platform} · {new Date(ver.createdAt).toLocaleString()}
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void handleRollback(ver.id)}
+                          >
+                            Restore v{ver.version}
+                          </Button>
                         </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => void handleRollback(ver.id)}
-                      >
-                        Restore v{ver.version}
-                      </Button>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
-              </Card>
+              </details>
             </div>
           </div>
         </div>

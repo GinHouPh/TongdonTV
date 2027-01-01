@@ -312,6 +312,11 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         status: "live",
         level3: [
           {
+            id: "cnt-imp-prep",
+            label: "Data Preparation",
+            href: "/content/import-prep",
+          },
+          {
             id: "cnt-imp-movies",
             label: "Import Movies",
             href: "/content/import-wizard?library=movies",
@@ -367,20 +372,25 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
       // and assigned per item on the shared /content/[id] editor (assign-only
       // pickers, copied from Person).
       {
-        id: "cnt-assets",
-        label: "Media Assets Manager",
-        href: "/content/assets",
+        id: "cnt-media-manager",
+        label: "Media Manager",
+        href: "/content/media-manager",
         status: "live",
         level3: [
           {
-            id: "cnt-ast-upload",
-            label: "Presigned Multi-Kind Upload",
-            href: "/content/assets",
+            id: "cnt-mm-movies",
+            label: "Movies",
+            href: "/content/media-manager?tab=movies",
           },
           {
-            id: "cnt-ast-status",
-            label: "Asset Processing Drawer",
-            href: "/content/assets",
+            id: "cnt-mm-tv",
+            label: "TV Shows",
+            href: "/content/media-manager?tab=tv",
+          },
+          {
+            id: "cnt-mm-sets",
+            label: "Movie Sets",
+            href: "/content/media-manager?tab=sets",
           },
         ],
       },
@@ -1266,10 +1276,20 @@ export function resolveActiveLevel2(
     if (person) return person;
   }
 
+  if (pathname === "/content/import-prep" || pathname.startsWith("/content/import-prep/")) {
+    const imp = findById("cnt-import");
+    if (imp) return imp;
+  }
+
+  if (pathname === "/content/media-manager" || pathname.startsWith("/content/media-manager/")) {
+    const mm = findById("cnt-media-manager");
+    if (mm) return mm;
+  }
+
   if (pathname === "/content" || pathname.startsWith("/content/")) {
     // Import stays a root Content Studio entry; its library choice is a
     // level-3 state (`?library=...`), never a library level-2 override.
-    if (!pathname.startsWith("/content/import-wizard")) {
+    if (!pathname.startsWith("/content/import-wizard") && !pathname.startsWith("/content/import-prep")) {
       const isTaxonomyRoute =
         pathname === "/content/collections" ||
         pathname === "/content/genres" ||

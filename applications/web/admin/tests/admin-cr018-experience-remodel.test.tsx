@@ -381,4 +381,127 @@ describe("TASK-065 CR-018 Remodeled 3-Pane Page Builder, WP Header/Menu Studio &
     expect(within(inspector).getByLabelText(/Custom artwork URL/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/Bind TV Series/i)).toBeInTheDocument();
   });
+
+  it("scopes the Media & Data tabs per widget type (persons, genres/tags, TV series, Live TV)", async () => {
+    window.history.replaceState(null, "", "/experience?platform=web&pageSlug=home");
+    signInEditor();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = resolveFetchUrl(input);
+      if (url.includes("/api/v1/admin/experience/history")) return jsonOk({ data: [] });
+      if (url.includes("/api/v1/admin/experience/pages")) return jsonOk({ data: [] });
+      if (url.includes("/api/v1/admin/collections")) return jsonOk({ data: [] });
+      if (url.includes("/api/v1/admin/persons")) {
+        return jsonOk({
+          data: [
+            {
+              id: "p-1",
+              name: "Maya Lin",
+              slug: "maya-lin",
+              author: null,
+              status: "published",
+              excerpt: null,
+              biography: null,
+              thumbnailUrl: "https://cdn.example.com/maya.jpg",
+              knownAs: "Director",
+              placeOfBirth: null,
+              birthDate: null,
+              deathDate: null,
+              seoDescription: null,
+              categoryId: null,
+              tagIds: [],
+              awards: [],
+              officialSite: null,
+              height: null,
+              personalData: {},
+              createdAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        });
+      }
+      if (url.includes("/api/v1/admin/genres")) {
+        return jsonOk({
+          data: [{ id: "g-1", name: "Sci-Fi", slug: "sci-fi", description: null, createdAt: "", updatedAt: "" }],
+        });
+      }
+      if (url.includes("/api/v1/admin/tags")) {
+        return jsonOk({
+          data: [{ id: "tg-1", name: "Award Winner", slug: "award-winner", createdAt: "", updatedAt: "" }],
+        });
+      }
+      if (url.includes("/api/v1/admin/titles")) {
+        return jsonOk({
+          data: [
+            { id: "m-1", slug: "movie-1", type: "movie", title: "Crimson Movie", maturityRating: "PG-13" },
+            { id: "s-1", slug: "series-1", type: "series", title: "Stellar Series", maturityRating: "TV-14" },
+            { id: "l-1", slug: "live-1", type: "live_tv", title: "News 24 Live", maturityRating: "TV-G" },
+          ],
+          pagination: { total: 3, page: 1, limit: 100, pages: 1 },
+        });
+      }
+      if (url.includes("/api/v1/admin/experience")) {
+        return jsonOk({
+          id: "ver-scoped",
+          pageSlug: "home",
+          platform: "web",
+          status: "draft",
+          version: 1,
+          hero: null,
+          sections: [
+            { id: "sec-persons", type: "persons_card_rail", title: "Cast & Crew", persons: [], items: [] },
+            { id: "sec-genres", type: "genre_tag_widget", title: "Browse Genres", genres: [], tags: [], items: [] },
+            { id: "sec-tv", type: "tvshow_season", title: "TV Seasons", titleIds: [], items: [] },
+            { id: "sec-live", type: "live_tv_guide", title: "Live Guide", titleIds: [], items: [] },
+          ],
+          rails: [],
+        });
+      }
+      return jsonOk({});
+    });
+
+    render(
+      <AdminProviders>
+        <ExperienceBuilderPage />
+      </AdminProviders>,
+    );
+
+    const inspector = await screen.findByTestId("exp-properties-inspector");
+    const canvas = screen.getByTestId("exp-section-canvas");
+
+    // 1. persons_card_rail -> Media tab shows ONLY Person / Cast & Crew Library
+    fireEvent.click(within(inspector).getByRole("tab", { name: /^Media$/i }));
+    const personsPicker = await within(inspector).findByTestId("exp-persons-media-picker");
+    expect(within(personsPicker).getByText("Maya Lin")).toBeInTheDocument();
+    expect(within(inspector).queryByText("Crimson Movie")).not.toBeInTheDocument();
+    expect(within(inspector).queryByLabelText(/Search catalog titles to place/i)).not.toBeInTheDocument();
+    fireEvent.click(within(personsPicker).getByRole("button", { name: /\+ Person/i }));
+    expect(within(personsPicker).getByRole("button", { name: /Remove/i })).toBeInTheDocument();
+
+    // Data tab for persons_card_rail does not show Bind Catalog Collection
+    fireEvent.click(within(inspector).getByRole("tab", { name: /^Data$/i }));
+    expect(within(inspector).queryByText(/Bind Catalog Collection/i)).not.toBeInTheDocument();
+
+    // 2. genre_tag_widget -> Media tab shows ONLY Genres & Tags Library
+    fireEvent.click(within(canvas).getByText("Browse Genres"));
+    fireEvent.click(within(inspector).getByRole("tab", { name: /^Media$/i }));
+    const taxonomyPicker = await within(inspector).findByTestId("exp-taxonomy-media-picker");
+    expect(within(taxonomyPicker).getByText("Sci-Fi")).toBeInTheDocument();
+    expect(within(taxonomyPicker).getByText("Award Winner")).toBeInTheDocument();
+    expect(within(inspector).queryByText("Crimson Movie")).not.toBeInTheDocument();
+
+    // 3. tvshow_season -> Media tab scopes to TV types only
+    fireEvent.click(within(canvas).getByText("TV Seasons"));
+    expect(within(inspector).getByText("TV Series & Episode Picker")).toBeInTheDocument();
+    expect(within(inspector).getAllByText("Stellar Series").length).toBeGreaterThanOrEqual(1);
+    expect(within(inspector).queryByText("Crimson Movie")).not.toBeInTheDocument();
+    expect(within(inspector).queryByText("News 24 Live")).not.toBeInTheDocument();
+
+    // 4. live_tv_guide -> Media tab scopes to Live TV channels only
+    fireEvent.click(within(canvas).getByText("Live Guide"));
+    expect(within(inspector).getByText("Live TV Channel Picker")).toBeInTheDocument();
+    expect(within(inspector).getAllByText("News 24 Live").length).toBeGreaterThanOrEqual(1);
+    expect(within(inspector).queryByText("Crimson Movie")).not.toBeInTheDocument();
+    expect(within(inspector).queryByText("Stellar Series")).not.toBeInTheDocument();
+  });
 });

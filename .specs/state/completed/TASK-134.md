@@ -1,6 +1,26 @@
-# Completion Evidence: TASK-134
+﻿# Completion Evidence: TASK-134
 
-- **Task:** TASK-134 — Web Client Artwork Hydration, Mock Artwork Fallbacks & Full SDUI Section Renderers (`CR-058`)
+**Task:** `TASK-134` â€” Media Manager Phase 1 â€” Movies v5 Core Suite (`CR-059`)
+**Date:** 2027-01-01
+**Status:** complete
+
+## Summary of Changes
+- **Workbench & Toolbar:** Upgraded `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx` with tinyMediaManager v5 Top Action Toolbar (`+ Fetch & Prepare`, `+ New Draft`, `Edit`, `Bulk Edit`, `Delete`, `Export CSV`), multi-select table (`Year`, `Rating`, `MÂ·AÂ·TÂ·SÂ·V`), and footer stats (`Showing X of Y Â· N selected`).
+- **5-Tab Live Inspector + Lightbox:** Upgraded `applications/web/admin/src/components/media-manager/media-manager-inspector.tsx` with `Details` (rating, runtime, resolution/audio badges, TMDb/IMDb IDs, clickable Poster & Fanart lightbox), `Cast`, `Media files`, `Artwork`, and `Trailer` tabs.
+- **Modals:**
+  - `applications/web/admin/src/components/media-manager/edit-movie-modal.tsx` â€” 6-tab Edit Movie modal (`Details`, `Details 2`, `Cast & crew`, `Extra artwork`, `Artwork/Trailer URLs`, `Media files`).
+  - `applications/web/admin/src/components/media-manager/extended-filter-modal.tsx` â€” Multi-tab Extended Filter modal with `localStorage` saved Filter Presets.
+  - `applications/web/admin/src/components/media-manager/bulk-edit-modal.tsx` â€” Bulk Edit modal for multi-selected titles.
+- **Tests:** `applications/web/admin/tests/admin-cr059-movies-v5.test.tsx` and updated `applications/web/admin/tests/admin-cr057-media-manager.test.tsx`.
+
+## Verification
+- `pnpm --filter @tongdontv/admin test -- tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx tests/admin-cr052-unique-icons.test.tsx` â†’ 3 test files passed (8 tests passed).
+- `pnpm --filter @tongdontv/admin typecheck` â†’ exit 0.
+- `pnpm --filter @tongdontv/admin lint` â†’ exit 0 (0 errors).
+
+---
+
+- **Task:** TASK-134 â€” Web Client Artwork Hydration, Mock Artwork Fallbacks & Full SDUI Section Renderers (`CR-058`)
 - **Session:** `ag-20261231-050846`
 - **Branch:** `agent/ag-20261231-050846`
 - **Completed at:** 2026-12-30T23:56:00Z

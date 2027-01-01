@@ -212,6 +212,7 @@ export interface ExperienceNavItemRecord {
   parentId?: string | null | undefined;
   label: string;
   targetPageSlug: string;
+  icon?: string | null | undefined;
   sortOrder: number;
   isActive: boolean;
   platforms: string[];
