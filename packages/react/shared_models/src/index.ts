@@ -383,6 +383,7 @@ export interface ExperienceNavItemDto {
   parentId?: string | null;
   label: string;
   targetPageSlug: string;
+  icon?: string | null;
   sortOrder: number;
   isActive: boolean;
   platforms: ExperiencePlatform[];

@@ -9,12 +9,14 @@ class DesktopNavEntry {
     required this.id,
     required this.label,
     required this.targetPageSlug,
+    this.icon,
     this.children = const [],
   });
 
   final String id;
   final String label;
   final String targetPageSlug;
+  final String? icon;
   final List<DesktopNavEntry> children;
 
   bool get hasChildren => children.isNotEmpty;
@@ -321,6 +323,7 @@ List<DesktopNavEntry> buildDesktopNavigation(
           id: item.id,
           label: item.label,
           targetPageSlug: item.targetPageSlug,
+          icon: item.icon,
           children: convert(item.children),
         ),
       );
