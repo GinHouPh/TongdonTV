@@ -425,9 +425,103 @@ IconData? _explicitNavIcon(String? rawIcon) {
       return Icons.person_rounded;
     case 'apps':
       return Icons.apps_rounded;
+    case 'star':
+      return Icons.star_rounded;
+    case 'heart':
+      return Icons.favorite_rounded;
+    case 'bookmark':
+      return Icons.bookmark_rounded;
+    case 'bolt':
+      return Icons.bolt_rounded;
+    case 'fire':
+      return Icons.whatshot_rounded;
+    case 'trophy':
+      return Icons.emoji_events_rounded;
+    case 'gamepad':
+      return Icons.sports_esports_rounded;
+    case 'podcasts':
+      return Icons.podcasts_rounded;
+    case 'radio':
+      return Icons.radio_rounded;
+    case 'camera':
+      return Icons.videocam_rounded;
+    case 'ticket':
+      return Icons.confirmation_number_rounded;
+    case 'clock':
+      return Icons.schedule_rounded;
+    case 'history':
+      return Icons.history_rounded;
+    case 'download':
+      return Icons.download_rounded;
+    case 'globe':
+      return Icons.language_rounded;
+    case 'compass':
+      return Icons.explore_rounded;
+    case 'sparkles':
+      return Icons.auto_awesome_rounded;
+    case 'crown':
+      return Icons.workspace_premium_rounded;
+    case 'gift':
+      return Icons.card_giftcard_rounded;
+    case 'shop':
+      return Icons.storefront_rounded;
+    case 'bell':
+      return Icons.notifications_rounded;
+    case 'settings':
+      return Icons.settings_rounded;
+    case 'info':
+      return Icons.info_outline_rounded;
+    case 'help':
+      return Icons.help_outline_rounded;
+    case 'lock':
+      return Icons.lock_rounded;
+    case 'shield':
+      return Icons.verified_user_rounded;
+    case 'users':
+      return Icons.groups_rounded;
+    case 'layers':
+      return Icons.layers_rounded;
+    case 'grid':
+      return Icons.grid_view_rounded;
     default:
       return null;
   }
+}
+
+/// Renders either a custom `http(s)://` icon URL or the resolved Material [Icon].
+Widget desktopNavIconWidget(
+  DesktopNavEntry entry, {
+  required double size,
+  required Color color,
+}) {
+  final raw = entry.icon?.trim();
+  if (raw != null && raw.isNotEmpty) {
+    final uri = Uri.tryParse(raw);
+    if (uri != null &&
+        uri.hasScheme &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: CachedMediaImage(
+          raw,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(
+            desktopNavIconFor(entry),
+            size: size,
+            color: color,
+          ),
+        ),
+      );
+    }
+  }
+  return Icon(
+    desktopNavIconFor(entry),
+    size: size,
+    color: color,
+  );
 }
 
 /// Resolves the Desktop navigation icon: uses the Admin-selected [entry.icon]
@@ -535,8 +629,8 @@ class _DesktopNavButtonState extends State<_DesktopNavButton> {
     final active = _isEntryActive(entry, widget.activeTarget);
     final accent = widget.accentColor;
     final compact = widget.compact;
-    final icon = Icon(
-      desktopNavIconFor(entry),
+    final icon = desktopNavIconWidget(
+      entry,
       size: compact ? 17 : 19,
       color: active
           ? accent

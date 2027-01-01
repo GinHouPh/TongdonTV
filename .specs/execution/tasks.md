@@ -2374,3 +2374,20 @@
 **Verification target:** Backend tests, Admin tests/typecheck, Flutter networking tests, and Flutter Desktop analyze/tests exit 0.
 **Done when:** All targeted suites pass and `TASK-140.md` evidence is recorded.
 **Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-141: Visual Material Icon Picker & Custom Icon URL Support (`CR-066`)
+**Slice:** S-010   **Lane:** fullstack   **Complexity:** M
+**Governs:** CAP-006 · US-008 · NFR-A11Y-001
+**Objective:** Expand `ExperienceNavItem.icon` to 500 chars, build a searchable visual `NavIconPicker` (48 Material icons + Custom Icon URL + Auto) in Admin `/experience/pages`, and render both Material icon keys and `http(s)://` custom icon URLs in Flutter Desktop `desktopNavIconWidget`.
+**Depends on:** TASK-140
+**Required capabilities:** backend, frontend, flutter, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-066`)
+**Context pack:** `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/content.schema.ts`, `applications/web/admin/src/components/nav-icon-picker.tsx`, `applications/web/admin/src/app/experience/pages/page.tsx`, `applications/flutter/desktop/lib/src/desktop_chrome.dart`
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/modules/content/content.schema.ts`, `applications/web/admin/**`, `applications/flutter/desktop/**`, `.specs/state/completed/TASK-141.md`
+  - EXCLUDED: `applications/web/consumer/**`, `applications/flutter/mobile/**`
+**Tests first:** Admin `NavIconPicker` + Desktop `desktopNavIconWidget` / `_explicitNavIcon` tests.
+**Verification target:** `@tongdontv/api` typecheck, `@tongdontv/admin` typecheck, and `applications/flutter/desktop` analyze + tests exit 0.
+**Done when:** All targeted checks pass and `TASK-141.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
