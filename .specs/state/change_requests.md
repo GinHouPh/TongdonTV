@@ -1217,3 +1217,26 @@ Options: A (Full Admin-controlled `icon` field + improved Auto fallback) | B (Cl
 Recommended: A — approved by human owner.
 Decision: Human project owner approved ("proceed with the Full Admiin controlled fix") on 2027-01-01.
 Outcome: In progress (`TASK-140`).
+
+## CR-066: Visual Material Icon Picker & Custom Icon URL Support (`TASK-141`)
+
+Status: approved
+Class: feature
+Proposed by: builder/ag-20270101-064300   Date: 2027-01-01   Raised from: human direction ("Lets expand it so it is customizable" — Visual Material Icon Picker + Custom Icon URL support)
+Decisions confirmed by human owner 2027-01-01:
+- Expand `ExperienceNavItem.icon` max length from 64 to 500 chars (`openapi.json`, `content.schema.ts`) to support both Material icon keys and `http(s)://` custom icon URLs.
+- Build a searchable visual `NavIconPicker` component in Admin (`applications/web/admin/src/components/nav-icon-picker.tsx`) with ~48 Material icons + Custom Icon URL tab + Auto reset, wired into `applications/web/admin/src/app/experience/pages/page.tsx`.
+- Update Flutter Desktop (`applications/flutter/desktop/lib/src/desktop_chrome.dart`) with `desktopNavIconWidget` (renders `CachedMediaImage` for `http(s)://` URLs with graceful Material icon fallback, and maps all ~48 Material icon keys).
+Change:
+1. `TASK-141`: Update `openapi.json`, `content.schema.ts`, add `NavIconPicker` in Admin, update `desktop_chrome.dart`, and add Admin + Desktop tests.
+Why: Gives Admins a visual searchable Material icon picker plus custom image/SVG URL support for header menu items.
+Impact analysis:
+  Requirements/stories: CAP-006, US-008, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-141` in worktree `agent/ag-20270101-064300`
+  Contracts and ADRs: increases `ExperienceNavItem.icon` `maxLength` from 64 to 500 (backward compatible)
+  Tests: Admin typecheck/tests, Desktop analyze & widget tests
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Visual Material Icon Picker + Custom Icon URL) | B (Material Picker only) | C (Custom URL only)
+Recommended: A — approved by human owner.
+Decision: Human project owner approved Option A on 2027-01-01.
+Outcome: In progress (`TASK-141`).

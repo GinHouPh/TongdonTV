@@ -2452,5 +2452,44 @@ void main() {
     expect(desktopNavIconFor(authored[0]), Icons.local_fire_department_rounded);
     expect(desktopNavIconFor(authored[1]), Icons.auto_awesome_rounded);
     expect(desktopNavIconFor(authored[2]), Icons.movie_creation_outlined);
+    expect(
+      desktopNavIconFor(const DesktopNavEntry(
+        id: 'vip',
+        label: 'VIP',
+        targetPageSlug: 'vip',
+        icon: 'crown',
+      )),
+      Icons.workspace_premium_rounded,
+    );
+    expect(
+      desktopNavIconFor(const DesktopNavEntry(
+        id: 'esports',
+        label: 'Gaming',
+        targetPageSlug: 'gaming',
+        icon: 'gamepad',
+      )),
+      Icons.sports_esports_rounded,
+    );
+  });
+
+  testWidgets('desktopNavIconWidget renders CachedMediaImage for https icon URL',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: desktopNavIconWidget(
+            const DesktopNavEntry(
+              id: 'custom-url',
+              label: 'Originals',
+              targetPageSlug: 'originals',
+              icon: 'https://cdn.example.com/icons/originals.png',
+            ),
+            size: 18,
+            color: TongdonDesignTokens.headline,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(CachedMediaImage), findsOneWidget);
   });
 }
