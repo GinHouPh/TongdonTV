@@ -1190,6 +1190,211 @@ Recommended: A — eliminates all duplicate icons across navigation and Widget S
 Decision: Human project owner directed on 2026-12-30.
 Outcome: Applied (`TASK-130` completed in `agent/ag-20261228-091116`).
 
+## CR-056: Media Data Preparation Panel under Content → Import (`TASK-131`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("Media Data Preparation Panel: fetch movies or tv shows from tmdb, categorize, tag, make collections, export or directly import")
+Change:
+1. Add `/content/import-prep` (**Data Preparation**) as the first Level-3 item under `Content → Import` (`cnt-import`) in `applications/web/admin/src/lib/admin-navigation.ts`, with a unique `import_prep` icon in `applications/web/admin/src/components/admin-icons.tsx` and `applications/web/admin/src/components/admin-shell.tsx`.
+2. Update `contracts/ui_contracts.md` to document `/content/import-prep` under Admin Console Routes.
+3. Build `applications/web/admin/src/app/content/import-prep/page.tsx` and modular staging components in `applications/web/admin/src/components/import/prep/`:
+   - Search TMDb/OMDb via `adminSearchMetadataImport` (Movies & TV Shows) or quick-add rows and stage them in a persistent local Prep Queue (`localStorage`).
+   - Bulk-edit and inline-edit `title`, `slug` (with auto-generation & duplicate-slug detection), `type`, `maturityRating`, `genres`, `categoryId`, `tagIds`, and `collectionIds`/`collectionName` (including inline New Category / New Tag / New Collection creation via existing admin taxonomy endpoints).
+   - Pre-flight validation badges (`Ready`, `Missing fields`, `Duplicate slug`).
+   - Dual output: **Direct Import** into drafts via `adminImportTitlesCsv` (forwarding `categoryId`, `tagIds`, `collectionIds`, `genres`, `collectionName`) with progress & draft links, or **Export** as TongdonTV-compatible CSV or JSON.
+4. Add unit/component tests in `applications/web/admin/tests/admin-cr056-import-prep.test.tsx`.
+Why: Eliminates manual Excel/CSV editing before import by giving editors an in-app staging workbench to fetch from TMDb/OMDb, categorize, tag, group into collections, and either export or directly import.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-131` (depends on `TASK-130`)
+  Contracts and ADRs: `contracts/ui_contracts.md` (`/content/import-prep`); zero backend API, OpenAPI, or DB schema changes (reuses `POST /api/v1/admin/titles/import/search`, `POST /api/v1/admin/titles/import/csv`, and existing taxonomy/collection endpoints)
+  Tests: `admin-cr056-import-prep.test.tsx`, `admin-cr052-unique-icons.test.tsx`, and Admin typecheck/lint/build
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Option A sidebar placement under Content -> Import + client-side staging workbench using existing APIs) | B (Top-level Content -> Data Preparation)
+Recommended: A
+Decision: Human project owner selected Option A on 2026-12-31.
+Outcome: Applied (`TASK-131` verified and complete).
+
+## CR-057: tinyMediaManager-Style Master-Detail Media Manager (`TASK-132`, Phase A)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("could we replan the media manager same as tinymanager https://www.tinymediamanager.org/")
+Change:
+1. Add `/content/media-manager` (**Media Manager**) as a Level-2 item under `Content` (`cnt-media-manager`) in `applications/web/admin/src/lib/admin-navigation.ts`, with a unique `media_manager` icon in `applications/web/admin/src/components/admin-icons.tsx` and `applications/web/admin/src/components/admin-shell.tsx`.
+2. Update `contracts/ui_contracts.md` to document `/content/media-manager`.
+3. Build Phase A of the tinyMediaManager-style workspace in `applications/web/admin/src/app/content/media-manager/page.tsx` and `applications/web/admin/src/components/media-manager/`:
+   - Top mode tabs: **Movies** · **TV Shows** · **Movie Sets (Collections)**.
+   - Master-detail split pane: left catalog table with **M / A / T / S / V** completeness indicators (Metadata, Artwork, Trailer, Subtitles, Video/Stream), search, missing-asset quick filters, and multi-select bulk taxonomy/maturity actions; right tabbed inspector (`Details`, `Artwork`, `Media & Streams`, `Cast & Sets`) with inline editing via `adminUpdateTitle`.
+4. Add unit/component tests in `applications/web/admin/tests/admin-cr057-media-manager.test.tsx`.
+Why: Unifies movie, TV show, and collection management into a tinyMediaManager-style master-detail workbench with at-a-glance completeness auditing without disturbing the existing library pages.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-132` (depends on `TASK-131`)
+  Contracts and ADRs: `contracts/ui_contracts.md` (`/content/media-manager`); zero backend API, OpenAPI, or DB schema changes
+  Tests: `admin-cr057-media-manager.test.tsx`, `admin-cr052-unique-icons.test.tsx`, Admin typecheck/lint/build
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Unified `/content/media-manager` alongside existing libraries) | B (Replace `/content` and `/content/tv` directly)
+Recommended: A
+Decision: Human project owner approved Option A ("Proceed", 2026-12-31).
+Outcome: Applied (`TASK-132` verified and complete).
+
+## CR-058: Remove Standalone Media Assets Manager (`/content/assets`) (`TASK-133`)
+
+Status: applied
+Class: scope
+Proposed by: builder/ag-20261231   Date: 2026-12-31   Raised from: human request ("i think we can completely remove the \"Media Assets manager\" and its associated pages")
+Change:
+1. Remove `applications/web/admin/src/app/content/assets/page.tsx`.
+2. Remove `cnt-assets` (`Media Assets Manager`) and its Level-3 entries (`cnt-ast-upload`, `cnt-ast-status`) from `applications/web/admin/src/lib/admin-navigation.ts`, plus its icon mappings in `applications/web/admin/src/components/admin-shell.tsx`.
+3. Update `applications/web/admin/tests/admin-cr032-navigation.test.ts` and `applications/web/admin/tests/admin-ui-cleanup.test.tsx` to reflect the removal (per-title asset upload remains on `/content/[id]?section=assets`).
+Why: Superseded by `/content/media-manager` (`CR-057`) and per-title `/content/[id]?section=assets`.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004
+  Slices and tasks: Adds `TASK-133`
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr032-navigation.test.ts`, `admin-ui-cleanup.test.tsx`, `admin-cr052-unique-icons.test.tsx`, Admin typecheck/lint/build
+  Effort / schedule / risk: ~0.25h, low risk
+Options: A (Remove standalone `/content/assets` page and sidebar entry while keeping `/content/[id]?section=assets`) | B (Keep `/content/assets`)
+Recommended: A
+Decision: Human project owner directed removal on 2026-12-31.
+Outcome: Applied (`TASK-133`).
+
+## CR-059: Media Manager Phase 1 — Movies v5 Core Suite (`TASK-134`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("dig deeper into the tinymediamanager screenshots of only the Movies -v5 only and draft an implementation plan ... proceed")
+Change:
+Upgrade `/content/media-manager` (`applications/web/admin/src/components/media-manager/`) to match the tinyMediaManager v5 Movies workflow:
+1. Top Action Toolbar (`+ New Draft`, `Fetch & Prepare`, `Edit`, `Bulk Edit`, `Delete`, `Extended Filter`, `Export CSV/JSON`) and footer status bar (`Showing X of Y · N selected`).
+2. 5-tab Live Inspector (`Details` with Rating + MediaInfo codec badges + Poster/Fanart click-to-zoom lightbox, `Cast`, `Media files`, `Artwork`, `Trailer`).
+3. 6-tab **Edit Movie** modal (`Details`, `Details 2` with Movie Set/Genres/Tags/IDs, `Cast & Crew`, `Extra Artwork`, `Artwork/Trailer URLs`, `Media Files`).
+4. Multi-tab **Extended Filter** modal with `localStorage` saved Filter Presets, plus **Bulk Edit** modal and **Create Draft / Bulk Delete**.
+Why: Implements Phase 1 of the Unified Media Manager Suite based on tinyMediaManager v5 Movies UX.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-134` (depends on `TASK-133`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr059-movies-v5.test.tsx`, `admin-cr057-media-manager.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Incremental Phase 1 on `/content/media-manager`) | B (All 5 phases at once)
+Recommended: A
+Decision: Human project owner approved ("proceed", 2027-01-01).
+Outcome: Applied (`TASK-134` verified and complete).
+
+## CR-060: Media Manager Phase 2 — TV Hierarchy Tree & Movie Sets Tree (`TASK-135`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed phase 2")
+Change:
+1. Add expandable **`Series → Season → Episode`** tree (`applications/web/admin/src/components/media-manager/tv-hierarchy-tree.tsx`) to the `TV Shows` tab in `/content/media-manager` using `adminGetTitleHierarchy`, with inline `+ Season` / `+ Episode` creation via `adminCreateTitle` and node selection into `MediaManagerInspector`.
+2. Add master-detail **`Collection → Member Movies`** tree & inspector (`applications/web/admin/src/components/media-manager/movie-sets-panel.tsx`) to the `Movie Sets` tab using `adminListCollections`, `adminCreateCollection`, `adminUpdateCollection`, and `adminDeleteCollection`, supporting member add/remove and up/down ordering.
+3. Wire both into `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx` and add `applications/web/admin/tests/admin-cr060-phase2-trees.test.tsx`.
+Why: Implements Phase 2 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-135` (depends on `TASK-134`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr060-phase2-trees.test.tsx`, `admin-cr059-movies-v5.test.tsx`, `admin-cr057-media-manager.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Phase 2 TV Tree + Movie Sets Tree in `/content/media-manager`) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed phase 2", 2027-01-01).
+Outcome: Applied (`TASK-135` verified and complete).
+
+## CR-061: Media Manager Phase 3 — OTT Modules (`Live TV & EPG`, `Videos & Shorts`, `Persons`, `Publishing`) (`TASK-136`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed next phase 3")
+Change:
+Expand `/content/media-manager` (`applications/web/admin/src/components/media-manager/`) with 4 OTT mode tabs:
+1. **Live TV & EPG** (`live-tv-epg-panel.tsx`): Channel list (`live_tv`) + right-pane EPG Programme Schedule editor (`adminGetLiveTvSchedule` / `adminReplaceLiveTvSchedule`).
+2. **Videos & Shorts** (`tab === "videos"`): Unified `trailer | audio | short` list reusing the master-detail inspector, Edit modal, and Bulk Editor.
+3. **Persons** (`persons-panel.tsx`): Cast & Crew directory + inline create/edit/delete inspector (`adminListPersons`, `adminCreatePerson`, `adminUpdatePerson`, `adminDeletePerson`).
+4. **Publishing** (`publishing-panel.tsx`): Editorial stage filter (`draft`, `review`, `approved`, `scheduled`, `published`), `publishAt` scheduler, and bulk transitions (`adminBulkTransitionTitles`).
+Why: Implements Phase 3 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-136` (depends on `TASK-135`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr061-phase3-ott.test.tsx`, `admin-cr060-phase2-trees.test.tsx`, `admin-cr059-movies-v5.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~2h, low risk
+Options: A (Phase 3 OTT tabs inside `/content/media-manager`) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed next phase 3", 2027-01-01).
+Outcome: Applied (`TASK-136` verified and complete).
+
+## CR-062: Media Manager Phase 4 — Search & Scrape Merge & Visual Image Chooser (`TASK-137`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("proceed phase 4")
+Change:
+1. Add **Search & Scrape** merge modal (`applications/web/admin/src/components/media-manager/search-scrape-modal.tsx`) matching tinyMediaManager v5 (`movies14`): search TMDb/OMDb via `adminSearchMetadataImport`, select fields to scrape (`Title`, `Synopsis`, `Year`, `Poster`), toggle `Do not overwrite existing data`, and apply via `adminUpdateTitle`.
+2. Add **Visual Image Chooser** modal (`applications/web/admin/src/components/media-manager/image-chooser-modal.tsx`) matching tinyMediaManager v5 (`movies15`/`movies16`): visual candidate grid from TMDb/OMDb + custom image URL input, saving `posterUrl` or `backdropUrl` via `adminUpdateTitle`.
+3. Wire both into `media-manager-workbench.tsx` and `media-manager-inspector.tsx`, and add `applications/web/admin/tests/admin-cr062-phase4-scraper.test.tsx`.
+Why: Implements Phase 4 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-137` (depends on `TASK-136`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-cr062-phase4-scraper.test.tsx` + all Media Manager tests, typecheck, and lint
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (Phase 4 modals using existing provider search & title update APIs) | B (Defer)
+Recommended: A
+Decision: Human project owner approved ("proceed phase 4", 2027-01-01).
+Outcome: Applied (`TASK-137` verified and complete).
+
+## CR-063: Media Manager UI Polish — Compact, Spacious & Modern Studio Cockpit (`TASK-138`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("before we proceed to Phase 5 lets work on the UI of the Media manager for a professional look, compact, spacy and modern look and feel")
+Change:
+1. Add dedicated `.mm-*` layout, sticky split-pane, compact `M·A·T·S·V` status pill, glassmorphic command bar, metadata key-value grid, and modal classes (dark + light mode) to `applications/web/admin/src/app/globals.css`.
+2. Update `applications/web/admin/src/app/content/media-manager/page.tsx` and `applications/web/admin/src/components/media-manager/*.tsx` to use the new layout classes while preserving all `data-testid`s and accessibility attributes.
+Why: Elevates `/content/media-manager` from generic admin cards to a compact, spacious, modern desktop-grade Media Manager cockpit.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-138` (depends on `TASK-137`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`
+  Tests: All existing Media Manager tests (`CR-057`, `CR-059`, `CR-060`, `CR-061`, `CR-062`), Admin typecheck & lint
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Dedicated `.mm-*` Crimson-Obsidian Studio CSS + component polish) | B (Keep generic cards)
+Recommended: A
+Decision: Human project owner requested UI polish on 2027-01-01.
+Outcome: Applied (`TASK-138` verified and complete).
+
+## CR-064: Person Page Review — Bug Fixes, Pagination, Bulk Status & UI Enhancements (`TASK-139`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("review the person page, fix bugs, pendings, UI enhancements")
+Change:
+1. Fix & enhance `applications/web/admin/src/app/content/persons/page.tsx`:
+   - Add 250ms debounced search `q` to prevent per-keystroke API spam.
+   - Add server pagination controls (`Previous` / `Next`, `page` / `totalPages` / `total` count).
+   - Move `Quick View` into a centered studio modal (`.mm-modal-backdrop` + `.mm-modal-dialog`) instead of rendering below the directory grid.
+   - Add Bulk `Publish` / `Set Draft` actions alongside `Bulk delete`.
+   - Apply `.mm-shell`, `.mm-command-bar`, `.mm-filter-bar`, `.mm-table`, `.mm-footer-bar` studio styling.
+2. Upgrade `applications/web/admin/src/components/media-manager/persons-panel.tsx`:
+   - Add 250ms debounced search, status filter, multi-select `Bulk Delete`, avatar thumbnails, and full inspector fields (`thumbnailUrl` preview, `categoryId`, `tagIds`, `knownAs`, `placeOfBirth`, `birthDate`, `deathDate`, `officialSite`, `biography`) using `.mm-*` studio classes.
+Why: Resolves per-keystroke search spam, missing pagination, off-screen Quick View, missing bulk status actions, and incomplete inspector fields on Person pages.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-139` (depends on `TASK-138`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`; zero backend/OpenAPI/DB changes
+  Tests: `admin-person-taxonomy.test.tsx`, `admin-cr061-phase3-ott.test.tsx`, `admin-cr043-routing.test.tsx`, Admin typecheck & lint
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Fix & polish both `/content/persons` and `PersonsPanel`) | B (`/content/persons` only)
+Recommended: A
+Decision: Human project owner requested Person page review on 2027-01-01.
+Outcome: Applied (`TASK-139` verified and complete).
+
 
 
 

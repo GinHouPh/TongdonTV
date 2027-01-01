@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { createPortal } from "react-dom";
 
 export interface MaterialNavIconOption {
   key: string;
@@ -96,6 +97,31 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
   const [query, setQuery] = useState("");
   const [urlDraft, setUrlDraft] = useState(() => (isHttpUrl(value) ? (value ?? "") : ""));
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({
+    top: 0,
+    left: 0,
+    width: 320,
+  });
+
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger || typeof window === "undefined") return;
+    const rect = trigger.getBoundingClientRect();
+    const popoverWidth = Math.min(340, window.innerWidth - 24);
+    const estimatedHeight = 320;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top =
+      spaceBelow < estimatedHeight && rect.top > estimatedHeight
+        ? Math.max(12, rect.top - estimatedHeight - 6)
+        : Math.min(window.innerHeight - estimatedHeight - 12, rect.bottom + 6);
+    const left = Math.max(
+      12,
+      Math.min(rect.right - popoverWidth, window.innerWidth - popoverWidth - 12),
+    );
+    setCoords({ top, left, width: popoverWidth });
+  }, []);
 
   useEffect(() => {
     if (isHttpUrl(value)) {
@@ -105,21 +131,31 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
 
   useEffect(() => {
     if (!open) return;
+    updatePosition();
     function onPointerDown(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
     }
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   const filteredIcons = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -141,6 +177,7 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
   return (
     <div ref={containerRef} style={{ position: "relative" }}>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={`Menu icon for ${itemLabel}`}
         aria-expanded={open}
@@ -164,7 +201,7 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
         ) : activeMaterial ? (
           <SvgIcon path={activeMaterial.path} size={16} />
         ) : (
-          <SvgIcon path={MATERIAL_NAV_ICON_CATALOG[15].path} size={16} />
+          <SvgIcon path={MATERIAL_NAV_ICON_CATALOG[15]?.path ?? ""} size={16} />
         )}
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {usingCustomUrl
@@ -175,25 +212,28 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
         </span>
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label={`Choose icon for ${itemLabel}`}
-          style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            left: 0,
-            zIndex: 60,
-            width: "320px",
-            padding: "12px",
-            borderRadius: "12px",
-            background: "var(--surface-card, #141418)",
-            border: "1px solid var(--border-subtle, rgba(255,255,255,0.12))",
-            boxShadow: "0 16px 40px rgba(0, 0, 0, 0.45)",
-            display: "grid",
-            gap: "10px",
-          }}
-        >
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={popoverRef}
+              role="dialog"
+              aria-label={`Choose icon for ${itemLabel}`}
+              style={{
+                position: "fixed",
+                top: `${coords.top}px`,
+                left: `${coords.left}px`,
+                zIndex: 9999,
+                width: `${coords.width}px`,
+                maxWidth: "calc(100vw - 24px)",
+                padding: "12px",
+                borderRadius: "12px",
+                background: "var(--surface-card, #141418)",
+                border: "1px solid var(--border-subtle, rgba(255,255,255,0.12))",
+                boxShadow: "0 16px 40px rgba(0, 0, 0, 0.55)",
+                display: "grid",
+                gap: "10px",
+              }}
+            >
           <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
             <button
               type="button"
@@ -338,8 +378,10 @@ export function NavIconPicker({ value, itemLabel, onChange }: NavIconPickerProps
               </div>
             </div>
           )}
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

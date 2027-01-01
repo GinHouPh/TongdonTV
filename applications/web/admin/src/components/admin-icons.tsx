@@ -54,7 +54,9 @@ export type AdminIconName =
   | "episodes"
   | "review"
   | "approve"
-  | "published";
+  | "published"
+  | "import_prep"
+  | "media_manager";
 
 export function AdminBrandMark(): JSX.Element {
   return (
@@ -515,6 +517,22 @@ export function AdminIcon({ name }: { name: AdminIconName }): JSX.Element {
         <svg {...common}>
           <path d="M5 12L10 17L20 7" />
           <path d="M3 19H21" />
+        </svg>
+      );
+    case "import_prep":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="18" height="16" rx="2.5" />
+          <path d="M3 9.5H21M9 9.5V20M13 13.5H17.5M13 17H16" />
+          <path d="M5.5 13.5H6.5M5.5 17H6.5" />
+        </svg>
+      );
+    case "media_manager":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="8" height="16" rx="2" />
+          <rect x="13" y="4" width="8" height="10" rx="2" />
+          <path d="M13 17H21M13 20H18" />
         </svg>
       );
   }

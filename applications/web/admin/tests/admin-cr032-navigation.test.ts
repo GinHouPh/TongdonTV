@@ -23,7 +23,8 @@ describe("CR-032 Content Studio navigation (TASK-095)", () => {
     // CR-037: Collections management lives on its own page reached per
     // library (level-3 ?from= entries) — not a standalone level-2 entry.
     expect(level2.some((i) => i.href === "/content/collections")).toBe(false);
-    expect(level2.map((i) => i.label)).toContain("Media Assets Manager");
+    expect(level2.map((i) => i.label)).toContain("Media Manager");
+    expect(level2.map((i) => i.label)).not.toContain("Media Assets Manager");
   });
 
   it("puts Create under every library and Import under the root Import group", () => {

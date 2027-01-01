@@ -228,11 +228,14 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
         platform,
         publish,
         items: navItems.map((item, idx) => ({
-          ...item,
+          id: item.id,
           parentId: item.parentId ?? null,
+          label: item.label,
           targetPageSlug: sanitizePageSlug(item.targetPageSlug),
           icon: item.icon && item.icon.trim().length > 0 ? item.icon.trim() : null,
           sortOrder: idx,
+          isActive: item.isActive,
+          platforms: item.platforms,
         })),
         header,
       });

@@ -2236,6 +2236,7 @@
 **Done when:** Desktop analyze & tests pass and `TASK-123.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
 
+
 ### TASK-124: Admin Console Design Schema Alignment, Unified Control Sizing & Overflow Fixes (`CR-051`)
 **Slice:** S-010   **Lane:** web-admin   **Complexity:** M
 **Governs:** CAP-006 · US-004 · NFR-A11Y-001
@@ -2354,6 +2355,162 @@
 **Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
 **Done when:** Icon uniqueness test, typecheck, lint, and build pass and `TASK-130.md` evidence is recorded.
 **Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
+
+### TASK-131: Media Data Preparation Panel (`CR-056`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add `/content/import-prep` under `Content → Import` so editors can fetch Movies/TV Shows from TMDb/OMDb into a staging queue, bulk-assign categories, tags, genres, maturity ratings, and collections, validate readiness, and either export CSV/JSON or directly import as drafts.
+**Depends on:** TASK-130
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-056`)
+**Context pack:** `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/admin-icons.tsx`, `applications/web/admin/src/components/admin-shell.tsx`, `applications/web/admin/src/components/import/provider-import-wizard.tsx`, `applications/web/admin/src/components/import/csv-import.ts`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-131.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr056-import-prep.test.tsx` verifying TMDb staging into the prep queue, bulk category/tag/collection assignment, duplicate-slug validation, CSV/JSON export formatting, and direct import submission.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr056-import-prep.test.tsx tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Prep panel tests, unique icon test, typecheck, lint, and build pass and `TASK-131.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-132: tinyMediaManager-Style Master-Detail Media Manager (`CR-057`, Phase A)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add `/content/media-manager` under `Content` with Movies, TV Shows, and Movie Sets (Collections) tabs, `M / A / T / S / V` completeness indicators, missing-asset quick filters, bulk taxonomy assignment, and a right-pane tabbed inspector (`Details`, `Artwork`, `Media & Streams`, `Cast & Sets`).
+**Depends on:** TASK-131
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-057`)
+**Context pack:** `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/admin-icons.tsx`, `applications/web/admin/src/components/admin-shell.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-132.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr057-media-manager.test.tsx` verifying `M/A/T/S/V` completeness calculation, missing-asset filtering, master-detail selection & inline update, and Movie Sets tab rendering.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr057-media-manager.test.tsx tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Media Manager tests, unique icon test, typecheck, lint, and build pass and `TASK-132.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-133: Remove Standalone Media Assets Manager (`CR-058`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004
+**Objective:** Remove `/content/assets` (`Media Assets Manager`) page, navigation entries, and obsolete test assertions while preserving per-title `/content/[id]?section=assets`.
+**Depends on:** TASK-132
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-058`)
+**Context pack:** `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/admin-shell.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-133.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Update `admin-cr032-navigation.test.ts` and `admin-ui-cleanup.test.tsx` to assert `/content/assets` is removed.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr032-navigation.test.ts tests/admin-ui-cleanup.test.tsx tests/admin-cr052-unique-icons.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint && pnpm --filter @tongdontv/admin build` exit 0.
+**Done when:** Tests, typecheck, lint, and build pass and `TASK-133.md` evidence is recorded.
+**Budget:** Active effort 0.25h   **Review required:** no   **Risk:** low
+
+### TASK-134: Media Manager Phase 1 — Movies v5 Core Suite (`CR-059`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Upgrade `/content/media-manager` with tinyMediaManager v5 Movies toolbar, 5-tab live inspector + artwork lightbox, 6-tab Edit Movie modal, Extended Filter + saved presets, Bulk Edit modal, and Create/Bulk-Delete.
+**Depends on:** TASK-133
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-059`)
+**Context pack:** `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`, `applications/web/admin/src/components/media-manager/media-manager-inspector.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-134.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr059-movies-v5.test.tsx` verifying 5-tab inspector, Poster/Fanart lightbox, 6-tab Edit Movie modal save, Extended Filter + presets, and Bulk Edit.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-134.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-135: Media Manager Phase 2 — TV Hierarchy Tree & Movie Sets Tree (`CR-060`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add expandable `Series → Season → Episode` tree (with inline Season/Episode creation) and master-detail `Collection → Member Movies` tree (with member add/remove/reorder) to `/content/media-manager`.
+**Depends on:** TASK-134
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-060`)
+**Context pack:** `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-135.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr060-phase2-trees.test.tsx` verifying Series→Season→Episode expansion & selection, inline Season creation, and Movie Sets member add/reorder/save.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-135.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-136: Media Manager Phase 3 — OTT Modules (`CR-061`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add `Live TV & EPG`, `Videos & Shorts`, `Persons`, and `Publishing` tabs + inspectors to `/content/media-manager`.
+**Depends on:** TASK-135
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-061`)
+**Context pack:** `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-136.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr061-phase3-ott.test.tsx` verifying Live TV EPG save, Videos & Shorts listing, Persons create/edit, and Publishing bulk transition.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-136.md` evidence is recorded.
+**Budget:** Active effort 2h   **Review required:** no   **Risk:** low
+
+### TASK-137: Media Manager Phase 4 — Search & Scrape Merge & Visual Image Chooser (`CR-062`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add tinyMediaManager v5 Search & Scrape merge modal (with field chips and `Do not overwrite existing data`) and Visual Image Chooser modal (`Poster` / `Fanart`) to `/content/media-manager`.
+**Depends on:** TASK-136
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-062`)
+**Context pack:** `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`, `applications/web/admin/src/components/media-manager/media-manager-inspector.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-137.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `applications/web/admin/tests/admin-cr062-phase4-scraper.test.tsx` verifying Search & Scrape non-overwrite merge and Visual Image Chooser URL selection & save.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-cr062-phase4-scraper.test.tsx tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-137.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-138: Media Manager UI Polish (`CR-063`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Add dedicated `.mm-*` studio layout classes in `globals.css` and apply them across all `/content/media-manager` views and modals for a compact, spacious, modern look and feel.
+**Depends on:** TASK-137
+**Required capabilities:** css, react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/design_system.md`, `state/change_requests.md` (`CR-063`)
+**Context pack:** `applications/web/admin/src/app/globals.css`, `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-138.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Existing Media Manager test suites (`CR-057`, `CR-059`–`CR-062`) continue to pass with zero regressions.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-cr062-phase4-scraper.test.tsx tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-138.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+### TASK-139: Person Page Review — Bug Fixes & UI Enhancements (`CR-064`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Fix debounced search, add pagination, move Quick View to a modal, add bulk status transitions, and apply `.mm-*` studio polish across `/content/persons` and `PersonsPanel`.
+**Depends on:** TASK-138
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-064`)
+**Context pack:** `applications/web/admin/src/app/content/persons/page.tsx`, `applications/web/admin/src/components/media-manager/persons-panel.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-139.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** `admin-person-taxonomy.test.tsx` and `admin-cr061-phase3-ott.test.tsx` pass with zero regressions.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-person-taxonomy.test.tsx tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr043-routing.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-139.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
+
+
 
 
 

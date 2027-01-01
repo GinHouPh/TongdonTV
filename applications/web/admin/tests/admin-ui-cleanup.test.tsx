@@ -15,7 +15,6 @@ vi.mock("next/navigation", () => ({
 
 import { AdminProviders } from "@/components/admin-providers";
 import { AdminShell } from "@/components/admin-shell";
-import MediaAssetsManagerPage from "@/app/content/assets/page";
 import ContentStudioPage from "@/app/content/page";
 import ExperienceStudioPage from "@/app/experience/studio/page";
 import { ADMIN_NAVIGATION_TREE } from "@/lib/admin-navigation";
@@ -165,7 +164,8 @@ describe("CR-038 Admin UI cleanup", () => {
     expect(person?.level3.some((l) => l.href === "/content/collections?from=persons")).toBe(false);
     expect(person?.level3.some((l) => l.href === "/content/tags?from=persons")).toBe(true);
     const allHrefs = content.level2.flatMap((l2) => [l2.href, ...(l2.level3 ?? []).map((l3) => l3.href)]);
-    expect(allHrefs).toContain("/content/assets");
+    expect(allHrefs).not.toContain("/content/assets");
+    expect(allHrefs).toContain("/content/media-manager");
     expect(allHrefs.some((h) => h.includes("section=assets"))).toBe(false);
   });
 
@@ -216,60 +216,6 @@ describe("CR-038 Admin UI cleanup", () => {
     expect(newDraft).toHaveAttribute("href", "/content/new?library=tv");
     expect(newDraft).toHaveAttribute("data-hint");
     expect(newDraft.textContent?.trim()).toBe("");
-  });
-
-  it("Media & Assets Manager lists titles and opens an asset drawer", async () => {
-    signInEditor();
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      const method = init?.method ?? "GET";
-      if (method === "GET" && url.includes("/api/v1/admin/titles/t-1/assets")) {
-        return json({
-          data: [
-            {
-              id: "asset-1",
-              titleId: "t-1",
-              kind: "video_source",
-              storageKey: "titles/t-1/source.mp4",
-              processingStatus: "ready",
-              durationSeconds: 120,
-            },
-          ],
-        });
-      }
-      if (method === "GET" && url.includes("/api/v1/admin/titles")) {
-        return json({
-          data: [
-            {
-              id: "t-1",
-              slug: "orbit-nine",
-              type: "movie",
-              title: "Orbit Nine",
-              maturityRating: "pg13",
-              editorialStatus: "draft",
-              version: 1,
-            },
-          ],
-          pagination: { total: 1, page: 1, limit: 100, pages: 1 },
-        });
-      }
-      return json({ data: [] });
-    });
-
-    render(
-      <AdminProviders>
-        <MediaAssetsManagerPage />
-      </AdminProviders>,
-    );
-
-    expect(await screen.findByTestId("media-assets-manager")).toBeInTheDocument();
-    expect(screen.getByText("Global Media & Assets")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Open asset drawer for Orbit Nine" }));
-
-    const drawer = await screen.findByTestId("asset-processing-drawer");
-    expect(within(drawer).getAllByText("video_source").length).toBeGreaterThan(0);
-    expect(within(drawer).getByText("titles/t-1/source.mp4")).toBeInTheDocument();
-    expect(fetchSpy.mock.calls.some(([u]) => String(u).includes("/api/v1/admin/titles/t-1/assets"))).toBe(true);
   });
 
   it("Widget Studio renames Section → Widget, has sticky panes, collapsible square thumbs, property tabs and header preview modal", async () => {

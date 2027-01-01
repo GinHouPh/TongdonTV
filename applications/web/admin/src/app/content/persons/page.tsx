@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type { CategoryDto, PersonDto, TagDto } from "@tongdontv/react-shared-models";
-import { BadgeTag, Button, Card, Skeleton, Toast } from "@tongdontv/react-design-system";
+import { BadgeTag, Button, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
 import { createAdminApiClient } from "@/lib/api";
 import { useAdminSessionStore } from "@/stores/admin-session-store";
@@ -17,18 +17,32 @@ export default function PersonsListPage(): JSX.Element {
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [busyBulk, setBusyBulk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [status, setStatus] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tagId, setTagId] = useState("");
   const [sort, setSort] = useState<"name" | "createdAt" | "updatedAt" | "status">("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [quickView, setQuickView] = useState<PersonDto | null>(null);
+
+  // Debounce search query (250ms) and reset to page 1 on filter change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQ(q.trim());
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   const loadPersons = useCallback(async () => {
     setLoading(true);
@@ -36,23 +50,25 @@ export default function PersonsListPage(): JSX.Element {
     try {
       const client = createAdminApiClient();
       const res = await client.adminListPersons({
-        ...(q.trim() ? { q: q.trim() } : {}),
+        ...(debouncedQ ? { q: debouncedQ } : {}),
         ...(status ? { status: status as "draft" | "published" } : {}),
         ...(categoryId ? { categoryId } : {}),
         ...(tagId ? { tagId } : {}),
         sort,
         order,
-        page: 1,
-        limit: 100,
+        page,
+        limit: 50,
       });
       setPersons(res.data);
+      setTotal(res.pagination?.total ?? res.data.length);
+      setTotalPages(Math.max(1, res.pagination?.pages ?? 1));
       setSelectedIds(new Set());
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Unable to load persons.");
     } finally {
       setLoading(false);
     }
-  }, [q, status, categoryId, tagId, sort, order]);
+  }, [debouncedQ, status, categoryId, tagId, sort, order, page]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -69,6 +85,16 @@ export default function PersonsListPage(): JSX.Element {
       })
       .catch(() => undefined);
   }, [accessToken]);
+
+  // Close Quick View on Escape
+  useEffect(() => {
+    if (!quickView) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQuickView(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [quickView]);
 
   const categoryName = useMemo(() => {
     const map = new Map(categories.map((c) => [c.id, c.name]));
@@ -98,6 +124,7 @@ export default function PersonsListPage(): JSX.Element {
     if (!window.confirm(`Delete ${selectedIds.size} selected person(s)?`)) return;
     setError(null);
     setStatusMessage(null);
+    setBusyBulk(true);
     try {
       const res = await createAdminApiClient().adminBulkDeletePersons(Array.from(selectedIds));
       const deleted = res.data.filter((r) => r.status === "deleted").length;
@@ -105,6 +132,47 @@ export default function PersonsListPage(): JSX.Element {
       await loadPersons();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Bulk delete failed.");
+    } finally {
+      setBusyBulk(false);
+    }
+  }
+
+  async function handleToggleStatus(person: PersonDto) {
+    const nextStatus = person.status === "published" ? "draft" : "published";
+    setError(null);
+    setStatusMessage(null);
+    try {
+      await createAdminApiClient().adminUpdatePerson(person.id, {
+        status: nextStatus,
+      });
+      setStatusMessage(
+        `${person.name} moved to ${nextStatus}.`,
+      );
+      await loadPersons();
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : "Status update failed.",
+      );
+    }
+  }
+
+  async function handleBulkStatus(targetStatus: "published" | "draft") {
+    if (selectedIds.size === 0) return;
+    setError(null);
+    setStatusMessage(null);
+    setBusyBulk(true);
+    try {
+      const client = createAdminApiClient();
+      const ids = Array.from(selectedIds);
+      await Promise.all(
+        ids.map((id) => client.adminUpdatePerson(id, { status: targetStatus })),
+      );
+      setStatusMessage(`Updated ${ids.length} person(s) to ${targetStatus}.`);
+      await loadPersons();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Bulk status update failed.");
+    } finally {
+      setBusyBulk(false);
     }
   }
 
@@ -118,7 +186,9 @@ export default function PersonsListPage(): JSX.Element {
   }
 
   function toggleAll() {
-    setSelectedIds((prev) => (prev.size === persons.length ? new Set() : new Set(persons.map((p) => p.id))));
+    setSelectedIds((prev) =>
+      prev.size === persons.length ? new Set() : new Set(persons.map((p) => p.id)),
+    );
   }
 
   return (
@@ -126,299 +196,384 @@ export default function PersonsListPage(): JSX.Element {
       title="Person"
       requiredRoles={["content_editor", "reviewer_publisher", "super_admin"]}
     >
-      <div className="admin-stack-lg" data-testid="persons-list-page">
-        <Card title="Person Directory">
-          <div className="admin-stack-md">
-            <div className="admin-toolbar-group">
-              <Link href="/content/categories" className="admin-header-chip-btn">
-                Categories
-              </Link>
-              <Link href="/content/tags?from=persons" className="admin-header-chip-btn">
-                Tags
-              </Link>
-              <Link href="/content/persons/new" className="admin-header-chip-btn">
-                + Add Person
-              </Link>
+      <div className="mm-shell" data-testid="persons-list-page">
+        <div className="mm-command-bar">
+          <div className="mm-command-actions">
+            <div>
+              <strong>Person Directory</strong>
+              <span className="admin-muted-small" style={{ marginLeft: 8 }}>
+                {total} total · page {page} of {totalPages}
+              </span>
             </div>
-            <div className="admin-toolbar-group" style={{ flexWrap: "wrap", gap: "8px" }}>
+            <span className="mm-bar-divider" aria-hidden="true" />
+            <Link href="/content/categories" className="admin-header-chip-btn">
+              Categories
+            </Link>
+            <Link href="/content/tags?from=persons" className="admin-header-chip-btn">
+              Tags
+            </Link>
+            <Link href="/content/persons/new" className="admin-header-chip-btn">
+              + Add Person
+            </Link>
+            <Button
+              variant={viewMode === "grid" ? "primary" : "secondary"}
+              onClick={() => setViewMode("grid")}
+            >
+              Grid view
+            </Button>
+            <Button
+              variant={viewMode === "list" ? "primary" : "secondary"}
+              onClick={() => setViewMode("list")}
+            >
+              List view
+            </Button>
+          </div>
+
+          <div className="mm-command-actions">
+            <label className="admin-checkbox-label">
               <input
-                aria-label="Search persons"
-                className="td-input"
-                placeholder="Search name, known as, excerpt…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                style={{ maxWidth: 260 }}
+                type="checkbox"
+                aria-label="Select all persons"
+                checked={persons.length > 0 && selectedIds.size === persons.length}
+                onChange={toggleAll}
               />
-              <select
-                aria-label="Filter by status"
-                className="td-input"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                style={{ maxWidth: 150 }}
-              >
-                <option value="">All statuses</option>
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-              <select
-                aria-label="Filter by category"
-                className="td-input"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                style={{ maxWidth: 190 }}
-              >
-                <option value="">All categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by tag"
-                className="td-input"
-                value={tagId}
-                onChange={(e) => setTagId(e.target.value)}
-                style={{ maxWidth: 170 }}
-              >
-                <option value="">All tags</option>
-                {tags.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Sort persons"
-                className="td-input"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as typeof sort)}
-                style={{ maxWidth: 150 }}
-              >
-                <option value="name">Sort: Name</option>
-                <option value="createdAt">Sort: Created</option>
-                <option value="updatedAt">Sort: Updated</option>
-                <option value="status">Sort: Status</option>
-              </select>
-              <Button variant="ghost" onClick={() => setOrder((o) => (o === "asc" ? "desc" : "asc"))}>
-                {order === "asc" ? "Asc ↑" : "Desc ↓"}
-              </Button>
-              <Button
-                variant={viewMode === "grid" ? "primary" : "secondary"}
-                onClick={() => setViewMode("grid")}
-              >
-                Grid view
-              </Button>
-              <Button
-                variant={viewMode === "list" ? "primary" : "secondary"}
-                onClick={() => setViewMode("list")}
-              >
-                List view
-              </Button>
-            </div>
+              <span>Select all ({persons.length})</span>
+            </label>
+            <span className="mm-bar-divider" aria-hidden="true" />
+            <Button
+              variant="secondary"
+              disabled={busyBulk || selectedIds.size === 0}
+              onClick={() => void handleBulkStatus("published")}
+            >
+              Publish ({selectedIds.size})
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={busyBulk || selectedIds.size === 0}
+              onClick={() => void handleBulkStatus("draft")}
+            >
+              Set Draft
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={busyBulk || selectedIds.size === 0}
+              onClick={() => void handleBulkDelete()}
+            >
+              Bulk delete ({selectedIds.size})
+            </Button>
+            <Button variant="ghost" onClick={() => void loadPersons()}>
+              Refresh
+            </Button>
+          </div>
+        </div>
 
-            <div className="admin-toolbar-group">
-              <label className="admin-checkbox-label">
-                <input
-                  type="checkbox"
-                  aria-label="Select all persons"
-                  checked={persons.length > 0 && selectedIds.size === persons.length}
-                  onChange={toggleAll}
-                />
-                <span>Select all ({persons.length})</span>
-              </label>
-              <Button
-                variant="secondary"
-                disabled={selectedIds.size === 0}
-                onClick={() => void handleBulkDelete()}
-              >
-                Bulk delete ({selectedIds.size})
-              </Button>
-              <Button variant="ghost" onClick={() => void loadPersons()}>
-                Refresh
-              </Button>
-            </div>
+        <div className="mm-filter-bar">
+          <label className="td-field">
+            <span className="td-label">Search</span>
+            <input
+              aria-label="Search persons"
+              className="td-input"
+              placeholder="Search name, known as, excerpt…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <label className="td-field">
+            <span className="td-label">Status</span>
+            <select
+              aria-label="Filter by status"
+              className="admin-select"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </label>
+          <label className="td-field">
+            <span className="td-label">Category</span>
+            <select
+              aria-label="Filter by category"
+              className="admin-select"
+              value={categoryId}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="td-field">
+            <span className="td-label">Tag</span>
+            <select
+              aria-label="Filter by tag"
+              className="admin-select"
+              value={tagId}
+              onChange={(e) => {
+                setTagId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All tags</option>
+              {tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="td-field">
+            <span className="td-label">Sort</span>
+            <select
+              aria-label="Sort persons"
+              className="admin-select"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+            >
+              <option value="name">Sort: Name</option>
+              <option value="createdAt">Sort: Created</option>
+              <option value="updatedAt">Sort: Updated</option>
+              <option value="status">Sort: Status</option>
+            </select>
+          </label>
+          <Button
+            variant="ghost"
+            onClick={() => setOrder((o) => (o === "asc" ? "desc" : "asc"))}
+          >
+            {order === "asc" ? "Asc ↑" : "Desc ↓"}
+          </Button>
+        </div>
 
-            {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
-            {error ? <Toast tone="danger" message={error} /> : null}
+        {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
+        {error ? <Toast tone="danger" message={error} /> : null}
 
-            {loading ? (
-              <Skeleton height={80} label="Loading persons" />
-            ) : persons.length === 0 ? (
-              <p style={{ margin: 0 }}>
-                No persons yet. Add one, or import a movie/TV title with cast &amp; crew to populate
-                this directory automatically.
-              </p>
-            ) : viewMode === "grid" ? (
-              <div
-                data-testid="persons-grid"
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-                  gap: "12px",
-                }}
-              >
-                {persons.map((person) => (
-                  <article
-                    key={person.id}
-                    className="td-card"
-                    style={{ padding: "12px", display: "grid", gap: "8px" }}
-                  >
-                    <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${person.name}`}
-                        checked={selectedIds.has(person.id)}
-                        onChange={() => toggleSelected(person.id)}
-                      />
-                      {person.thumbnailUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={person.thumbnailUrl}
-                          alt={person.name}
-                          style={{ width: 48, height: 60, objectFit: "cover", borderRadius: 6 }}
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            width: 48,
-                            height: 60,
-                            borderRadius: 6,
-                            display: "grid",
-                            placeItems: "center",
-                            background: "rgba(255,255,255,0.08)",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {person.name.slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>
-                          {person.name}
-                        </strong>
-                        <span className="admin-muted-small">{person.knownAs ?? person.slug}</span>
-                      </div>
+        {loading ? (
+          <Skeleton height={80} label="Loading persons" />
+        ) : persons.length === 0 ? (
+          <div className="mm-list-pane" style={{ padding: "20px" }}>
+            <p style={{ margin: 0 }}>
+              No persons yet. Add one, or import a movie/TV title with cast &amp; crew to populate
+              this directory automatically.
+            </p>
+          </div>
+        ) : viewMode === "grid" ? (
+          <div data-testid="persons-grid" className="mm-person-grid">
+            {persons.map((person) => (
+              <article key={person.id} className="mm-person-card">
+                <div className="mm-person-media">
+                  <div className="mm-person-check">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${person.name}`}
+                      checked={selectedIds.has(person.id)}
+                      onChange={() => toggleSelected(person.id)}
+                    />
+                  </div>
+                  <div className="mm-person-status-float">
+                    <BadgeTag tone={person.status === "published" ? "success" : "neutral"}>
+                      {person.status}
+                    </BadgeTag>
+                  </div>
+                  {person.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={person.thumbnailUrl} alt={person.name} />
+                  ) : (
+                    <span aria-hidden="true" className="mm-person-initials">
+                      {person.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mm-person-body">
+                  <div>
+                    <h3 className="mm-person-name">{person.name}</h3>
+                    <div className="mm-person-sub">
+                      {person.knownAs ?? person.slug}
                     </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-                      <BadgeTag tone={person.status === "published" ? "success" : "neutral"}>
-                        {person.status}
-                      </BadgeTag>
-                      <BadgeTag tone="info">{categoryName(person.categoryId)}</BadgeTag>
-                      {tagNames(person.tagIds).slice(0, 2).map((name) => (
+                  </div>
+
+                  <div className="mm-person-badges">
+                    <BadgeTag tone="info">{categoryName(person.categoryId)}</BadgeTag>
+                    {tagNames(person.tagIds)
+                      .slice(0, 2)
+                      .map((name) => (
                         <BadgeTag key={name} tone="neutral">
                           #{name}
                         </BadgeTag>
                       ))}
-                    </div>
-                    <div className="admin-toolbar-group">
-                      <Link href={`/content/persons/${person.id}`} className="admin-header-chip-btn">
-                        Edit
-                      </Link>
-                      <Button variant="ghost" onClick={() => setQuickView(person)}>
-                        Quick view
-                      </Button>
-                      <Button variant="ghost" onClick={() => void handleDelete(person)}>
-                        Delete
-                      </Button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table className="admin-table" data-testid="persons-table">
-                  <thead>
-                    <tr>
-                      <th aria-label="Select" />
-                      <th>Person</th>
-                      <th>Status</th>
-                      <th>Category</th>
-                      <th>Tags</th>
-                      <th>Author</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {persons.map((person) => (
-                      <tr key={person.id}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${person.name}`}
-                            checked={selectedIds.has(person.id)}
-                            onChange={() => toggleSelected(person.id)}
-                          />
-                        </td>
-                        <td>
-                          <strong>{person.name}</strong>
-                          <div className="admin-muted-small">{person.slug}</div>
-                        </td>
-                        <td>
-                          <BadgeTag tone={person.status === "published" ? "success" : "neutral"}>
-                            {person.status}
-                          </BadgeTag>
-                        </td>
-                        <td>{categoryName(person.categoryId)}</td>
-                        <td>{tagNames(person.tagIds).join(", ") || "—"}</td>
-                        <td>{person.author ?? "—"}</td>
-                        <td>
-                          <div className="admin-toolbar-group">
-                            <Link href={`/content/persons/${person.id}`} className="admin-header-chip-btn">
-                              Edit
-                            </Link>
-                            <Button variant="ghost" onClick={() => setQuickView(person)}>
-                              Quick view
-                            </Button>
-                            <Button variant="ghost" onClick={() => void handleDelete(person)}>
-                              Delete
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </Card>
+                  </div>
 
-        {quickView ? (
-          <Card title={`Quick View: ${quickView.name}`}>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <Button variant="ghost" onClick={() => setQuickView(null)}>
-                Close
+                  <div className="mm-person-actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => void handleToggleStatus(person)}
+                    >
+                      {person.status === "published" ? "Set Draft" : "Publish"}
+                    </Button>
+                    <Link
+                      href={`/content/persons/${person.id}`}
+                      className="admin-header-chip-btn"
+                    >
+                      Edit
+                    </Link>
+                    <Button variant="ghost" onClick={() => setQuickView(person)}>
+                      Quick view
+                    </Button>
+                    <Button variant="ghost" onClick={() => void handleDelete(person)}>
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mm-list-pane">
+            <div className="mm-table-scroll">
+              <table className="mm-table" data-testid="persons-table">
+                <thead>
+                  <tr>
+                    <th aria-label="Select" style={{ width: 32 }} />
+                    <th>Person</th>
+                    <th>Status</th>
+                    <th>Category</th>
+                    <th>Tags</th>
+                    <th>Author</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {persons.map((person) => (
+                    <tr key={person.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${person.name}`}
+                          checked={selectedIds.has(person.id)}
+                          onChange={() => toggleSelected(person.id)}
+                        />
+                      </td>
+                      <td>
+                        <div className="mm-title-cell">
+                          <strong>{person.name}</strong>
+                          <span className="mm-title-sub">{person.slug}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <BadgeTag tone={person.status === "published" ? "success" : "neutral"}>
+                          {person.status}
+                        </BadgeTag>
+                      </td>
+                      <td>{categoryName(person.categoryId)}</td>
+                      <td>{tagNames(person.tagIds).join(", ") || "—"}</td>
+                      <td>{person.author ?? "—"}</td>
+                      <td>
+                        <div className="mm-command-actions">
+                          <Button
+                            variant="ghost"
+                            onClick={() => void handleToggleStatus(person)}
+                          >
+                            {person.status === "published" ? "Set Draft" : "Publish"}
+                          </Button>
+                          <Link href={`/content/persons/${person.id}`} className="admin-header-chip-btn">
+                            Edit
+                          </Link>
+                          <Button variant="ghost" onClick={() => setQuickView(person)}>
+                            Quick view
+                          </Button>
+                          <Button variant="ghost" onClick={() => void handleDelete(person)}>
+                            Delete
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {totalPages > 1 ? (
+          <div className="mm-footer-bar">
+            <span>
+              Page {page} of {totalPages} ({total} total)
+            </span>
+            <div className="mm-command-actions">
+              <Button
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
               </Button>
             </div>
-            <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-              {quickView.thumbnailUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={quickView.thumbnailUrl}
-                  alt={quickView.name}
-                  style={{ width: 140, maxHeight: 190, objectFit: "cover", borderRadius: 8 }}
-                />
-              ) : null}
-              <div style={{ display: "grid", gap: "4px", minWidth: 220, flex: 1 }}>
-                <strong>{quickView.name}</strong>
-                {quickView.knownAs ? <span>Known as: {quickView.knownAs}</span> : null}
-                <span>{quickView.excerpt || "No excerpt yet."}</span>
-                <span className="admin-muted-small">
-                  {categoryName(quickView.categoryId)} ·{" "}
-                  {quickView.placeOfBirth || "Birthplace unknown"}
-                  {quickView.birthDate ? ` · Born ${quickView.birthDate}` : ""}
-                  {quickView.deathDate ? ` · Died ${quickView.deathDate}` : ""}
-                </span>
-                <div className="admin-toolbar-group">
-                  <Link href={`/content/persons/${quickView.id}`} className="admin-header-chip-btn">
-                    Open full editor
-                  </Link>
+          </div>
+        ) : null}
+
+        {quickView ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Quick View: ${quickView.name}`}
+            className="mm-modal-backdrop"
+            onClick={() => setQuickView(null)}
+          >
+            <div
+              className="mm-modal-dialog mm-modal-dialog--md"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mm-inspector-header">
+                <h2 className="mm-inspector-title">Quick View: {quickView.name}</h2>
+                <Button variant="ghost" onClick={() => setQuickView(null)}>
+                  Close
+                </Button>
+              </div>
+              <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
+                {quickView.thumbnailUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={quickView.thumbnailUrl}
+                    alt={quickView.name}
+                    style={{ width: 140, maxHeight: 190, objectFit: "cover", borderRadius: 10 }}
+                  />
+                ) : null}
+                <div className="admin-stack-xs" style={{ minWidth: 220, flex: 1 }}>
+                  <strong>{quickView.name}</strong>
+                  {quickView.knownAs ? <span>Known as: {quickView.knownAs}</span> : null}
+                  <span>{quickView.excerpt || "No excerpt yet."}</span>
+                  <span className="admin-muted-small">
+                    {categoryName(quickView.categoryId)} ·{" "}
+                    {quickView.placeOfBirth || "Birthplace unknown"}
+                    {quickView.birthDate ? ` · Born ${quickView.birthDate}` : ""}
+                    {quickView.deathDate ? ` · Died ${quickView.deathDate}` : ""}
+                  </span>
+                  <div className="mm-command-actions">
+                    <Link href={`/content/persons/${quickView.id}`} className="admin-header-chip-btn">
+                      Open full editor
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
-          </Card>
+          </div>
         ) : null}
       </div>
     </AdminShell>
