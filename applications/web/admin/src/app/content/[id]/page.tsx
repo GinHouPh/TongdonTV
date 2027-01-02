@@ -1059,11 +1059,28 @@ function ContentEditPageInner(): JSX.Element {
           <div className="admin-edit-hero-left">
             <div className="admin-row-actions" style={{ flexWrap: "wrap" }}>
               <Link
-                href={titleRecord ? mediaLibraryForType(titleRecord.type).route : "/content"}
+                href={
+                  titleRecord
+                    ? `/content/media-manager?tab=${
+                        titleRecord.type === "series" ||
+                        titleRecord.type === "season" ||
+                        titleRecord.type === "episode"
+                          ? "tv"
+                          : titleRecord.type === "live_tv"
+                            ? "live"
+                            : titleRecord.type === "trailer" ||
+                                titleRecord.type === "audio" ||
+                                titleRecord.type === "short"
+                              ? "videos"
+                              : "movies"
+                      }`
+                    : "/content/media-manager"
+                }
                 className="admin-back-link"
-                data-hint="Return to the media library"
+                data-hint="Return to Media Manager"
               >
-                &laquo; Back to {titleRecord ? mediaLibraryForType(titleRecord.type).label : "Content Studio"}
+                &laquo; Back to{" "}
+                {titleRecord ? mediaLibraryForType(titleRecord.type).label : "Media Manager"}
               </Link>
               {titleRecord?.parentTitleId ? (
                 <Link

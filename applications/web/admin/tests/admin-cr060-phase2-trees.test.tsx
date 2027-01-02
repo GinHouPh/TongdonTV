@@ -9,10 +9,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+let currentSearch = "";
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
   usePathname: () => "/content/media-manager",
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -32,6 +34,7 @@ function signInContentEditor() {
 
 afterEach(() => {
   cleanup();
+  currentSearch = "";
   useAdminSessionStore.getState().clearSession();
   vi.restoreAllMocks();
 });
@@ -109,14 +112,13 @@ describe("CR-060: Media Manager Phase 2 — TV Hierarchy & Movie Sets Trees", ()
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     });
 
+    currentSearch = "tab=tv";
     render(
       <AdminProviders>
         <MediaManagerPage />
       </AdminProviders>,
     );
 
-    // Switch to TV Shows tab
-    fireEvent.click(await screen.findByRole("tab", { name: "TV Shows" }));
     const tree = await screen.findByTestId("mm-tv-tree");
     expect(within(tree).getByText("Breaking Bad")).toBeInTheDocument();
 
@@ -187,14 +189,15 @@ describe("CR-060: Media Manager Phase 2 — TV Hierarchy & Movie Sets Trees", ()
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     });
 
+    currentSearch = "tab=sets";
     render(
       <AdminProviders>
         <MediaManagerPage />
       </AdminProviders>,
     );
 
-    fireEvent.click(await screen.findByRole("tab", { name: /Movie Sets/i }));
     const setsPanel = await screen.findByTestId("mm-sets-panel");
+    fireEvent.click(within(setsPanel).getByText("The Matrix Collection"));
     const inspector = await within(setsPanel).findByTestId("mm-set-inspector");
 
     fireEvent.change(within(inspector).getByLabelText("Add movie to set"), {

@@ -2509,6 +2509,57 @@
 **Done when:** Tests, typecheck, and lint pass and `TASK-139.md` evidence is recorded.
 **Budget:** Active effort 1h   **Review required:** no   **Risk:** low
 
+### TASK-140: Media Manager Feature Parity Pass (`CR-065`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** M
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Bring Grid/List view, server pagination, editorial status badges, Person portrait cards + 1-click/bulk publish + sort/filters, Publishing readiness inspector, and inline Live TV channel creation into `/content/media-manager`.
+**Depends on:** TASK-139
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-065`)
+**Context pack:** `applications/web/admin/src/components/media-manager/`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-140.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Existing Media Manager test suites (`CR-057`, `CR-059`–`CR-062`) + new parity assertions pass with zero regressions.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-cr062-phase4-scraper.test.tsx tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-140.md` evidence is recorded.
+**Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-141: Media Manager Phase 5 — Content Studio Sidebar Consolidation (`CR-066`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · NFR-A11Y-001
+**Objective:** Consolidate `Content Studio` sidebar to `Media Manager` (7 Level-3 tabs) and `Import`, retiring duplicate Level-2 list entries while preserving detail/create/taxonomy routes.
+**Depends on:** TASK-140
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-066`)
+**Context pack:** `applications/web/admin/src/lib/admin-navigation.ts`, `applications/web/admin/src/components/admin-shell.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-141.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Update navigation tests (`admin-cr032-navigation.test.ts`, `admin-cr043-routing.test.tsx`, `admin-ui-cleanup.test.tsx`) and verify `admin-cr052-unique-icons.test.tsx`.
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-cr032-navigation.test.ts tests/admin-cr043-routing.test.tsx tests/admin-cr052-unique-icons.test.tsx tests/admin-cr057-media-manager.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-141.md` evidence is recorded.
+**Budget:** Active effort 0.5h   **Review required:** no   **Risk:** low
+
+### TASK-142: Media Manager Full Columns & Collapsible Preview Pane (`CR-067`)
+**Slice:** S-010   **Lane:** web-admin   **Complexity:** S
+**Governs:** CAP-006 · US-004 · US-005
+**Objective:** Add `Type`, `Maturity`, `Version`, `Status`, and `Action` columns to Media Manager, make the right Preview Detail Pane collapsible (opening on row/card click), and route `/content/[id]` Back links to `/content/media-manager?tab=...`.
+**Depends on:** TASK-141
+**Required capabilities:** react, typescript, testing
+**Execution mode:** ai_executable
+**Spec refs:** `contracts/ui_contracts.md`, `state/change_requests.md` (`CR-067`)
+**Context pack:** `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx`, `applications/web/admin/src/components/media-manager/media-manager-inspector.tsx`, `applications/web/admin/src/app/content/[id]/page.tsx`
+**Scope boundary:**
+  - INCLUDED: `applications/web/admin/**`, `.specs/state/completed/TASK-142.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/backend/**`, `packages/**`, `e2e/**`
+**Tests first:** Update Media Manager tests for collapsible preview pane & new columns (`CR-057`, `CR-059`–`CR-062`).
+**Verification target:** `pnpm --filter @tongdontv/admin test -- --testTimeout=15000 tests/admin-cr057-media-manager.test.tsx tests/admin-cr059-movies-v5.test.tsx tests/admin-cr060-phase2-trees.test.tsx tests/admin-cr061-phase3-ott.test.tsx tests/admin-cr062-phase4-scraper.test.tsx && pnpm --filter @tongdontv/admin typecheck && pnpm --filter @tongdontv/admin lint` exit 0.
+**Done when:** Tests, typecheck, and lint pass and `TASK-142.md` evidence is recorded.
+**Budget:** Active effort 1h   **Review required:** no   **Risk:** low
+
 
 
 

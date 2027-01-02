@@ -1394,6 +1394,73 @@ Recommended: A
 Decision: Human project owner requested Person page review on 2027-01-01.
 Outcome: Applied (`TASK-139` verified and complete).
 
+## CR-065: Media Manager Feature Parity Pass (`TASK-140`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270101   Date: 2027-01-01   Raised from: human request ("before we remove the separate media managers, lets bring in their features into the Media Manager, it could be the UI, the logic or anything that is important")
+Change:
+Bring all remaining features from the separate Content Studio pages into `/content/media-manager`:
+1. `media-manager-workbench.tsx`: Add **Grid / List View** toggle (poster cover cards), **Server Pagination** (`page`, `totalPages`, `total`, Previous/Next), **Editorial Status** column, and quick **Categories / Genres / Tags** links.
+2. `persons-panel.tsx`: Add **Grid / List View** toggle (3:4 portrait cards `.mm-person-grid`), **1-click Publish / Set Draft** per card/row, **Bulk Publish / Set Draft**, **Category & Tag filters**, **Sort + Asc/Desc**, and **Server Pagination**.
+3. `publishing-panel.tsx`: Add **Search**, **Type / Maturity filters**, and a **Right-Pane Readiness Inspector** (`M·A·T·S·V` publish-blocker checklist).
+4. `live-tv-epg-panel.tsx`: Add **Inline `+ Create Channel` Modal** (`adminCreateTitle` with `live_tv`, `channelNumber`, `streamUrl`).
+Why: Ensures 100% feature parity inside Media Manager before any separate Content Studio menus are retired.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-140` (depends on `TASK-139`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`
+  Tests: All Media Manager tests (`CR-057`, `CR-059`–`CR-062`), Admin typecheck & lint
+  Effort / schedule / risk: ~1.5h, low risk
+Options: A (Bring full parity into `/content/media-manager`) | B (Defer)
+Recommended: A
+Decision: Human project owner requested full parity on 2027-01-01.
+Outcome: Applied (`TASK-140` verified and complete).
+
+## CR-066: Media Manager Phase 5 — Content Studio Sidebar Consolidation (`TASK-141`)
+
+Status: applied
+Class: scope
+Proposed by: builder/ag-20270102   Date: 2027-01-02   Raised from: human request ("proceed" on Phase 5)
+Change:
+1. Consolidate `Content Studio` (`id: "content"`) in `applications/web/admin/src/lib/admin-navigation.ts` to 2 Level-2 entries:
+   - **Media Manager** (`/content/media-manager`, `cnt-media-manager`) with 7 Level-3 tabs (`Movies`, `TV Shows`, `Movie Sets`, `Live TV & EPG`, `Videos & Shorts`, `Persons`, `Publishing`).
+   - **Import** (`/content/import-wizard`, `cnt-import`) with `Data Preparation` (`/content/import-prep`) and library wizards.
+2. Retire the redundant separate Level-2 sidebar entries (`Movies`, `TV Shows`, `Live TV`, `Videos`, `Shorts`, `Person`, `Publishing Workflow`) while keeping all detail/create/taxonomy pages (`/content/[id]`, `/content/new`, `/content/live/create`, `/content/persons/[id]`, `/content/categories|genres|tags|collections`) and legacy list routes intact as non-sidebar fallback URLs.
+3. Map the new `cnt-mm-*` Level-3 icons in `applications/web/admin/src/components/admin-shell.tsx` and update navigation tests (`admin-cr032-navigation.test.ts`, `admin-cr043-routing.test.tsx`, `admin-ui-cleanup.test.tsx`).
+Why: Completes Phase 5 of the Unified Media Manager Suite.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, NFR-A11Y-001
+  Slices and tasks: Adds `TASK-141` (depends on `TASK-140`)
+  Contracts and ADRs: `contracts/ui_contracts.md`
+  Tests: Navigation & unique-icon tests + Admin typecheck & lint
+  Effort / schedule / risk: ~0.5h, low risk
+Options: A (Consolidate sidebar to Media Manager + Import while keeping detail/create/taxonomy & fallback URLs) | B (Keep all duplicate sidebar entries)
+Recommended: A
+Decision: Human project owner approved ("proceed", 2027-01-02).
+Outcome: Applied (`TASK-141` verified and complete).
+
+## CR-067: Media Manager Full Columns, Collapsible Preview Pane & Back-Link Routing (`TASK-142`)
+
+Status: applied
+Class: technical
+Proposed by: builder/ag-20270102   Date: 2027-01-02   Raised from: human request ("include Type, Maturity, Version, Status, Action and the view modes as well. for the Preview detail pane at the right make it as a side tab that can be collapsed, or it shows when an item is clicked")
+Change:
+1. Add `Type`, `Maturity`, `Version`, `Status`, and `Action` (`Edit`, `Delete`) columns to `applications/web/admin/src/components/media-manager/media-manager-workbench.tsx` (List & Grid views).
+2. Make the right Preview Detail Pane collapsible (`inspectorOpen` state, `.mm-split-pane--full` in `globals.css`), opening automatically when an item is clicked and collapsible via a header button or toolbar toggle.
+3. Update the `« Back to …` link in `applications/web/admin/src/app/content/[id]/page.tsx` to return to `/content/media-manager?tab=movies|tv|live|videos`.
+Why: Brings full catalog table columns into Media Manager, maximizes table width when the preview pane is collapsed, and routes Back navigation from `/content/[id]` back into Media Manager.
+Impact analysis:
+  Requirements/stories: CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-142` (depends on `TASK-141`)
+  Contracts and ADRs: UI-only inside `applications/web/admin`
+  Tests: Media Manager tests (`CR-057`, `CR-059`–`CR-062`), Admin typecheck & lint
+  Effort / schedule / risk: ~1h, low risk
+Options: A (Add columns + collapsible on-click preview + Back-link routing first; retire old list pages & 13 legacy tests in follow-up) | B (Delete old pages immediately)
+Recommended: A
+Decision: Human project owner requested columns + collapsible preview + Back-link routing on 2027-01-02.
+Outcome: Applied (`TASK-142` verified and complete).
+
 
 
 

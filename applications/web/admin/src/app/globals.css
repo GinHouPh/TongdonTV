@@ -4644,6 +4644,10 @@ html[data-studio-mode="light"] .admin-auth-redirect-card {
   align-items: start;
 }
 
+.mm-split-pane--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 1080px) {
   .mm-split-pane {
     grid-template-columns: 1fr;

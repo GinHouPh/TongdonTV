@@ -18,8 +18,8 @@ interface MediaManagerInspectorProps {
   categories: readonly CategoryDto[];
   tags: readonly TagDto[];
   collections: readonly ContentCollectionDto[];
-  onOpenEditModal: () => void;
   onOpenImageChooser?: (kind: "poster" | "fanart") => void;
+  onClose?: () => void;
 }
 
 export function MediaManagerInspector({
@@ -27,8 +27,8 @@ export function MediaManagerInspector({
   categories,
   tags,
   collections,
-  onOpenEditModal,
   onOpenImageChooser,
+  onClose,
 }: MediaManagerInspectorProps): JSX.Element {
   const [tab, setTab] = useState<InspectorTab>("details");
   const [lightboxUrl, setLightboxUrl] = useState<{
@@ -82,10 +82,14 @@ export function MediaManagerInspector({
           </div>
         </div>
         <div className="mm-command-actions">
-          <Button type="button" onClick={onOpenEditModal}>
-            Edit Movie
-          </Button>
-          <Link href={`/content/${title.id}`}>Full Page →</Link>
+          <Link href={`/content/${title.id}`} className="td-btn td-btn--primary">
+            Edit Media
+          </Link>
+          {onClose ? (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Collapse
+            </Button>
+          ) : null}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { ApiClientError } from "@tongdontv/react-api-client";
 import type {
@@ -10,13 +11,27 @@ import type {
   TitleDetailDto,
   TitleSummaryDto,
 } from "@tongdontv/react-shared-models";
-import { Button, Input, Toast } from "@tongdontv/react-design-system";
+import { BadgeTag, Button, Input, Toast } from "@tongdontv/react-design-system";
 import { createAdminApiClient } from "@/lib/api";
 import { BulkEditModal } from "./bulk-edit-modal";
-import { EditMovieModal } from "./edit-movie-modal";
 import { ExtendedFilterModal } from "./extended-filter-modal";
 import { ImageChooserModal, type ImageChooserKind } from "./image-chooser-modal";
 import { LiveTvEpgPanel } from "./live-tv-epg-panel";
+import {
+  MmBulkEditIcon,
+  MmCategoriesIcon,
+  MmDeleteIcon,
+  MmEditIcon,
+  MmExportIcon,
+  MmFetchIcon,
+  MmFilterIcon,
+  MmGenresIcon,
+  MmGridIcon,
+  MmListIcon,
+  MmPlusIcon,
+  MmScrapeIcon,
+  MmTagsIcon,
+} from "./media-manager-icons";
 import { MediaManagerInspector } from "./media-manager-inspector";
 import { MovieSetsPanel } from "./movie-sets-panel";
 import { PersonsPanel } from "./persons-panel";
@@ -55,7 +70,8 @@ function triggerDownload(filename: string, content: string, mime: string) {
 export function MediaManagerWorkbench({
   initialTab = "movies",
 }: MediaManagerWorkbenchProps): JSX.Element {
-  const [tab, setTab] = useState<MediaManagerTab>(initialTab);
+  const router = useRouter();
+  const tab = initialTab;
   const [query, setQuery] = useState("");
   const [extendedFilter, setExtendedFilter] = useState<ExtendedMovieFilter>(
     DEFAULT_EXTENDED_FILTER,
@@ -65,7 +81,12 @@ export function MediaManagerWorkbench({
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const [titles, setTitles] = useState<TitleSummaryDto[]>([]);
+  const [titles, setTitles] = useState<TitleDetailDto[]>([]);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [moviesForSets, setMoviesForSets] = useState<TitleSummaryDto[]>([]);
   const [selectedTitleId, setSelectedTitleId] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<TitleDetailDto | null>(null);
@@ -76,7 +97,6 @@ export function MediaManagerWorkbench({
   const [collections, setCollections] = useState<ContentCollectionDto[]>([]);
 
   // Modals
-  const [showEditModal, setShowEditModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showScrapeModal, setShowScrapeModal] = useState(false);
@@ -84,8 +104,9 @@ export function MediaManagerWorkbench({
     useState<ImageChooserKind | null>(null);
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+    setPage(1);
+    setInspectorOpen(false);
+  }, [tab]);
 
   // Load saved filter presets
   useEffect(() => {
@@ -123,13 +144,16 @@ export function MediaManagerWorkbench({
       const [titlesRes, catRes, tagRes, colRes] = await Promise.all([
         api.adminListTitles({
           type: typeParam,
-          limit: 100,
+          page,
+          limit: 50,
         }),
         api.adminListCategories(),
         api.adminListTags(),
         api.adminListCollections(),
       ]);
       setTitles(titlesRes.data);
+      setTotal(titlesRes.pagination?.total ?? titlesRes.data.length);
+      setTotalPages(Math.max(1, titlesRes.pagination?.pages ?? 1));
       setCategories(catRes.data);
       setTags(tagRes.data);
       setCollections(colRes.data);
@@ -148,7 +172,7 @@ export function MediaManagerWorkbench({
     } finally {
       setLoading(false);
     }
-  }, [tab]);
+  }, [tab, page]);
 
   const loadCollectionsAndMovies = useCallback(async () => {
     const api = createAdminApiClient();
@@ -232,83 +256,150 @@ export function MediaManagerWorkbench({
     }
   }
 
+  async function handleDeleteOne(item: TitleDetailDto) {
+    setError(null);
+    try {
+      await createAdminApiClient().adminDeleteTitle(item.id);
+      setStatusMessage(`Deleted "${item.title}".`);
+      if (selectedTitleId === item.id) {
+        setSelectedTitleId(null);
+        setSelectedDetail(null);
+        setInspectorOpen(false);
+      }
+      await loadWorkspace();
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : "Delete failed.",
+      );
+    }
+  }
+
   return (
     <div className="mm-shell" data-testid="media-manager-workbench">
-      {/* tinyMediaManager v5 Command Bar: Mode Tabs + Actions */}
+      {/* tinyMediaManager v5 Command Bar (navigation lives in Level-3 sub-sidebar) */}
       <div className="mm-command-bar" data-testid="mm-top-toolbar">
-        <nav aria-label="Media Manager sections" className="admin-tabs" role="tablist">
-          {(
-            [
-              ["movies", "Movies"],
-              ["tv", "TV Shows"],
-              ["sets", "Movie Sets (Collections)"],
-              ["live", "Live TV & EPG"],
-              ["videos", "Videos & Shorts"],
-              ["persons", "Persons"],
-              ["publishing", "Publishing"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className="admin-tab"
-              data-active={tab === id ? "true" : "false"}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <strong style={{ fontSize: "0.9rem", textTransform: "capitalize" }}>
+          {tab === "tv"
+            ? "TV Shows"
+            : tab === "sets"
+              ? "Movie Sets (Collections)"
+              : tab === "live"
+                ? "Live TV & EPG"
+                : tab === "videos"
+                  ? "Videos & Shorts"
+                  : tab}
+        </strong>
 
         <div className="mm-command-actions">
-          <Link href="/content/import-prep">
-            <Button type="button" variant="secondary">
-              + Fetch &amp; Prepare (TMDb)
-            </Button>
+          <Link
+            href="/content/categories"
+            className="admin-icon-action"
+            aria-label="Categories"
+            title="Manage Categories"
+            data-hint="Categories"
+            data-hint-pos="bottom"
+          >
+            <MmCategoriesIcon />
           </Link>
-          <Link href={`/content/new?library=${tab === "tv" ? "tv" : "movies"}`}>
-            <Button type="button" variant="secondary">
-              + New Draft
-            </Button>
+          <Link
+            href="/content/genres"
+            className="admin-icon-action"
+            aria-label="Genres"
+            title="Manage Genres"
+            data-hint="Genres"
+            data-hint-pos="bottom"
+          >
+            <MmGenresIcon />
           </Link>
-          <Button
+          <Link
+            href="/content/tags"
+            className="admin-icon-action"
+            aria-label="Tags"
+            title="Manage Tags"
+            data-hint="Tags"
+            data-hint-pos="bottom"
+          >
+            <MmTagsIcon />
+          </Link>
+          <span className="mm-bar-divider" aria-hidden="true" />
+          <Link
+            href="/content/import-prep"
+            className="admin-icon-action"
+            aria-label="Fetch & Prepare (TMDb)"
+            title="Fetch & Prepare (TMDb)"
+            data-hint="Fetch & Prepare"
+            data-hint-pos="bottom"
+          >
+            <MmFetchIcon />
+          </Link>
+          <Link
+            href={`/content/new?library=${tab === "tv" ? "tv" : "movies"}`}
+            className="admin-icon-action"
+            aria-label="New Draft"
+            title="New Draft"
+            data-hint="New Draft"
+            data-hint-pos="bottom"
+          >
+            <MmPlusIcon />
+          </Link>
+          <button
             type="button"
-            variant="secondary"
+            className="admin-icon-action"
             disabled={!selectedDetail}
+            aria-label="Search & Scrape"
+            title="Search & Scrape metadata"
+            data-hint="Search & Scrape"
+            data-hint-pos="bottom"
             onClick={() => setShowScrapeModal(true)}
           >
-            Search &amp; Scrape
-          </Button>
-          <Button
+            <MmScrapeIcon />
+          </button>
+          <button
             type="button"
-            variant="secondary"
+            className="admin-icon-action"
             disabled={!selectedDetail}
-            onClick={() => setShowEditModal(true)}
+            aria-label="Edit"
+            title="Open Edit Media page"
+            data-hint="Edit Media"
+            data-hint-pos="bottom"
+            onClick={() => {
+              if (selectedDetail) router.push(`/content/${selectedDetail.id}`);
+            }}
           >
-            Edit
-          </Button>
-          <Button
+            <MmEditIcon />
+          </button>
+          <button
             type="button"
-            variant="secondary"
+            className="admin-icon-action"
             disabled={checkedIds.size === 0}
+            aria-label={`Bulk Edit (${checkedIds.size})`}
+            title={`Bulk Edit (${checkedIds.size})`}
+            data-hint={`Bulk Edit (${checkedIds.size})`}
+            data-hint-pos="bottom"
             onClick={() => setShowBulkModal(true)}
           >
-            Bulk Edit ({checkedIds.size})
-          </Button>
-          <Button
+            <MmBulkEditIcon />
+          </button>
+          <button
             type="button"
-            variant="secondary"
+            className="admin-icon-action"
             disabled={checkedIds.size === 0}
+            aria-label={`Delete (${checkedIds.size})`}
+            title={`Delete (${checkedIds.size})`}
+            data-hint={`Delete (${checkedIds.size})`}
+            data-hint-pos="bottom"
             onClick={handleBulkDelete}
           >
-            Delete ({checkedIds.size})
-          </Button>
-          <Button
+            <MmDeleteIcon />
+          </button>
+          <button
             type="button"
-            variant="secondary"
+            className="admin-icon-action"
             disabled={filteredTitles.length === 0}
+            aria-label="Export CSV"
+            title="Export CSV"
+            data-hint="Export CSV"
+            data-hint-pos="bottom"
             onClick={() =>
               triggerDownload(
                 `tongdontv-${tab}.csv`,
@@ -319,8 +410,8 @@ export function MediaManagerWorkbench({
               )
             }
           >
-            Export CSV
-          </Button>
+            <MmExportIcon />
+          </button>
         </div>
       </div>
 
@@ -370,17 +461,67 @@ export function MediaManagerWorkbench({
                 ))}
               </select>
             </label>
-            <Button
+            <button
               type="button"
-              variant="secondary"
+              className="admin-icon-action"
+              aria-label={
+                activeFilterCount > 0
+                  ? `Extended Filter (${activeFilterCount})`
+                  : "Extended Filter"
+              }
+              title="Extended Filter"
+              data-hint={
+                activeFilterCount > 0
+                  ? `Extended Filter (${activeFilterCount})`
+                  : "Extended Filter"
+              }
+              data-hint-pos="bottom"
               onClick={() => setShowFilterModal(true)}
             >
-              Extended Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-            </Button>
+              <MmFilterIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              data-active={viewMode === "list" ? "true" : "false"}
+              aria-label="List view"
+              title="List view"
+              data-hint="List view"
+              data-hint-pos="bottom"
+              onClick={() => setViewMode("list")}
+            >
+              <MmListIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              data-active={viewMode === "grid" ? "true" : "false"}
+              aria-label="Grid view"
+              title="Grid view"
+              data-hint="Grid view"
+              data-hint-pos="bottom"
+              onClick={() => setViewMode("grid")}
+            >
+              <MmGridIcon />
+            </button>
+            <button
+              type="button"
+              className="admin-icon-action"
+              data-active={inspectorOpen ? "true" : "false"}
+              aria-label={inspectorOpen ? "Collapse Preview" : "Open Preview"}
+              title={inspectorOpen ? "Collapse Preview" : "Open Preview"}
+              data-hint={inspectorOpen ? "Collapse Preview" : "Open Preview"}
+              data-hint-pos="bottom"
+              onClick={() => setInspectorOpen((o) => !o)}
+            >
+              <MmEditIcon />
+            </button>
           </div>
 
           {/* Master-Detail Split Pane */}
-          <div className="mm-split-pane">
+          <div
+            className={`mm-split-pane${inspectorOpen ? "" : " mm-split-pane--full"}`}
+          >
             <div className="mm-list-pane">
               {loading ? (
                 <p className="admin-muted-small" style={{ padding: "16px" }}>
@@ -394,31 +535,121 @@ export function MediaManagerWorkbench({
                 >
                   No titles match the current filter.
                 </p>
-              ) : tab === "tv" ? (
-                <>
-                  <div className="mm-table-scroll">
-                    <TvHierarchyTree
-                      seriesList={filteredTitles}
-                      selectedTitleId={selectedTitleId}
-                      checkedIds={checkedIds}
-                      onToggleCheck={(id, checked) =>
-                        setCheckedIds((prev) => {
-                          const next = new Set(prev);
-                          if (checked) next.add(id);
-                          else next.delete(id);
-                          return next;
-                        })
-                      }
-                      onSelectNode={(id) => setSelectedTitleId(id)}
-                    />
+              ) : tab === "tv" && viewMode === "list" ? (
+                <div className="mm-table-scroll">
+                  <TvHierarchyTree
+                    seriesList={filteredTitles}
+                    selectedTitleId={selectedTitleId}
+                    checkedIds={checkedIds}
+                    onToggleCheck={(id, checked) =>
+                      setCheckedIds((prev) => {
+                        const next = new Set(prev);
+                        if (checked) next.add(id);
+                        else next.delete(id);
+                        return next;
+                      })
+                    }
+                    onSelectNode={(id) => {
+                      setSelectedTitleId(id);
+                      setInspectorOpen(true);
+                    }}
+                    onDeleteNode={(item) => void handleDeleteOne(item)}
+                  />
+                </div>
+              ) : viewMode === "grid" ? (
+                <div className="mm-table-scroll" style={{ padding: "12px" }}>
+                  <div className="mm-person-grid" data-testid="mm-catalog-grid">
+                    {filteredTitles.map((item) => {
+                      const c = computeCompleteness(item);
+                      const isSelected = item.id === selectedTitleId;
+                      return (
+                        <article
+                          key={item.id}
+                          className="mm-person-card"
+                          data-selected={isSelected ? "true" : "false"}
+                          style={{
+                            cursor: "pointer",
+                            borderColor: isSelected
+                              ? "var(--theme-accent, #e11d48)"
+                              : undefined,
+                          }}
+                          onClick={() => {
+                            setSelectedTitleId(item.id);
+                            setInspectorOpen(true);
+                          }}
+                        >
+                          <div className="mm-person-media">
+                            <div
+                              className="mm-person-check"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${item.title}`}
+                                checked={checkedIds.has(item.id)}
+                                onChange={(e) =>
+                                  setCheckedIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (e.target.checked) next.add(item.id);
+                                    else next.delete(item.id);
+                                    return next;
+                                  })
+                                }
+                              />
+                            </div>
+                            {item.metadata?.posterUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={item.metadata.posterUrl} alt={item.title} />
+                            ) : (
+                              <span aria-hidden="true" className="mm-person-initials">
+                                {item.title.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mm-person-body">
+                            <h3 className="mm-person-name">{item.title}</h3>
+                            <div className="mm-person-sub">
+                              {item.type} · {(item.maturityRating ?? "nr").toUpperCase()} · v{item.version ?? 1} · {item.editorialStatus ?? "draft"}
+                            </div>
+                            <div className="mm-status-strip">
+                              <span className="mm-status-pill" data-ok={c.metadata ? "true" : "false"}>M</span>
+                              <span className="mm-status-pill" data-ok={c.artwork ? "true" : "false"}>A</span>
+                              <span className="mm-status-pill" data-ok={c.trailer ? "true" : "false"}>T</span>
+                              <span className="mm-status-pill" data-ok={c.subtitles ? "true" : "false"}>S</span>
+                              <span className="mm-status-pill" data-ok={c.video ? "true" : "false"}>V</span>
+                            </div>
+                            <div
+                              className="mm-person-actions"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Link
+                                href={`/content/${item.id}`}
+                                className="admin-icon-action"
+                                aria-label={`Edit ${item.title}`}
+                                title="Edit Media"
+                                data-hint="Edit"
+                                data-hint-pos="bottom"
+                              >
+                                <MmEditIcon />
+                              </Link>
+                              <button
+                                type="button"
+                                className="admin-icon-action"
+                                aria-label={`Delete ${item.title}`}
+                                title="Delete"
+                                data-hint="Delete"
+                                data-hint-pos="bottom"
+                                onClick={() => void handleDeleteOne(item)}
+                              >
+                                <MmDeleteIcon />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                  <div className="mm-footer-bar" data-testid="mm-footer-stats">
-                    <span>
-                      Showing {filteredTitles.length} of {titles.length}
-                    </span>
-                    <span>{checkedIds.size} selected</span>
-                  </div>
-                </>
+                </div>
               ) : (
                 <>
                   <div className="mm-table-scroll">
@@ -443,14 +674,18 @@ export function MediaManagerWorkbench({
                             />
                           </th>
                           <th>Title</th>
+                          <th>Type</th>
+                          <th>Maturity</th>
+                          <th>Version</th>
+                          <th>Status</th>
                           <th style={{ width: 64 }}>Year</th>
-                          <th style={{ width: 60 }}>Rating</th>
                           <th
                             style={{ width: 136 }}
                             title="Metadata / Artwork / Trailer / Subtitles / Video"
                           >
                             M · A · T · S · V
                           </th>
+                          <th>Action</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -461,7 +696,10 @@ export function MediaManagerWorkbench({
                             <tr
                               key={item.id}
                               data-selected={isSelected ? "true" : "false"}
-                              onClick={() => setSelectedTitleId(item.id)}
+                              onClick={() => {
+                                setSelectedTitleId(item.id);
+                                setInspectorOpen(true);
+                              }}
                             >
                               <td onClick={(e) => e.stopPropagation()}>
                                 <input
@@ -487,12 +725,25 @@ export function MediaManagerWorkbench({
                                   </span>
                                 </div>
                               </td>
-                              <td>{item.metadata?.year ?? "—"}</td>
+                              <td>{item.type}</td>
                               <td>
-                                {typeof item.metadata?.rating === "number"
-                                  ? item.metadata.rating.toFixed(1)
-                                  : "—"}
+                                <BadgeTag tone="neutral">
+                                  {(item.maturityRating ?? "nr").toUpperCase()}
+                                </BadgeTag>
                               </td>
+                              <td>v{item.version ?? 1}</td>
+                              <td>
+                                <BadgeTag
+                                  tone={
+                                    item.editorialStatus === "published"
+                                      ? "success"
+                                      : "info"
+                                  }
+                                >
+                                  {item.editorialStatus ?? "draft"}
+                                </BadgeTag>
+                              </td>
+                              <td>{item.metadata?.year ?? "—"}</td>
                               <td>
                                 <div className="mm-status-strip">
                                   <span
@@ -532,6 +783,31 @@ export function MediaManagerWorkbench({
                                   </span>
                                 </div>
                               </td>
+                              <td onClick={(e) => e.stopPropagation()}>
+                                <div className="mm-command-actions">
+                                  <Link
+                                    href={`/content/${item.id}`}
+                                    className="admin-icon-action"
+                                    aria-label={`Edit ${item.title}`}
+                                    title="Edit Media"
+                                    data-hint="Edit"
+                                    data-hint-pos="bottom"
+                                  >
+                                    <MmEditIcon />
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    className="admin-icon-action"
+                                    aria-label={`Delete ${item.title}`}
+                                    title="Delete"
+                                    data-hint="Delete"
+                                    data-hint-pos="bottom"
+                                    onClick={() => void handleDeleteOne(item)}
+                                  >
+                                    <MmDeleteIcon />
+                                  </button>
+                                </div>
+                              </td>
                             </tr>
                           );
                         })}
@@ -540,36 +816,81 @@ export function MediaManagerWorkbench({
                   </div>
                   <div className="mm-footer-bar" data-testid="mm-footer-stats">
                     <span>
-                      Showing {filteredTitles.length} of {titles.length}
+                      Showing {filteredTitles.length} of {total || titles.length} ·{" "}
+                      {checkedIds.size} selected
                     </span>
-                    <span>{checkedIds.size} selected</span>
+                    {totalPages > 1 ? (
+                      <div className="mm-command-actions">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={page <= 1}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        >
+                          Prev
+                        </Button>
+                        <span>
+                          {page}/{totalPages}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={page >= totalPages}
+                          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 </>
               )}
+              {(tab === "tv" && viewMode === "list") || viewMode === "grid" ? (
+                <div className="mm-footer-bar" data-testid="mm-footer-stats">
+                  <span>
+                    Showing {filteredTitles.length} of {total || titles.length} ·{" "}
+                    {checkedIds.size} selected
+                  </span>
+                  {totalPages > 1 ? (
+                    <div className="mm-command-actions">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        Prev
+                      </Button>
+                      <span>
+                        {page}/{totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
-            <MediaManagerInspector
-              title={selectedDetail}
-              categories={categories}
-              tags={tags}
-              collections={collections}
-              onOpenEditModal={() => setShowEditModal(true)}
-              onOpenImageChooser={(kind) => setImageChooserKind(kind)}
-            />
+            {inspectorOpen ? (
+              <MediaManagerInspector
+                title={selectedDetail}
+                categories={categories}
+                tags={tags}
+                collections={collections}
+                onOpenImageChooser={(kind) => setImageChooserKind(kind)}
+                onClose={() => setInspectorOpen(false)}
+              />
+            ) : null}
           </div>
         </>
       )}
-
-      {showEditModal && selectedDetail ? (
-        <EditMovieModal
-          title={selectedDetail}
-          categories={categories}
-          tags={tags}
-          collections={collections}
-          onClose={() => setShowEditModal(false)}
-          onSaved={handleInspectorSaved}
-        />
-      ) : null}
 
       {showFilterModal ? (
         <ExtendedFilterModal

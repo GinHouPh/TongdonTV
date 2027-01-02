@@ -100,6 +100,8 @@ describe("CR-062: Media Manager Phase 4 — Search & Scrape + Image Chooser", ()
       </AdminProviders>,
     );
 
+    const table = await screen.findByTestId("mm-catalog-table", {}, { timeout: 3000 });
+    fireEvent.click(within(table).getByText("Inception"));
     const inspector = await screen.findByTestId("mm-inspector", {}, { timeout: 3000 });
 
     // 1. Search & Scrape modal with "Do not overwrite existing data"

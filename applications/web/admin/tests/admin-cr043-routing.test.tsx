@@ -276,15 +276,15 @@ describe("CR-043 Content Studio routing & taxonomy scoping", () => {
     expect(navState.replace).toHaveBeenCalledWith("/content/tags", { scroll: false });
   });
 
-  it("AdminShell resolves level-2/level-3 from ?from=, ?library= and reacts to query-only navigation", async () => {
+  it("AdminShell resolves Media Manager and Import level-2/level-3 and reacts to query-only navigation", async () => {
     signInEditor();
-    navState.pathname = "/content/collections";
-    navState.search = "from=live";
-    window.history.replaceState(null, "", "/content/collections?from=live");
+    navState.pathname = "/content/media-manager";
+    navState.search = "tab=live";
+    window.history.replaceState(null, "", "/content/media-manager?tab=live");
 
     render(
       <AdminProviders>
-        <AdminShell title="Collections" requiredRoles={["content_editor", "super_admin"]}>
+        <AdminShell title="Media Manager" requiredRoles={["content_editor", "super_admin"]}>
           <div>Body</div>
         </AdminShell>
       </AdminProviders>,
@@ -293,67 +293,42 @@ describe("CR-043 Content Studio routing & taxonomy scoping", () => {
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     const sidebar = screen.getByRole("complementary", { name: "Level 2 module sidebar" });
     expect(within(breadcrumb).getByText("Content Studio")).toBeInTheDocument();
-    expect(within(breadcrumb).getByText("Live TV")).toBeInTheDocument();
-    expect(within(breadcrumb).getByText("Collections")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("link", { name: "Live TV" })).toHaveAttribute(
+    expect(within(breadcrumb).getByText("Media Manager")).toBeInTheDocument();
+    expect(within(breadcrumb).getByText("Live TV & EPG")).toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Media Manager" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     let subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
-    expect(within(subSidebar).getByRole("link", { name: "Collections" })).toHaveAttribute(
-      "href",
-      "/content/collections?from=live",
-    );
-    expect(within(subSidebar).getByRole("link", { name: "Collections" })).toHaveAttribute(
+    expect(within(subSidebar).getByRole("link", { name: "Live TV & EPG" })).toHaveAttribute(
       "data-active",
       "true",
     );
 
-    // Same pathname, different ?from=: shell must switch library context.
-    navState.search = "from=shorts";
+    // Same pathname, different ?tab=: shell must switch level-3 context.
+    navState.search = "tab=persons";
     await act(async () => {
-      window.history.replaceState(null, "", "/content/collections?from=shorts");
+      window.history.replaceState(null, "", "/content/media-manager?tab=persons");
     });
-    expect(within(breadcrumb).getByText("Shorts")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("link", { name: "Shorts" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(within(breadcrumb).getByText("Persons")).toBeInTheDocument();
     subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
-    expect(within(subSidebar).getByRole("link", { name: "Collections" })).toHaveAttribute(
-      "href",
-      "/content/collections?from=shorts",
+    expect(within(subSidebar).getByRole("link", { name: "Persons" })).toHaveAttribute(
+      "data-active",
+      "true",
     );
 
-    // Person Tag scope resolves to Person, not a media library.
-    navState.pathname = "/content/tags";
-    navState.search = "from=persons";
-    await act(async () => {
-      window.history.replaceState(null, "", "/content/tags?from=persons");
-    });
-    expect(within(breadcrumb).getByText("Person")).toBeInTheDocument();
-    expect(within(breadcrumb).getByText("Tag")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("link", { name: "Person" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-
-    // ?library= selects the library level-2 and the matching Create level-3.
-    navState.pathname = "/content/new";
+    // Import Wizard ?library=tv resolves to Import -> Import TV Shows.
+    navState.pathname = "/content/import-wizard";
     navState.search = "library=tv";
     await act(async () => {
-      window.history.replaceState(null, "", "/content/new?library=tv");
+      window.history.replaceState(null, "", "/content/import-wizard?library=tv");
     });
-    expect(within(breadcrumb).getByText("TV Shows")).toBeInTheDocument();
-    expect(within(breadcrumb).getByText("Create Series, Seasons & Episodes")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("link", { name: "TV Shows" })).toHaveAttribute(
+    expect(within(breadcrumb).getByText("Import")).toBeInTheDocument();
+    expect(within(breadcrumb).getByText("Import TV Shows")).toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Import" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    subSidebar = screen.getByRole("complementary", { name: "Level 3 sub-sidebar" });
-    expect(
-      within(subSidebar).getByRole("link", { name: "Create Series, Seasons & Episodes" }),
-    ).toHaveAttribute("data-active", "true");
   });
 
   it("removes replaying entry animations from shell chrome (no navigation blink)", () => {

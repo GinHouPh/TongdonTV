@@ -9,10 +9,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+let currentSearch = "";
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
   usePathname: () => "/content/media-manager",
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -41,6 +43,7 @@ function signInContentEditor() {
 
 afterEach(() => {
   cleanup();
+  currentSearch = "";
   useAdminSessionStore.getState().clearSession();
   vi.restoreAllMocks();
 });
@@ -184,22 +187,25 @@ describe("CR-057: tinyMediaManager-Style Media Manager (Phase A)", () => {
     expect(within(table).queryByText("Inception")).not.toBeInTheDocument();
     expect(within(table).getByText("Missing Art Film")).toBeInTheDocument();
 
-    // Reset filter and save details via Edit Movie modal
+    // Reset filter, click row to open collapsible Preview pane, and verify Edit Media link
     fireEvent.change(screen.getByLabelText("Completeness filter"), {
       target: { value: "all" },
     });
+    fireEvent.click(within(table).getByText("Inception"));
     const inspector = await screen.findByTestId("mm-inspector");
-    fireEvent.click(within(inspector).getByRole("button", { name: "Edit Movie" }));
-    const editModal = await screen.findByTestId("edit-movie-modal");
-    fireEvent.click(within(editModal).getByRole("button", { name: "OK (Save Changes)" }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Saved "Inception"/i)).toBeInTheDocument();
-    });
+    expect(within(inspector).getByRole("link", { name: "Edit Media" })).toHaveAttribute(
+      "href",
+      "/content/11111111-1111-4111-8111-111111111111",
+    );
     expect(fetchMock).toHaveBeenCalled();
 
-    // Switch to Movie Sets tab
-    fireEvent.click(screen.getByRole("tab", { name: /Movie Sets/i }));
+    // Switch to Movie Sets via ?tab=sets (sub-sidebar route)
+    currentSearch = "tab=sets";
+    render(
+      <AdminProviders>
+        <MediaManagerPage />
+      </AdminProviders>,
+    );
     const setsPanel = await screen.findByTestId("mm-sets-panel");
     expect(within(setsPanel).getByText("Christopher Nolan Collection")).toBeInTheDocument();
   });
