@@ -1,0 +1,23 @@
+name: tongdon_client_core
+description: Shared platform-agnostic client core (experience resolution, artwork/extras hydration, catalog source, resume & playlist stores) for TongdonTV Flutter apps.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  dio: ^5.7.0
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  tongdon_design_system:
+    path: ../design_system
+  tongdon_networking:
+    path: ../networking
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter

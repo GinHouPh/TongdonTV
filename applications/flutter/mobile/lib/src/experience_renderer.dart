@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:tongdon_client_core/tongdon_client_core.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 
@@ -79,15 +80,17 @@ class _ExperienceSectionRenderer extends StatelessWidget {
             ),
           ),
           switch (section.type) {
-            'main_banner' => _buildMainBanner(context),
-            'main_card_slider' => _buildTitleRail(context, landscape: true),
+            'main_banner' || 'hero_banner' => _buildMainBanner(context),
+            'main_card_slider' ||
+            'hero_carousel' =>
+              _buildTitleRail(context, landscape: true),
             'vertical_thumbnail_banner' =>
               _buildTitleRail(context, poster: true),
-            'simple_banner' => _buildSimpleBanner(context),
+            'simple_banner' || 'promo_banner' => _buildSimpleBanner(context),
             'collection_rail' => _buildTitleRail(context),
             'collection_grid' => _buildGrid(context),
             'top_ten_slider' => _buildTitleRail(context, ranked: true),
-            'genre_tag_widget' => _buildGenres(),
+            'genre_tag_widget' || 'category_filter_bar' => _buildGenres(),
             'persons_card_rail' => _buildPersons(context),
             'tvshow_season' => _buildSeason(),
             'tvshow_tab' => _ExperienceTitleTabs(
@@ -95,6 +98,7 @@ class _ExperienceSectionRenderer extends StatelessWidget {
                 onTitleSelected: onTitleSelected,
               ),
             'continue_watching' => _buildTitleRail(context, continuing: true),
+            'live_tv_guide' => _buildTitleRail(context, landscape: true),
             _ => _buildUnsupported(),
           },
         ],
@@ -103,7 +107,11 @@ class _ExperienceSectionRenderer extends StatelessWidget {
   Widget _buildMainBanner(BuildContext context) {
     final firstTitle = section.items.isEmpty ? null : section.items.first.title;
     final headline = section.headline ?? firstTitle ?? section.title;
-    final artwork = section.artworkUrl;
+    final artwork = (section.artworkUrl?.isNotEmpty == true)
+        ? section.artworkUrl
+        : (section.items.isEmpty
+            ? TongdonArtworkScope.featuredBackdrop(context)
+            : TongdonArtworkScope.backdropFor(context, section.items.first));
     return ClipRRect(
       borderRadius: BorderRadius.circular(TongdonDesignTokens.radiusSharp),
       child: Container(

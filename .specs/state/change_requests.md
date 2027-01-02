@@ -1469,4 +1469,31 @@ Impact analysis:
 Options: A (`platform: "web"` with Desktop fallback nav + `localStorage` for Playlists/Resume + full-bleed `/auth/login` & `/browse` home) | B (backend playlist endpoints + separate `/` marketing page)
 Recommended: A
 Decision: Human project owner approved Option A ("Approved to change the request, go ahead with the recommended", 2026-12-31).
-Outcome: Approved; implementing `TASK-133`â€“`TASK-139`.
+Outcome: Approved; implementing `TASK-133`–`TASK-139`.
+
+## CR-067: Shared Flutter Client Core Package (`tongdon_client_core`) & Mobile Headless Architecture Parity (`TASK-142`)
+
+Status: approved
+Class: architecture
+Proposed by: builder/ag-20270102-125500   Date: 2027-01-02   Raised from: human request ("analyse the Desktop app and how it is implemented, we should implement the way the desktop app is implemented, but the UI we willwork on later" → "proceed with option 2")
+Change:
+1. Extract platform-agnostic Flutter client-core logic from `applications/flutter/desktop/lib/src/` into a new shared package `packages/flutter/client_core` (`tongdon_client_core`):
+   - `artwork.dart`: `TongdonArtwork` & `TongdonArtworkScope` (`InheritedWidget`)
+   - `catalog.dart`: `TongdonCatalogSource`, `TongdonHttpCatalogSource`, `StaticTongdonCatalogSource`, `tongdonCatalogSourceProvider`
+   - `title_extras.dart`: `TongdonCastMember`, `TongdonTitleExtras`, `TongdonTitleExtrasSource`, `TongdonTitleHierarchySource`, HTTP/Static implementations, `tongdonTitleExtrasSourceProvider`
+   - `experience.dart`: `TongdonNavEntry`, `TongdonPageKind`, `DramaRegion`, genres/regions/live categories, `TongdonPageTarget`, `buildClientNavigation`, `clientPageIsLinked`, `clientLogoShowsText`, `clientHeaderActions`, `clientAccentColor`, `sectionsFromRails`, `buildClientFallbackSections`
+   - `resume_store.dart`: `ClientResumeRecord`, `ClientResumeStore`, `InMemoryClientResumeStore`, `FileClientResumeStore`, `clientResumeStoreProvider`
+   - `playlist_store.dart` & `playlist_scope.dart`: `ClientPlaylistKind`, `ClientPlaylistEntry`, `ClientPlaylist`, `ClientPlaylistSort`, `ClientPlaylistFilter`, `ClientPlaylistDraft`, `ClientPlaylistStore`, `InMemoryClientPlaylistStore`, `FileClientPlaylistStore`, `clientPlaylistStoreProvider`, `ClientPlaylistScope`
+2. Re-wire `applications/flutter/desktop` to consume `tongdon_client_core` via thin backward-compatible `typedef` / forwarding shims so zero Desktop behavior or UI breaks.
+3. Re-wire `applications/flutter/mobile` to depend on `tongdon_client_core` and adopt Desktop's headless data/state architecture (`TongdonPageTarget`, `_pageRequestSeq` race guard, `_bootstrapCache`, non-blocking catalog & artwork hydration, best-effort `continueWatching`, `ClientResumeStore` persistence on heartbeat/stop, `TongdonArtworkScope` & `ClientPlaylistScope`, `buildClientNavigation(platform: 'mobile')`, `buildClientFallbackSections`, popup dedup tracking, and SDUI section-type aliases `hero_banner`/`promo_banner`/`hero_carousel`/`category_filter_bar`) while preserving Mobile's existing UI and hardening (lifecycle observer, audio focus, deep-link auth guard, flavors, store receipts).
+Why: Eliminates duplication between Desktop and Mobile clients and brings Mobile onto the same testable, interface-driven architecture as Desktop before Mobile UI work begins.
+Impact analysis:
+  Requirements/stories: CAP-001, CAP-002, CAP-004, CAP-005, CAP-006
+  Slices and tasks: Adds `TASK-142`
+  Contracts and ADRs: New internal Flutter package `packages/flutter/client_core`; zero backend, API contract, or DB schema changes
+  Tests: Unit/widget tests in `packages/flutter/client_core`, existing Desktop test suite, existing + new Mobile tests
+  Effort / schedule / risk: ~3h, low-medium risk (backward-compatible shims keep Desktop unchanged)
+Options: A (duplicate logic inside `applications/flutter/mobile/lib/src/`) | B (extract shared `packages/flutter/client_core` package used by Desktop & Mobile)
+Recommended: B
+Decision: Human project owner approved Option 2 (shared package) on 2027-01-02.
+Outcome: In progress (`TASK-142`).

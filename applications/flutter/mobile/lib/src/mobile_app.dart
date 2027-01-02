@@ -3,13 +3,18 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tongdon_client_core/tongdon_client_core.dart';
 import 'package:tongdon_design_system/tongdon_design_system.dart';
 import 'package:tongdon_networking/tongdon_networking.dart';
 import 'package:tongdon_playback/tongdon_playback.dart';
 
-import 'flavor_config.dart';
 import 'experience_renderer.dart';
+import 'flavor_config.dart';
+import 'mobile_auth.dart';
 import 'mobile_hardening.dart';
+import 'mobile_live_tv.dart';
+import 'mobile_playlists.dart';
+import 'mobile_title_detail.dart';
 
 /// Root Flutter Consumer Mobile application (Android / iOS).
 class TongdonMobileApp extends ConsumerWidget {
@@ -49,6 +54,21 @@ class _MobileShellState extends ConsumerState<_MobileShell>
   ExperienceBootstrapDto? _experienceBootstrap;
   String _requestedPageSlug = 'home';
   bool _pageUnavailable = false;
+  int _pageRequestSeq = 0;
+  final Map<String, ExperienceBootstrapDto> _bootstrapCache = {};
+  final Set<String> _shownPopupIds = {};
+  List<TitleSummaryDto> _catalog = const [];
+  bool _catalogLoading = false;
+  Map<String, TongdonArtwork> _artworkBySlug = const {};
+  Map<String, List<String>> _genresBySlug = const {};
+  Map<String, String> _synopsisBySlug = const {};
+  final Set<String> _artworkPending = {};
+  List<ClientPlaylist> _playlists = const [];
+  bool _playlistsLoaded = false;
+  List<LiveTvChannelDto> _liveTvChannels = const [];
+  bool _liveTvLoading = false;
+  TongdonTitleExtras _selectedTitleExtras = TongdonTitleExtras.empty;
+  ClientResumeRecord? _selectedTitleResume;
   List<ContinueWatchingItemDto> _continueWatching = const [];
   List<TitleSummaryDto> _searchResults = const [];
   TitleDetailDto? _selectedTitle;
@@ -85,15 +105,27 @@ class _MobileShellState extends ConsumerState<_MobileShell>
         required String sessionId,
         required int positionSeconds,
         required int durationSeconds,
-      }) =>
-          client.heartbeatPlayback(
-        sessionId: sessionId,
-        positionSeconds: positionSeconds,
-        durationSeconds: durationSeconds,
-      ),
-      onStop: ({required String sessionId, required int positionSeconds}) =>
-          client.stopPlayback(
-              sessionId: sessionId, positionSeconds: positionSeconds),
+      }) {
+        unawaited(_persistCurrentPosition(
+          positionSeconds: positionSeconds,
+          durationSeconds: durationSeconds,
+        ));
+        return client.heartbeatPlayback(
+          sessionId: sessionId,
+          positionSeconds: positionSeconds,
+          durationSeconds: durationSeconds,
+        );
+      },
+      onStop: ({required String sessionId, required int positionSeconds}) {
+        unawaited(_persistCurrentPosition(
+          positionSeconds: positionSeconds,
+          durationSeconds: _playbackController.value.durationSeconds,
+        ));
+        return client.stopPlayback(
+          sessionId: sessionId,
+          positionSeconds: positionSeconds,
+        );
+      },
     );
 
     _audioFocusNotifier = ref.read(mobileAudioFocusProvider);
@@ -241,15 +273,263 @@ class _MobileShellState extends ConsumerState<_MobileShell>
     }
   }
 
+  Future<void> _persistCurrentPosition({
+    required int positionSeconds,
+    required int durationSeconds,
+  }) async {
+    final slug = _selectedTitle?.slug;
+    if (slug == null || slug.isEmpty) return;
+    await ref.read(clientResumeStoreProvider).save(
+          ClientResumeRecord(
+            titleSlug: slug,
+            positionSeconds: positionSeconds,
+            durationSeconds: durationSeconds,
+            updatedAtIso: DateTime.now().toUtc().toIso8601String(),
+          ),
+        );
+  }
+
+  Future<void> _ensureCatalogLoaded() async {
+    if (_catalogLoading || _catalog.isNotEmpty) return;
+    _catalogLoading = true;
+    try {
+      final titles =
+          await ref.read(tongdonCatalogSourceProvider).listPublishedTitles();
+      if (!mounted) return;
+      setState(() {
+        _catalog = titles;
+        _catalogLoading = false;
+      });
+      unawaited(_ensureArtworkFor([for (final t in titles) t.slug]));
+    } catch (_) {
+      _catalogLoading = false;
+    }
+  }
+
+  Future<void> _ensureArtworkFor(Iterable<String> slugs) async {
+    final needed = <String>[];
+    for (final raw in slugs) {
+      final key = raw.trim().toLowerCase();
+      if (key.isEmpty ||
+          _artworkBySlug.containsKey(key) ||
+          _artworkPending.contains(key)) {
+        continue;
+      }
+      _artworkPending.add(key);
+      needed.add(key);
+    }
+    if (needed.isEmpty) return;
+    final source = ref.read(tongdonTitleExtrasSourceProvider);
+    final newArtwork = <String, TongdonArtwork>{};
+    final newGenres = <String, List<String>>{};
+    final newSynopsis = <String, String>{};
+    for (final slug in needed) {
+      try {
+        final extras = await source.fetchExtras(slug);
+        if (extras.artwork.isNotEmpty) {
+          newArtwork[slug] = extras.artwork;
+        }
+        if (extras.genres.isNotEmpty) {
+          newGenres[slug] = extras.genres;
+        }
+        if (extras.tagline != null && extras.tagline!.isNotEmpty) {
+          newSynopsis[slug] = extras.tagline!;
+        }
+      } catch (_) {
+        // Artwork hydration is best-effort.
+      }
+    }
+    if (!mounted) return;
+    if (newArtwork.isNotEmpty || newGenres.isNotEmpty || newSynopsis.isNotEmpty) {
+      setState(() {
+        _artworkBySlug = {..._artworkBySlug, ...newArtwork};
+        _genresBySlug = {..._genresBySlug, ...newGenres};
+        _synopsisBySlug = {..._synopsisBySlug, ...newSynopsis};
+      });
+    }
+  }
+
+  Future<void> _ensurePlaylistsLoaded() async {
+    if (_playlistsLoaded) return;
+    _playlistsLoaded = true;
+    final loaded = await ref.read(clientPlaylistStoreProvider).load();
+    if (!mounted) return;
+    setState(() => _playlists = loaded);
+  }
+
+  Set<String> get _savedPlaylistSlugs => {
+        for (final p in _playlists)
+          for (final item in p.items) item.slug,
+      };
+
+  Future<String?> _quickAddToPlaylist(TitleSummaryDto title) async {
+    await _ensurePlaylistsLoaded();
+    if (!mounted) return null;
+    final pickedId = await showMobilePlaylistPicker(
+      context: context,
+      title: title,
+      playlists: _playlists,
+      onCreatePlaylist: (name) async {
+        final now = DateTime.now().toUtc();
+        final created = ClientPlaylist(
+          id: 'pl-${now.microsecondsSinceEpoch}',
+          name: name,
+          kind: ClientPlaylistKind.custom,
+          createdAt: now,
+          updatedAt: now,
+        );
+        final updated = [created, ..._playlists];
+        await ref.read(clientPlaylistStoreProvider).save(updated);
+        if (mounted) setState(() => _playlists = updated);
+        return created;
+      },
+    );
+    if (pickedId == null) return null;
+    final idx = _playlists.indexWhere((p) => p.id == pickedId);
+    if (idx < 0) return null;
+    final target = _playlists[idx];
+    final entry = ClientPlaylistEntry.fromTitle(title, _selectedTitleExtras);
+    final updated = List<ClientPlaylist>.of(_playlists);
+    if (!target.items.any((i) => i.slug == title.slug)) {
+      updated[idx] = target.copyWith(
+        items: [...target.items, entry],
+        updatedAt: DateTime.now().toUtc(),
+      );
+      await ref.read(clientPlaylistStoreProvider).save(updated);
+      if (mounted) setState(() => _playlists = updated);
+    }
+    return target.name;
+  }
+
+  Future<void> _createPlaylist(String name, String description) async {
+    await _ensurePlaylistsLoaded();
+    final now = DateTime.now().toUtc();
+    final created = ClientPlaylist(
+      id: 'pl-${now.microsecondsSinceEpoch}',
+      name: name,
+      description: description,
+      kind: ClientPlaylistKind.custom,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final updated = [created, ..._playlists];
+    await ref.read(clientPlaylistStoreProvider).save(updated);
+    if (mounted) setState(() => _playlists = updated);
+  }
+
+  Future<void> _togglePlaylistFavorite(String playlistId) async {
+    final updated = [
+      for (final pl in _playlists)
+        if (pl.id == playlistId)
+          pl.copyWith(
+            favorite: !pl.favorite,
+            updatedAt: DateTime.now().toUtc(),
+          )
+        else
+          pl,
+    ];
+    await ref.read(clientPlaylistStoreProvider).save(updated);
+    if (mounted) setState(() => _playlists = updated);
+  }
+
+  Future<void> _deletePlaylist(String playlistId) async {
+    final updated = _playlists.where((p) => p.id != playlistId).toList();
+    await ref.read(clientPlaylistStoreProvider).save(updated);
+    if (mounted) setState(() => _playlists = updated);
+  }
+
+  Future<void> _removePlaylistItem(String playlistId, String slug) async {
+    final updated = [
+      for (final pl in _playlists)
+        if (pl.id == playlistId)
+          pl.copyWith(
+            items: pl.items.where((e) => e.slug != slug).toList(),
+            updatedAt: DateTime.now().toUtc(),
+          )
+        else
+          pl,
+    ];
+    await ref.read(clientPlaylistStoreProvider).save(updated);
+    if (mounted) setState(() => _playlists = updated);
+  }
+
+  Future<void> _clearPlaylistItems(String playlistId) async {
+    final updated = [
+      for (final pl in _playlists)
+        if (pl.id == playlistId)
+          pl.copyWith(items: const [], updatedAt: DateTime.now().toUtc())
+        else
+          pl,
+    ];
+    await ref.read(clientPlaylistStoreProvider).save(updated);
+    if (mounted) setState(() => _playlists = updated);
+  }
+
+  Future<void> _loadLiveTvSchedule() async {
+    if (_liveTvLoading) return;
+    setState(() => _liveTvLoading = true);
+    try {
+      final schedule = await ref.read(tongdonClientProvider).getLiveTvSchedule();
+      if (!mounted) return;
+      setState(() {
+        _liveTvChannels = schedule.channels;
+        _liveTvLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _liveTvLoading = false);
+    }
+  }
+
+  void _maybeShowPopup(ExperienceBootstrapDto bootstrap) {
+    final pending = bootstrap.appearance.popups
+        .where((popup) => popup.isActive && !_shownPopupIds.contains(popup.id))
+        .toList();
+    if (pending.isEmpty) return;
+    final popup = pending.first;
+    _shownPopupIds.add(popup.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            key: ValueKey('mobile-popup-${popup.id}'),
+            title: Text(popup.title),
+            content: Text(popup.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Dismiss'),
+              ),
+              if (popup.ctaLabel.trim().isNotEmpty)
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _handleExperienceHref(popup.ctaHref);
+                  },
+                  child: Text(popup.ctaLabel),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
   Future<void> _loadBrowse() async {
     await _loadExperiencePage('home');
   }
 
   Future<void> _loadExperiencePage(String pageSlug) async {
+    final target = TongdonPageTarget.parse(pageSlug);
+    final seq = ++_pageRequestSeq;
     final client = ref.read(tongdonClientProvider);
     final profileId = ref.read(sessionControllerProvider).activeProfile?.id;
+    unawaited(_ensureCatalogLoaded());
+    unawaited(_ensurePlaylistsLoaded());
     setState(() {
-      _requestedPageSlug = pageSlug;
+      _requestedPageSlug = target.pageSlug;
       _experienceBootstrap = null;
       _continueWatching = const [];
       _selectedTitle = null;
@@ -259,7 +539,7 @@ class _MobileShellState extends ConsumerState<_MobileShell>
     });
     try {
       final bootstrap = await client.getExperienceBootstrap(
-        pageSlug: pageSlug,
+        pageSlug: target.pageSlug,
         platform: 'mobile',
         profileId: profileId,
       );
@@ -271,14 +551,24 @@ class _MobileShellState extends ConsumerState<_MobileShell>
           cw = const [];
         }
       }
-      if (!mounted) return;
+      if (target.pageSlug == 'live-tv') {
+        unawaited(_loadLiveTvSchedule());
+      }
+      if (!mounted || seq != _pageRequestSeq) return;
       setState(() {
+        _bootstrapCache[target.cacheKey] = bootstrap;
         _experienceBootstrap = bootstrap;
         _continueWatching = cw;
         _loadingFlow = false;
       });
+      unawaited(_ensureArtworkFor([
+        for (final s in bootstrap.page.sections)
+          for (final item in s.items) item.slug,
+        for (final item in cw) item.title.slug,
+      ]));
+      _maybeShowPopup(bootstrap);
     } on ApiException catch (err) {
-      if (!mounted) return;
+      if (!mounted || seq != _pageRequestSeq) return;
       setState(() {
         _flowError = err.message;
         _pageUnavailable = err.statusCode == 403 || err.statusCode == 404;
@@ -323,9 +613,29 @@ class _MobileShellState extends ConsumerState<_MobileShell>
       if (!mounted) return;
       setState(() {
         _selectedTitle = detail;
+        _selectedTitleExtras = TongdonTitleExtras.empty;
+        _selectedTitleResume = null;
         _tabIndex = 1;
         _loadingFlow = false;
       });
+      unawaited(
+        ref.read(clientResumeStoreProvider).load(slug).then(
+          (resume) {
+            if (!mounted || _selectedTitle?.slug != slug) return;
+            setState(() => _selectedTitleResume = resume);
+          },
+          onError: (_) {},
+        ),
+      );
+      unawaited(
+        ref.read(tongdonTitleExtrasSourceProvider).fetchExtras(slug).then(
+          (extras) {
+            if (!mounted || _selectedTitle?.slug != slug) return;
+            setState(() => _selectedTitleExtras = extras);
+          },
+          onError: (_) {},
+        ),
+      );
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
@@ -472,66 +782,35 @@ class _MobileShellState extends ConsumerState<_MobileShell>
     final config = ref.watch(mobileAppConfigProvider);
 
     if (!session.isAuthenticated) {
-      return Scaffold(
-        appBar: AppBar(title: Text(config.appName)),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(TongdonDesignTokens.space4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_deepLinkGuardMessage != null) ...[
-                  TongdonStateBanner(
-                    key: const Key('mobile-deeplink-guard-banner'),
-                    message: _deepLinkGuardMessage!,
-                  ),
-                  const SizedBox(height: TongdonDesignTokens.space3),
-                ],
-                Semantics(
-                  textField: true,
-                  label: 'Email address',
-                  child: TextField(
-                    key: const Key('mobile-login-email'),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                  ),
-                ),
-                const SizedBox(height: TongdonDesignTokens.space3),
-                Semantics(
-                  textField: true,
-                  label: 'Password',
-                  child: TextField(
-                    key: const Key('mobile-login-password'),
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
-                  ),
-                ),
-                const SizedBox(height: TongdonDesignTokens.space4),
-                Semantics(
-                  button: true,
-                  label: 'Sign in to TongdonTV',
-                  excludeSemantics: true,
-                  child: TongdonButton(
-                    key: const Key('mobile-login-submit'),
-                    label: 'Sign in',
-                    loading: session.busy,
-                    onPressed: () => controller.login(
-                      email: _emailController.text.trim(),
-                      password: _passwordController.text,
-                    ),
-                  ),
-                ),
-                if (session.errorMessage != null) ...[
-                  const SizedBox(height: TongdonDesignTokens.space3),
-                  TongdonStateBanner(
-                      message: session.errorMessage!, isError: true),
-                ],
-              ],
-            ),
-          ),
+      return MobileAuthScreen(
+        appName: config.appName,
+        emailController: _emailController,
+        passwordController: _passwordController,
+        busy: session.busy,
+        errorMessage: session.errorMessage,
+        deepLinkGuardMessage: _deepLinkGuardMessage,
+        featuredTitles: _catalog,
+        artworkBySlug: _artworkBySlug,
+        onLogin: () => controller.login(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
         ),
+        onRegister: (displayName) async {
+          final email = _emailController.text.trim();
+          final password = _passwordController.text;
+          final name =
+              displayName.isEmpty ? email.split('@').first : displayName;
+          try {
+            await ref.read(tongdonClientProvider).register(
+                  email: email,
+                  password: password,
+                  displayName: name,
+                );
+            await controller.login(email: email, password: password);
+          } on ApiException catch (err) {
+            if (mounted) setState(() => _flowError = err.message);
+          }
+        },
       );
     }
 
@@ -593,10 +872,19 @@ class _MobileShellState extends ConsumerState<_MobileShell>
                 ),
             ],
           ),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(TongdonDesignTokens.space4),
-              child: _buildTabBody(shellContext, session, controller),
+          body: TongdonArtworkScope(
+            artworkBySlug: _artworkBySlug,
+            genresBySlug: _genresBySlug,
+            synopsisBySlug: _synopsisBySlug,
+            child: ClientPlaylistScope(
+              slugs: _savedPlaylistSlugs,
+              add: _quickAddToPlaylist,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(TongdonDesignTokens.space4),
+                  child: _buildTabBody(shellContext, session, controller),
+                ),
+              ),
             ),
           ),
           bottomNavigationBar: BottomNavigationBar(
@@ -609,6 +897,7 @@ class _MobileShellState extends ConsumerState<_MobileShell>
               });
               if (idx == 1) unawaited(_loadBrowse());
               if (idx == 3) unawaited(_loadPlans());
+              if (idx == 4) unawaited(_ensurePlaylistsLoaded());
             },
             items: const [
               BottomNavigationBarItem(
@@ -626,6 +915,10 @@ class _MobileShellState extends ConsumerState<_MobileShell>
               BottomNavigationBarItem(
                 icon: Icon(Icons.credit_card, key: Key('mobile-nav-plans')),
                 label: 'Plans',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.queue_music, key: Key('mobile-nav-playlists')),
+                label: 'Playlists',
               ),
             ],
           ),
@@ -740,7 +1033,15 @@ class _MobileShellState extends ConsumerState<_MobileShell>
     ExperienceBootstrapDto bootstrap,
   ) {
     final appearance = bootstrap.appearance;
-    final sections = bootstrap.page.sections;
+    final linked = clientPageIsLinked(bootstrap);
+    final sections = linked || _catalog.isEmpty
+        ? bootstrap.page.sections
+        : buildClientFallbackSections(
+            target: TongdonPageTarget.parse(_requestedPageSlug),
+            catalog: _catalog,
+            continueWatching: _continueWatching,
+            platformLabel: 'mobile',
+          );
     return [
       if (appearance.theme.bannerText.isNotEmpty)
         Container(
@@ -864,85 +1165,49 @@ class _MobileShellState extends ConsumerState<_MobileShell>
           ),
         );
       }
+      if (_selectedTitle != null) {
+        return MobileTitleDetailView(
+          title: _selectedTitle!,
+          extras: _selectedTitleExtras,
+          playbackController: _playbackController,
+          loading: _loadingFlow,
+          resumeRecord: _selectedTitleResume,
+          errorMessage: _flowError,
+          interruptionMessage: _interruptionMessage,
+          isSavedInPlaylist:
+              _savedPlaylistSlugs.contains(_selectedTitle!.slug),
+          onBack: () => setState(() {
+            _selectedTitle = null;
+            _selectedTitleExtras = TongdonTitleExtras.empty;
+            _selectedTitleResume = null;
+          }),
+          onWatch: () => unawaited(_startPlayback(_selectedTitle!)),
+          onResumeInterrupted: () => unawaited(_resumeInterruptedPlayback()),
+          onAddToPlaylist: () => unawaited(
+            _quickAddToPlaylist(
+              TitleSummaryDto(
+                id: _selectedTitle!.id,
+                slug: _selectedTitle!.slug,
+                type: _selectedTitle!.type,
+                title: _selectedTitle!.title,
+                maturityRating: _selectedTitle!.maturityRating,
+                synopsis: _selectedTitle!.synopsis,
+              ),
+            ),
+          ),
+        );
+      }
+      if (_requestedPageSlug == 'live-tv' &&
+          !clientPageIsLinked(_experienceBootstrap)) {
+        return MobileLiveTvView(
+          channels: _liveTvChannels,
+          loading: _liveTvLoading,
+          onRefresh: () => unawaited(_loadLiveTvSchedule()),
+        );
+      }
       return ListView(
         children: [
-          if (_selectedTitle != null) ...[
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: TongdonDesignTokens.space2,
-              runSpacing: TongdonDesignTokens.space2,
-              children: [
-                Semantics(
-                  button: true,
-                  label: 'Back to Browse',
-                  child: TextButton(
-                    onPressed: () => setState(() => _selectedTitle = null),
-                    child: const Text('Back to Browse'),
-                  ),
-                ),
-                Text(
-                    '${_selectedTitle!.type} · ${_selectedTitle!.maturityRating}'),
-              ],
-            ),
-            const SizedBox(height: TongdonDesignTokens.space2),
-            Text(_selectedTitle!.title,
-                style: Theme.of(context).textTheme.headlineSmall),
-            if (_selectedTitle!.synopsis != null) ...[
-              const SizedBox(height: TongdonDesignTokens.space2),
-              Text(_selectedTitle!.synopsis!),
-            ],
-            const SizedBox(height: TongdonDesignTokens.space3),
-            Semantics(
-              button: true,
-              label: 'Watch ${_selectedTitle!.title}',
-              excludeSemantics: true,
-              child: TongdonButton(
-                key: const Key('mobile-watch-now'),
-                label: 'Watch Now',
-                loading: _loadingFlow,
-                onPressed: () => unawaited(_startPlayback(_selectedTitle!)),
-              ),
-            ),
-            if (_flowError != null) ...[
-              const SizedBox(height: TongdonDesignTokens.space2),
-              TongdonStateBanner(message: _flowError!, isError: true),
-            ],
-            const SizedBox(height: TongdonDesignTokens.space3),
-            if (_interruptionMessage != null) ...[
-              TongdonStateBanner(
-                key: const Key('mobile-interruption-banner'),
-                message: _interruptionMessage!,
-              ),
-              const SizedBox(height: TongdonDesignTokens.space2),
-              Semantics(
-                button: true,
-                label: 'Resume interrupted playback',
-                child: TongdonButton(
-                  key: const Key('mobile-resume-interrupted'),
-                  label: 'Resume Playback',
-                  onPressed: () => unawaited(_resumeInterruptedPlayback()),
-                ),
-              ),
-              const SizedBox(height: TongdonDesignTokens.space3),
-            ],
-            if (_playbackController.value.sessionId != null) ...[
-              Semantics(
-                container: true,
-                label: 'Video player for ${_selectedTitle!.title}',
-                child: TongdonVideoPlayer(controller: _playbackController),
-              ),
-              const SizedBox(height: TongdonDesignTokens.space2),
-              Semantics(
-                button: true,
-                label: 'Stop Playback',
-                child: TongdonButton(
-                  label: 'Stop Playback',
-                  onPressed: () => unawaited(_playbackController.stop()),
-                ),
-              ),
-            ],
-          ] else if (_experienceBootstrap
+          if (_experienceBootstrap
               case final ExperienceBootstrapDto bootstrap)
             ..._buildExperiencePageContent(context, bootstrap)
           else if (_flowError != null) ...[
@@ -958,6 +1223,18 @@ class _MobileShellState extends ConsumerState<_MobileShell>
           ] else
             const Center(child: Text('Select Browse to load a page.')),
         ],
+      );
+    }
+
+    if (_tabIndex == 4) {
+      return MobilePlaylistsView(
+        playlists: _playlists,
+        onCreate: _createPlaylist,
+        onToggleFavorite: _togglePlaylistFavorite,
+        onDelete: _deletePlaylist,
+        onRemoveItem: _removePlaylistItem,
+        onClearItems: _clearPlaylistItems,
+        onPlayTitle: (title) => unawaited(_openTitle(title.slug)),
       );
     }
 
