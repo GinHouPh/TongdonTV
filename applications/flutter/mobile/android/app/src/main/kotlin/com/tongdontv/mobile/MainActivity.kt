@@ -1,4 +1,4 @@
-package com.tongdontv.tongdon_mobile
+package com.tongdontv.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 
