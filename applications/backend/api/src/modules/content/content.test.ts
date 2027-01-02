@@ -1524,4 +1524,153 @@ describe("content & media CMS module (WF-001, DR-002)", () => {
 
     await app.close();
   });
+
+  it("exports pure experience layouts (stripping content bindings) and imports them in merge/replace modes", async () => {
+    const setupApp = async () => {
+      const keys = generateEphemeralEd25519Keys();
+      const editorUserId = "11111111-1111-4111-8111-111111111111";
+      const repo = createInMemoryContentRepository({
+        rolesByUserId: new Map([[editorUserId, ["content_editor", "reviewer_publisher"]]]),
+      });
+      const app = await buildApp({
+        config: loadConfig({
+          NODE_ENV: "test",
+          PORT: "4000",
+          DATABASE_URL: "postgresql://tongdontv:tongdontv_dev@localhost:15432/tongdontv",
+          REDIS_URL: "redis://localhost:16379",
+          LOG_LEVEL: "silent",
+        }),
+        postgresCheck: async () => true,
+        redisCheck: async () => true,
+        modulesDir: "__nonexistent_modules_dir__",
+        extraModules: [createContentModule({ repository: repo, jwtPublicKeyPem: keys.publicKeyPem })],
+      });
+      const adminToken = signAccessToken(
+        {
+          sub: editorUserId,
+          tenantId: "00000000-0000-0000-0000-000000000001",
+          roles: ["content_editor", "reviewer_publisher"],
+          mfaVerified: true,
+        },
+        { privateKeyPem: keys.privateKeyPem },
+      );
+      return { app, adminToken };
+    };
+
+    const { app, adminToken } = await setupApp();
+
+    // Save a page with content bindings + a navigation/header config
+    const savePageRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience",
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        platform: "web",
+        pageSlug: "movies",
+        publish: true,
+        layoutJson: {
+          pageMeta: { pageName: "Movies", description: "Feature films" },
+          hero: { headline: "Hero", titleId: "00000000-0000-4000-8000-000000000111" },
+          sections: [
+            {
+              id: "sec-hero",
+              type: "main_banner",
+              title: "Spotlight",
+              collectionId: "00000000-0000-4000-8000-000000000222",
+              titleIds: ["00000000-0000-4000-8000-000000000333"],
+              headline: "Big Premiere",
+            },
+          ],
+          rails: [],
+        },
+      },
+    });
+    expect(savePageRes.statusCode).toBe(200);
+
+    const saveNavRes = await app.inject({
+      method: "PUT",
+      url: "/api/v1/admin/experience/navigation",
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        platform: "web",
+        publish: true,
+        items: [
+          {
+            id: "nav-movies",
+            label: "Movies",
+            targetPageSlug: "movies",
+            sortOrder: 1,
+            isActive: true,
+            platforms: ["web"],
+          },
+        ],
+        header: {
+          logoShape: "rectangle",
+          logoText: "TongdonTV",
+          styleVariant: "sticky",
+          actions: [{ id: "act-search", kind: "search", label: "Search", enabled: true }],
+        },
+      },
+    });
+    expect(saveNavRes.statusCode).toBe(200);
+
+    // Export all experience layouts
+    const exportRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/export",
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(exportRes.statusCode).toBe(200);
+    const bundle = exportRes.json() as {
+      format: string;
+      version: number;
+      pages: Array<{ pageSlug: string; platform: string; layoutJson: Record<string, unknown> }>;
+      navigation: Array<{ platform: string; items: unknown[]; header?: Record<string, unknown> }>;
+    };
+    expect(bundle.format).toBe("tongdontv.experience.layout");
+    expect(bundle.version).toBe(1);
+    const exportedMovies = bundle.pages.find((p) => p.pageSlug === "movies" && p.platform === "web");
+    expect(exportedMovies).toBeDefined();
+    const exportedSections = exportedMovies!.layoutJson.sections as Array<Record<string, unknown>>;
+    expect(exportedSections[0]!.headline).toBe("Big Premiere");
+    expect(exportedSections[0]!.collectionId).toBeNull();
+    expect(exportedSections[0]!.titleIds).toEqual([]);
+    expect((exportedMovies!.layoutJson.hero as Record<string, unknown>).titleId).toBeUndefined();
+    expect(bundle.navigation.some((n) => n.platform === "web")).toBe(true);
+
+    // Import into a fresh context in replace mode
+    const { app: targetApp, adminToken: targetToken } = await setupApp();
+    const importRes = await targetApp.inject({
+      method: "POST",
+      url: "/api/v1/admin/experience/import",
+      headers: { authorization: `Bearer ${targetToken}` },
+      payload: {
+        bundle,
+        mode: "replace",
+      },
+    });
+    expect(importRes.statusCode).toBe(200);
+    expect(importRes.json().importedPages).toBe(bundle.pages.length);
+    expect(importRes.json().importedNavigation).toBe(bundle.navigation.length);
+
+    const verifyPage = await targetApp.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience?platform=web&pageSlug=movies",
+      headers: { authorization: `Bearer ${targetToken}` },
+    });
+    expect(verifyPage.statusCode).toBe(200);
+    expect(verifyPage.json().sections[0].headline).toBe("Big Premiere");
+
+    const verifyNav = await targetApp.inject({
+      method: "GET",
+      url: "/api/v1/admin/experience/navigation?platform=web",
+      headers: { authorization: `Bearer ${targetToken}` },
+    });
+    expect(verifyNav.statusCode).toBe(200);
+    expect(verifyNav.json().items).toHaveLength(1);
+    expect(verifyNav.json().header.logoText).toBe("TongdonTV");
+
+    await app.close();
+    await targetApp.close();
+  });
 });

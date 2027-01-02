@@ -16,6 +16,8 @@ import {
   CatalogQuerySchema,
   CollectionWriteSchema,
   ExperienceAppearanceUpdateSchema,
+  ExperienceLayoutExportQuerySchema,
+  ExperienceLayoutImportSchema,
   ExperienceNavigationUpdateSchema,
   ExperiencePageCreateSchema,
   ExperiencePageDeleteQuerySchema,
@@ -460,6 +462,31 @@ export class ContentController {
       platform: body.platform,
       items: body.items,
       header: body.header,
+      publish: body.publish,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminExportExperienceLayouts = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const query = parseWithSchema(ExperienceLayoutExportQuerySchema, request.query ?? {});
+    const res = await this.getService().adminExportExperienceLayouts({
+      claims,
+      platform: query.platform,
+      pageSlug: query.pageSlug,
+      correlationId: request.id,
+    });
+    return reply.status(200).send(res);
+  };
+
+  adminImportExperienceLayouts = async (request: FastifyRequest, reply: FastifyReply) => {
+    const claims = this.authenticate(request);
+    const body = parseWithSchema(ExperienceLayoutImportSchema, request.body);
+    const res = await this.getService().adminImportExperienceLayouts({
+      claims,
+      bundle: body.bundle,
+      mode: body.mode,
       publish: body.publish,
       correlationId: request.id,
     });

@@ -152,6 +152,8 @@ describe("CR-059: Media Manager Phase 1 — Movies v5 Core Suite", () => {
       </AdminProviders>,
     );
 
+    const table = await screen.findByTestId("mm-catalog-table", {}, { timeout: 3000 });
+    fireEvent.click(within(table).getByText("Inception"));
     const inspector = await screen.findByTestId("mm-inspector", {}, { timeout: 3000 });
 
     // 1. Click Poster to open Lightbox
@@ -171,7 +173,6 @@ describe("CR-059: Media Manager Phase 1 — Movies v5 Core Suite", () => {
     fireEvent.click(within(filterModal).getByRole("button", { name: "Apply Filter" }));
 
     // 4. Select row and open Bulk Edit modal
-    const table = await screen.findByTestId("mm-catalog-table");
     fireEvent.click(within(table).getByLabelText("Select Inception"));
     fireEvent.click(screen.getByRole("button", { name: /Bulk Edit \(1\)/i }));
     const bulkModal = await screen.findByTestId("bulk-edit-modal");

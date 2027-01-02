@@ -19,6 +19,7 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, MainCardSlider, MainHeroBanner, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import { ExperienceLayoutTransferControls } from "@/components/experience-layout-transfer";
 import {
   AdminIcon,
   ChevronDownIcon,
@@ -1317,7 +1318,7 @@ export default function ExperienceStudioPage(): JSX.Element {
                 {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
                 {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
 
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                   <Button
                     type="button"
                     variant="secondary"
@@ -1329,6 +1330,21 @@ export default function ExperienceStudioPage(): JSX.Element {
                   <Button type="submit" loading={busy}>
                     Save &amp; Publish Experience
                   </Button>
+                  <ExperienceLayoutTransferControls
+                    platform={platform}
+                    pageSlug={pageSlug}
+                    exportLabel="Export Page Layout"
+                    importLabel="Import Layouts"
+                    onImported={() => loadWorkspace({ explicitQuery: true })}
+                    onStatus={(msg) => {
+                      setErrorMessage(null);
+                      setStatusMessage(msg);
+                    }}
+                    onError={(msg) => {
+                      setStatusMessage(null);
+                      setErrorMessage(msg);
+                    }}
+                  />
                 </div>
               </form>
             </Card>

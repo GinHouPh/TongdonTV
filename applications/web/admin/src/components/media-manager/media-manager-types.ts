@@ -136,11 +136,11 @@ export function countActiveExtendedFilters(f: ExtendedMovieFilter): number {
   return count;
 }
 
-export function applyExtendedFilter(
-  items: readonly TitleSummaryDto[],
+export function applyExtendedFilter<T extends TitleSummaryDto>(
+  items: readonly T[],
   query: string,
   f: ExtendedMovieFilter,
-): TitleSummaryDto[] {
+): T[] {
   const q = query.trim().toLowerCase();
   const titleCounts = new Map<string, number>();
   if (f.duplicatesOnly) {

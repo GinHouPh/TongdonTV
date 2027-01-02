@@ -122,187 +122,22 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
     status: "live",
     capabilityRef: "CAP-003 · WF-001",
     summary: "Catalog hierarchy (movies, series, seasons, episodes, shorts, audio), collections, multi-kind assets, and WF-001 publishing.",
-    defaultHref: "/content",
+    defaultHref: "/content/media-manager",
     requiredRoles: ["super_admin", "content_editor", "reviewer_publisher"],
     level2: [
       {
-        id: "cnt-movies",
-        label: "Movies",
-        href: "/content",
+        id: "cnt-media-manager",
+        label: "Media Manager",
+        href: "/content/media-manager",
         status: "live",
         level3: [
-          {
-            id: "cnt-mov-list",
-            label: "Movies",
-            href: "/content",
-          },
-          {
-            id: "cnt-mov-create",
-            label: "Create Movie Draft",
-            href: "/content/new?library=movies",
-          },
-          {
-            id: "cnt-mov-collections",
-            label: "Collections",
-            href: "/content/collections?from=movies",
-          },
-          {
-            id: "cnt-mov-genres",
-            label: "Genres",
-            href: "/content/genres?from=movies",
-          },
-          {
-            id: "cnt-mov-tags",
-            label: "Tags",
-            href: "/content/tags?from=movies",
-          },
-        ],
-      },
-      {
-        id: "cnt-tv",
-        label: "TV Shows",
-        href: "/content/tv",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-tv-list",
-            label: "TV Shows",
-            href: "/content/tv",
-          },
-          {
-            id: "cnt-tv-seasons",
-            label: "Seasons",
-            href: "/content/tv/seasons",
-          },
-          {
-            id: "cnt-tv-episodes",
-            label: "Episodes",
-            href: "/content/tv/episodes",
-          },
-          {
-            id: "cnt-tv-hierarchy",
-            label: "Create Series, Seasons & Episodes",
-            href: "/content/new?library=tv",
-          },
-          {
-            id: "cnt-tv-collections",
-            label: "Collections",
-            href: "/content/collections?from=tv",
-          },
-          {
-            id: "cnt-tv-genres",
-            label: "Genres",
-            href: "/content/genres?from=tv",
-          },
-          {
-            id: "cnt-tv-tags",
-            label: "Tags",
-            href: "/content/tags?from=tv",
-          },
-        ],
-      },
-      {
-        id: "cnt-live",
-        label: "Live TV",
-        href: "/content/live",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-live-list",
-            label: "Live TV",
-            href: "/content/live",
-          },
-          {
-            id: "cnt-live-schedule",
-            label: "Schedule & EPG",
-            href: "/content/live/schedule",
-          },
-          {
-            id: "cnt-live-channels",
-            label: "Create Channel & Stream",
-            href: "/content/live/create",
-          },
-          {
-            id: "cnt-live-collections",
-            label: "Collections",
-            href: "/content/collections?from=live",
-          },
-          {
-            id: "cnt-live-genres",
-            label: "Genres",
-            href: "/content/genres?from=live",
-          },
-          {
-            id: "cnt-live-tags",
-            label: "Tags",
-            href: "/content/tags?from=live",
-          },
-        ],
-      },
-      {
-        id: "cnt-videos",
-        label: "Videos",
-        href: "/content/videos",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-vid-list",
-            label: "Videos",
-            href: "/content/videos",
-          },
-          {
-            id: "cnt-vid-create",
-            label: "Create Trailer & Audio",
-            href: "/content/new?library=videos",
-          },
-          {
-            id: "cnt-vid-collections",
-            label: "Collections",
-            href: "/content/collections?from=videos",
-          },
-          {
-            id: "cnt-vid-genres",
-            label: "Genres",
-            href: "/content/genres?from=videos",
-          },
-          {
-            id: "cnt-vid-tags",
-            label: "Tags",
-            href: "/content/tags?from=videos",
-          },
-        ],
-      },
-      {
-        id: "cnt-shorts",
-        label: "Shorts",
-        href: "/content/shorts",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-short-list",
-            label: "Shorts",
-            href: "/content/shorts",
-          },
-          {
-            id: "cnt-short-create",
-            label: "Create Short",
-            href: "/content/new?library=shorts",
-          },
-          {
-            id: "cnt-short-collections",
-            label: "Collections",
-            href: "/content/collections?from=shorts",
-          },
-          {
-            id: "cnt-short-genres",
-            label: "Genres",
-            href: "/content/genres?from=shorts",
-          },
-          {
-            id: "cnt-short-tags",
-            label: "Tags",
-            href: "/content/tags?from=shorts",
-          },
+          { id: "cnt-mm-movies", label: "Movies", href: "/content/media-manager?tab=movies" },
+          { id: "cnt-mm-tv", label: "TV Shows", href: "/content/media-manager?tab=tv" },
+          { id: "cnt-mm-sets", label: "Movie Sets", href: "/content/media-manager?tab=sets" },
+          { id: "cnt-mm-live", label: "Live TV & EPG", href: "/content/media-manager?tab=live" },
+          { id: "cnt-mm-videos", label: "Videos & Shorts", href: "/content/media-manager?tab=videos" },
+          { id: "cnt-mm-persons", label: "Persons", href: "/content/media-manager?tab=persons" },
+          { id: "cnt-mm-publishing", label: "Publishing", href: "/content/media-manager?tab=publishing" },
         ],
       },
       {
@@ -311,111 +146,12 @@ export const ADMIN_NAVIGATION_TREE: readonly Level1DockModule[] = [
         href: "/content/import-wizard",
         status: "live",
         level3: [
-          {
-            id: "cnt-imp-prep",
-            label: "Data Preparation",
-            href: "/content/import-prep",
-          },
-          {
-            id: "cnt-imp-movies",
-            label: "Import Movies",
-            href: "/content/import-wizard?library=movies",
-          },
-          {
-            id: "cnt-imp-tv",
-            label: "Import TV Shows",
-            href: "/content/import-wizard?library=tv",
-          },
-          {
-            id: "cnt-imp-live",
-            label: "Import Live TV",
-            href: "/content/import-wizard?library=live",
-          },
-          {
-            id: "cnt-imp-videos",
-            label: "Import Videos",
-            href: "/content/import-wizard?library=videos",
-          },
-          {
-            id: "cnt-imp-shorts",
-            label: "Import Shorts",
-            href: "/content/import-wizard?library=shorts",
-          },
-        ],
-      },
-      {
-        id: "cnt-person",
-        label: "Person",
-        href: "/content/persons",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-person-list",
-            label: "Person",
-            href: "/content/persons",
-          },
-          {
-            id: "cnt-person-categories",
-            label: "Category",
-            href: "/content/categories",
-          },
-          {
-            id: "cnt-person-tags",
-            label: "Tag",
-            href: "/content/tags?from=persons",
-          },
-        ],
-      },
-      // CR-036/CR-037/CR-043: Categories management stays under Person; Person
-      // has no Collections entry. Collections, Genres & Tags are managed from
-      // each library menu above (shared sets, scoped by ?from=<libraryId>)
-      // and assigned per item on the shared /content/[id] editor (assign-only
-      // pickers, copied from Person).
-      {
-        id: "cnt-media-manager",
-        label: "Media Manager",
-        href: "/content/media-manager",
-        status: "live",
-        level3: [
-          {
-            id: "cnt-mm-movies",
-            label: "Movies",
-            href: "/content/media-manager?tab=movies",
-          },
-          {
-            id: "cnt-mm-tv",
-            label: "TV Shows",
-            href: "/content/media-manager?tab=tv",
-          },
-          {
-            id: "cnt-mm-sets",
-            label: "Movie Sets",
-            href: "/content/media-manager?tab=sets",
-          },
-        ],
-      },
-      {
-        id: "cnt-publishing",
-        label: "Publishing Workflow",
-        href: "/content/publishing",
-        status: "live",
-        requiredRoles: ["content_editor", "reviewer_publisher", "super_admin"],
-        level3: [
-          {
-            id: "cnt-pub-review",
-            label: "Review Queue",
-            href: "/content/publishing/review",
-          },
-          {
-            id: "cnt-pub-approve",
-            label: "Approve & Schedule",
-            href: "/content/publishing/approve",
-          },
-          {
-            id: "cnt-pub-live",
-            label: "Published Catalog",
-            href: "/content/publishing/published",
-          },
+          { id: "cnt-imp-prep", label: "Data Preparation", href: "/content/import-prep" },
+          { id: "cnt-imp-movies", label: "Import Movies", href: "/content/import-wizard?library=movies" },
+          { id: "cnt-imp-tv", label: "Import TV Shows", href: "/content/import-wizard?library=tv" },
+          { id: "cnt-imp-live", label: "Import Live TV", href: "/content/import-wizard?library=live" },
+          { id: "cnt-imp-videos", label: "Import Videos", href: "/content/import-wizard?library=videos" },
+          { id: "cnt-imp-shorts", label: "Import Shorts", href: "/content/import-wizard?library=shorts" },
         ],
       },
     ],

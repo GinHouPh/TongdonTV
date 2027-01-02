@@ -9,10 +9,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+let currentSearch = "";
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
   usePathname: () => "/content/media-manager",
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(currentSearch),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -32,6 +34,7 @@ function signInContentEditor() {
 
 afterEach(() => {
   cleanup();
+  currentSearch = "";
   useAdminSessionStore.getState().clearSession();
   vi.restoreAllMocks();
 });
@@ -75,17 +78,18 @@ describe("CR-061: Media Manager Phase 3 — OTT Modules", () => {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     });
 
+    currentSearch = "tab=live";
     render(
       <AdminProviders>
         <MediaManagerPage />
       </AdminProviders>,
     );
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Live TV & EPG" }));
     const livePanel = await screen.findByTestId("mm-live-panel");
     const liveTable = within(livePanel).getByTestId("mm-live-table");
     expect(within(liveTable).getByText("News 24")).toBeInTheDocument();
 
+    fireEvent.click(within(liveTable).getByText("News 24"));
     fireEvent.click(within(livePanel).getByRole("button", { name: "+ Add Programme" }));
     fireEvent.click(within(livePanel).getByRole("button", { name: "Save EPG Schedule" }));
 
@@ -136,15 +140,17 @@ describe("CR-061: Media Manager Phase 3 — OTT Modules", () => {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     });
 
-    render(
+    currentSearch = "tab=persons";
+    const view = render(
       <AdminProviders>
         <MediaManagerPage />
       </AdminProviders>,
     );
 
     // Persons tab
-    fireEvent.click(await screen.findByRole("tab", { name: "Persons" }));
     const personsPanel = await screen.findByTestId("mm-persons-panel");
+    const personsTable = await within(personsPanel).findByTestId("mm-persons-table");
+    fireEvent.click(within(personsTable).getByText("Christopher Nolan"));
     const inspector = await within(personsPanel).findByTestId("mm-person-inspector");
     await within(inspector).findByDisplayValue("Christopher Nolan");
     fireEvent.click(within(inspector).getByRole("button", { name: "Save Person" }));
@@ -158,7 +164,12 @@ describe("CR-061: Media Manager Phase 3 — OTT Modules", () => {
     );
 
     // Publishing tab
-    fireEvent.click(screen.getByRole("tab", { name: "Publishing" }));
+    currentSearch = "tab=publishing";
+    view.rerender(
+      <AdminProviders>
+        <MediaManagerPage />
+      </AdminProviders>,
+    );
     const pubPanel = await screen.findByTestId("mm-publishing-panel");
     const pubTable = await within(pubPanel).findByTestId("mm-publishing-table");
     fireEvent.click(within(pubTable).getByLabelText("Select Dune"));

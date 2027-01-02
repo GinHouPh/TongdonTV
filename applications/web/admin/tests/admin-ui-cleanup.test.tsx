@@ -160,9 +160,6 @@ describe("CR-038 Admin UI cleanup", () => {
       }
     }
     const content = ADMIN_NAVIGATION_TREE.find((m) => m.id === "content")!;
-    const person = content.level2.find((i) => i.id === "cnt-person");
-    expect(person?.level3.some((l) => l.href === "/content/collections?from=persons")).toBe(false);
-    expect(person?.level3.some((l) => l.href === "/content/tags?from=persons")).toBe(true);
     const allHrefs = content.level2.flatMap((l2) => [l2.href, ...(l2.level3 ?? []).map((l3) => l3.href)]);
     expect(allHrefs).not.toContain("/content/assets");
     expect(allHrefs).toContain("/content/media-manager");

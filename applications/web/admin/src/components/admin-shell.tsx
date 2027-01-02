@@ -135,6 +135,10 @@ export function getLevel3Icon(item: Level3NavItem, fallback: AdminIconName): Adm
   if (id === "cnt-mm-movies") return "movies";
   if (id === "cnt-mm-tv") return "tv";
   if (id === "cnt-mm-sets") return "collections";
+  if (id === "cnt-mm-live") return "live";
+  if (id === "cnt-mm-videos") return "videos";
+  if (id === "cnt-mm-persons") return "persons";
+  if (id === "cnt-mm-publishing") return "publishing";
   if (id === "cnt-imp-movies") return "movies";
   if (id === "cnt-imp-tv") return "tv";
   if (id === "cnt-imp-live") return "live";
