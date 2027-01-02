@@ -286,9 +286,25 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                 </select>
               </label>
 
-              <span className={`admin-status-pill admin-status-pill--${navStatus === "published" ? "live" : "partial"}`}>
-                {navStatus.toUpperCase()} · v{navVersion}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <ExperienceLayoutTransferControls
+                  platform={platform}
+                  exportLabel="Export Header &amp; Menu"
+                  importLabel="Import Layouts"
+                  onImported={loadData}
+                  onStatus={(msg) => {
+                    setErrorMessage(null);
+                    setStatusMessage(msg);
+                  }}
+                  onError={(msg) => {
+                    setStatusMessage(null);
+                    setErrorMessage(msg);
+                  }}
+                />
+                <span className={`admin-status-pill admin-status-pill--${navStatus === "published" ? "live" : "partial"}`}>
+                  {navStatus.toUpperCase()} · v{navVersion}
+                </span>
+              </div>
             </div>
 
             <div
