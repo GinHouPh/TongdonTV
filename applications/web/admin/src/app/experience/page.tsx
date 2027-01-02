@@ -13,6 +13,7 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import { ExperienceLayoutTransferControls } from "@/components/experience-layout-transfer";
 import { createAdminApiClient } from "@/lib/api";
 import {
   CARD_STYLE_LABELS,
@@ -736,6 +737,20 @@ export default function ExperiencePagesDirectoryPage(): JSX.Element {
                   Hierarchy View
                 </Button>
               </div>
+
+              <ExperienceLayoutTransferControls
+                exportLabel="Export All Layouts"
+                importLabel="Import Layouts"
+                onImported={loadPages}
+                onStatus={(msg) => {
+                  setActionError(null);
+                  setStatusMessage(msg);
+                }}
+                onError={(msg) => {
+                  setStatusMessage(null);
+                  setActionError(msg);
+                }}
+              />
 
               <Button type="button" onClick={openCreateModal}>
                 + New Page

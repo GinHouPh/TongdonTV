@@ -2598,6 +2598,21 @@
 **Tests first:** Admin `NavIconPicker` + Desktop `desktopNavIconWidget` / `_explicitNavIcon` tests.
 **Verification target:** `@tongdontv/api` typecheck, `@tongdontv/admin` typecheck, and `applications/flutter/desktop` analyze + tests exit 0.
 **Done when:** All targeted checks pass and `TASK-141.md` evidence is recorded.
+
+### TASK-143: App Experience Layout Save, Export & Import (`CR-068`)
+**Slice:** S-011   **Lane:** admin-experience   **Complexity:** M
+**Governs:** CAP-003 · CAP-006 · US-004 · US-005
+**Objective:** Implement pure-layout Save, Export, and Import for all App Experiences (page builder & widget layouts + headers & navigation menus, stripping content bindings and excluding themes/appearance) across backend API (`GET /api/v1/admin/experience/export`, `POST /api/v1/admin/experience/import`), OpenAPI, React SDK, and Admin UI (`/experience`, `/experience/studio`, `/experience/pages`).
+**Depends on:** TASK-141
+**Required capabilities:** typescript, fastify, react, nextjs, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-068`), `contracts/api_contracts.md`
+**Scope boundary:**
+  - INCLUDED: `packages/shared/api_contracts/openapi.json`, `applications/backend/api/src/db/openapi.test.ts`, `applications/backend/api/src/modules/content/**`, `packages/react/shared_models/**`, `packages/react/api_client/**`, `applications/web/admin/**`, `.specs/state/completed/TASK-143.md`
+  - EXCLUDED: `applications/flutter/**`, `applications/web/frontend/**`
+**Tests first:** Backend unit tests for layout export/import (merge & replace modes, content-binding stripping), OpenAPI contract test, React API client test, Admin Vitest UI tests for Export/Import actions.
+**Verification target:** `pnpm --filter @tongdontv/api test && pnpm --filter @tongdontv/react-api-client test && pnpm --filter @tongdontv/web-admin test && pnpm --filter @tongdontv/api typecheck && pnpm --filter @tongdontv/web-admin typecheck` exit 0.
+**Done when:** All targeted tests, typecheck, and lint pass and `TASK-143.md` evidence is recorded.
 **Budget:** Active effort 1h   **Review required:** no   **Risk:** low
 
 ### TASK-133: Web Client Shell, Floating 3-Capsule Header, Experience Bootstrap, Section Map & Keyboard Shortcuts (`CR-058`)

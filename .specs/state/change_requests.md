@@ -1564,3 +1564,20 @@ Options: A (duplicate logic inside `applications/flutter/mobile/lib/src/`) | B (
 Recommended: B
 Decision: Human project owner approved Option 2 (shared package) on 2027-01-02.
 Outcome: In progress (`TASK-142`).
+
+## CR-068: App Experience Layout Save, Export & Import (`TASK-143`)
+Status: approved
+Class: scope
+Proposed by: builder/ag-20270102-133500   Date: 2027-01-02   Raised from: human request (Save, Import & Export App Experience layouts — page builder, widget builders, headers & menus — for cross-machine test runs)
+Change: Add `GET /api/v1/admin/experience/export` and `POST /api/v1/admin/experience/import` (in `applications/backend/api/src/modules/content/**`, `packages/shared/api_contracts/openapi.json`, `contracts/api_contracts.md`), add React DTOs & API client methods (`packages/react/shared_models/**`, `packages/react/api_client/**`), and add Save/Export/Import controls to `/experience`, `/experience/studio`, and `/experience/pages` (`applications/web/admin/**`). Bundle exports pure layout only (pages, widget sections, headers, and navigation menus) and strips content bindings (`titleIds`, `collectionId`, `parentTitleId`, `items`) and excludes visual appearance/themes/font-studio.
+Why: Allows operators to save, export, and import all App Experience page/widget layouts and header/menu structures across computers for test runs without recreating layouts or leaking machine-specific content UUIDs.
+Impact analysis:
+  Requirements/stories: CAP-003, CAP-006, US-004, US-005
+  Slices and tasks: Adds `TASK-143`
+  Contracts and ADRs: `contracts/api_contracts.md`, `packages/shared/api_contracts/openapi.json` (zero DB DDL changes)
+  Tests: OpenAPI contract test, backend unit tests for export/import & content-binding stripping, React API client tests, Admin Vitest UI tests
+  Effort / schedule / risk: ~3h, low risk
+Options: A (Backend bundle export/import + Admin UI) | B (Frontend-only multi-call export/import)
+Recommended: A
+Decision: Human project owner clarified pure-layout scope (page builder, widget builders, headers & menus; no themes or content); Option A applied.
+Outcome: Implementing `TASK-143` on `agent/ag-20270102-133500`.

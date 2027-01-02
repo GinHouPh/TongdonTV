@@ -12,6 +12,7 @@ import type {
 } from "@tongdontv/react-shared-models";
 import { Button, Card, Input, Skeleton, Toast } from "@tongdontv/react-design-system";
 import { AdminShell } from "@/components/admin-shell";
+import { ExperienceLayoutTransferControls } from "@/components/experience-layout-transfer";
 import { NavIconPicker } from "@/components/nav-icon-picker";
 import { createAdminApiClient } from "@/lib/api";
 import {
@@ -569,7 +570,7 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                 {errorMessage ? <Toast tone="danger" message={errorMessage} /> : null}
                 {statusMessage ? <Toast tone="success" message={statusMessage} /> : null}
 
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                   <Button
                     type="button"
                     variant="secondary"
@@ -585,6 +586,20 @@ export default function ExperiencePagesManagerPage(): JSX.Element {
                   >
                     Publish Navigation
                   </Button>
+                  <ExperienceLayoutTransferControls
+                    platform={platform}
+                    exportLabel="Export Header &amp; Menu"
+                    importLabel="Import Layouts"
+                    onImported={loadData}
+                    onStatus={(msg) => {
+                      setErrorMessage(null);
+                      setStatusMessage(msg);
+                    }}
+                    onError={(msg) => {
+                      setStatusMessage(null);
+                      setErrorMessage(msg);
+                    }}
+                  />
                 </div>
               </div>
             </Card>

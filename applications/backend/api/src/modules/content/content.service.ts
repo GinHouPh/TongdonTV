@@ -2482,6 +2482,195 @@ export class ContentService {
     };
   }
 
+  /** Strips content-specific bindings (titleIds, collectionId, parentTitleId, items) so exported/imported bundles carry pure layout only. */
+  private stripContentBindingsFromLayoutJson(layoutJson: Record<string, unknown>): Record<string, unknown> {
+    const cloned = JSON.parse(JSON.stringify(layoutJson)) as Record<string, unknown>;
+    if (cloned.hero && typeof cloned.hero === "object" && !Array.isArray(cloned.hero)) {
+      const heroObj = { ...(cloned.hero as Record<string, unknown>) };
+      delete heroObj.titleId;
+      cloned.hero = heroObj;
+    }
+    if (Array.isArray(cloned.rails)) {
+      cloned.rails = cloned.rails.map((rail) => {
+        if (!rail || typeof rail !== "object") return rail;
+        const r = { ...(rail as Record<string, unknown>) };
+        r.titleIds = [];
+        delete r.items;
+        return r;
+      });
+    }
+    if (Array.isArray(cloned.sections)) {
+      cloned.sections = cloned.sections.map((section) => {
+        if (!section || typeof section !== "object") return section;
+        const s = { ...(section as Record<string, unknown>) };
+        s.collectionId = null;
+        s.parentTitleId = null;
+        s.titleIds = [];
+        delete s.items;
+        if (Array.isArray(s.rows)) {
+          s.rows = s.rows.map((row) => {
+            if (!row || typeof row !== "object") return row;
+            const r = { ...(row as Record<string, unknown>) };
+            r.titleIds = [];
+            delete r.items;
+            return r;
+          });
+        }
+        return s;
+      });
+    }
+    return cloned;
+  }
+
+  async adminExportExperienceLayouts(input: {
+    claims: AccessTokenClaims;
+    platform?: string | undefined;
+    pageSlug?: string | undefined;
+    correlationId: string;
+  }) {
+    await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.export",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+
+    const pageRows = await this.repository.listExperiencePages(input.platform);
+    const filteredPages = input.pageSlug
+      ? pageRows.filter((p) => p.pageSlug === input.pageSlug)
+      : pageRows;
+
+    const navRows = input.pageSlug
+      ? []
+      : await this.repository.listExperienceNavigations(input.platform);
+
+    return {
+      format: "tongdontv.experience.layout" as const,
+      version: 1 as const,
+      exportedAt: new Date().toISOString(),
+      scope: {
+        ...(input.platform ? { platform: input.platform } : {}),
+        ...(input.pageSlug ? { pageSlug: input.pageSlug } : {}),
+      },
+      pages: filteredPages.map((p) => ({
+        pageSlug: p.pageSlug,
+        platform: p.platform,
+        status: p.status,
+        layoutJson: this.stripContentBindingsFromLayoutJson(p.layoutJson),
+      })),
+      navigation: navRows.map((n) => ({
+        platform: n.platform,
+        status: n.status,
+        items: n.items,
+        ...(n.header ? { header: n.header } : {}),
+      })),
+    };
+  }
+
+  async adminImportExperienceLayouts(input: {
+    claims: AccessTokenClaims;
+    bundle: {
+      format: "tongdontv.experience.layout";
+      version: 1;
+      scope?: { platform?: string | undefined; pageSlug?: string | undefined } | undefined;
+      pages: Array<{
+        pageSlug: string;
+        platform: string;
+        status: "draft" | "published";
+        layoutJson: Record<string, unknown>;
+      }>;
+      navigation: Array<{
+        platform: string;
+        status: "draft" | "published";
+        items: ExperienceNavItemRecord[];
+        header?: ExperienceHeaderConfigRecord | undefined;
+      }>;
+    };
+    mode: "merge" | "replace";
+    publish?: boolean | undefined;
+    correlationId: string;
+  }) {
+    const roles = await this.requireRole(input.claims, EXPERIENCE_ADMIN_ROLES, {
+      action: "cms.experience.import",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+    });
+
+    if (input.mode === "replace") {
+      const targetPlatform = input.bundle.scope?.platform;
+      const scopePlatform = targetPlatform && targetPlatform !== "all" ? targetPlatform : undefined;
+      if (input.bundle.scope?.pageSlug) {
+        await this.repository.deleteExperiencePage(input.bundle.scope.pageSlug, scopePlatform);
+      } else {
+        await this.repository.deleteExperienceConfigsByPlatform(scopePlatform);
+        if (input.bundle.navigation.length > 0) {
+          await this.repository.deleteExperienceNavigationsByPlatform(scopePlatform);
+        }
+      }
+    }
+
+    let importedPages = 0;
+    let skippedPages = 0;
+    for (const page of input.bundle.pages) {
+      const sanitizedSlug = page.pageSlug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80);
+      if (!sanitizedSlug) {
+        skippedPages += 1;
+        continue;
+      }
+      const cleanLayout = this.stripContentBindingsFromLayoutJson(page.layoutJson);
+      const shouldPublish = input.publish ?? page.status === "published";
+      await this.repository.saveExperienceConfig({
+        platform: page.platform,
+        pageSlug: sanitizedSlug,
+        layoutJson: cleanLayout,
+        publish: shouldPublish,
+      });
+      importedPages += 1;
+    }
+
+    let importedNavigation = 0;
+    for (const nav of input.bundle.navigation) {
+      const shouldPublish = input.publish ?? nav.status === "published";
+      await this.repository.saveExperienceNavigation({
+        platform: nav.platform,
+        items: nav.items,
+        ...(nav.header ? { header: nav.header } : {}),
+        publish: shouldPublish,
+      });
+      importedNavigation += 1;
+    }
+
+    await this.repository.insertAuditEvent({
+      actorUserId: input.claims.sub,
+      actorRole: roles[0] ?? "content_editor",
+      action: "cms.experience.import",
+      targetType: "experience_config",
+      targetId: null,
+      correlationId: input.correlationId,
+      outcome: "success",
+      metadataRedacted: redactAuditMetadata({
+        mode: input.mode,
+        importedPages,
+        importedNavigation,
+        skippedPages,
+      }),
+    });
+
+    return {
+      mode: input.mode,
+      importedPages,
+      importedNavigation,
+      skippedPages,
+      importedAt: new Date().toISOString(),
+    };
+  }
+
   async adminGetExperienceAppearance(input: {
     claims: AccessTokenClaims;
     platform: string;

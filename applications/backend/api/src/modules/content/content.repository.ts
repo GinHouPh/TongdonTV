@@ -417,6 +417,9 @@ export interface ContentRepository {
     platform: string,
     includeDrafts: boolean,
   ): Promise<ExperienceNavigationRecord | null>;
+  listExperienceNavigations(platform?: string): Promise<ExperienceNavigationRecord[]>;
+  deleteExperienceConfigsByPlatform(platform?: string): Promise<number>;
+  deleteExperienceNavigationsByPlatform(platform?: string): Promise<number>;
   saveExperienceNavigation(input: {
     platform: string;
     items: ExperienceNavItemRecord[];
@@ -1116,6 +1119,46 @@ export class InMemoryContentRepository implements ContentRepository {
       return b.createdAt.getTime() - a.createdAt.getTime();
     });
     return candidates[0] ?? null;
+  }
+
+  async listExperienceNavigations(platform?: string): Promise<ExperienceNavigationRecord[]> {
+    const latest = new Map<string, ExperienceNavigationRecord>();
+    for (const n of this.experienceNavigations) {
+      if (platform && n.platform !== platform && n.platform !== "all") continue;
+      const prev = latest.get(n.platform);
+      if (
+        !prev ||
+        n.version > prev.version ||
+        (n.version === prev.version && n.createdAt.getTime() > prev.createdAt.getTime())
+      ) {
+        latest.set(n.platform, n);
+      }
+    }
+    return Array.from(latest.values()).sort((a, b) => a.platform.localeCompare(b.platform));
+  }
+
+  async deleteExperienceConfigsByPlatform(platform?: string): Promise<number> {
+    let deleted = 0;
+    for (let i = this.experiences.length - 1; i >= 0; i -= 1) {
+      const e = this.experiences[i]!;
+      if (!platform || e.platform === platform) {
+        this.experiences.splice(i, 1);
+        deleted += 1;
+      }
+    }
+    return deleted;
+  }
+
+  async deleteExperienceNavigationsByPlatform(platform?: string): Promise<number> {
+    let deleted = 0;
+    for (let i = this.experienceNavigations.length - 1; i >= 0; i -= 1) {
+      const n = this.experienceNavigations[i]!;
+      if (!platform || n.platform === platform) {
+        this.experienceNavigations.splice(i, 1);
+        deleted += 1;
+      }
+    }
+    return deleted;
   }
 
   async saveExperienceNavigation(input: {
@@ -2357,6 +2400,76 @@ export function createPostgresContentRepository(pool: Pool): ContentRepository {
         publishedAt: row.published_at,
         createdAt: row.created_at,
       };
+    },
+
+    async listExperienceNavigations(platform) {
+      const res = platform
+        ? await pool.query<{
+            id: string;
+            platform: string;
+            items_json: ExperienceNavItemRecord[];
+            header_json: Record<string, unknown>;
+            status: "draft" | "published";
+            version: number;
+            published_at: Date | null;
+            created_at: Date;
+          }>(
+            `
+            SELECT DISTINCT ON (platform)
+              id, platform, items_json, header_json, status, version, published_at, created_at
+            FROM experience_navigation
+            WHERE platform = $1 OR platform = 'all'
+            ORDER BY platform ASC, version DESC, created_at DESC
+            `,
+            [platform],
+          )
+        : await pool.query<{
+            id: string;
+            platform: string;
+            items_json: ExperienceNavItemRecord[];
+            header_json: Record<string, unknown>;
+            status: "draft" | "published";
+            version: number;
+            published_at: Date | null;
+            created_at: Date;
+          }>(
+            `
+            SELECT DISTINCT ON (platform)
+              id, platform, items_json, header_json, status, version, published_at, created_at
+            FROM experience_navigation
+            ORDER BY platform ASC, version DESC, created_at DESC
+            `,
+          );
+      return res.rows.map((row) => {
+        const header =
+          row.header_json && typeof row.header_json === "object" && "logoShape" in row.header_json
+            ? (row.header_json as unknown as ExperienceHeaderConfigRecord)
+            : undefined;
+        return {
+          id: row.id,
+          platform: row.platform,
+          items: Array.isArray(row.items_json) ? row.items_json : [],
+          ...(header ? { header } : {}),
+          status: row.status,
+          version: row.version,
+          publishedAt: row.published_at,
+          createdAt: row.created_at,
+        };
+      });
+    },
+
+    async deleteExperienceConfigsByPlatform(platform) {
+      const res = platform
+        ? await pool.query(`DELETE FROM experience_configs WHERE platform = $1`, [platform])
+        : await pool.query(`DELETE FROM experience_configs`);
+      return res.rowCount ?? 0;
+    },
+
+    async deleteExperienceNavigationsByPlatform(platform) {
+      const res = platform
+        ? await pool.query(`DELETE FROM experience_navigation WHERE platform = $1`, [platform])
+        : await pool.query(`DELETE FROM experience_navigation`);
+      return res.rowCount ?? 0;
     },
 
     async saveExperienceNavigation(input) {
