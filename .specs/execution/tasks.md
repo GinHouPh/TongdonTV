@@ -2718,3 +2718,21 @@
 **Verification target:** `pnpm --filter @tongdontv/web-consumer test && pnpm --filter @tongdontv/web-consumer typecheck && pnpm --filter @tongdontv/web-consumer lint && pnpm --filter @tongdontv/web-consumer build && pnpm --filter @tongdontv/web-consumer test:e2e` exit 0.
 **Done when:** All unit tests, typecheck, lint, Next.js build, and Playwright E2E pass and `TASK-139.md` evidence is recorded.
 **Budget:** Active effort 1.5h   **Review required:** no   **Risk:** low
+
+### TASK-142: Extract Shared Flutter Client Core Package (`tongdon_client_core`) & Wire Mobile Headless Architecture (`CR-067`)
+**Slice:** S-012   **Lane:** flutter-core   **Complexity:** L
+**Governs:** CAP-001 · CAP-002 · CAP-004 · CAP-005 · CAP-006
+**Objective:** Extract platform-agnostic Flutter client logic (artwork hydration & scope, catalog source, title extras/hierarchy, experience target parsing & nav/fallback resolution, resume store, playlist models/store/scope) from `applications/flutter/desktop` into `packages/flutter/client_core` (`tongdon_client_core`). Keep Desktop working via backward-compatible shims and wire `applications/flutter/mobile` onto the same architecture without redesigning Mobile UI.
+**Depends on:** TASK-075, TASK-077
+**Required capabilities:** flutter, dart, mobile, desktop, testing
+**Execution mode:** ai_executable
+**Spec refs:** `state/change_requests.md` (`CR-067`), `implementation/coding_standards.md`, `implementation/testing_strategy.md`
+**Context pack:** `applications/flutter/desktop/lib/src/desktop_{artwork,catalog,title_extras,experience,hardening,playlists,playlist_scope,app}.dart`, `applications/flutter/mobile/lib/src/{mobile_app,experience_renderer}.dart`
+**Scope boundary:**
+  - INCLUDED: `packages/flutter/client_core/**`, `applications/flutter/desktop/**`, `applications/flutter/mobile/**`, `.specs/state/completed/TASK-142.md`
+  - EXCLUDED: `applications/backend/**`, `applications/web/**`, `packages/shared/**`, `packages/react/**`
+**Tests first:** Unit/widget tests in `packages/flutter/client_core/test/` covering target parsing, nav filtering, fallback sections, artwork/extras parsing, resume store, and playlist store/scope.
+**Verification target:** `dart analyze --fatal-infos && flutter test` pass in `packages/flutter/client_core`, `applications/flutter/desktop`, and `applications/flutter/mobile`.
+**Done when:** All three Flutter packages/apps analyze cleanly with zero infos and pass all tests, and `.specs/state/completed/TASK-142.md` evidence is written.
+**Budget:** Active effort 3h · max_iterations: 3
+**Review required:** no   **Risk:** medium

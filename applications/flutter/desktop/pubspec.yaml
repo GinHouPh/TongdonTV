@@ -12,6 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.6.1
+  tongdon_client_core:
+    path: ../../../packages/flutter/client_core
   tongdon_design_system:
     path: ../../../packages/flutter/design_system
   tongdon_networking:
