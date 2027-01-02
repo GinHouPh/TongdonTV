@@ -225,6 +225,47 @@ export const ExperienceNavigationUpdateSchema = z
   })
   .strict();
 
+export const ExperienceLayoutExportQuerySchema = z.object({
+  platform: ExperiencePlatformSchema.optional(),
+  pageSlug: ExperiencePageSlugSchema.optional(),
+});
+
+export const ExperienceLayoutBundlePageSchema = z.object({
+  pageSlug: ExperiencePageSlugSchema,
+  platform: ExperiencePlatformSchema,
+  status: z.enum(["draft", "published"]).default("draft"),
+  layoutJson: z.record(z.string(), z.unknown()),
+});
+
+export const ExperienceLayoutBundleNavigationSchema = z.object({
+  platform: ExperiencePlatformSchema,
+  status: z.enum(["draft", "published"]).default("draft"),
+  items: z.array(ExperienceNavItemSchema),
+  header: ExperienceHeaderConfigSchema.optional(),
+});
+
+export const ExperienceLayoutBundleSchema = z.object({
+  format: z.literal("tongdontv.experience.layout"),
+  version: z.literal(1),
+  exportedAt: z.string().optional(),
+  scope: z
+    .object({
+      platform: ExperiencePlatformSchema.optional(),
+      pageSlug: ExperiencePageSlugSchema.optional(),
+    })
+    .optional(),
+  pages: z.array(ExperienceLayoutBundlePageSchema).max(200),
+  navigation: z.array(ExperienceLayoutBundleNavigationSchema).max(20),
+});
+
+export const ExperienceLayoutImportSchema = z
+  .object({
+    bundle: ExperienceLayoutBundleSchema,
+    mode: z.enum(["merge", "replace"]).default("merge"),
+    publish: z.boolean().optional(),
+  })
+  .strict();
+
 export const ExperienceThemePresetSchema = z
   .object({
     presetName: z.string().min(1).max(80),

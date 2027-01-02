@@ -420,6 +420,40 @@ export interface ExperienceNavigationEnvelopeDto {
   header?: ExperienceHeaderConfigDto;
 }
 
+export interface ExperienceLayoutBundlePageDto {
+  pageSlug: string;
+  platform: ExperiencePlatform;
+  status: "draft" | "published";
+  layoutJson: Record<string, unknown>;
+}
+
+export interface ExperienceLayoutBundleNavigationDto {
+  platform: ExperiencePlatform;
+  status: "draft" | "published";
+  items: ExperienceNavItemDto[];
+  header?: ExperienceHeaderConfigDto;
+}
+
+export interface ExperienceLayoutBundleDto {
+  format: "tongdontv.experience.layout";
+  version: 1;
+  exportedAt: string;
+  scope?: {
+    platform?: ExperiencePlatform;
+    pageSlug?: string;
+  };
+  pages: ExperienceLayoutBundlePageDto[];
+  navigation: ExperienceLayoutBundleNavigationDto[];
+}
+
+export interface ExperienceLayoutImportResultDto {
+  mode: "merge" | "replace";
+  importedPages: number;
+  importedNavigation: number;
+  skippedPages: number;
+  importedAt: string;
+}
+
 export interface ExperienceThemePresetDto {
   presetName: string;
   accentColor: string;

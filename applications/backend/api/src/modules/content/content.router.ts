@@ -105,6 +105,8 @@ export function createContentRouter(options: ContentRouterOptions = {}): Fastify
     app.post("/admin/experience/rollback", controller.adminRollbackExperience);
     app.get("/admin/experience/navigation", controller.adminGetExperienceNavigation);
     app.put("/admin/experience/navigation", controller.adminUpdateExperienceNavigation);
+    app.get("/admin/experience/export", controller.adminExportExperienceLayouts);
+    app.post("/admin/experience/import", controller.adminImportExperienceLayouts);
     app.get("/admin/experience/appearance", controller.adminGetExperienceAppearance);
     app.put("/admin/experience/appearance", controller.adminUpdateExperienceAppearance);
     app.get("/admin/collections", controller.adminListCollections);

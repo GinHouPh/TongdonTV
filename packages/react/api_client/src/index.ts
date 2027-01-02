@@ -24,6 +24,8 @@ import type {
   ExperienceBootstrapDto,
   ExperienceFooterConfigDto,
   ExperienceHeaderConfigDto,
+  ExperienceLayoutBundleDto,
+  ExperienceLayoutImportResultDto,
   ExperienceNavItemDto,
   ExperienceNavigationEnvelopeDto,
   ExperiencePageSummaryDto,
@@ -858,6 +860,28 @@ export class TongdonApiClient {
     publish?: boolean;
   }): Promise<ExperienceNavigationEnvelopeDto> {
     return this.request("PUT", "/api/v1/admin/experience/navigation", { body: input });
+  }
+
+  adminExportExperienceLayouts(params?: {
+    platform?: ExperiencePlatform;
+    pageSlug?: string;
+  }): Promise<ExperienceLayoutBundleDto> {
+    const query: Record<string, string> = {};
+    if (params?.platform) query.platform = params.platform;
+    if (params?.pageSlug) query.pageSlug = params.pageSlug;
+    return this.request(
+      "GET",
+      "/api/v1/admin/experience/export",
+      Object.keys(query).length > 0 ? { query } : undefined,
+    );
+  }
+
+  adminImportExperienceLayouts(input: {
+    bundle: ExperienceLayoutBundleDto;
+    mode?: "merge" | "replace";
+    publish?: boolean;
+  }): Promise<ExperienceLayoutImportResultDto> {
+    return this.request("POST", "/api/v1/admin/experience/import", { body: input });
   }
 
   adminGetExperienceAppearance(

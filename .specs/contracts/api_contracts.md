@@ -119,6 +119,8 @@ updated: 2026-12-12
 | `GET /api/v1/admin/experience/history` | `content_editor` / `super_admin` | `?platform=&pageSlug=` | `200`: `{ data: ExperienceVersionSummary[] }` (`CR-017`) |
 | `POST /api/v1/admin/experience/rollback` | `content_editor` / `super_admin` (`DR-004`) | `{ versionId }` | `200`: `{ id, pageSlug, platform, version, status, hero, sections, rails }` (`CR-017`) |
 | `GET/PUT /api/v1/admin/experience/navigation` | `content_editor` / `super_admin` (`DR-004`) | `?platform=` / `{ platform, items, header?, publish? }` | `200`: `{ id, platform, status, version, items, header }` (`CR-017`, `CR-018`) |
+| `GET /api/v1/admin/experience/export` | `content_editor` / `super_admin` | `?platform=&pageSlug=` | `200`: `{ format: "tongdontv.experience.layout", version: 1, exportedAt, scope, pages, navigation }` (pure layout, content bindings stripped) (`CR-068`) |
+| `POST /api/v1/admin/experience/import` | `content_editor` / `super_admin` (`DR-004`) | `{ bundle, mode?: "merge" \| "replace", publish?: boolean }` | `200`: `{ mode, importedPages, importedNavigation, skippedPages, importedAt }` (`CR-068`) |
 | `GET/PUT /api/v1/admin/experience/appearance` | `content_editor` / `super_admin` (`DR-004`) | `?platform=` / `{ platform, theme, popups, footer?, publish? }` | `200`: `{ id, platform, status, version, theme, popups, footer }` (`CR-017`, `CR-018`) |
 | `GET /api/v1/admin/analytics/streaming` | `content_editor` / `reviewer_publisher` / `super_admin` | `?range=7d\|30d\|90d` | `200`: `{ range, activeSessions, totalSessions, completedWatches, averagePositionSeconds, sessionsByPlatform, topTitles }` (`CR-007`) |
 

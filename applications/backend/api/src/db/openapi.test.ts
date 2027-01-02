@@ -53,6 +53,8 @@ const requiredOperations: Record<string, string[]> = {
   "/api/v1/admin/experience/history": ["get"],
   "/api/v1/admin/experience/rollback": ["post"],
   "/api/v1/admin/experience/navigation": ["get", "put"],
+  "/api/v1/admin/experience/export": ["get"],
+  "/api/v1/admin/experience/import": ["post"],
   "/api/v1/admin/experience/appearance": ["get", "put"],
   "/api/v1/admin/users": ["get"],
   "/api/v1/admin/admins": ["get", "post"],
