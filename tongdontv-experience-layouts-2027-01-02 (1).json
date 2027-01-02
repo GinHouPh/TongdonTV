@@ -1,0 +1,947 @@
+{
+  "format": "tongdontv.experience.layout",
+  "version": 1,
+  "exportedAt": "2027-01-02T08:40:40.825Z",
+  "scope": {},
+  "pages": [
+    {
+      "pageSlug": "anime",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Anime",
+          "description": "Collection of Cartoons and Animations"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-c274d5e6",
+            "type": "main_banner",
+            "title": "Anime",
+            "ctaHref": "/p/anime",
+            "ctaLabel": "Watch Now",
+            "headline": "Anime",
+            "titleIds": [],
+            "subheadline": "Collection of Cartoons and Animations",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "collections",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Collections",
+          "description": "Similar movies or Sequential movies collection"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-628966d7",
+            "type": "main_banner",
+            "title": "Collections",
+            "ctaHref": "/p/collections",
+            "ctaLabel": "Watch Now",
+            "headline": "Collections",
+            "titleIds": [],
+            "subheadline": "Similar movies or Sequential movies collection",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "disney",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Disney",
+          "description": "Disney Hotstar Contents"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-09a53fa5",
+            "type": "main_banner",
+            "title": "Disney",
+            "ctaHref": "/p/disney",
+            "ctaLabel": "Watch Now",
+            "headline": "Disney",
+            "titleIds": [],
+            "subheadline": "Disney Hotstar Contents",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "home",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": {},
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-000000000001",
+            "title": "Top 10 IMDB Movies",
+            "titleIds": []
+          }
+        ],
+        "pageMeta": {
+          "pageName": "Mix",
+          "description": "Primary multi-format OTT storefront combining movies, series & live picks."
+        },
+        "sections": [
+          {
+            "id": "sec-hero-cd17d9f3",
+            "type": "main_banner",
+            "title": "Mix",
+            "genres": [
+              "Action",
+              "Adventure",
+              "Science Fiction"
+            ],
+            "ctaHref": "/p/home",
+            "ctaLabel": "Watch Now",
+            "headline": "Mix",
+            "titleIds": [],
+            "subheadline": "Primary multi-format OTT storefront combining movies, series & live picks.",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my0sebfj-wkkq",
+            "type": "main_card_slider",
+            "title": "TOP 10 MOVIES",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "portrait",
+            "subheadline": "Included with your plan",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my0tpc1m-n0fl",
+            "type": "vertical_thumbnail_banner",
+            "title": "Upcoming Movies",
+            "ctaHref": "/browse",
+            "ctaLabel": "See More",
+            "headline": "Upcoming Features",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my0tpofa-8ach",
+            "type": "top_ten_slider",
+            "title": "Top 10 IMDB Movies",
+            "maxItems": 10,
+            "titleIds": [],
+            "cardStyle": "top_10_ranked",
+            "showRankNumbers": true,
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "home",
+      "platform": "web",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Mix",
+            "titleIds": []
+          }
+        ],
+        "pageMeta": {
+          "pageName": "Mix",
+          "description": "Primary multi-format OTT storefront combining movies, series & live picks."
+        },
+        "sections": [
+          {
+            "id": "sec-hero-cd17d9f3",
+            "type": "main_banner",
+            "title": "Mix",
+            "genres": [
+              "Action",
+              "Adventure",
+              "Science Fiction"
+            ],
+            "ctaHref": "/p/home",
+            "ctaLabel": "Watch Now",
+            "headline": "Mix",
+            "titleIds": [],
+            "subheadline": "Primary multi-format OTT storefront combining movies, series & live picks.",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "live-tv",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Live TV",
+          "description": "Live channels, scheduled premieres, and broadcast cards."
+        },
+        "sections": [
+          {
+            "id": "sec-hero-23424857",
+            "type": "main_banner",
+            "title": "Live TV",
+            "ctaHref": "/p/live-tv",
+            "ctaLabel": "Watch Now",
+            "headline": "Live TV",
+            "titleIds": [],
+            "subheadline": "Live channels, scheduled premieres, and broadcast cards.",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "movie-genres",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Movie Genres"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-7701c1d3",
+            "type": "main_banner",
+            "title": "Movie Genres",
+            "ctaHref": "/p/movie-genres",
+            "ctaLabel": "Watch Now",
+            "headline": "Movie Genres",
+            "titleIds": [],
+            "subheadline": "Curated streaming showcase",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "movies",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Movies",
+            "titleIds": []
+          }
+        ],
+        "sections": [
+          {
+            "id": "sec-my6foz5o-jdtd",
+            "type": "main_banner",
+            "title": "Featured Hero Banner",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "layoutVariant": "showcase",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "movies",
+      "platform": "desktop",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Movies",
+            "titleIds": []
+          }
+        ],
+        "sections": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "type": "collection_rail",
+            "title": "Movies",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "movies",
+      "platform": "web",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Movies",
+          "description": "Feature films showcase with Top 10 and genre rails."
+        },
+        "sections": [
+          {
+            "id": "sec-hero-100ddf59",
+            "type": "main_card_slider",
+            "title": "Movies",
+            "ctaHref": "/p/movies",
+            "ctaLabel": "Watch Now",
+            "headline": "Movies",
+            "titleIds": [],
+            "subheadline": "Feature films showcase with Top 10 and genre rails.",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "netflix",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Netflix",
+          "description": "Netflix Contents"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-588f6771",
+            "type": "main_banner",
+            "title": "Netflix",
+            "ctaHref": "/p/netflix",
+            "ctaLabel": "Watch Now",
+            "headline": "Netflix",
+            "titleIds": [],
+            "subheadline": "Netflix Contents",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "prime",
+      "platform": "all",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Prime",
+          "description": "Amazon Prime contents"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-f3062c87",
+            "type": "main_banner",
+            "title": "Prime",
+            "ctaHref": "/p/prime",
+            "ctaLabel": "Watch Now",
+            "headline": "Prime",
+            "titleIds": [],
+            "subheadline": "Amazon Prime contents",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "shorts",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Shorts",
+          "description": "Short Movies and Dramas"
+        },
+        "sections": []
+      }
+    },
+    {
+      "pageSlug": "tv-shows",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": {},
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Top 10 IMDB Movies",
+            "titleIds": []
+          }
+        ],
+        "sections": [
+          {
+            "id": "sec-my6f3zgb-il41",
+            "type": "main_banner",
+            "title": "Featured Hero Banner",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "layoutVariant": "showcase",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my83bg00-aao9",
+            "type": "tvshow_season",
+            "title": "Seasons & Episodes",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "tv-shows-genres",
+      "platform": "web",
+      "status": "draft",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Tv Shows Genres"
+        },
+        "sections": [
+          {
+            "id": "sec-hero-5fabdce6",
+            "type": "main_banner",
+            "title": "Tv Shows Genres",
+            "ctaHref": "/p/tv-shows-genres",
+            "ctaLabel": "Watch Now",
+            "headline": "Tv Shows Genres",
+            "titleIds": [],
+            "subheadline": "Curated streaming showcase",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "videos",
+      "platform": "all",
+      "status": "published",
+      "layoutJson": {
+        "hero": {},
+        "rails": [
+          {
+            "id": "11111111-1111-4111-8111-000000000001",
+            "title": "Top 10 IMDB Movies",
+            "titleIds": []
+          },
+          {
+            "id": "11111111-1111-4111-8111-000000000002",
+            "title": "Trending Movies",
+            "titleIds": []
+          },
+          {
+            "id": "11111111-1111-4111-8111-000000000003",
+            "title": "Catalog Grid",
+            "titleIds": []
+          }
+        ],
+        "sections": [
+          {
+            "id": "sec-my6sgn1e-gmuz",
+            "type": "simple_banner",
+            "title": "Promotional Banner",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my6slg0u-kan3",
+            "type": "continue_watching",
+            "title": "Continue Watching",
+            "maxItems": 12,
+            "cardStyle": "landscape_16_9",
+            "autoForSignedIn": true,
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-my6rz71s-kcju",
+            "type": "top_ten_slider",
+            "title": "Top 10 IMDB Movies",
+            "maxItems": 10,
+            "titleIds": [],
+            "cardStyle": "top_10_ranked",
+            "showRankNumbers": true,
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my6sha73-s9k8",
+            "type": "vertical_thumbnail_banner",
+            "title": "Vertical Thumbnail Spotlight",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my6shg5o-it6v",
+            "type": "main_card_slider",
+            "title": "Main Card Slider",
+            "ctaHref": "/browse",
+            "ctaLabel": "Watch Now",
+            "headline": "Featured Premiere",
+            "titleIds": [],
+            "cardStyle": "landscape_16_9",
+            "subheadline": "Included with your plan",
+            "collectionId": null,
+            "parentTitleId": null
+          },
+          {
+            "id": "sec-my6sk9n9-34v6",
+            "type": "collection_rail",
+            "title": "Trending Movies",
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-my6ske2a-0255",
+            "type": "collection_grid",
+            "title": "Catalog Grid",
+            "cardStyle": "portrait",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-my6sksrq-7e1b",
+            "tags": [
+              "Trending"
+            ],
+            "type": "genre_tag_widget",
+            "title": "Browse by Genre & Tag",
+            "genres": [
+              "Action",
+              "Drama"
+            ],
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-my6sl741-ltzw",
+            "type": "tvshow_season",
+            "title": "Seasons & Episodes",
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-my6smdvn-5rzd",
+            "type": "tvshow_tab",
+            "title": "Series Hub",
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          },
+          {
+            "id": "sec-mycabq02-n1vx",
+            "type": "persons_card_rail",
+            "title": "Featured Cast & Crew",
+            "persons": [
+              {
+                "name": "Maya Lin",
+                "role": "Director"
+              },
+              {
+                "name": "Aaron Neil",
+                "role": "Actor"
+              },
+              {
+                "name": "Aaron Pierre",
+                "role": "Actor"
+              },
+              {
+                "name": "Adinath Kothare",
+                "role": "Actor"
+              },
+              {
+                "name": "Aditya Dhar",
+                "role": "Actor"
+              },
+              {
+                "name": "Aditya Nath Uppal",
+                "role": "Actor"
+              },
+              {
+                "name": "Aggy K. Adams",
+                "role": "Actor"
+              },
+              {
+                "name": "Ailín Salas",
+                "role": "Actor"
+              },
+              {
+                "name": "Albert Jones",
+                "role": "Actor"
+              }
+            ],
+            "cardStyle": "landscape_16_9",
+            "collectionId": null,
+            "parentTitleId": null,
+            "titleIds": []
+          }
+        ]
+      }
+    },
+    {
+      "pageSlug": "videos",
+      "platform": "web",
+      "status": "published",
+      "layoutJson": {
+        "hero": null,
+        "rails": [],
+        "pageMeta": {
+          "pageName": "Videos",
+          "description": "Short-form clips, behind-the-scenes features, and trailers."
+        },
+        "sections": [
+          {
+            "id": "sec-hero-6f4f3268",
+            "type": "simple_banner",
+            "title": "Videos",
+            "ctaHref": "/p/videos",
+            "ctaLabel": "Watch Now",
+            "headline": "Videos",
+            "titleIds": [],
+            "subheadline": "Short-form clips, behind-the-scenes features, and trailers.",
+            "collectionId": null,
+            "parentTitleId": null
+          }
+        ]
+      }
+    }
+  ],
+  "navigation": [
+    {
+      "platform": "all",
+      "status": "published",
+      "items": [
+        {
+          "id": "nav-home-mxwd62if",
+          "label": "Mix",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 0,
+          "targetPageSlug": "home"
+        },
+        {
+          "id": "nav-movies-mxwd62if",
+          "label": "Movies",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 1,
+          "targetPageSlug": "movies"
+        },
+        {
+          "id": "nav-tv-shows-mxwd62if",
+          "label": "TV Shows",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 2,
+          "targetPageSlug": "tv-shows"
+        },
+        {
+          "id": "nav-shorts-mxwd62if",
+          "label": "Shorts",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 3,
+          "targetPageSlug": "shorts"
+        },
+        {
+          "id": "nav-videos-mxwd62if",
+          "label": "Videos",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 4,
+          "targetPageSlug": "videos"
+        },
+        {
+          "id": "nav-live-tv-mxwd62if",
+          "label": "Live TV",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 5,
+          "targetPageSlug": "live-tv"
+        },
+        {
+          "id": "nav-anime-mxwd62if",
+          "label": "Anime",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 6,
+          "targetPageSlug": "anime"
+        },
+        {
+          "id": "nav-collections-mxwd62if",
+          "label": "Collections",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 7,
+          "targetPageSlug": "collections"
+        },
+        {
+          "id": "nav-mxwdfxs1",
+          "label": "OTT's",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 8,
+          "targetPageSlug": "otts"
+        },
+        {
+          "id": "nav-disney-mxwd62if",
+          "label": "Disney Hotstar",
+          "isActive": true,
+          "parentId": "nav-mxwdfxs1",
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 9,
+          "targetPageSlug": "disney"
+        },
+        {
+          "id": "nav-netflix-mxwd62if",
+          "label": "Netflix",
+          "isActive": true,
+          "parentId": "nav-mxwdfxs1",
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 10,
+          "targetPageSlug": "netflix"
+        },
+        {
+          "id": "nav-prime-mxwd62if",
+          "label": "Prime",
+          "isActive": true,
+          "parentId": "nav-mxwdfxs1",
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 11,
+          "targetPageSlug": "prime"
+        },
+        {
+          "id": "nav-mxwljevn",
+          "label": "Genres",
+          "isActive": true,
+          "parentId": null,
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 12,
+          "targetPageSlug": "genres"
+        },
+        {
+          "id": "nav-movie-genres-mxwljs00",
+          "label": "Movie Genres",
+          "isActive": true,
+          "parentId": "nav-mxwljevn",
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 13,
+          "targetPageSlug": "movie-genres"
+        },
+        {
+          "id": "nav-tv-shows-genres-mxwljs00",
+          "label": "Tv Shows Genres",
+          "isActive": true,
+          "parentId": "nav-mxwljevn",
+          "platforms": [
+            "web",
+            "mobile",
+            "desktop",
+            "tv"
+          ],
+          "sortOrder": 14,
+          "targetPageSlug": "tv-shows-genres"
+        }
+      ],
+      "header": {
+        "actions": [
+          {
+            "id": "act-search",
+            "href": "/search",
+            "kind": "search",
+            "label": "Search",
+            "enabled": true,
+            "sortOrder": 0
+          },
+          {
+            "id": "act-library",
+            "href": "/browse",
+            "kind": "library",
+            "label": "Library",
+            "enabled": true,
+            "sortOrder": 1
+          },
+          {
+            "id": "act-playlist",
+            "href": "/profiles",
+            "kind": "playlist",
+            "label": "Playlist",
+            "enabled": true,
+            "sortOrder": 2
+          },
+          {
+            "id": "act-account",
+            "href": "/account",
+            "kind": "account",
+            "label": "Account",
+            "enabled": true,
+            "sortOrder": 3
+          }
+        ],
+        "heightPx": 64,
+        "logoHref": "/",
+        "logoText": "TongdonTV",
+        "alignment": "left",
+        "logoShape": "rectangle",
+        "styleVariant": "solid"
+      }
+    }
+  ]
+}
